@@ -1,6 +1,6 @@
 import { naturalCovers, coverScores } from './habitat.js';
 import { climatePoint } from './relief.js';
-import { continentalField } from './geography.js';
+import { continentalField, pondSeed, shoreStep } from './geography.js';
 import { roll, dist2, area, contains, gridHash, hits, inside, lerp, eachCell, polygon, simplify } from './math.js';
 
 const REGION = 178000;
@@ -113,11 +113,24 @@ export function contour(ix, iy, N, step, value) {
   }
   return rings;
 }
+// A lone wet vertex creates at most eight triangle cuts. Re-sample only
+// these small rings and leave the surrounding coast and its IDs untouched.
+function refinedWater(w, f) {
+  const [a, b, c, d] = f.box,
+    span = 2 * shoreStep;
+  if (f.holes || f.p.length > 8 || c - a >= span || d - b >= span) return [f];
+  const x = Math.round((a + c) / span) * shoreStep,
+    y = Math.round((b + d) / span) * shoreStep;
+  if (!inside([x, y], f.box) || !pondSeed(w, x, y)) return [f];
+  const rings = contour((x - shoreStep) / span, (y - shoreStep) / span, 50, span / 50, (u, v) => -land(w, u, v));
+  return contourAreas(rings, 'pond/' + x + '/' + y, 0.08, { natural: 'water', water: 'pond' }, 'basin');
+}
 function fieldSheet(w, x, y, step, type) {
   const id = type + '/' + step + '/' + x + '/' + y;
   if (type === 'sea') {
     const rings = contour(x, y, 32, step, (a, b) => -land(w, a, b));
-    return contourAreas(rings, id, step * 0.015, { natural: 'water', water: 'sea' }, 'sea');
+    const sea = contourAreas(rings, id, step * 0.015, { natural: 'water', water: 'sea' }, 'sea');
+    return step === shoreStep ? sea.flatMap(f => refinedWater(w, f)) : sea;
   }
   const N = 32,
     total = (N + 1) ** 2;
@@ -193,7 +206,7 @@ export function contourAreas(rings, id, tolerance, tags, surface, minArea = 0) {
 export function sheets(w, b, z, only = null) {
   let step =
     z >= 14
-      ? 50
+      ? shoreStep
       : z >= 12
         ? 100
         : z >= 10
@@ -213,10 +226,18 @@ export function sheets(w, b, z, only = null) {
   // separate so that panning never expands the cache for detailed land cover.
   const cache = only === 'sea' && z < 8 ? w.atlasSheets : w.sheets;
   const out = [];
+  const ponds = new Set();
   eachCell(b, step * 32, (x, y) => {
     for (const t of only ? [only] : ['sea', 'cover']) {
       const list = cache.get(t + x + '/' + y + '/' + step, () => fieldSheet(w, x, y, step, t));
-      for (const f of list) if (hits(f.box, b)) out.push(f);
+      for (const f of list)
+        if (hits(f.box, b)) {
+          if (f.tags.water === 'pond') {
+            if (ponds.has(f.id)) continue;
+            ponds.add(f.id);
+          }
+          out.push(f);
+        }
     }
   });
   return out;

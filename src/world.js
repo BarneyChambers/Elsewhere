@@ -22,7 +22,7 @@ import { terrainAt, terrainRaster, biomeDestinations, summits } from './relief.j
 import { nearby } from './search.js';
 import { coastalPlaces, coastBelt, waterfront } from './coast.js';
 import { populateMetro, metroLayout, cityExamples, metroLandmarks } from './metro.js';
-import { makeGeography } from './geography.js';
+import { makeGeography, inPond } from './geography.js';
 import { sheets, regionAt, land } from './terrain.js';
 import { civicPlace, politicalMap, countryAt, countriesIn } from './politics.js';
 import { makeBasin, rivers } from './drainage.js';
@@ -96,6 +96,7 @@ export class World {
       hydro: 950,
       atlasSheets: 1440,
       sheets: 620,
+      poolRims: 256,
       towns: 83,
       blocks: 2800,
       fields: 1350
@@ -194,7 +195,9 @@ export class World {
   }
   habitatAt(x, y) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) throw new TypeError('Expected world coordinates');
-    return land(this, x, y) < 0 ? { natural: 'water', biome: 'ocean', fertile: 0 } : habitatAt(this, x, y);
+    return land(this, x, y) < 0
+      ? { natural: 'water', biome: inPond(this, x, y) ? 'pond' : 'ocean', fertile: 0 }
+      : habitatAt(this, x, y);
   }
   biomeDestinations() {
     return (this._biomeDestinations ??= biomeDestinations(this));
@@ -496,6 +499,9 @@ export class World {
     const stationBox = z >= 17 && !opts.poisOnly && !opts.roadsOnly ? pad(b, entranceRadius) : null;
     const subways = [];
     basins = waters.filter(f => f.surface === 'basin' && hits(f.box, surroundings));
+    const detailedSea = z >= 14 ? sheets(this, pad(b, 680), 14, 'sea') : [];
+    const ponds = detailedSea.filter(f => f.tags.water === 'pond');
+    basins.push(...ponds);
     if (z >= 10 && inside(e.head.p, pad(b, 22500)))
       for (const f of coastBelt(this)) {
         if (f.kind === 'line') trunks.push(f);
@@ -584,7 +590,7 @@ export class World {
       // A curved waterfront may run between the analytic samples used to
       // site the district. Reserve the same coast polygons used by the map.
       if (access) for (const box of neighbourhoods) constraints.push(...sheets(this, box, 14, 'sea'));
-      else if (z >= 14) constraints.push(...sheets(this, pad(b, 680), 14, 'sea'));
+      else if (z >= 14) constraints.push(...detailedSea);
       corridors = corridorIndex(constraints, corridorBox, z < 12 ? 590 : 92, p => land(this, ...p) > 0);
       if (fixtures) fixtures.corridors = corridors;
       if (!opts.poisOnly && !opts.roadsOnly)
@@ -631,7 +637,7 @@ export class World {
         .flatMap(sections)
         .filter(f => hits(f.box, visible));
       const motorways = trunks.filter(f => f.tags.highway === 'motorway').flatMap(sections);
-      const cut = splitBridges(ways, waters, pad(b, 9200), motorways);
+      const cut = splitBridges(ways, ponds.length ? waters.concat(ponds) : waters, pad(b, 9200), motorways);
       for (const station of subways) append(subwayEntrance(this, station, cut, corridors, plans));
       if (z >= 14)
         for (const f of ways)

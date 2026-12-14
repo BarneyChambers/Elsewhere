@@ -2,7 +2,7 @@
 // sample grid for each resolution and a one-sample halo for slope shading.
 import { clamp, noise, gridHash, roll, eachCell, mix, pad, inside, add, dir, pick, point, TAU } from './math.js';
 import { languageAt, languages } from './languages.js';
-import { continentalField, capeAxis } from './geography.js';
+import { continentalField, capeAxis, inPond } from './geography.js';
 export const biomePalette = {
   ice: ['Permanent ice', '#fcfdff'],
   alpine: ['Alpine rock', '#e1deda'],
@@ -18,6 +18,7 @@ export const biomePalette = {
   scrub: ['Dry scrub', '#e5e7d2'],
   upland: ['Highland', '#c7d9ba'],
   wetland: ['Wet lowland', '#abe2d4'],
+  pond: ['Pond', '#aad3df'],
   ocean: ['Open water', '#95cfe0']
 };
 const biomeRGB = Object.fromEntries(
@@ -178,7 +179,7 @@ export function terrainAt(w, x, y) {
   if (!Number.isFinite(x) || !Number.isFinite(y)) throw new TypeError('Expected world coordinates');
   const a = climatePoint(w, x, y, {}),
     shore = continentalField(w, x, y),
-    biome = shore < 0 ? 'ocean' : a.biome;
+    biome = shore < 0 ? (inPond(w, x, y) ? 'pond' : 'ocean') : a.biome;
   return {
     biome,
     name: biomePalette[biome][0],
@@ -186,7 +187,7 @@ export function terrainAt(w, x, y) {
     elevation: shore < 0 ? 0 : Math.round(groundHeight(w, x, y, a) * easeRange(0, 0.043, shore)),
     moisture: clamp(a.wet),
     temperature: clamp(a.heat),
-    ocean: shore < 0
+    ocean: biome === 'ocean'
   };
 }
 const RELIEF_SIZE = 96;

@@ -236,6 +236,38 @@ function continentalSample(w, x, y, thresholdOnly) {
 export function continentalField(w, x, y) {
   return continentalSample(w, x, y, false);
 }
+// One isolated wet sample at street scale can be a pond or the end of
+// a narrow inlet. Require a dry perimeter well beyond the coarse triangle,
+// even when the grid point sits on a sheet edge or a corner of four sheets.
+export const shoreStep = 50;
+export function pondSeed(w, x, y) {
+  return w.poolRims.get(x + '/' + y, () => {
+    if (continentalField(w, x, y) >= 0) return false;
+    const d = shoreStep;
+    for (let i = -d; i <= d; i++) {
+      if (
+        continentalField(w, x + i, y - d) <= 0 ||
+        continentalField(w, x + i, y + d) <= 0 ||
+        continentalField(w, x - d, y + i) <= 0 ||
+        continentalField(w, x + d, y + i) <= 0
+      )
+        return false;
+    }
+    return true;
+  });
+}
+// The caller has already checked the analytical water level. A pool can
+// reach across half a grid interval, so test all four enclosing corners.
+export function inPond(w, x, y) {
+  const a = Math.floor(x / shoreStep) * shoreStep,
+    b = Math.floor(y / shoreStep) * shoreStep;
+  return (
+    pondSeed(w, a, b) ||
+    pondSeed(w, a + shoreStep, b) ||
+    pondSeed(w, a, b + shoreStep) ||
+    pondSeed(w, a + shoreStep, b + shoreStep)
+  );
+}
 export function shoreMarginAt(w, p) {
   return continentalSample(w, p[0], p[1], true);
 }
