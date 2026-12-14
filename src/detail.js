@@ -23,7 +23,7 @@ import {
   point,
   line
 } from './math.js';
-import { rightOfWay } from './blocks.js';
+import { corridorIndex, rightOfWay } from './blocks.js';
 const rank = {
   trunk: 5,
   primary: 4,
@@ -46,7 +46,7 @@ function clearVerge(p, corridors) {
     return segDist2(p, g.a, g.b) < clearance ** 2;
   });
 }
-function vergePoint(corridors, f, a, q, t, side, setback, shifts) {
+function vergePoint(corridors, f, a, q, t, side, setback, shifts, paths) {
   const d = dist(a, q);
   if (d < 1) return;
   const offset = normal(unit(sub(q, a)));
@@ -55,7 +55,15 @@ function vergePoint(corridors, f, a, q, t, side, setback, shifts) {
     const at = t + delta / d;
     if (at <= 0 || at >= 1) continue;
     const p = add(lerp(a, q, at), offset, edge);
-    if (clearVerge(p, corridors)) return p;
+    if (!clearVerge(p, corridors)) continue;
+    if (
+      paths?.test(
+        [p[0], p[1], p[0], p[1]],
+        g => segDist2(p, g.a, g.b) < (g.f?.tags.highway === 'service' ? 1.5 : 0.5) ** 2
+      )
+    )
+      continue;
+    return p;
   }
 }
 const platformShifts = [0, -5, 5, -11, 11, -17, 17];
@@ -83,13 +91,15 @@ export function busPlatforms(w, f, towns, box, corridors, append) {
     );
   }
 }
-export function streetDetails(w, roads, towns, box, z) {
+const fixtureShifts = [0, -4, 4, -8, 8];
+export function streetDetails(w, roads, towns, box, z, fixtures) {
   const out = [],
+    verges = [],
     grid = new Grid(120),
     seen = new Set();
   for (const f of roads) {
     const h = f.tags.highway;
-    if (!rank[h] || f.tags.bridge || !hits(pad(f.box, 16), box)) continue;
+    if (!rank[h] || f.tags.bridge || !hits(pad(f.box, fixtures ? 30 : 16), box)) continue;
     const k = hash(f.id, w.s),
       major = rank[h] >= 2;
     const town = towns.find(t => hits(f.box, pad([t.p[0], t.p[1], t.p[0], t.p[1]], t.metro ? 28000 : t.r * 1.1)));
@@ -154,7 +164,6 @@ export function streetDetails(w, roads, towns, box, z) {
       }
       grid.add(b, { f, b, a, q });
       if (z < 17 || !towns.some(t => dist2(t.p, lerp(a, q, 0.5)) < (t.metro ? 25400 : 0.99 * t.r) ** 2)) continue;
-      const side = normal(unit(sub(q, a)));
       if (l > 82 && major && roll(k, i) < 0.43) {
         const p = lerp(a, q, 0.5);
         out.push(
@@ -166,24 +175,29 @@ export function streetDetails(w, roads, towns, box, z) {
           )
         );
       }
-      if (z >= 18) {
-        const n = Math.floor(l / 38);
-        for (let j = 0; j < n; j++) {
-          const p = lerp(a, q, (j + 0.5) / n),
-            s = j % 2 ? -1 : 1;
-          out.push(
-            point(
-              f.id + '/lamp/' + i + '/' + j,
-              add(p, side, (rightOfWay(f) - 0.75) * s),
-              { highway: 'street_lamp' },
-              { detail: 18 }
-            )
-          );
-          if (roll(hash(key(p)), i) < 0.46 && major)
+      if (fixtures && l >= 38) verges.push({ f, a, q, i, major, n: Math.floor(l / 38) });
+    }
+  }
+  if (fixtures && verges.length) {
+    // Sidewalks on the last road in the query can cross the first. Resolve
+    // lights only after all driveways and pedestrian links are known.
+    for (const f of out) if (f.kind === 'line') fixtures.paths.push(f);
+    for (const f of roads)
+      if (['path', 'cycleway', 'footway'].includes(f.tags.highway) && !f.tags.bridge) fixtures.paths.push(f);
+    const paths = corridorIndex(fixtures.paths, fixtures.box, 36);
+    for (const { f, a, q, i, major, n } of verges) {
+      for (let j = 0; j < n; j++) {
+        const t = (j + 0.5) / n,
+          s = j % 2 ? -1 : 1;
+        const lamp = vergePoint(fixtures.corridors, f, a, q, t, s, 0.75, fixtureShifts, paths);
+        if (lamp) out.push(point(f.id + '/lamp/' + i + '/' + j, lamp, { highway: 'street_lamp' }, { detail: 18 }));
+        if (major && roll(hash(key(lerp(a, q, t))), i) < 0.46) {
+          const tree = vergePoint(fixtures.corridors, f, a, q, t, -s, 0.18, fixtureShifts, paths);
+          if (tree)
             out.push(
               point(
                 f.id + '/tree/' + i + '/' + j,
-                add(p, side, -rightOfWay(f) * s),
+                tree,
                 { natural: 'tree', leaf_type: 'broadleaved' },
                 { detail: 18 }
               )

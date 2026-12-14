@@ -551,6 +551,9 @@ export class World {
     // A parking aisle is a dead end. Routes need only the lots near their
     // endpoints, even when the rest of the graph spans many towns.
     const access = opts.roadsOnly && z >= 13 && opts.accessPoints?.map(p => centerBox(p, 35));
+    // A lamp can move up to 8 m on either side of its first candidate.
+    // Include access paths in neighbouring plots before choosing a side.
+    const fixtures = z >= 18 && !opts.roadsOnly && !opts.poisOnly ? { box: pad(b, 20), paths: [] } : null;
     let corridors;
     if (z >= 10 && (!opts.roadsOnly || access)) {
       const neighbourhoods = access && access.map(box => pad(box, 680));
@@ -565,11 +568,12 @@ export class World {
       if (access) for (const box of neighbourhoods) constraints.push(...sheets(this, box, 14, 'sea'));
       else if (z >= 14) constraints.push(...sheets(this, pad(b, 680), 14, 'sea'));
       corridors = corridorIndex(constraints, corridorBox, z < 12 ? 590 : 92);
+      if (fixtures) fixtures.corridors = corridors;
       if (!opts.poisOnly && !opts.roadsOnly)
         for (const f of countryside(this, b, z, towns, local, corridors, facilityReservations(sites))) append(f);
       for (const [t, town] of plans) {
         for (const block of town.blocks)
-          if (block.kind !== 'landmark' && hits(block.box, b)) {
+          if (block.kind !== 'landmark' && hits(block.box, fixtures?.box || b)) {
             if (
               access &&
               (!access.some(box => hits(block.box, box)) ||
@@ -584,7 +588,11 @@ export class World {
                 for (const f of cached.rest) append(f);
               } else {
                 const fs = this.blocks.get(block.id, () => develop(block, t, corridors));
-                for (const f of fs) if (!access || f.tags.service === 'parking_aisle') append(f);
+                for (const f of fs) {
+                  if (!access || f.tags.service === 'parking_aisle') append(f);
+                  if (fixtures && f.kind === 'line' && f.tags.highway && hits(f.box, fixtures.box))
+                    fixtures.paths.push(f);
+                }
               }
             }
           }
@@ -603,7 +611,7 @@ export class World {
         for (const f of ways)
           if (f.turningHead && dist2(f.turningHead, f.p.at(-1)) < 0.01)
             append(point(f.id + '/turn', f.turningHead, { highway: 'turning_circle', diameter: '15' }));
-      if (z >= 16) for (const f of streetDetails(this, cut, towns, b, z)) append(f);
+      if (z >= 16) for (const f of streetDetails(this, cut, towns, b, z, fixtures)) append(f);
       for (const f of cut) {
         append(f);
         if (z >= 15 && !opts.roadsOnly) busPlatforms(this, f, towns, b, corridors, append);
