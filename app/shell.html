@@ -130,7 +130,7 @@
     <div class="heading"><h2 id="picked">Feature</h2><button class="close icon" aria-label="Close feature" data-icon="x"></button></div>
     <div id="kind"></div>
     <section id="profile" aria-label="River profile" hidden>
-      <div class="profile-top"><b>Water level</b><span id="fall"></span></div>
+      <div class="profile-top"><b id="profile-title">Water level</b><span id="fall"></span></div>
       <div class="profile-chart">
         <svg viewBox="0 0 284 82" aria-hidden="true">
           <defs>
@@ -148,9 +148,9 @@
         <input id="profile-range" aria-label="Distance downstream along this section" type="range" min="0" step="1">
       </div>
       <div class="profile-facts">
-        <div><small>Downstream</small><b id="river-distance"></b></div>
+        <div><small id="profile-distance">Downstream</small><b id="river-distance"></b></div>
         <div><small>Elevation</small><b id="river-level"></b></div>
-        <div><small>Width</small><b id="river-width"></b></div>
+        <div><small id="profile-measure">Width</small><b id="river-width"></b></div>
       </div>
     </section>
     <section id="illustration" hidden>

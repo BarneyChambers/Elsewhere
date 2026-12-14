@@ -119,6 +119,7 @@ let lookupWorld,
   journey,
   routeId = 0;
 let districtRows = null,
+  mountainTour = false,
   districtId = 0,
   landmarkRows = null,
   landmarkId = 0;
@@ -570,7 +571,7 @@ function createWorker() {
       landmarkRows = q.payload || [];
       refreshPlaces();
     }
-    if (q.cmd === 'districts' && q.id === districtId && active === 'places') {
+    if ((q.cmd === 'districts' || q.cmd === 'climbs') && q.id === districtId && active === 'places') {
       districtRows = q.payload || [];
       refreshPlaces();
     }
@@ -768,7 +769,9 @@ function refreshPlaces() {
   $('search').placeholder = inTour
     ? landmarkRows !== null
       ? 'Landmark, city or type'
-      : 'Neighbourhood or street style'
+      : mountainTour
+        ? 'Road name or number'
+        : 'Neighbourhood or street style'
     : {
         countries: 'Country, capital or language',
         languages: 'Language or region',
@@ -938,7 +941,13 @@ function refreshPlaces() {
     const tour = el(
       'button',
       'small wide',
-      loading ? 'Finding streets…' : open ? 'Back to all places' : 'Explore city neighbourhoods'
+      loading
+        ? mountainTour
+          ? 'Finding passes…'
+          : 'Finding streets…'
+        : open
+          ? 'Back to all places'
+          : 'Explore city neighbourhoods'
     );
     tour.id = 'district-tour';
     tour.disabled = loading;
@@ -947,6 +956,7 @@ function refreshPlaces() {
         districtRows = null;
         $('search').value = '';
       } else {
+        mountainTour = false;
         districtRows = 'loading';
         worker.postMessage({ cmd: 'districts', seed: state.seed, id: ++districtId, origin: [state.x, state.y] });
       }
@@ -976,18 +986,41 @@ function refreshPlaces() {
         refreshPlaces();
         $('places').scrollTop = 0;
       };
-      atlas.append(icons, tour, countries);
+      const mountains = el('button', 'small', 'Mountain roads');
+      mountains.id = 'mountain-tour';
+      mountains.insertAdjacentHTML('afterbegin', iconSVG('terrain', 16));
+      mountains.onclick = () => {
+        mountainTour = true;
+        districtRows = 'loading';
+        worker.postMessage({ cmd: 'climbs', seed: state.seed, id: ++districtId });
+        refreshPlaces();
+        $('places').scrollTop = 0;
+      };
+      atlas.append(icons, tour, mountains, countries);
       list.append(atlas);
     } else list.append(tour);
     if (open) {
       if (loading) return;
-      list.append(el('div', 'eyebrow', districtRows[0]?.city || 'This city'));
+      list.append(el('div', 'eyebrow', mountainTour ? 'Mountain roads' : districtRows[0]?.city || 'This city'));
       for (const a of districtRows) {
         if (q && !searchText([a.name, a.description, a.layout].join(' ')).includes(q)) continue;
-        row(a.name, a.description, a.p, a.z, a.layout === 'garden' ? 'tree' : 'road');
+        row(a.name, a.description, a.p, a.z, mountainTour ? 'terrain' : a.layout === 'garden' ? 'tree' : 'road');
       }
       if (!items.size)
-        list.append(el('p', null, q ? 'No matching neighbourhoods.' : 'No districts found in this city.'));
+        list.append(
+          el(
+            'p',
+            null,
+            mountainTour
+              ? q
+                ? 'No matching roads.'
+                : 'No accessible passes found in this sample.'
+              : q
+                ? 'No matching neighbourhoods.'
+                : 'No districts found in this city.'
+          )
+        );
+      else if (mountainTour) list.append(el('p', null, 'Select a road on the map to trace the terrain under it.'));
       return;
     }
     list.append(el('div', 'eyebrow', 'Explore this seed'));
@@ -1153,8 +1186,17 @@ function inspectFeature(f, back = null, selection = null) {
   const landmark = Boolean(f.landmark);
   $('inspect').scrollTop = 0;
   const river = f.tags.waterway || f.tags.water === 'river' ? lookupWorld.riverProfile(f.id) : null;
-  $('inspect').classList.toggle('has-facts', landmark || !!river);
-  showRiverProfile(river, selection, p => {
+  const hillside =
+    f.kind === 'line' &&
+    ['unclassified', 'tertiary', 'secondary', 'primary', 'trunk', 'residential'].includes(f.tags.highway) &&
+    length(f.p) > 120 &&
+    !f.tags.tunnel &&
+    !f.tags.bridge
+      ? lookupWorld.roadProfile(f)
+      : null;
+  const profile = river || (hillside && hillside.max - hillside.min >= 15 ? hillside : null);
+  $('inspect').classList.toggle('has-facts', landmark || !!profile);
+  showHeightProfile(profile, selection, p => {
     riverPoint = p;
     requestPaint();
   });
@@ -1172,7 +1214,7 @@ function inspectFeature(f, back = null, selection = null) {
             ' section'
           : description + ' · generated feature';
   $('illustration').hidden = !landmark;
-  $('tag-group').open = !landmark && !river;
+  $('tag-group').open = !landmark && !profile;
   if (landmark) {
     drawArchitecture($('elevation'), f);
     $('architectural-facts').replaceChildren();
@@ -1193,7 +1235,11 @@ function inspectFeature(f, back = null, selection = null) {
   for (const [k, v] of Object.entries(f.tags)) {
     list.append(el('dt', null, k), el('dd', null, v));
   }
-  $('centre').textContent = nation ? 'Visit ' + nation.name : river ? 'Visit selected point' : 'Centre on feature';
+  $('centre').textContent = nation
+    ? 'Visit ' + nation.name
+    : profile
+      ? 'Visit selected point'
+      : 'Centre on feature';
   $('centre').onclick = () => {
     if (nation) {
       jumpTo(...nation.p, nation.population > 1500000 ? 11.7 : 13.4);

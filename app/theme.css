@@ -1101,8 +1101,12 @@ body.clean #scale {
   padding: 0 6px;
   gap: 5px;
 }
-#country-tour {
-  grid-column: 1 / -1;
+#mountain-tour {
+  color: #235e4a;
+  background: #e6f2eb;
+}
+#mountain-tour:hover {
+  background: #d7ede1;
 }
 .country-entry i,
 #country-tour {
