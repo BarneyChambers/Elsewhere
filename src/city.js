@@ -74,15 +74,48 @@ function localRoad(town, id, ps, type = 'residential', seedKey = id) {
   }
   return line(id, ps, tags, { tier: major ? 2 : 3 });
 }
+// Reserve enough room on both sides of a surface track for the rail bed,
+// the parallel street and a verge.
+function nearBranch(a, b, tracks) {
+  return tracks.some(
+    g =>
+      intersection(a, b, g.a, g.b) ||
+      Math.min(segDist2(g.a, a, b), segDist2(g.b, a, b), segDist2(a, g.a, g.b), segDist2(b, g.a, g.b)) < 12 ** 2
+  );
+}
+
+// A straight avenue may just graze the outside of a railway bend, crossing
+// twice in the width of a junction. Ease it away before dividing the blocks.
+// Keep genuine crossings through the station and both ends of the avenue.
+function stationBend(ps, tracks, shape) {
+  if (!tracks?.length || ps.length !== 2) return ps;
+  const [a, b] = ps;
+  const points = tracks.map(g => intersection(a, b, g.a, g.b)?.p).filter(Boolean);
+  if (points.length !== 2 || dist2(...points) > 45 ** 2 || dist2(...points) < 0.01) return ps;
+  const c = lerp(...points, 0.5),
+    u = unit(sub(b, a)),
+    v = normal(u);
+  if (Math.min(dist(a, c), dist(b, c)) < 195) return ps;
+  // Start with one carriageway and two verges of separation, keeping
+  // the adjoining street alignment and the lots outside 180 m intact.
+  for (const shift of [-18, 18, -36, 36]) {
+    const center = add(c, v, shift);
+    const detour = [add(c, u, -180), add(center, u, -30), add(center, u, 30), add(c, u, 180)];
+    if (!detour.every(p => contains(p, shape))) continue;
+    const way = [a, ...detour, b];
+    if (way.every((p, i) => !i || !nearBranch(way[i - 1], p, tracks))) return way;
+  }
+  return ps;
+}
 // Secondary and orbital streets join the regional spokes. A gridded town
 // instead starts with long, continuous avenues at a common local bearing.
-function skeleton(town, shape, roads, hydro) {
+function skeleton(town, shape, roads, hydro, tracks) {
   const { p, s, r, t, id, rotation } = town,
     rnd = random(s + 1021);
   const plan = [],
     names = new Set(roads.map(f => f.tags.name));
   function emit(ps, kind) {
-    const f = localRoad(town, id + '/spine/' + plan.length, ps, kind);
+    const f = localRoad(town, id + '/spine/' + plan.length, stationBend(ps, tracks, shape), kind);
     for (let i = 1; i <= 24 && names.has(f.tags.name); i++)
       f.tags.name = streetName(town.l, hash(f.id + '/name/' + i, s), kind !== 'residential');
     names.add(f.tags.name);
@@ -413,10 +446,28 @@ function blocksTerminus(buffers, cut) {
   return buffers?.some(p => cut.some((q, i) => i && segDist2(p, cut[i - 1], q) < 12 ** 2));
 }
 
+const minHeadSetback = 22;
+const turningFraction = (a, b, extra = 0) => Math.min(0.82, (minHeadSetback + extra) / dist(a, b));
+function blockedCut(town, trial) {
+  const { cut, sideA, sideB } = trial;
+  if (blocksTerminus(town.buffers, cut)) return true;
+  if (!town.tracks) return false;
+  for (let i = 1; i < cut.length; i++) {
+    let a = cut[i - 1],
+      b = cut[i];
+    // emitStreet sets the turning head back from a rail boundary. Check
+    // the portion open to traffic, excluding the reserved end of the cut.
+    if (i === 1 && sideA.tags.railway) a = lerp(a, b, turningFraction(a, b));
+    if (i === cut.length - 1 && sideB.tags.railway) b = lerp(b, a, turningFraction(a, b));
+    if (nearBranch(a, b, town.tracks)) return true;
+  }
+  return false;
+}
+
 // A long district between railways may have road access only at its ends.
 // If all ordinary cuts fail, try a street along the district's long axis.
 // Reuse the ramp, frontage and minimum-area tests for every alternative.
-function longitudinalStreet(ps, roads, axis, A, spacing, seed, buffers) {
+function longitudinalStreet(ps, roads, axis, A, spacing, seed, town) {
   const along = axial(ps, axis),
     across = normal(along);
   let best,
@@ -425,7 +476,7 @@ function longitudinalStreet(ps, roads, axis, A, spacing, seed, buffers) {
     const u = tilt ? unit(add(across, along, tilt)) : across;
     for (const ratio of [0.5, 1 / 3, 2 / 3, 0.2, 0.8]) {
       const trial = divide(ps, roads, u, ratio, seed, spacing, null);
-      if (!trial || blocksTerminus(buffers, trial.cut)) continue;
+      if (!trial || blockedCut(town, trial)) continue;
       const a = linksCars(trial.sideA),
         b = linksCars(trial.sideB);
       if (!a && !b) continue;
@@ -456,11 +507,10 @@ function emitStreet(town, choice, plan, base, type, seedKey, endStreet, latticeK
     walk,
     split;
   if (blocked || (endStreet && (fromA || fromB) && dist2(cut[0], cut.at(-1)) > 106 ** 2)) {
-    const d = 22 + roll(hash(base, town.s), 770) * 21;
     const j = headAtStart ? 0 : cut.length - 2;
     const a = cut[j],
       b = cut[j + 1],
-      t = Math.min(0.82, d / dist(a, b));
+      t = turningFraction(a, b, roll(hash(base, town.s), 770) * 21);
     const p = headAtStart ? lerp(a, b, t) : lerp(b, a, t);
     m1.splice(left.length + cut.length - 1 - j, 0, p);
     m2.splice(right.length + j + 1, 0, p);
@@ -683,7 +733,7 @@ export function parcelate(
         grid ? Math.sqrt(step * crossStep) * 0.77 : spacing,
         !grid && rnd() > (style === 'historic' ? 0.235 : pattern) ? style : null
       );
-      if (trial && (!choice || trial.q > choice.q) && !blocksTerminus(town.buffers, trial.cut)) {
+      if (trial && (!choice || trial.q > choice.q) && !blockedCut(town, trial)) {
         choice = trial;
         chosen = u;
         choice.latticeKey = latticeKey;
@@ -691,7 +741,7 @@ export function parcelate(
       if (choice?.q > (grid ? 0.6 : 0.798)) break;
     }
     if (!choice && A > 195000) {
-      const alternative = longitudinalStreet(ps, roads, axis, A, spacing, s, town.buffers);
+      const alternative = longitudinalStreet(ps, roads, axis, A, spacing, s, town);
       if (alternative) {
         choice = alternative.choice;
         chosen = alternative.axis;
@@ -925,7 +975,14 @@ export function planTown(w, town, transport, waters) {
   if (shore) for (const f of shore) if (f.tags.highway && f.tags.highway !== 'footway') regional.push(f);
   const hydro = waters.filter(f => f.tags.waterway && hits(f.box, limit));
   const ring = anchors(w, town).filter(f => f.kind === 'line');
-  let plan = skeleton(town, shape.p, regional, hydro);
+  const tracks = town.head
+    ? segments(
+        regional.filter(f => f.tags.railway === 'rail' && !f.tags.bridge && !f.tags.tunnel),
+        160,
+        limit
+      ).all
+    : null;
+  let plan = skeleton(town, shape.p, regional, hydro, tracks);
   const blocks = [],
     extra = [];
   if (town.coast) plan = dryCorridors(w, plan, 42);
@@ -963,7 +1020,7 @@ export function planTown(w, town, transport, waters) {
       continue;
     const id = town.id + '/b' + hash(key(c)).toString(36);
     const planForm = districtPlan(town, center, null, dist(center, town.p) / town.r);
-    const zone = { ...town, ...planForm, blockScale: planForm.scale, parents, streetNames };
+    const zone = { ...town, ...planForm, blockScale: planForm.scale, parents, streetNames, tracks };
     if (candidates) candidates.push({ face, id, zone, c: center });
     else parcelate(zone, face, plan, blocks, id);
   }
