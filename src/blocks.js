@@ -72,7 +72,9 @@ export function clearOfCorridors(ps, box, corridors, entrance) {
   });
 }
 export function corridorIndex(lines, b, step = 66, onLand) {
-  const grid = new Grid(step);
+  return reserveCorridors(new Grid(step), lines, b, onLand);
+}
+export function reserveCorridors(grid, lines, b, onLand) {
   for (const f of lines) {
     if (f.turningHead && hits(f.box, b)) {
       const p = f.turningHead,

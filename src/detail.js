@@ -197,6 +197,118 @@ function crossingPoint(f, a, q, length, corridors) {
     if (!blocked) return { p, stripe };
   }
 }
+// A riverside walk is possible between streets that actually end on a
+// developed bank. Include the next junction beyond either cut edge even
+// when the viewport only shows the middle of the path.
+const riverWalkReach = 440;
+function besideRiver(f, b) {
+  return (
+    f.bankRiver &&
+    f.tags.highway === 'residential' &&
+    hits(f.box, b) &&
+    f.p.some((p, i) => i && hits(bounds([f.p[i - 1], p]), b))
+  );
+}
+export function bankStreetExtent(banks, box) {
+  const near = pad(box, 210);
+  return banks.some(f => besideRiver(f, near)) ? pad(near, riverWalkReach) : near;
+}
+function bankWalkClear(f, corridors, a, b, entry) {
+  const mid = lerp(a, b, 0.5);
+  if (corridors.onLand && ![a, mid, b].every(corridors.onLand)) return false;
+  let water = false;
+  const blocked = corridors.test(pad(bounds([a, b]), 24), g => {
+    if (g.area) return ringsIntersect(g.area, [a, b]) && !g.holes?.some(h => contains(a, h) && contains(b, h));
+    if (entry && (g.f === entry || g.f === f) && segDist2(a, g.a, g.b) < 0.01) return false;
+    if (
+      g.f?.id === f.bankRiver &&
+      g.f.width >= 19 &&
+      !g.f.tags.intermittent &&
+      segDist2(mid, g.a, g.b) < (g.w + 24) ** 2
+    )
+      water = true;
+    const clearance = g.w + 1;
+    return (
+      Math.min(segDist2(a, g.a, g.b), segDist2(b, g.a, g.b), segDist2(g.a, a, b), segDist2(g.b, a, b)) <
+        clearance ** 2 || !!intersection(a, b, g.a, g.b)
+    );
+  });
+  return !blocked && water;
+}
+export function riverWalks(roads, corridors, box) {
+  const near = pad(box, 150),
+    limit = pad(near, riverWalkReach + 16),
+    out = [];
+  for (const f of roads) {
+    if (
+      !besideRiver(f, near) ||
+      f.tags.bridge ||
+      f.tags.tunnel ||
+      ['no', 'private'].includes(f.tags.access) ||
+      Number(f.tags.layer || 0) !== 0 ||
+      f.tags.foot === 'no'
+    )
+      continue;
+    const path = offset(f.p, -f.bank * 8.5),
+      gates = [];
+    let distance = 0;
+    for (let i = 1; i < f.p.length; i++) {
+      const a = f.p[i - 1],
+        b = f.p[i],
+        span = dist(a, b),
+        s = distance;
+      distance += span;
+      const extent = bounds([a, b]);
+      if (!hits(extent, limit)) continue;
+      for (const g of corridors.query(extent)) {
+        const street = g.f,
+          t = street?.tags;
+        if (
+          !street?.layout ||
+          !['residential', 'living_street', 'tertiary'].includes(t.highway) ||
+          t.bridge ||
+          t.tunnel ||
+          Number(t.layer || 0) !== 0 ||
+          t.foot === 'no' ||
+          ['no', 'private'].includes(t.access)
+        )
+          continue;
+        const hit = intersection(a, b, g.a, g.b);
+        if (
+          !hit ||
+          !inside(hit.p, limit) ||
+          Math.min(dist2(hit.p, street.p[0]), dist2(hit.p, street.p.at(-1))) > 0.01
+        )
+          continue;
+        const q = lerp(path[i - 1], path[i], hit.t);
+        if (!bankWalkClear(f, corridors, hit.p, q, street)) continue;
+        const at = s + span * hit.t;
+        gates.push({ i, at, key: Math.round(at * 1000), p: hit.p, q });
+      }
+    }
+    gates.sort((a, b) => a.at - b.at);
+    const tags = { highway: 'footway', surface: 'paving_stones' };
+    const id = f.id + '/riverside/',
+      used = new Set();
+    for (let k = 1; k < gates.length; k++) {
+      const left = gates[k - 1],
+        right = gates[k],
+        span = right.at - left.at;
+      if (span < 1 || span > riverWalkReach) continue;
+      const ps = [left.q, ...path.slice(left.i, right.i), right.q].filter(
+        (p, i, all) => !i || dist2(p, all[i - 1]) > 0.0001
+      );
+      if (!hits(bounds(ps), near) || ps.some((p, i) => i && !bankWalkClear(f, corridors, ps[i - 1], p))) continue;
+      out.push(line(id + left.key + '-' + right.key, ps, { ...tags }, { detail: 15 }));
+      for (const g of [left, right]) {
+        if (used.has(g.key)) continue;
+        used.add(g.key);
+        out.push(line(id + 'link' + g.key, [g.p, g.q], { ...tags }, { detail: 15 }));
+      }
+    }
+  }
+  return out;
+}
 // A corner only continues two matching surface paths at one street node.
 // Requiring a shared setback strip keeps the whole link in ground already
 // reserved from buildings, without having to generate every adjoining lot.

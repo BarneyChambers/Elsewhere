@@ -29,10 +29,10 @@ import { makeBasin, rivers, watercourseAt, riverProfile, terrainAt } from './dra
 import { site, findSites, regionalCities, footprint, transport, anchors, pitches } from './network.js';
 import { townMargin } from './fringe.js';
 import { planTown } from './city.js';
-import { corridorIndex, develop, zone } from './blocks.js';
+import { corridorIndex, reserveCorridors, develop, zone } from './blocks.js';
 import { countryside, mayReachFarm } from './country.js';
 import { splitBridges, lakesideStreets } from './topology.js';
-import { streetDetails, busPlatforms, entranceRadius, subwayEntrance } from './detail.js';
+import { streetDetails, busPlatforms, entranceRadius, subwayEntrance, riverWalks } from './detail.js';
 import { profiles, placeName } from './names.js';
 
 // Split long corridors on fixed world vertices before detecting spans. A bridge
@@ -632,6 +632,14 @@ export class World {
       else if (z >= 14) constraints.push(...detailedSea);
       corridors = corridorIndex(constraints, corridorBox, z < 12 ? 590 : 92, p => land(this, ...p) > 0);
       if (fixtures) fixtures.corridors = corridors;
+      if (z >= 14 || walkAccess) {
+        const walks = riverWalks(local, corridors, b);
+        if (walks.length) {
+          reserveCorridors(corridors, walks, corridorBox);
+          if (fixtures) fixtures.paths.push(...walks);
+          for (const walk of walks) append(walk, walkAccess ? 16 : z);
+        }
+      }
       if (!opts.poisOnly && !opts.roadsOnly)
         for (const f of countryside(this, b, z, towns, local, corridors, facilityReservations(sites))) append(f);
       else if (farmEnds?.length) {

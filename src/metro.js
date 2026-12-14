@@ -45,6 +45,7 @@ import {
 import { profiles, placeName, streetName, facilityName, distinctName, streetRegister } from './names.js';
 import { land } from './terrain.js';
 import { rivers, riverEdge } from './drainage.js';
+import { bankStreetExtent } from './detail.js';
 import { dryParts, dryCorridors, trimShore, waterfront, coastalArteries } from './coast.js';
 import { metroGround, fringeValue, buildingDemand, settlementCover } from './growth.js';
 import { transport, anchors, findSites } from './network.js';
@@ -546,6 +547,7 @@ function metroSubdivision(w, t, model) {
           const roads = [
             line(t.id + '/' + f.id + '/bank' + sign, pts, tags, {
               bank: sign,
+              bankRiver: f.id,
               numbering: avenueNumbering(pts, t.p)
             })
           ];
@@ -877,7 +879,7 @@ export function populateMetro(w, t, b, z, streets, plans, append, { junctionRoad
   }
   if (z < 10) return;
   const subdivision = metroSubdivision(w, t, m),
-    near = pad(b, 210);
+    near = z >= 14 || walkAccess ? bankStreetExtent(subdivision.banks, b) : pad(b, 210);
   if (z >= 11)
     for (const site of subdivision.landmarks)
       if (hits(around, site.box))
