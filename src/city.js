@@ -1,482 +1,741 @@
-import {add,sub,mix,lerp,dist,dist2,dot,dir,normal,unit,noise,nearest,hash,roll,random,TAU,area,centroid,contains,pad,bounds,hits,intersection,segDist2,key,line,point,simplify,smooth} from './math.js';
-import {reserveLandmarks,landmarkProgramme} from './landmarks.js';
-import {dryCorridors} from './coast.js';
-import {profiles,streetName,facilityName,distinctName} from './names.js';
-import {footprint,anchors} from './network.js';
-import {riverEdge} from './drainage.js';
-import {faces,segments} from './topology.js';
+import {
+  add,
+  sub,
+  mix,
+  lerp,
+  dist,
+  dist2,
+  dot,
+  dir,
+  normal,
+  unit,
+  noise,
+  nearest,
+  hash,
+  roll,
+  random,
+  TAU,
+  area,
+  centroid,
+  contains,
+  pad,
+  bounds,
+  hits,
+  intersection,
+  segDist2,
+  key,
+  line,
+  point,
+  simplify,
+  smooth
+} from './math.js';
+import { reserveLandmarks, landmarkProgramme } from './landmarks.js';
+import { dryCorridors } from './coast.js';
+import { profiles, streetName, facilityName, distinctName } from './names.js';
+import { footprint, anchors } from './network.js';
+import { riverEdge } from './drainage.js';
+import { faces, segments } from './topology.js';
 
-function localRoad(town,id,ps,type='residential',seedKey=id){
-  const major=type==='tertiary'||type==='secondary';
-  const s=hash(seedKey,town.s);
-  const tags={highway:type,name:streetName(town.l,s,major),surface:'asphalt',maxspeed:major?'50':'30'};
-  if(major)tags.lanes='2';
-  if(!major&&town.k!==5&&roll(s,7)<.12)tags.oneway='yes';
-  if(type==='footway'||type==='service'){
-    delete tags.maxspeed;delete tags.oneway;
-    if(type==='footway'){delete tags.name;tags.surface='paving_stones'}
-    else if(roll(s,40)<.62)tags.service='alley';
+function localRoad(town, id, ps, type = 'residential', seedKey = id) {
+  const major = type === 'tertiary' || type === 'secondary';
+  const s = hash(seedKey, town.s);
+  const tags = {
+    highway: type,
+    name: streetName(town.l, s, major),
+    surface: 'asphalt',
+    maxspeed: major ? '50' : '30'
+  };
+  if (major) tags.lanes = '2';
+  if (!major && town.k !== 5 && roll(s, 7) < 0.12) tags.oneway = 'yes';
+  if (type === 'footway' || type === 'service') {
+    delete tags.maxspeed;
+    delete tags.oneway;
+    if (type === 'footway') {
+      delete tags.name;
+      tags.surface = 'paving_stones';
+    } else if (roll(s, 40) < 0.62) tags.service = 'alley';
   }
-  if(type==='living_street'){tags.maxspeed='20';tags.surface='paving_stones'}
-  return line(id,ps,tags,{tier:major?2:3});
+  if (type === 'living_street') {
+    tags.maxspeed = '20';
+    tags.surface = 'paving_stones';
+  }
+  return line(id, ps, tags, { tier: major ? 2 : 3 });
 }
 // Secondary and orbital streets join the regional spokes. A gridded town
 // instead starts with long, continuous avenues at a common local bearing.
-function skeleton(town,shape,roads,hydro) {
-  const {p,s,r,t,id,rotation}=town,rnd=random(s+1021);
-  const plan=[],emit=(ps,kind)=>plan.push(localRoad(town,id+'/spine/'+plan.length,ps,kind));
-  if(town.form==='grid'||town.form==='seaside'||town.form==='harbour'&&rnd()<.52){
-    for(const d of [rotation,rotation+Math.PI/2]){
-      const u=dir(d),n=normal(u),step=rnd(408,643);
-      for(let j=-Math.floor(.82*r/step);j<=.82*r/step;j++){
-        const center=add(p,n,j*step);
-        const hits=[];
-        for(let m=0;m<shape.length;m++){
-          const a=intersection(add(center,u,-r*2),add(center,u,r*2),shape[m],shape[(m+1)%shape.length]);
-          if(a)hits.push(a);
+function skeleton(town, shape, roads, hydro) {
+  const { p, s, r, t, id, rotation } = town,
+    rnd = random(s + 1021);
+  const plan = [],
+    emit = (ps, kind) => plan.push(localRoad(town, id + '/spine/' + plan.length, ps, kind));
+  if (town.form === 'grid' || town.form === 'seaside' || (town.form === 'harbour' && rnd() < 0.52)) {
+    for (const d of [rotation, rotation + Math.PI / 2]) {
+      const u = dir(d),
+        n = normal(u),
+        step = rnd(408, 643);
+      for (let j = -Math.floor((0.82 * r) / step); j <= (0.82 * r) / step; j++) {
+        const center = add(p, n, j * step);
+        const hits = [];
+        for (let m = 0; m < shape.length; m++) {
+          const a = intersection(
+            add(center, u, -r * 2),
+            add(center, u, r * 2),
+            shape[m],
+            shape[(m + 1) % shape.length]
+          );
+          if (a) hits.push(a);
         }
-        hits.sort((a,b)=>a.t-b.t);
-        for(let i=1;i<hits.length;i+=2)if(dist(hits[i-1].p,hits[i].p)>r*.3)
-          emit([hits[i-1].p,hits[i].p],j%2?'tertiary':'secondary');
+        hits.sort((a, b) => a.t - b.t);
+        for (let i = 1; i < hits.length; i += 2)
+          if (dist(hits[i - 1].p, hits[i].p) > r * 0.3)
+            emit([hits[i - 1].p, hits[i].p], j % 2 ? 'tertiary' : 'secondary');
       }
     }
-  }else if(t<2&&town.form!=='radial'){
-    const valley=town.form==='valley',rural=town.form==='terraces';
-    const axis=valley?town.angle:town.rotation;
-    const count=t===0?rnd.int(5,9):rnd.int(2,5);
-    for(let j=0;j<count;j++){
-      const a=axis+(valley?rnd(-.18,.18):j%2?rnd(.9,1.93):rnd(-.5,.5));
-      const u=dir(a),v=normal(u),base=add(p,v,((j+.5)/count-.5)*r*(valley?.72:1.42));
-      const side=add(base,u,-2*r),end=add(base,u,2*r),points=[];
-      for(let m=0;m<shape.length;m++){
-        const x=intersection(side,end,shape[m],shape[(m+1)%shape.length]);if(x)points.push(x);
+  } else if (t < 2 && town.form !== 'radial') {
+    const valley = town.form === 'valley',
+      rural = town.form === 'terraces';
+    const axis = valley ? town.angle : town.rotation;
+    const count = t === 0 ? rnd.int(5, 9) : rnd.int(2, 5);
+    for (let j = 0; j < count; j++) {
+      const a = axis + (valley ? rnd(-0.18, 0.18) : j % 2 ? rnd(0.9, 1.93) : rnd(-0.5, 0.5));
+      const u = dir(a),
+        v = normal(u),
+        base = add(p, v, ((j + 0.5) / count - 0.5) * r * (valley ? 0.72 : 1.42));
+      const side = add(base, u, -2 * r),
+        end = add(base, u, 2 * r),
+        points = [];
+      for (let m = 0; m < shape.length; m++) {
+        const x = intersection(side, end, shape[m], shape[(m + 1) % shape.length]);
+        if (x) points.push(x);
       }
-      points.sort((a,b)=>a.t-b.t);
-      for(let m=0;m+1<points.length;m+=2){
-        const first=points[m].p,last=points[m+1].p,ps=[first],l=dist(first,last);
-        for(let q=1;q<6;q++){
-          const h=add(lerp(first,last,q/6),v,Math.min(185,l*.074)*rnd(-1,1));
-          if(contains(h,shape))ps.push(h);
+      points.sort((a, b) => a.t - b.t);
+      for (let m = 0; m + 1 < points.length; m += 2) {
+        const first = points[m].p,
+          last = points[m + 1].p,
+          ps = [first],
+          l = dist(first, last);
+        for (let q = 1; q < 6; q++) {
+          const h = add(lerp(first, last, q / 6), v, Math.min(185, l * 0.074) * rnd(-1, 1));
+          if (contains(h, shape)) ps.push(h);
         }
         ps.push(last);
-        if(l>.38*r)emit(simplify(smooth(ps,1),3),j===2&&t===0?'secondary':rural&&rnd()<.45?'residential':'tertiary');
+        if (l > 0.38 * r)
+          emit(
+            simplify(smooth(ps, 1), 3),
+            j === 2 && t === 0 ? 'secondary' : rural && rnd() < 0.45 ? 'residential' : 'tertiary'
+          );
       }
     }
-  }else if(t<2){
-    const count=t===0?rnd.int(1,2):rnd()<.77?1:0;
-    for(let i=0;i<count;i++){
-      const radius=r*(count===1?rnd(.37,.64):i===0?rnd(.25,.37):rnd(.57,.72)),n=t===0?rnd.int(14,22):9;
-      const ring=[];
-      for(let j=0;j<n;j++){
-        const u=dir(rotation+TAU*j/n);
-        ring.push(add(p,u,radius*(1+.18*noise(s+i,u[0]*2.5,u[1]*2.5)+rnd(-.082,.089))));
+  } else if (t < 2) {
+    const count = t === 0 ? rnd.int(1, 2) : rnd() < 0.77 ? 1 : 0;
+    for (let i = 0; i < count; i++) {
+      const radius = r * (count === 1 ? rnd(0.37, 0.64) : i === 0 ? rnd(0.25, 0.37) : rnd(0.57, 0.72)),
+        n = t === 0 ? rnd.int(14, 22) : 9;
+      const ring = [];
+      for (let j = 0; j < n; j++) {
+        const u = dir(rotation + (TAU * j) / n);
+        ring.push(add(p, u, radius * (1 + 0.18 * noise(s + i, u[0] * 2.5, u[1] * 2.5) + rnd(-0.082, 0.089))));
       }
       // Some belts only developed between two major approach roads.
-      const full=i===0&&rnd()<.62;
-      const path=full?ring.concat([ring[0]]):ring.slice(0,rnd.int(Math.ceil(n*.58),n));
-      emit(simplify(smooth(path,1),2),i===0&&t===0?'secondary':'tertiary');
+      const full = i === 0 && rnd() < 0.62;
+      const path = full ? ring.concat([ring[0]]) : ring.slice(0, rnd.int(Math.ceil(n * 0.58), n));
+      emit(simplify(smooth(path, 1), 2), i === 0 && t === 0 ? 'secondary' : 'tertiary');
     }
-    const radial=roads.filter(f=>f.tags.highway&&(f.from===id||f.to===id));
-    const spokes=radial.map(f=>unit(sub(f.from===id?f.p.at(-1):f.p[0],p)));
-    for(let i=0;i<(t===0?20:10);i++){
-      const u=dir(rnd(0,TAU));
-      if(spokes.some(v=>dot(v,u)>(t===0?.937:.845)))continue;
+    const radial = roads.filter(f => f.tags.highway && (f.from === id || f.to === id));
+    const spokes = radial.map(f => unit(sub(f.from === id ? f.p.at(-1) : f.p[0], p)));
+    for (let i = 0; i < (t === 0 ? 20 : 10); i++) {
+      const u = dir(rnd(0, TAU));
+      if (spokes.some(v => dot(v, u) > (t === 0 ? 0.937 : 0.845))) continue;
       spokes.push(u);
-      const a=town.rim.reduce((a,b)=>dot(sub(b,a),u)>0?b:a);
-      const middle=add(add(p,u,r*rnd(.4,.65)),normal(u),r*rnd(-.122,.122));
-      const end=add(p,u,r*1.6),candidates=[];
-      for(let i=0;i<shape.length;i++){
-        const x=intersection(middle,end,shape[i],shape[(i+1)%shape.length]);
-        if(x)candidates.push(x);
+      const a = town.rim.reduce((a, b) => (dot(sub(b, a), u) > 0 ? b : a));
+      const middle = add(add(p, u, r * rnd(0.4, 0.65)), normal(u), r * rnd(-0.122, 0.122));
+      const end = add(p, u, r * 1.6),
+        candidates = [];
+      for (let i = 0; i < shape.length; i++) {
+        const x = intersection(middle, end, shape[i], shape[(i + 1) % shape.length]);
+        if (x) candidates.push(x);
       }
-      const q=candidates.sort((a,b)=>a.t-b.t)[0];
-      if(!q||!contains(middle,shape))continue;
-      const ps=smooth([a,lerp(a,middle,.64),add(middle,normal(u),rnd(-38,38)),lerp(middle,q.p,.47),q.p],2);
-      emit(simplify(ps,2.6),rnd()<.77?'tertiary':'residential');
+      const q = candidates.sort((a, b) => a.t - b.t)[0];
+      if (!q || !contains(middle, shape)) continue;
+      const ps = smooth(
+        [a, lerp(a, middle, 0.64), add(middle, normal(u), rnd(-38, 38)), lerp(middle, q.p, 0.47), q.p],
+        2
+      );
+      emit(simplify(ps, 2.6), rnd() < 0.77 ? 'tertiary' : 'residential');
     }
   }
   // River banks are promenades. Local streets end at these lines.
-  for(const f of hydro)if(f.tags.waterway&&f.width>15){
-    for(const side of [-1,1]){
-      const bank=riverEdge(f,side,14);
-      let path=contains(bank[0],shape)?[bank[0]]:[];
-      function complete(){
-        if(path.length>1){
-          const type=side===1?'tertiary':'residential';
-          emit(simplify(path,3.5),type);
-          plan.at(-1).bank=side;
-        }
-        path=[];
-      }
-      for(let j=1;j<bank.length;j++){
-        const a=bank[j-1],q=bank[j],start=contains(a,shape),end=contains(q,shape);
-        if(start!==end){
-          for(let i=0;i<shape.length;i++){
-            const x=intersection(a,q,shape[i],shape[(i+1)%shape.length]);
-            if(x){path.push(x.p);break}
+  for (const f of hydro)
+    if (f.tags.waterway && f.width > 15) {
+      for (const side of [-1, 1]) {
+        const bank = riverEdge(f, side, 14);
+        let path = contains(bank[0], shape) ? [bank[0]] : [];
+        function complete() {
+          if (path.length > 1) {
+            const type = side === 1 ? 'tertiary' : 'residential';
+            emit(simplify(path, 3.5), type);
+            plan.at(-1).bank = side;
           }
+          path = [];
         }
-        if(end)path.push(q);else complete();
+        for (let j = 1; j < bank.length; j++) {
+          const a = bank[j - 1],
+            q = bank[j],
+            start = contains(a, shape),
+            end = contains(q, shape);
+          if (start !== end) {
+            for (let i = 0; i < shape.length; i++) {
+              const x = intersection(a, q, shape[i], shape[(i + 1) % shape.length]);
+              if (x) {
+                path.push(x.p);
+                break;
+              }
+            }
+          }
+          if (end) path.push(q);
+          else complete();
+        }
+        complete();
       }
-      complete();
     }
-  }
   return plan;
 }
 
 // A neighbourhood shares a bearing and a history across several arterial
 // faces. The block divisions are still clipped to the real surrounding roads.
-export function districtPlan(town,c,hub,grade,principal=town.rotation){
-  const centre=hub?.p||town.p,seed=hub?.s??town.s;
-  const main=dist(c,town.p)<(town.metro?1940:town.r*.34);
-  const established=main||hub?.level===1&&dist(c,centre)<1230;
-  const regular=town.k===5||town.form==='grid'||town.form==='seaside';
-  const bay=town.form==='bay',country=town.t===2;
-  const rand=roll(seed,360),frame=roll(seed,361);
+export function districtPlan(town, c, hub, grade, principal = town.rotation) {
+  const centre = hub?.p || town.p,
+    seed = hub?.s ?? town.s;
+  const main = dist(c, town.p) < (town.metro ? 1940 : town.r * 0.34);
+  const established = main || (hub?.level === 1 && dist(c, centre) < 1230);
+  const regular = town.k === 5 || town.form === 'grid' || town.form === 'seaside';
+  const bay = town.form === 'bay',
+    country = town.t === 2;
+  const rand = roll(seed, 360),
+    frame = roll(seed, 361);
   let layout;
-  if(country)layout=regular?'grid':'lanes';
-  else if(established&&!regular&&!bay)layout='historic';
-  else if(regular&&grade<.54||rand<(regular?.53:bay?.51:town.form==='harbour'?.35:.124))layout='grid';
-  else if(grade>.43&&roll(seed,362)<(grade>.67?.71:.47))layout='garden';
-  else if(town.form==='terraces'||roll(seed,363)<(bay?.51:.316))layout='terraces';
-  else if(grade<.38&&roll(seed,364)<.39)layout='historic';
-  else layout='lanes';
-  const shared=regular||bay&&frame<.57;
-  const rotation=shared?principal:principal+(frame-.5)*1.44;
-  const pattern={grid:1,terraces:.876,garden:.13,historic:.025,lanes:.287}[layout];
-  const scale={grid:.96,terraces:.878,garden:1.165,historic:.876,lanes:1.027}[layout];
-  const aspect=layout==='terraces'?1.62:layout==='grid'?1.36:1;
-  const base=profiles[town.k].spacing*(.88+.22*roll(shared?town.s:seed,367))*(layout==='terraces'?.986:1);
-  const lattice=aspect>1?{anchor:shared?town.p:centre,seed:shared?town.s:seed,dx:base*aspect,dy:base/aspect}:null;
-  return {layout,pattern,rotation,scale,lattice};
+  if (country) layout = regular ? 'grid' : 'lanes';
+  else if (established && !regular && !bay) layout = 'historic';
+  else if (
+    (regular && grade < 0.54) ||
+    rand < (regular ? 0.53 : bay ? 0.51 : town.form === 'harbour' ? 0.35 : 0.124)
+  )
+    layout = 'grid';
+  else if (grade > 0.43 && roll(seed, 362) < (grade > 0.67 ? 0.71 : 0.47)) layout = 'garden';
+  else if (town.form === 'terraces' || roll(seed, 363) < (bay ? 0.51 : 0.316)) layout = 'terraces';
+  else if (grade < 0.38 && roll(seed, 364) < 0.39) layout = 'historic';
+  else layout = 'lanes';
+  const shared = regular || (bay && frame < 0.57);
+  const rotation = shared ? principal : principal + (frame - 0.5) * 1.44;
+  const pattern = { grid: 1, terraces: 0.876, garden: 0.13, historic: 0.025, lanes: 0.287 }[layout];
+  const scale = { grid: 0.96, terraces: 0.878, garden: 1.165, historic: 0.876, lanes: 1.027 }[layout];
+  const aspect = layout === 'terraces' ? 1.62 : layout === 'grid' ? 1.36 : 1;
+  const base =
+    profiles[town.k].spacing *
+    (0.88 + 0.22 * roll(shared ? town.s : seed, 367)) *
+    (layout === 'terraces' ? 0.986 : 1);
+  const lattice =
+    aspect > 1
+      ? { anchor: shared ? town.p : centre, seed: shared ? town.s : seed, dx: base * aspect, dy: base / aspect }
+      : null;
+  return { layout, pattern, rotation, scale, lattice };
 }
 
-function extents(ps,o,u) {
-  const v=normal(u);let l=Infinity,r=-Infinity,b=r,t=l;
-  for(const p of ps){
-    const x=(p[0]-o[0])*u[0]+(p[1]-o[1])*u[1],y=(p[0]-o[0])*v[0]+(p[1]-o[1])*v[1];
-    if(x<l)l=x;if(x>r)r=x;if(y<t)t=y;if(y>b)b=y;
+function extents(ps, o, u) {
+  const v = normal(u);
+  let l = Infinity,
+    r = -Infinity,
+    b = r,
+    t = l;
+  for (const p of ps) {
+    const x = (p[0] - o[0]) * u[0] + (p[1] - o[1]) * u[1],
+      y = (p[0] - o[0]) * v[0] + (p[1] - o[1]) * v[1];
+    if (x < l) l = x;
+    if (x > r) r = x;
+    if (y < t) t = y;
+    if (y > b) b = y;
   }
-  return {l,r,t,b,w:r-l,h:b-t};
+  return { l, r, t, b, w: r - l, h: b - t };
 }
-function axial(ps,preferred){
-  let best=Infinity,axis=preferred,span;
-  const score=u=>{
-    const a=extents(ps,ps[0],u),size=a.w*a.h;
-    if(size<best){best=size;axis=u;span=a}
+function axial(ps, preferred) {
+  let best = Infinity,
+    axis = preferred,
+    span;
+  const score = u => {
+    const a = extents(ps, ps[0], u),
+      size = a.w * a.h;
+    if (size < best) {
+      best = size;
+      axis = u;
+      span = a;
+    }
   };
   score(preferred);
-  for(let i=0;i<ps.length;i+=Math.max(1,Math.floor(ps.length/37))){
-    const a=ps[i],b=ps[(i+1)%ps.length];
-    if(dist2(a,b)>196)score(unit(sub(b,a)));
+  for (let i = 0; i < ps.length; i += Math.max(1, Math.floor(ps.length / 37))) {
+    const a = ps[i],
+      b = ps[(i + 1) % ps.length];
+    if (dist2(a, b) > 196) score(unit(sub(b, a)));
   }
-  return span.w>=span.h?axis:normal(axis);
+  return span.w >= span.h ? axis : normal(axis);
 }
 // An arc or shallow S follows the parent cut. Its longitudinal coordinate
 // increases strictly. No intermediate edge may leave a concave street face.
-function bendStreet(a,b,axis,ps,style,size,r){
-  const historic=style==='historic',garden=style==='garden';
-  if(!style||size<(historic?91:garden?128:184))return [a.p,b.p];
-  const sCurve=size>235&&r()<(garden?.47:.32);
-  const count=Math.min(garden?12:8,Math.max(sCurve?5:3,Math.ceil(size/(garden?51:72))));
-  const amp=Math.min(garden?106:historic?51:61,size*(garden?.191:historic?.135:.105))*(r()<.5?-1:1)*r(.46,1);
-  const skew=r(-.38,.38),path=[a.p];
-  for(let j=1;j<count;j++){
-    const u=j/count,v=u+skew*u*(1-u);
-    const h=sCurve?.625*Math.sin(v*TAU):Math.sin(v*Math.PI);
-    const p=add(lerp(a.p,b.p,u),axis,amp*h);
-    if(!contains(p,ps))return [a.p,b.p];
+function bendStreet(a, b, axis, ps, style, size, r) {
+  const historic = style === 'historic',
+    garden = style === 'garden';
+  if (!style || size < (historic ? 91 : garden ? 128 : 184)) return [a.p, b.p];
+  const sCurve = size > 235 && r() < (garden ? 0.47 : 0.32);
+  const count = Math.min(garden ? 12 : 8, Math.max(sCurve ? 5 : 3, Math.ceil(size / (garden ? 51 : 72))));
+  const amp =
+    Math.min(garden ? 106 : historic ? 51 : 61, size * (garden ? 0.191 : historic ? 0.135 : 0.105)) *
+    (r() < 0.5 ? -1 : 1) *
+    r(0.46, 1);
+  const skew = r(-0.38, 0.38),
+    path = [a.p];
+  for (let j = 1; j < count; j++) {
+    const u = j / count,
+      v = u + skew * u * (1 - u);
+    const h = sCurve ? 0.625 * Math.sin(v * TAU) : Math.sin(v * Math.PI);
+    const p = add(lerp(a.p, b.p, u), axis, amp * h);
+    if (!contains(p, ps)) return [a.p, b.p];
     path.push(p);
   }
   path.push(b.p);
-  for(let j=1;j<path.length;j++){
-    const p=path[j-1],q=path[j];
-    for(let k=0;k<ps.length;k++){
-      if(j===1&&k===a.i||j===count&&k===b.i)continue;
-      const x=ps[k],y=ps[(k+1)%ps.length];
-      if(intersection(p,q,x,y))return [a.p,b.p];
+  for (let j = 1; j < path.length; j++) {
+    const p = path[j - 1],
+      q = path[j];
+    for (let k = 0; k < ps.length; k++) {
+      if ((j === 1 && k === a.i) || (j === count && k === b.i)) continue;
+      const x = ps[k],
+        y = ps[(k + 1) % ps.length];
+      if (intersection(p, q, x, y)) return [a.p, b.p];
     }
   }
   return path;
 }
 // Return a chord through a simple face. Prefer genuine cross streets and
 // penalize cuts that create narrow strips, tiny blocks or acute junctions.
-function divide(ps,roads,axis,ratio,s,spacing,style) {
-  const n=ps.length,v=normal(axis),span=extents(ps,ps[0],axis),r=random(s);
-  const origin=add(ps[0],axis,mix(span.l,span.r,ratio)),xs=[];
-  for(let i=0;i<n;i++){
-    const a=ps[i],b=ps[(i+1)%n],h=dot(sub(a,origin),axis),k=dot(sub(b,origin),axis);
-    if((h<0)===(k<0))continue;
-    const p=lerp(a,b,h/(h-k));
-    xs.push({i,p,d:dot(sub(p,origin),v),oblique:Math.abs(dot(unit(sub(b,a)),axis))});
+function divide(ps, roads, axis, ratio, s, spacing, style) {
+  const n = ps.length,
+    v = normal(axis),
+    span = extents(ps, ps[0], axis),
+    r = random(s);
+  const origin = add(ps[0], axis, mix(span.l, span.r, ratio)),
+    xs = [];
+  for (let i = 0; i < n; i++) {
+    const a = ps[i],
+      b = ps[(i + 1) % n],
+      h = dot(sub(a, origin), axis),
+      k = dot(sub(b, origin), axis);
+    if (h < 0 === k < 0) continue;
+    const p = lerp(a, b, h / (h - k));
+    xs.push({ i, p, d: dot(sub(p, origin), v), oblique: Math.abs(dot(unit(sub(b, a)), axis)) });
   }
-  xs.sort((a,b)=>a.d-b.d);
+  xs.sort((a, b) => a.d - b.d);
   let best;
-  for(let i=1;i<xs.length;i+=2){
-    let a=xs[i-1],b=xs[i];
-    const size=b.d-a.d;
-    if(size<spacing*.41||Math.min(a.oblique,b.oblique)<.29)continue;
-    if(a.i>b.i)[a,b]=[b,a];
+  for (let i = 1; i < xs.length; i += 2) {
+    let a = xs[i - 1],
+      b = xs[i];
+    const size = b.d - a.d;
+    if (size < spacing * 0.41 || Math.min(a.oblique, b.oblique) < 0.29) continue;
+    if (a.i > b.i) [a, b] = [b, a];
     // A new street may stop short of controlled-access infrastructure.
     // It needs at least one genuinely accessible parent edge.
     // Keep ordinary side streets away from the ramp throat, even when
     // their mathematical endpoint falls on the intersecting surface avenue.
-    if(closeToRamp(a,ps,roads,n)||closeToRamp(b,ps,roads,n))continue;
-    const barrier=reservedEdge(roads[a.i])||reservedEdge(roads[b.i]);
-    if(barrier&&(!linksCars(roads[a.i])&&!linksCars(roads[b.i])||size<70))continue;
-    const cut=bendStreet(a,b,axis,ps,style,size,r);
-    const m1=[a.p,...ps.slice(a.i+1,b.i+1),b.p,...cut.slice(1,-1).reverse()];
-    const m2=[b.p,...ps.slice(b.i+1),...ps.slice(0,a.i+1),a.p,...cut.slice(1,-1)];
-    const x=area(m1),y=area(m2);
-    if(Math.min(x,y)<.245*spacing**2)continue;
-    const quality=(barrier?.79:!linksCars(roads[a.i])&&!linksCars(roads[b.i])?.70:1)*(.5+.5*Math.min(a.oblique,b.oblique))*Math.pow(Math.min(x,y)/Math.max(x,y),.15);
-    if(best&&best.q>quality)continue;
-    best={cut,sideA:roads[a.i],sideB:roads[b.i],q:quality,m1,m2,left:roads.slice(a.i,b.i+1),right:[...roads.slice(b.i),...roads.slice(0,a.i+1)]};
+    if (closeToRamp(a, ps, roads, n) || closeToRamp(b, ps, roads, n)) continue;
+    const barrier = reservedEdge(roads[a.i]) || reservedEdge(roads[b.i]);
+    if (barrier && ((!linksCars(roads[a.i]) && !linksCars(roads[b.i])) || size < 70)) continue;
+    const cut = bendStreet(a, b, axis, ps, style, size, r);
+    const m1 = [a.p, ...ps.slice(a.i + 1, b.i + 1), b.p, ...cut.slice(1, -1).reverse()];
+    const m2 = [b.p, ...ps.slice(b.i + 1), ...ps.slice(0, a.i + 1), a.p, ...cut.slice(1, -1)];
+    const x = area(m1),
+      y = area(m2);
+    if (Math.min(x, y) < 0.245 * spacing ** 2) continue;
+    const quality =
+      (barrier ? 0.79 : !linksCars(roads[a.i]) && !linksCars(roads[b.i]) ? 0.7 : 1) *
+      (0.5 + 0.5 * Math.min(a.oblique, b.oblique)) *
+      Math.pow(Math.min(x, y) / Math.max(x, y), 0.15);
+    if (best && best.q > quality) continue;
+    best = {
+      cut,
+      sideA: roads[a.i],
+      sideB: roads[b.i],
+      q: quality,
+      m1,
+      m2,
+      left: roads.slice(a.i, b.i + 1),
+      right: [...roads.slice(b.i), ...roads.slice(0, a.i + 1)]
+    };
   }
   return best;
 }
-function closeToRamp(q,ps,roads,n){
-  const prev=(q.i+n-1)%n,next=(q.i+1)%n;
-  return roads[prev].tags.highway==='motorway_link'&&dist2(q.p,ps[q.i])<31**2||
-    roads[next].tags.highway==='motorway_link'&&dist2(q.p,ps[next])<31**2;
+function closeToRamp(q, ps, roads, n) {
+  const prev = (q.i + n - 1) % n,
+    next = (q.i + 1) % n;
+  return (
+    (roads[prev].tags.highway === 'motorway_link' && dist2(q.p, ps[q.i]) < 31 ** 2) ||
+    (roads[next].tags.highway === 'motorway_link' && dist2(q.p, ps[next]) < 31 ** 2)
+  );
 }
-const reservedEdge=f=>f.tags.highway==='motorway'||f.tags.highway==='motorway_link'||!!f.tags.railway||f.reserved;
-const linksCars=f=>!!f.tags.highway&&!['motorway','motorway_link','footway','path','track','cycleway'].includes(f.tags.highway);
+const reservedEdge = f =>
+  f.tags.highway === 'motorway' || f.tags.highway === 'motorway_link' || !!f.tags.railway || f.reserved;
+const linksCars = f =>
+  !!f.tags.highway &&
+  !['motorway', 'motorway_link', 'footway', 'path', 'track', 'cycleway'].includes(f.tags.highway);
 // Suburban streets sometimes end in a turning head. Pedestrians can still
 // pass through to the next street. Both blocks share every vertex of the
 // cut, including the transition between the road and the short passage.
-function emitStreet(town,choice,plan,base,type,seedKey,endStreet,latticeKey){
-  const {cut,left,right,m1,m2,sideA,sideB}=choice;
-  const fromA=linksCars(sideA);
-  const fromB=linksCars(sideB);
-  const blocked=reservedEdge(sideA)||reservedEdge(sideB);
-  const headAtStart=!fromA||fromB&&roll(hash(base,town.s),773)<.5;
-  let path=cut,walk,split;
-  if(blocked||endStreet&&(fromA||fromB)&&dist2(cut[0],cut.at(-1))>106**2){
-    const d=22+roll(hash(base,town.s),770)*21;
-    const j=headAtStart?0:cut.length-2;
-    const a=cut[j],b=cut[j+1],t=Math.min(.82,d/dist(a,b));
-    const p=headAtStart?lerp(a,b,t):lerp(b,a,t);
-    m1.splice(left.length+cut.length-1-j,0,p);
-    m2.splice(right.length+j+1,0,p);
-    cut.splice(j+1,0,p);
-    split=headAtStart?0:cut.length-2;
-    const way=headAtStart?[cut[0],p]:[p,cut.at(-1)];
-    walk=blocked?line(base+'/verge',way,{},{reserved:true}):localRoad(town,base+'/walk',way,'footway');
-    if(blocked)type='residential';
-    path=headAtStart?cut.slice(1).reverse():cut.slice(0,-1);
+function emitStreet(town, choice, plan, base, type, seedKey, endStreet, latticeKey) {
+  const { cut, left, right, m1, m2, sideA, sideB } = choice;
+  const fromA = linksCars(sideA);
+  const fromB = linksCars(sideB);
+  const blocked = reservedEdge(sideA) || reservedEdge(sideB);
+  const headAtStart = !fromA || (fromB && roll(hash(base, town.s), 773) < 0.5);
+  let path = cut,
+    walk,
+    split;
+  if (blocked || (endStreet && (fromA || fromB) && dist2(cut[0], cut.at(-1)) > 106 ** 2)) {
+    const d = 22 + roll(hash(base, town.s), 770) * 21;
+    const j = headAtStart ? 0 : cut.length - 2;
+    const a = cut[j],
+      b = cut[j + 1],
+      t = Math.min(0.82, d / dist(a, b));
+    const p = headAtStart ? lerp(a, b, t) : lerp(b, a, t);
+    m1.splice(left.length + cut.length - 1 - j, 0, p);
+    m2.splice(right.length + j + 1, 0, p);
+    cut.splice(j + 1, 0, p);
+    split = headAtStart ? 0 : cut.length - 2;
+    const way = headAtStart ? [cut[0], p] : [p, cut.at(-1)];
+    walk = blocked
+      ? line(base + '/verge', way, {}, { reserved: true })
+      : localRoad(town, base + '/walk', way, 'footway');
+    if (blocked) type = 'residential';
+    path = headAtStart ? cut.slice(1).reverse() : cut.slice(0, -1);
   }
-  const f=localRoad(town,base+'/s',path,type,seedKey+'/s');
-  f.layout=town.layout;
-  if(!fromA||!fromB)delete f.tags.oneway;
-  if(latticeKey&&f.tags.name){
-    const nameSeed=hash(latticeKey,town.lattice.seed);
-    f.tags.name=streetName(town.l,nameSeed,false);
-    const u=dir(town.rotation+(latticeKey[0]==='h'?Math.PI/2:0));
-    f.numbering={origin:town.lattice.anchor,u};
+  const f = localRoad(town, base + '/s', path, type, seedKey + '/s');
+  f.layout = town.layout;
+  if (!fromA || !fromB) delete f.tags.oneway;
+  if (latticeKey && f.tags.name) {
+    const nameSeed = hash(latticeKey, town.lattice.seed);
+    f.tags.name = streetName(town.l, nameSeed, false);
+    const u = dir(town.rotation + (latticeKey[0] === 'h' ? Math.PI / 2 : 0));
+    f.numbering = { origin: town.lattice.anchor, u };
     delete f.tags.oneway;
   }
-  if(walk){delete f.tags.oneway;f.turningHead=path.at(-1);if(!blocked)plan.push(walk)}
+  if (walk) {
+    delete f.tags.oneway;
+    f.turningHead = path.at(-1);
+    if (!blocked) plan.push(walk);
+  }
   plan.push(f);
-  for(let i=0;i<cut.length-1;i++){
-    left.push(cut.length-2-i===split?walk:f);
-    right.push(i===split?walk:f);
+  for (let i = 0; i < cut.length - 1; i++) {
+    left.push(cut.length - 2 - i === split ? walk : f);
+    right.push(i === split ? walk : f);
   }
 }
 // Keep the subdivision path separate from the base-36 ward identifier. For
 // instance, branch a of ward e and the root of ward ea must never share a key.
-export function parcelate(town,face,plan,blocks,root,branch='',orientation=null) {
-  const depth=branch.length,base=branch?root+'~'+branch:root,seedKey=root+branch;
-  const {ps,roads}=face,A=area(ps),prof=profiles[town.k];
-  if(A<115)return;
-  if(town.reserved?.has(base)){
-    if(!town.minimumCutArea)blocks.push({ps,roads,c:centroid(ps),box:bounds(ps),id:base,A,kind:'landmark'});
+export function parcelate(town, face, plan, blocks, root, branch = '', orientation = null) {
+  const depth = branch.length,
+    base = branch ? root + '~' + branch : root,
+    seedKey = root + branch;
+  const { ps, roads } = face,
+    A = area(ps),
+    prof = profiles[town.k];
+  if (A < 115) return;
+  if (town.reserved?.has(base)) {
+    if (!town.minimumCutArea)
+      blocks.push({ ps, roads, c: centroid(ps), box: bounds(ps), id: base, A, kind: 'landmark' });
     return;
   }
-  if(town.minimumCutArea&&A<town.minimumCutArea){
-    if(town.visitPlot)town.visitPlot(face,base,A);
+  if (town.minimumCutArea && A < town.minimumCutArea) {
+    if (town.visitPlot) town.visitPlot(face, base, A);
     return;
   }
-  const c=centroid(ps),density=town.intensity?town.intensity(c):dist(c,town.p)/town.r;
-  if(town.planAt&&A<1830000){
+  const c = centroid(ps),
+    density = town.intensity ? town.intensity(c) : dist(c, town.p) / town.r;
+  if (town.planAt && A < 1830000) {
     // Large faces can span several older villages or station districts. Make
     // the choice once, then inherit it down to the last lot in this branch.
-    const local=town.planAt(c);
-    town={...town,...local,planAt:null};
-    orientation=null;
+    const local = town.planAt(c);
+    town = { ...town, ...local, planAt: null };
+    orientation = null;
   }
-  const s=hash(seedKey,town.s),rnd=random(s);
-  const spacing=(town.blockScale||1)*prof.spacing*(density<.24?.84:density>.63?1.18:1)*(town.t===2?1.29:town.t===1?1.09:1);
-  let axis=dir(town.rotation);
-  const pattern=town.pattern??prof.grid,grid=town.lattice,style=town.layout;
-  if(pattern<.85){
-    if(!orientation||A>255000||rnd()<.23)axis=axial(ps,axis);
-    else axis=orientation;
+  const s = hash(seedKey, town.s),
+    rnd = random(s);
+  const spacing =
+    (town.blockScale || 1) *
+    prof.spacing *
+    (density < 0.24 ? 0.84 : density > 0.63 ? 1.18 : 1) *
+    (town.t === 2 ? 1.29 : town.t === 1 ? 1.09 : 1);
+  let axis = dir(town.rotation);
+  const pattern = town.pattern ?? prof.grid,
+    grid = town.lattice,
+    style = town.layout;
+  if (pattern < 0.85) {
+    if (!orientation || A > 255000 || rnd() < 0.23) axis = axial(ps, axis);
+    else axis = orientation;
   }
-  let span=extents(ps,ps[0],axis),step=grid?.dx||spacing,crossStep=grid?.dy||spacing,vertical=false;
-  if(span.h/crossStep>span.w/step){
-    axis=normal(axis);span=extents(ps,ps[0],axis);
-    [step,crossStep]=[crossStep,step];vertical=true;
+  let span = extents(ps, ps[0], axis),
+    step = grid?.dx || spacing,
+    crossStep = grid?.dy || spacing,
+    vertical = false;
+  if (span.h / crossStep > span.w / step) {
+    axis = normal(axis);
+    span = extents(ps, ps[0], axis);
+    [step, crossStep] = [crossStep, step];
+    vertical = true;
   }
-  const stretch=span.w/step;
-  if(depth<18&&stretch>1.42&&A>step*crossStep*(stretch>2.8?.87:grid?1.25:rnd(1.33,2.15))){
-    let choice,chosen;
-    const offset=grid?dot(sub(ps[0],grid.anchor),axis)+span.l:0;
-    for(let test=0;test<5;test++){
-      const tilt=style==='historic'?.26:style==='garden'?.207:(1-pattern)*.158;
-      let u=test<3?unit(add(axis,normal(axis),rnd(-tilt,tilt))):test===3?axial(ps,axis):normal(axis);
-      let ratio=style==='historic'?rnd(.264,.736):rnd(.34,.66),latticeKey=null;
-      if(grid&&test<3){
-        u=axis;
-        const index=Math.round((offset+span.w*.5)/step)+(test===1?-1:test===2?1:0);
+  const stretch = span.w / step;
+  if (
+    depth < 18 &&
+    stretch > 1.42 &&
+    A > step * crossStep * (stretch > 2.8 ? 0.87 : grid ? 1.25 : rnd(1.33, 2.15))
+  ) {
+    let choice, chosen;
+    const offset = grid ? dot(sub(ps[0], grid.anchor), axis) + span.l : 0;
+    for (let test = 0; test < 5; test++) {
+      const tilt = style === 'historic' ? 0.26 : style === 'garden' ? 0.207 : (1 - pattern) * 0.158;
+      let u =
+        test < 3 ? unit(add(axis, normal(axis), rnd(-tilt, tilt))) : test === 3 ? axial(ps, axis) : normal(axis);
+      let ratio = style === 'historic' ? rnd(0.264, 0.736) : rnd(0.34, 0.66),
+        latticeKey = null;
+      if (grid && test < 3) {
+        u = axis;
+        const index = Math.round((offset + span.w * 0.5) / step) + (test === 1 ? -1 : test === 2 ? 1 : 0);
         // Unequal widths distinguish a planned district from graph paper.
         // The perturbation belongs to the street, so its neighbours agree.
-        const jitter=roll(grid.seed,index*2+(vertical?1:0))-.5;
-        ratio=(step*(index+jitter*(style==='grid'?.26:.264))-offset)/span.w;
-        if(Math.min(ratio,1-ratio)*span.w<.458*step)continue;
-        latticeKey=(vertical?'v':'h')+index;
+        const jitter = roll(grid.seed, index * 2 + (vertical ? 1 : 0)) - 0.5;
+        ratio = (step * (index + jitter * (style === 'grid' ? 0.26 : 0.264)) - offset) / span.w;
+        if (Math.min(ratio, 1 - ratio) * span.w < 0.458 * step) continue;
+        latticeKey = (vertical ? 'v' : 'h') + index;
       }
-      const trial=divide(ps,roads,u,ratio,s+test,grid?Math.sqrt(step*crossStep)*.77:spacing,
-        !grid&&rnd()>(style==='historic'?.235:pattern)?style:null);
-      if(trial&&(!choice||trial.q>choice.q)){
-        choice=trial;chosen=u;choice.latticeKey=latticeKey;
+      const trial = divide(
+        ps,
+        roads,
+        u,
+        ratio,
+        s + test,
+        grid ? Math.sqrt(step * crossStep) * 0.77 : spacing,
+        !grid && rnd() > (style === 'historic' ? 0.235 : pattern) ? style : null
+      );
+      if (trial && (!choice || trial.q > choice.q)) {
+        choice = trial;
+        chosen = u;
+        choice.latticeKey = latticeKey;
       }
-      if(choice?.q>(grid?.6:.798))break;
+      if (choice?.q > (grid ? 0.6 : 0.798)) break;
     }
-    if(choice){
-      const {m1,m2,left,right,sideA,sideB,latticeKey}=choice;
-      let type=A>195000&&rnd()<.43?'tertiary':density<.31&&rnd()<(style==='historic'?.37:.16)?'living_street':'residential';
-      const kindRoll=roll(s,340);
-      if(A<56500&&kindRoll<(style==='historic'?.27:style==='garden'?.05:grid?.065:density<.4?.23:.14))
-        type=kindRoll<(style==='historic'?.115:.032)?'footway':'service';
-      const a=linksCars(sideA),b=linksCars(sideB);
+    if (choice) {
+      const { m1, m2, left, right, sideA, sideB, latticeKey } = choice;
+      let type =
+        A > 195000 && rnd() < 0.43
+          ? 'tertiary'
+          : density < 0.31 && rnd() < (style === 'historic' ? 0.37 : 0.16)
+            ? 'living_street'
+            : 'residential';
+      const kindRoll = roll(s, 340);
+      if (
+        A < 56500 &&
+        kindRoll <
+          (style === 'historic' ? 0.27 : style === 'garden' ? 0.05 : grid ? 0.065 : density < 0.4 ? 0.23 : 0.14)
+      )
+        type = kindRoll < (style === 'historic' ? 0.115 : 0.032) ? 'footway' : 'service';
+      const a = linksCars(sideA),
+        b = linksCars(sideB);
       // Dividing a block enclosed by paths cannot create an isolated public
       // street. A lane with a single connection must be usable in both
       // directions, regardless of its name, style or frontage.
-      if(!a&&!b)type='footway';
-      const endStreet=type==='residential'&&((style==='garden'&&A<106000&&roll(s,877)<.583)||(!a||!b)&&A<67500);
-      emitStreet(town,choice,plan,base,type,seedKey,endStreet,latticeKey);
-      parcelate(town,{ps:m1,roads:left},plan,blocks,root,branch+'a',chosen);
-      parcelate(town,{ps:m2,roads:right},plan,blocks,root,branch+'b',chosen);
+      if (!a && !b) type = 'footway';
+      const endStreet =
+        type === 'residential' &&
+        ((style === 'garden' && A < 106000 && roll(s, 877) < 0.583) || ((!a || !b) && A < 67500));
+      emitStreet(town, choice, plan, base, type, seedKey, endStreet, latticeKey);
+      parcelate(town, { ps: m1, roads: left }, plan, blocks, root, branch + 'a', chosen);
+      parcelate(town, { ps: m2, roads: right }, plan, blocks, root, branch + 'b', chosen);
       return;
     }
   }
-  if(town.minimumCutArea){if(town.visitPlot)town.visitPlot(face,base,A);return}
-  const actual=roads.filter(f=>f.tags.highway&&!['motorway','motorway_link','path','footway','cycleway'].includes(f.tags.highway));
-  if(!actual.length||A<315)return;
-  const near=dist(town.stop,c)<town.r*.205,centre=density<.302;
-  const industrial=!centre&&(noise(town.s+77,c[0]/820,c[1]/820)>.56||near&&density>.44);
-  let kind='residential';
-  const chance=rnd();
-  if(A>2600&&chance<.041)kind='park';
-  else if(A>6200&&chance<.063)kind='school';
-  else if(A>9800&&chance<.0645)kind='hospital';
-  else if(A>3300&&chance<.079)kind=rnd()<.62?'pitch':'allotments';
-  else if(A>1600&&chance<.088&&town.t!==2)kind='church';
-  else if(industrial&&A>3200)kind='industrial';
-  else if(centre&&chance<.45||near&&chance<.37)kind=rnd()<.53?'retail':'commercial';
-  else if(density>.71&&chance<.32)kind='meadow';
-  else if(A<1600&&chance<.64)kind=rnd()<.48?'grass':'parking';
-  const block={ps,roads,c,box:bounds(ps),id:base,s,A,density,kind,axis,layout:style};
+  if (town.minimumCutArea) {
+    if (town.visitPlot) town.visitPlot(face, base, A);
+    return;
+  }
+  const actual = roads.filter(
+    f => f.tags.highway && !['motorway', 'motorway_link', 'path', 'footway', 'cycleway'].includes(f.tags.highway)
+  );
+  if (!actual.length || A < 315) return;
+  const near = dist(town.stop, c) < town.r * 0.205,
+    centre = density < 0.302;
+  const industrial = !centre && (noise(town.s + 77, c[0] / 820, c[1] / 820) > 0.56 || (near && density > 0.44));
+  let kind = 'residential';
+  const chance = rnd();
+  if (A > 2600 && chance < 0.041) kind = 'park';
+  else if (A > 6200 && chance < 0.063) kind = 'school';
+  else if (A > 9800 && chance < 0.0645) kind = 'hospital';
+  else if (A > 3300 && chance < 0.079) kind = rnd() < 0.62 ? 'pitch' : 'allotments';
+  else if (A > 1600 && chance < 0.088 && town.t !== 2) kind = 'church';
+  else if (industrial && A > 3200) kind = 'industrial';
+  else if ((centre && chance < 0.45) || (near && chance < 0.37)) kind = rnd() < 0.53 ? 'retail' : 'commercial';
+  else if (density > 0.71 && chance < 0.32) kind = 'meadow';
+  else if (A < 1600 && chance < 0.64) kind = rnd() < 0.48 ? 'grass' : 'parking';
+  const block = { ps, roads, c, box: bounds(ps), id: base, s, A, density, kind, axis, layout: style };
   blocks.push(block);
 }
 // The planning unit is the whole settlement. A viewport never chooses the road
 // orientation or the recursion depth, so adjacent requests see identical blocks.
-export function planTown(w,town,transport,waters){
-  const shape=footprint(w,town),limit=pad(shape.box,125);
-  const regional=transport.filter(f=>hits(f.box,limit));
-  const hydro=waters.filter(f=>f.tags.waterway&&hits(f.box,limit));
-  const ring=anchors(w,town).filter(f=>f.kind==='line');
-  let plan=skeleton(town,shape.p,regional,hydro);const blocks=[],extra=[];
-  if(town.coast)plan=dryCorridors(w,plan,42);
-  const rim=line(town.id+'/edge',shape.p.concat([shape.p[0]]),{});
-  const fs=faces([rim,...regional,...ring,...plan],limit);
-  const wet=segments(hydro,160,limit).grid;
-  const lakes=waters.filter(f=>f.surface==='basin'&&hits(f.box,limit));
-  const candidates=landmarkProgramme(town).length?[]:null;
-  for(const face of fs){
-    const a=face.ps[0],b=face.ps[1],c=add(lerp(a,b,.5),normal(unit(sub(b,a))),.1);
-    if(!contains(c,shape.p))continue;
+export function planTown(w, town, transport, waters) {
+  const shape = footprint(w, town),
+    limit = pad(shape.box, 125);
+  const regional = transport.filter(f => hits(f.box, limit));
+  const hydro = waters.filter(f => f.tags.waterway && hits(f.box, limit));
+  const ring = anchors(w, town).filter(f => f.kind === 'line');
+  let plan = skeleton(town, shape.p, regional, hydro);
+  const blocks = [],
+    extra = [];
+  if (town.coast) plan = dryCorridors(w, plan, 42);
+  const rim = line(town.id + '/edge', shape.p.concat([shape.p[0]]), {});
+  const fs = faces([rim, ...regional, ...ring, ...plan], limit);
+  const wet = segments(hydro, 160, limit).grid;
+  const lakes = waters.filter(f => f.surface === 'basin' && hits(f.box, limit));
+  const candidates = landmarkProgramme(town).length ? [] : null;
+  for (const face of fs) {
+    const a = face.ps[0],
+      b = face.ps[1],
+      c = add(lerp(a, b, 0.5), normal(unit(sub(b, a))), 0.1);
+    if (!contains(c, shape.p)) continue;
     // A concave channel can have a centroid on dry land. Classify using
     // the inward-facing side of an actual quay edge before cutting blocks.
-    const waterSide=face.roads.findIndex(f=>f.bank);
-    if(waterSide!==-1){
-      const p=face.ps[waterSide],q=face.ps[(waterSide+1)%face.ps.length],m=lerp(p,q,.5);
-      const near=wet.query(pad(bounds([m]),127)).filter(g=>g.f.width>15)
-        .sort((a,b)=>segDist2(m,a.a,a.b)-segDist2(m,b.a,b.b))[0];
-      if(near&&dot(sub(nearest(m,near.a,near.b),m),normal(sub(q,p)))>0)continue;
+    const waterSide = face.roads.findIndex(f => f.bank);
+    if (waterSide !== -1) {
+      const p = face.ps[waterSide],
+        q = face.ps[(waterSide + 1) % face.ps.length],
+        m = lerp(p, q, 0.5);
+      const near = wet
+        .query(pad(bounds([m]), 127))
+        .filter(g => g.f.width > 15)
+        .sort((a, b) => segDist2(m, a.a, a.b) - segDist2(m, b.a, b.b))[0];
+      if (near && dot(sub(nearest(m, near.a, near.b), m), normal(sub(q, p))) > 0) continue;
     }
-    const center=centroid(face.ps);
-    if(wet.test(pad(bounds([center]),124),s=>segDist2(center,s.a,s.b)<(.5*s.f.width+9)**2)&&area(face.ps)<185000)continue;
-    const id=town.id+'/b'+hash(key(c)).toString(36);
-    const planForm=districtPlan(town,center,null,dist(center,town.p)/town.r);
-    const zone={...town,...planForm,blockScale:planForm.scale};
-    if(candidates)candidates.push({face,id,zone,c:center});
-    else parcelate(zone,face,plan,blocks,id);
+    const center = centroid(face.ps);
+    if (
+      wet.test(pad(bounds([center]), 124), s => segDist2(center, s.a, s.b) < (0.5 * s.f.width + 9) ** 2) &&
+      area(face.ps) < 185000
+    )
+      continue;
+    const id = town.id + '/b' + hash(key(c)).toString(36);
+    const planForm = districtPlan(town, center, null, dist(center, town.p) / town.r);
+    const zone = { ...town, ...planForm, blockScale: planForm.scale };
+    if (candidates) candidates.push({ face, id, zone, c: center });
+    else parcelate(zone, face, plan, blocks, id);
   }
-  let landmarks=[];
-  if(candidates){
-    landmarks=reserveLandmarks(w,town,candidates,wet,waters.filter(f=>f.tags.natural==='water'&&hits(f.box,limit)),(d,visitPlot)=>{
-      parcelate({...d.zone,minimumCutArea:142000,visitPlot},d.face,[],[],d.id);
-    });
-    for(const d of candidates)parcelate({...d.zone,reserved:d.reserved},d.face,plan,blocks,d.id);
+  let landmarks = [];
+  if (candidates) {
+    landmarks = reserveLandmarks(
+      w,
+      town,
+      candidates,
+      wet,
+      waters.filter(f => f.tags.natural === 'water' && hits(f.box, limit)),
+      (d, visitPlot) => {
+        parcelate({ ...d.zone, minimumCutArea: 142000, visitPlot }, d.face, [], [], d.id);
+      }
+    );
+    for (const d of candidates) parcelate({ ...d.zone, reserved: d.reserved }, d.face, plan, blocks, d.id);
   }
   // Development thins in pockets near the edge and reaches farther along
   // arterial corridors. Service lanes are served by real occupied blocks.
-  const arterials=segments(regional.filter(f=>f.tags.highway&&f.tags.highway!=='motorway'),375,limit).grid;
-  const occupied=new Set();
-  for(const b of blocks){
-    if(b.kind==='landmark'){
-      for(const road of b.roads)occupied.add(road.id);
+  const arterials = segments(
+    regional.filter(f => f.tags.highway && f.tags.highway !== 'motorway'),
+    375,
+    limit
+  ).grid;
+  const occupied = new Set();
+  for (const b of blocks) {
+    if (b.kind === 'landmark') {
+      for (const road of b.roads) occupied.add(road.id);
       continue;
     }
-    const [x,y]=b.c;
-    if(lakes.some(f=>hits(f.box,b.box)&&contains(b.c,f.p))){b.fringe=1;b.kind='open';continue}
-    const connected=arterials.test(pad(b.box,168),edge=>segDist2(b.c,edge.a,edge.b)<195**2);
-    const rough=noise(town.s+440,x/534,y/534)*.16+noise(town.s+441,x/970,y/970)*.246+noise(town.s+449,x/165,y/165)*.079;
-    const edge=town.t===2?1.46:Math.max(.56,.802+rough+(connected?.42:0));
-    if(b.density>edge){
-      b.fringe=1;
-      b.kind=roll(b.s,806)<.67?'open':'meadow';
-    }else{
-      b.fringe=Math.min(1,Math.max(0,(b.density-.41+rough*.48-(connected?.12:0))/.61));
-      for(const road of b.roads)occupied.add(road.id);
+    const [x, y] = b.c;
+    if (lakes.some(f => hits(f.box, b.box) && contains(b.c, f.p))) {
+      b.fringe = 1;
+      b.kind = 'open';
+      continue;
+    }
+    const connected = arterials.test(pad(b.box, 168), edge => segDist2(b.c, edge.a, edge.b) < 195 ** 2);
+    const rough =
+      noise(town.s + 440, x / 534, y / 534) * 0.16 +
+      noise(town.s + 441, x / 970, y / 970) * 0.246 +
+      noise(town.s + 449, x / 165, y / 165) * 0.079;
+    const edge = town.t === 2 ? 1.46 : Math.max(0.56, 0.802 + rough + (connected ? 0.42 : 0));
+    if (b.density > edge) {
+      b.fringe = 1;
+      b.kind = roll(b.s, 806) < 0.67 ? 'open' : 'meadow';
+    } else {
+      b.fringe = Math.min(1, Math.max(0, (b.density - 0.41 + rough * 0.48 - (connected ? 0.12 : 0)) / 0.61));
+      for (const road of b.roads) occupied.add(road.id);
     }
   }
-  const limits={church:731,hospital:1950,school:640,pitch:458,park:265},locations={};
-  for(const b of blocks){
-    const kind=b.kind;
-    if(!limits[kind])continue;
-    const list=locations[kind]??=[];
-    if(list.some(p=>dist(p,b.c)<limits[kind]))b.kind='residential';
+  const limits = { church: 731, hospital: 1950, school: 640, pitch: 458, park: 265 },
+    locations = {};
+  for (const b of blocks) {
+    const kind = b.kind;
+    if (!limits[kind]) continue;
+    const list = (locations[kind] ??= []);
+    if (list.some(p => dist(p, b.c) < limits[kind])) b.kind = 'residential';
     else list.push(b.c);
   }
-  const districtCenters=[],districtNames=new Set([town.name]);
-  if(town.t<2){
-    for(const block of blocks)if(block.density>.35&&block.density<.84&&block.A>3500&&block.kind==='residential'){
-      if(districtCenters.every(p=>dist(p,block.c)>Math.max(697,town.r*.44))){
-        districtCenters.push(block.c);
-        extra.push(point(block.id+'/district',block.c,{place:town.t?'neighbourhood':'suburb',name:distinctName(town.l,block.s,districtNames)}));
+  const districtCenters = [],
+    districtNames = new Set([town.name]);
+  if (town.t < 2) {
+    for (const block of blocks)
+      if (block.density > 0.35 && block.density < 0.84 && block.A > 3500 && block.kind === 'residential') {
+        if (districtCenters.every(p => dist(p, block.c) > Math.max(697, town.r * 0.44))) {
+          districtCenters.push(block.c);
+          extra.push(
+            point(block.id + '/district', block.c, {
+              place: town.t ? 'neighbourhood' : 'suburb',
+              name: distinctName(town.l, block.s, districtNames)
+            })
+          );
+        }
       }
-    }
   }
-  if(regional.some(f=>f.tags.railway&&(f.to===town.id||f.from===town.id))){
-    extra.push(point(town.id+'/station',town.stop,{railway:'station',public_transport:'station',train:'yes',name:facilityName(town.l,town.s,'station',town.name)}));
+  if (regional.some(f => f.tags.railway && (f.to === town.id || f.from === town.id))) {
+    extra.push(
+      point(town.id + '/station', town.stop, {
+        railway: 'station',
+        public_transport: 'station',
+        train: 'yes',
+        name: facilityName(town.l, town.s, 'station', town.name)
+      })
+    );
   }
   // Only the established avenues cross navigable water. Independent
   // residential cuts are not allowed to create bridges by accident.
-  const streets=plan.filter(f=>{
-    if(f.bank||f.id.includes('/spine/'))return true;
-    if(!occupied.has(f.id)&&f.tags.highway!=='tertiary')return false;
-    return !wet.test(pad(f.box,86),g=>g.f.width>10&&f.p.some((p,i)=>segDist2(p,g.a,g.b)<(g.f.widths[g.i]*.5+3)**2||i&&intersection(f.p[i-1],p,g.a,g.b)));
+  const streets = plan.filter(f => {
+    if (f.bank || f.id.includes('/spine/')) return true;
+    if (!occupied.has(f.id) && f.tags.highway !== 'tertiary') return false;
+    return !wet.test(
+      pad(f.box, 86),
+      g =>
+        g.f.width > 10 &&
+        f.p.some(
+          (p, i) =>
+            segDist2(p, g.a, g.b) < (g.f.widths[g.i] * 0.5 + 3) ** 2 ||
+            (i && intersection(f.p[i - 1], p, g.a, g.b))
+        )
+    );
   });
-  const joined=new Set(streets.map(f=>f.id));
-  for(const b of blocks)if(!b.fringe&&b.roads.some(f=>f.id.startsWith(town.id+'/b')&&!joined.has(f.id))){
-    b.roads=b.roads.map(f=>f.id.startsWith(town.id+'/b')&&!joined.has(f.id)?{...f,tags:{}}:f);
-  }
-  for(const site of landmarks)for(const f of site.parts){
-    if(f.kind==='line'&&f.tags.highway)streets.push(f);
-    else extra.push(f);
-  }
-  return {plan:streets,blocks,extra,landmarks};
+  const joined = new Set(streets.map(f => f.id));
+  for (const b of blocks)
+    if (!b.fringe && b.roads.some(f => f.id.startsWith(town.id + '/b') && !joined.has(f.id))) {
+      b.roads = b.roads.map(f => (f.id.startsWith(town.id + '/b') && !joined.has(f.id) ? { ...f, tags: {} } : f));
+    }
+  for (const site of landmarks)
+    for (const f of site.parts) {
+      if (f.kind === 'line' && f.tags.highway) streets.push(f);
+      else extra.push(f);
+    }
+  return { plan: streets, blocks, extra, landmarks };
 }

@@ -1,322 +1,539 @@
-import {motorwayLayout} from './express.js';
-import {alignRoad,staysDry} from './alignment.js';
-import {settlementSuitability} from './habitat.js';
-import {metroOverlap} from './growth.js';
-import {namingStyle,languages,languageRoads} from './languages.js';
+import { motorwayLayout } from './express.js';
+import { alignRoad, staysDry } from './alignment.js';
+import { settlementSuitability } from './habitat.js';
+import { metroOverlap } from './growth.js';
+import { namingStyle, languages, languageRoads } from './languages.js';
 import '../vendor/delaunator.min.js';
-import {coastalPlaces,trimShore} from './coast.js';
-import {coastNear} from './geography.js';
-import {add,sub,dist,dist2,dot,normal,dir,unit,area,TAU,inside,hits,pad,bounds,point,line,polygon,gridHash,roll,hash,hashInt,noise,random,lerp,smooth,simplify,eachCell,Grid} from './math.js';
-import {profiles,placeName,streetName} from './names.js';
-import {land,regionAt} from './terrain.js';
-import {riverProximity} from './drainage.js';
+import { coastalPlaces, trimShore } from './coast.js';
+import { coastNear } from './geography.js';
+import {
+  add,
+  sub,
+  dist,
+  dist2,
+  dot,
+  normal,
+  dir,
+  unit,
+  area,
+  TAU,
+  inside,
+  hits,
+  pad,
+  bounds,
+  point,
+  line,
+  polygon,
+  gridHash,
+  roll,
+  hash,
+  hashInt,
+  noise,
+  random,
+  lerp,
+  smooth,
+  simplify,
+  eachCell,
+  Grid
+} from './math.js';
+import { profiles, placeName, streetName } from './names.js';
+import { land, regionAt } from './terrain.js';
+import { riverProximity } from './drainage.js';
 
-export const pitches=[53400,15700,4180];
+export const pitches = [53400, 15700, 4180];
 // Only compare deterministic name proposals, never call site() recursively
 // to break a tie. Major centres and earlier rounds have priority. A latent
 // (unsettled) slot may reserve a name but cannot make placement order matter.
-const nameDistances=[192000,48500,12400];
-function settlementName(w,t,i,j,l,s,p){
-  const original=placeName(l,s);
-  if(!t&&!i&&!j)return original;
-  const radius=nameDistances[t],rank=roll(s,134);
-  const coast=coastalPlaces(w);
-  const proposal=(seed,n)=>placeName(l,n===0?seed:hashInt(seed+2654435769*n));
-  function taken(name,round){
-    if(coast.some(a=>a.name===name&&dist2(a.p,p)<radius*radius))return true;
-    for(let tier=0;tier<=t;tier++){
-      const step=pitches[tier],d=radius/step+(tier===2?.42:.73);
-      const x=p[0]/step,y=p[1]/step;
-      for(let a=Math.ceil(x-d);a<=x+d;a++)for(let b=Math.ceil(y-d);b<=y+d;b++){
-        if(tier===t&&i===a&&j===b)continue;
-        // Larger places have already been considered for spacing. Their
-        // actual final names are safe to read because tiers only run downward.
-        if(tier<t){
-          const parent=site(w,tier,a,b);
-          if(parent&&parent.name===name&&dist2(p,parent.p)<radius**2)return true;
-          continue;
+const nameDistances = [192000, 48500, 12400];
+function settlementName(w, t, i, j, l, s, p) {
+  const original = placeName(l, s);
+  if (!t && !i && !j) return original;
+  const radius = nameDistances[t],
+    rank = roll(s, 134);
+  const coast = coastalPlaces(w);
+  const proposal = (seed, n) => placeName(l, n === 0 ? seed : hashInt(seed + 2654435769 * n));
+  function taken(name, round) {
+    if (coast.some(a => a.name === name && dist2(a.p, p) < radius * radius)) return true;
+    for (let tier = 0; tier <= t; tier++) {
+      const step = pitches[tier],
+        d = radius / step + (tier === 2 ? 0.42 : 0.73);
+      const x = p[0] / step,
+        y = p[1] / step;
+      for (let a = Math.ceil(x - d); a <= x + d; a++)
+        for (let b = Math.ceil(y - d); b <= y + d; b++) {
+          if (tier === t && i === a && j === b) continue;
+          // Larger places have already been considered for spacing. Their
+          // actual final names are safe to read because tiers only run downward.
+          if (tier < t) {
+            const parent = site(w, tier, a, b);
+            if (parent && parent.name === name && dist2(p, parent.p) < radius ** 2) return true;
+            continue;
+          }
+          const seed = gridHash(w.s + tier * 397, a, b);
+          const priority = !tier && !a && !b ? -1 : roll(seed, 134);
+          const beats = priority < rank || (priority === rank && (a < i || (a === i && b < j)));
+          const max = beats ? round : round - 1;
+          for (let n = 0; n <= max; n++) if (proposal(seed, n) === name) return true;
         }
-        const seed=gridHash(w.s+tier*397,a,b);
-        const priority=!tier&&!a&&!b?-1:roll(seed,134);
-        const beats=priority<rank||priority===rank&&(a<i||a===i&&b<j);
-        const max=beats?round:round-1;
-        for(let n=0;n<=max;n++)if(proposal(seed,n)===name)return true;
-      }
     }
     return false;
   }
-  if(!taken(original,0))return original;
-  for(let n=1;n<6;n++){
-    const name=proposal(s,n);
-    if(!taken(name,n))return name;
+  if (!taken(original, 0)) return original;
+  for (let n = 1; n < 6; n++) {
+    const name = proposal(s, n);
+    if (!taken(name, n)) return name;
   }
-  return proposal(s,6);
+  return proposal(s, 6);
 }
-function makeSite(w,t,i,j){
-  const s=gridHash(w.s+397*t,i,j),rnd=random(s),d=pitches[t],id='p'+t+'/'+i+'/'+j;
-  const home=!t&&!i&&!j;
-  let p=home?[0,0]:[(i+rnd(-.393,.393))*d,(j+rnd(-.393,.393))*d];
-  const k=regionAt(w,p).k;
-  if(t>0&&rnd()<(k===4?.29:t===1?.075:.15))return null;
-  let r=t===0?(home?rnd(2570,3470):rnd(1700,3740)):t===1?rnd(595,1370):rnd(129,425);
-  let coast=null;
-  const prominence=roll(s,134);
+function makeSite(w, t, i, j) {
+  const s = gridHash(w.s + 397 * t, i, j),
+    rnd = random(s),
+    d = pitches[t],
+    id = 'p' + t + '/' + i + '/' + j;
+  const home = !t && !i && !j;
+  let p = home ? [0, 0] : [(i + rnd(-0.393, 0.393)) * d, (j + rnd(-0.393, 0.393)) * d];
+  const k = regionAt(w, p).k;
+  if (t > 0 && rnd() < (k === 4 ? 0.29 : t === 1 ? 0.075 : 0.15)) return null;
+  let r = t === 0 ? (home ? rnd(2570, 3470) : rnd(1700, 3740)) : t === 1 ? rnd(595, 1370) : rnd(129, 425);
+  let coast = null;
+  const prominence = roll(s, 134);
   // A sparse, ranked subset of the real city candidates. No preferred rows.
-  let metro=home||(!t&&prominence<.0034&&Math.max(Math.abs(i),Math.abs(j))>=3);
-  if(metro&&!home)for(let x=i-2;x<=i+2;x++)for(let y=j-2;y<=j+2;y++)
-    if(roll(gridHash(w.s,x,y),134)<prominence)metro=false;
-  if(!home){
-    if(!metro&&t<2&&roll(s,408)<.82)coast=coastNear(w,p,t===0?17500:5550);
-    if(coast)p=add(coast.shore,coast.u,-Math.min(t===0?388:156,r*.22));
-    const terrain=land(w,...p);
-    if(terrain<(coast?.0001:.014))return null;
-    if(metro&&terrain<.235)return null;
-    if(dist2(p,[0,0])>75000**2){
-      const viable=settlementSuitability(w,p);
+  let metro = home || (!t && prominence < 0.0034 && Math.max(Math.abs(i), Math.abs(j)) >= 3);
+  if (metro && !home)
+    for (let x = i - 2; x <= i + 2; x++)
+      for (let y = j - 2; y <= j + 2; y++) if (roll(gridHash(w.s, x, y), 134) < prominence) metro = false;
+  if (!home) {
+    if (!metro && t < 2 && roll(s, 408) < 0.82) coast = coastNear(w, p, t === 0 ? 17500 : 5550);
+    if (coast) p = add(coast.shore, coast.u, -Math.min(t === 0 ? 388 : 156, r * 0.22));
+    const terrain = land(w, ...p);
+    if (terrain < (coast ? 0.0001 : 0.014)) return null;
+    if (metro && terrain < 0.235) return null;
+    if (dist2(p, [0, 0]) > 75000 ** 2) {
+      const viable = settlementSuitability(w, p);
       // The coast and river valleys concentrate sparse settlement. Permanent
       // ice and the highest mountain belts still have no cities.
-      if(viable<1){
-        if(!viable||metro&&viable<.26)return null;
-        const access=coast||riverProximity(w,p)<1500;
-        if((!metro||viable<.5)&&roll(s,817)>viable*(access?1.92:1))return null;
+      if (viable < 1) {
+        if (!viable || (metro && viable < 0.26)) return null;
+        const access = coast || riverProximity(w, p) < 1500;
+        if ((!metro || viable < 0.5) && roll(s, 817) > viable * (access ? 1.92 : 1)) return null;
       }
     }
-    for(const q of coastalPlaces(w)){
-      if(q.metro&&metroOverlap(w,q,p,r))return null;
-      if(q.head&&dist(q.p,p)<(metro?34200:1.56*(q.r+r)))return null;
+    for (const q of coastalPlaces(w)) {
+      if (q.metro && metroOverlap(w, q, p, r)) return null;
+      if (q.head && dist(q.p, p) < (metro ? 34200 : 1.56 * (q.r + r))) return null;
     }
-    if(!t&&!metro&&prominence>=.0034){
+    if (!t && !metro && prominence >= 0.0034) {
       // Only ask for higher-priority parents. The dependency is strictly
       // acyclic even when a large city and a regular one share a catchment.
-      for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){
-        if((a===i&&b===j)||(a||b)&&roll(gridHash(w.s,a,b),134)>=.0034)continue;
-        const parent=site(w,0,a,b);
-        if(parent?.metro&&metroOverlap(w,parent,p,r))return null;
-      }
+      for (let a = i - 1; a <= i + 1; a++)
+        for (let b = j - 1; b <= j + 1; b++) {
+          if ((a === i && b === j) || ((a || b) && roll(gridHash(w.s, a, b), 134) >= 0.0034)) continue;
+          const parent = site(w, 0, a, b);
+          if (parent?.metro && metroOverlap(w, parent, p, r)) return null;
+        }
     }
     // The radial shoreline test is expensive in the continental interior.
     // Always check the hand-shaped inlets where the shore gradient is steeper.
-    if(!coast&&(terrain<.167+r*.000043||dist2(p,w.earth.bay.p)<58500**2||dist2(p,w.earth.head.p)<23500**2))
-    for(let a=0;a<12;a++){
-      const v=dir(a*TAU/12);
-      for(let j=1;j<=3;j++)if(land(w,...add(p,v,1.47*r*j/3))<.012)r*=.59;
-    }
-    if(r<(t===0?670:t===1?330:110))return null;
-    if(t!==0)for(let t2=0;t2<t;t2++){
-      const x=Math.round(p[0]/pitches[t2]),y=Math.round(p[1]/pitches[t2]);
-      for(let a=x-1;a<=x+1;a++)for(let b=y-1;b<=y+1;b++){
-        const parent=site(w,t2,a,b);
-        if(parent&&(parent.metro?metroOverlap(w,parent,p,r):dist(p,parent.p)<1.54*(r+parent.r)))return null;
+    if (
+      !coast &&
+      (terrain < 0.167 + r * 0.000043 ||
+        dist2(p, w.earth.bay.p) < 58500 ** 2 ||
+        dist2(p, w.earth.head.p) < 23500 ** 2)
+    )
+      for (let a = 0; a < 12; a++) {
+        const v = dir((a * TAU) / 12);
+        for (let j = 1; j <= 3; j++) if (land(w, ...add(p, v, (1.47 * r * j) / 3)) < 0.012) r *= 0.59;
       }
-    }
-    if(riverProximity(w,p)<115)return null;
+    if (r < (t === 0 ? 670 : t === 1 ? 330 : 110)) return null;
+    if (t !== 0)
+      for (let t2 = 0; t2 < t; t2++) {
+        const x = Math.round(p[0] / pitches[t2]),
+          y = Math.round(p[1] / pitches[t2]);
+        for (let a = x - 1; a <= x + 1; a++)
+          for (let b = y - 1; b <= y + 1; b++) {
+            const parent = site(w, t2, a, b);
+            if (
+              parent &&
+              (parent.metro ? metroOverlap(w, parent, p, r) : dist(p, parent.p) < 1.54 * (r + parent.r))
+            )
+              return null;
+          }
+      }
+    if (riverProximity(w, p) < 115) return null;
   }
-  const capital=metro||prominence<.115;
-  const l=namingStyle(w,p,k),name=settlementName(w,t,i,j,l,s,p);
-  const population=metro?Math.round(8770000+roll(s,12)*5240000):Math.round((Math.PI*r*r/1e6)*(t===0?rnd(3400,8600):t===1?rnd(1900,5100):rnd(580,2400)));
-  const tags={place:['city','town',population>175?'village':'hamlet'][t],population:String(population),name};
-  tags['name:'+languages[l].code]=name;
-  if(!t&&capital)tags.capital='4';
-  const form=metro?'metro':coast?'harbour':k===5?'grid':['market','valley','riverside','grid','market','radial','terraces','valley','crossroads'][Math.floor(roll(s,93)*9)];
-  const angle=coast?Math.atan2(coast.u[1],coast.u[0])+Math.PI*.5:rnd(0,TAU);
-  const rotation=coast||form==='valley'?angle:profiles[k].grid>.8?rnd(-.21,.21):rnd(0,1.57);
-  const stop=coast?add(p,coast.u,-r*.36):add(p,dir(angle+.9),r*(k===5?.43:.268));
-  const interchange=coast?add(p,coast.u,-r*1.29):add(p,dir(angle+3.12),r*(metro?3.65:1.26));
-  const count=[13,8,1][t],radius=t===0?r*rnd(.037,.075):t===1?r*.085:0;
-  let rim=Array.from({length:count},(_,m)=>add(p,dir(rotation+m*TAU/count),radius*rnd(.73,1.15)));
-  if(form!=='radial'&&t<2){
-    const u=dir(rotation),v=normal(u),step=metro?1080:r*(form==='valley'?.317:.196);
-    rim=[-1,-.42,0,.47,1].map((n,i)=>add(add(p,u,n*step),v,i===2?0:step*rnd(-.18,.18)));
+  const capital = metro || prominence < 0.115;
+  const l = namingStyle(w, p, k),
+    name = settlementName(w, t, i, j, l, s, p);
+  const population = metro
+    ? Math.round(8770000 + roll(s, 12) * 5240000)
+    : Math.round(
+        ((Math.PI * r * r) / 1e6) * (t === 0 ? rnd(3400, 8600) : t === 1 ? rnd(1900, 5100) : rnd(580, 2400))
+      );
+  const tags = {
+    place: ['city', 'town', population > 175 ? 'village' : 'hamlet'][t],
+    population: String(population),
+    name
+  };
+  tags['name:' + languages[l].code] = name;
+  if (!t && capital) tags.capital = '4';
+  const form = metro
+    ? 'metro'
+    : coast
+      ? 'harbour'
+      : k === 5
+        ? 'grid'
+        : ['market', 'valley', 'riverside', 'grid', 'market', 'radial', 'terraces', 'valley', 'crossroads'][
+            Math.floor(roll(s, 93) * 9)
+          ];
+  const angle = coast ? Math.atan2(coast.u[1], coast.u[0]) + Math.PI * 0.5 : rnd(0, TAU);
+  const rotation = coast || form === 'valley' ? angle : profiles[k].grid > 0.8 ? rnd(-0.21, 0.21) : rnd(0, 1.57);
+  const stop = coast ? add(p, coast.u, -r * 0.36) : add(p, dir(angle + 0.9), r * (k === 5 ? 0.43 : 0.268));
+  const interchange = coast ? add(p, coast.u, -r * 1.29) : add(p, dir(angle + 3.12), r * (metro ? 3.65 : 1.26));
+  const count = [13, 8, 1][t],
+    radius = t === 0 ? r * rnd(0.037, 0.075) : t === 1 ? r * 0.085 : 0;
+  let rim = Array.from({ length: count }, (_, m) =>
+    add(p, dir(rotation + (m * TAU) / count), radius * rnd(0.73, 1.15))
+  );
+  if (form !== 'radial' && t < 2) {
+    const u = dir(rotation),
+      v = normal(u),
+      step = metro ? 1080 : r * (form === 'valley' ? 0.317 : 0.196);
+    rim = [-1, -0.42, 0, 0.47, 1].map((n, i) =>
+      add(add(p, u, n * step), v, i === 2 ? 0 : step * rnd(-0.18, 0.18))
+    );
   }
-  return {id,s,t,k,l,r,p,tags,name,angle,rotation,rim,stop,interchange,population,metro,extent:metro?34800:r*1.52,form,coast,port:!!coast&&t===0};
+  return {
+    id,
+    s,
+    t,
+    k,
+    l,
+    r,
+    p,
+    tags,
+    name,
+    angle,
+    rotation,
+    rim,
+    stop,
+    interchange,
+    population,
+    metro,
+    extent: metro ? 34800 : r * 1.52,
+    form,
+    coast,
+    port: !!coast && t === 0
+  };
 }
-export function site(w,t,i,j){
-  const n=16777216;
-  const id=Math.abs(i)<n&&Math.abs(j)<n?((i+n)*2*n+j+n)*4+t:t+':'+i+':'+j;
+export function site(w, t, i, j) {
+  const n = 16777216;
+  const id = Math.abs(i) < n && Math.abs(j) < n ? ((i + n) * 2 * n + j + n) * 4 + t : t + ':' + i + ':' + j;
   // Placement is recursive. A single village can revisit the same parents
   // dozens of times. Look them up without reordering the LRU every visit.
-  const cached=w.places.map.get(id);
-  return cached===undefined?w.places.get(id,()=>makeSite(w,t,i,j)):cached;
+  const cached = w.places.map.get(id);
+  return cached === undefined ? w.places.get(id, () => makeSite(w, t, i, j)) : cached;
 }
-export function findSites(w,b,maxTier=2) {
-  const out=coastalPlaces(w).filter(q=>q.t<=maxTier&&inside(q.p,b));
-  for(let tier=0;tier<=maxTier;tier++)eachCell(pad(b,pitches[tier]*1.1),pitches[tier],(i,j)=>{
-    const a=site(w,tier,i,j);
-    if(a&&inside(a.p,b))out.push(a);
-  });
+export function findSites(w, b, maxTier = 2) {
+  const out = coastalPlaces(w).filter(q => q.t <= maxTier && inside(q.p, b));
+  for (let tier = 0; tier <= maxTier; tier++)
+    eachCell(pad(b, pitches[tier] * 1.1), pitches[tier], (i, j) => {
+      const a = site(w, tier, i, j);
+      if (a && inside(a.p, b)) out.push(a);
+    });
   return out;
 }
 // Filter by the same seed and significance used by makeSite before doing
 // detailed coastal work. Every overview label is an actual settlement.
-export function regionalCities(w,b,z){
-  const selected=coastalPlaces(w).filter(a=>a.metro&&inside(a.p,b)),pitch=pitches[0];
-  const threshold=z<=4?.0058:.022;
-  eachCell(pad(b,pitch),pitch,(i,j)=>{
-    if((i||j)&&roll(gridHash(w.s,i,j),134)>=threshold)return;
-    const a=site(w,0,i,j);
-    if(a&&inside(a.p,b))selected.push(a);
+export function regionalCities(w, b, z) {
+  const selected = coastalPlaces(w).filter(a => a.metro && inside(a.p, b)),
+    pitch = pitches[0];
+  const threshold = z <= 4 ? 0.0058 : 0.022;
+  eachCell(pad(b, pitch), pitch, (i, j) => {
+    if ((i || j) && roll(gridHash(w.s, i, j), 134) >= threshold) return;
+    const a = site(w, 0, i, j);
+    if (a && inside(a.p, b)) selected.push(a);
   });
   return selected;
 }
-export function footprint(w,a,overview=false){
-  return w.shapes.get(overview&&a.coast?a.id+'-overview':a.id,()=>{
-    const {s,r,p}=a,rnd=random(s+8324),n=a.t===2?18:44;
-    const long=a.form==='valley'?1.52:a.coast?1.28:rnd(1.06,1.29),amp=rnd(.18,.36);
-    const ps=Array.from({length:n},(_,i)=>{
-      const t=TAU*i/n,v=dir(t+a.angle),u=dir(t);
-      const l=r*(.982+amp*noise(s+1,u[0]*2,u[1]*2)+.18*noise(s+4,u[0]*6,u[1]*6)+rnd(-.087,.083))*(1+(long-1)*Math.cos(t*2));
-      return add(p,v,Math.min(l,r*1.49));
+export function footprint(w, a, overview = false) {
+  return w.shapes.get(overview && a.coast ? a.id + '-overview' : a.id, () => {
+    const { s, r, p } = a,
+      rnd = random(s + 8324),
+      n = a.t === 2 ? 18 : 44;
+    const long = a.form === 'valley' ? 1.52 : a.coast ? 1.28 : rnd(1.06, 1.29),
+      amp = rnd(0.18, 0.36);
+    const ps = Array.from({ length: n }, (_, i) => {
+      const t = (TAU * i) / n,
+        v = dir(t + a.angle),
+        u = dir(t);
+      const l =
+        r *
+        (0.982 +
+          amp * noise(s + 1, u[0] * 2, u[1] * 2) +
+          0.18 * noise(s + 4, u[0] * 6, u[1] * 6) +
+          rnd(-0.087, 0.083)) *
+        (1 + (long - 1) * Math.cos(t * 2));
+      return add(p, v, Math.min(l, r * 1.49));
     });
-    const raw=smooth(ps,1,true),ring=a.coast&&!overview?trimShore(w,raw,p):raw;
-    return polygon(a.id+'/land',ring.length>=3?ring:raw,{landuse:'residential'},{town:a.id});
+    const raw = smooth(ps, 1, true),
+      ring = a.coast && !overview ? trimShore(w, raw, p) : raw;
+    return polygon(a.id + '/land', ring.length >= 3 ? ring : raw, { landuse: 'residential' }, { town: a.id });
   });
 }
-function nearRing(a,q){
-  return a.rim.reduce((b,p)=>dist2(q,p)<dist2(q,b)?p:b,a.rim[0]);
+function nearRing(a, q) {
+  return a.rim.reduce((b, p) => (dist2(q, p) < dist2(q, b) ? p : b), a.rim[0]);
 }
-function curveRoad(a,b,s,scale,fast){
-  const l=dist(a,b),u=unit(sub(b,a)),v=normal(u);
-  const count=Math.ceil(l/(fast?1260:435));
-  const bend=(t,f,m,n)=>noise(s+n,t*l/f,.42)*m;
-  const ps=[a];
-  for(let i=1;i<count;i++){
-    const t=i/count,f=Math.min(1,Math.min(t,1-t)*6);
-    const off=(bend(t,Math.max(2000,.56*l),l*.091,3)+bend(t,3900,415,6)+bend(t,1300,199,13)+bend(t,520,98,22))*scale;
-    ps.push(add(lerp(a,b,t),v,f*off));
+function curveRoad(a, b, s, scale, fast) {
+  const l = dist(a, b),
+    u = unit(sub(b, a)),
+    v = normal(u);
+  const count = Math.ceil(l / (fast ? 1260 : 435));
+  const bend = (t, f, m, n) => noise(s + n, (t * l) / f, 0.42) * m;
+  const ps = [a];
+  for (let i = 1; i < count; i++) {
+    const t = i / count,
+      f = Math.min(1, Math.min(t, 1 - t) * 6);
+    const off =
+      (bend(t, Math.max(2000, 0.56 * l), l * 0.091, 3) +
+        bend(t, 3900, 415, 6) +
+        bend(t, 1300, 199, 13) +
+        bend(t, 520, 98, 22)) *
+      scale;
+    ps.push(add(lerp(a, b, t), v, f * off));
   }
   ps.push(b);
-  return simplify(smooth(ps,2),fast?8:2);
+  return simplify(smooth(ps, 2), fast ? 8 : 2);
 }
 // Dense regions use short Delaunay links and a few local through-roads.
 // Across sparsely inhabited ground, retain relative-neighbourhood edges too.
 // The lens between two towns must be empty. This test needs only a bounded
 // halo: a witness cannot be farther from either endpoint than the edge length.
-function edgesNear(w,b,t) {
-  const d=pitches[t],gap=[3.48,4.15,5.76][t]*d;
-  const buffer=Math.max(.52*d,.095*gap+2230);
-  const sites=findSites(w,pad(b,gap+buffer),t),out=new Map(),sparse=new Map();
-  if(sites.length<2)return [];
-  const {triangles,hull}=globalThis.Delaunator.from(sites,a=>a.p[0],a=>a.p[1]);
-  function consider(x,y,short,longest){
-    if(x.t!==t&&y.t!==t)return;
-    if(x.id>y.id)[x,y]=[y,x];
-    const d2=dist2(x.p,y.p);
-    if(d2>gap*gap)return;
-    const reach=Math.max(.52*d,.095*Math.sqrt(d2)+2230);
-    if(!hits(pad(bounds([x.p,y.p]),reach),b))return;
-    const id=x.id+'~'+y.id;
-    if(!sparse.has(id))sparse.set(id,{x,y,s:hash(id,w.s),id,d2,longest:false});
-    if(short&&d2<(1.86*d)**2){
-      const edge=sparse.get(id);
-      if(longest)edge.longest=true;
-      if(!edge.longest||roll(edge.s,8)<[.27,.24,.097][t])out.set(id,edge);
+function edgesNear(w, b, t) {
+  const d = pitches[t],
+    gap = [3.48, 4.15, 5.76][t] * d;
+  const buffer = Math.max(0.52 * d, 0.095 * gap + 2230);
+  const sites = findSites(w, pad(b, gap + buffer), t),
+    out = new Map(),
+    sparse = new Map();
+  if (sites.length < 2) return [];
+  const { triangles, hull } = globalThis.Delaunator.from(
+    sites,
+    a => a.p[0],
+    a => a.p[1]
+  );
+  function consider(x, y, short, longest) {
+    if (x.t !== t && y.t !== t) return;
+    if (x.id > y.id) [x, y] = [y, x];
+    const d2 = dist2(x.p, y.p);
+    if (d2 > gap * gap) return;
+    const reach = Math.max(0.52 * d, 0.095 * Math.sqrt(d2) + 2230);
+    if (!hits(pad(bounds([x.p, y.p]), reach), b)) return;
+    const id = x.id + '~' + y.id;
+    if (!sparse.has(id)) sparse.set(id, { x, y, s: hash(id, w.s), id, d2, longest: false });
+    if (short && d2 < (1.86 * d) ** 2) {
+      const edge = sparse.get(id);
+      if (longest) edge.longest = true;
+      if (!edge.longest || roll(edge.s, 8) < [0.27, 0.24, 0.097][t]) out.set(id, edge);
       else out.delete(id);
     }
   }
-  if(!triangles.length)for(let j=1;j<hull.length;j++)consider(sites[hull[j-1]],sites[hull[j]],false,false);
-  for(let i=0;i<triangles.length;i+=3){
-    const A=sites[triangles[i]],B=sites[triangles[i+1]],C=sites[triangles[i+2]];
-    const a=dist(B.p,C.p),bb=dist(A.p,C.p),c=dist(A.p,B.p);
-    const short=a*bb*c<=4*Math.abs(area([A.p,B.p,C.p]))*1.054*d;
-    consider(A,B,short,c>Math.max(a,bb)*1.045);
-    consider(B,C,short,a>Math.max(c,bb)*1.045);
-    consider(C,A,short,bb>Math.max(a,c)*1.045);
+  if (!triangles.length)
+    for (let j = 1; j < hull.length; j++) consider(sites[hull[j - 1]], sites[hull[j]], false, false);
+  for (let i = 0; i < triangles.length; i += 3) {
+    const A = sites[triangles[i]],
+      B = sites[triangles[i + 1]],
+      C = sites[triangles[i + 2]];
+    const a = dist(B.p, C.p),
+      bb = dist(A.p, C.p),
+      c = dist(A.p, B.p);
+    const short = a * bb * c <= 4 * Math.abs(area([A.p, B.p, C.p])) * 1.054 * d;
+    consider(A, B, short, c > Math.max(a, bb) * 1.045);
+    consider(B, C, short, a > Math.max(c, bb) * 1.045);
+    consider(C, A, short, bb > Math.max(a, c) * 1.045);
   }
-  if(out.size===sparse.size)return [...out.values()];
-  const nearby=new Grid(d*1.55);
-  for(const q of sites)nearby.add([q.p[0],q.p[1],q.p[0],q.p[1]],q);
-  for(const [id,edge] of sparse){
-    if(out.has(id))continue;
-    const {x,y,d2}=edge,r=Math.sqrt(d2);
-    const lens=[Math.max(x.p[0],y.p[0])-r,Math.max(x.p[1],y.p[1])-r,
-      Math.min(x.p[0],y.p[0])+r,Math.min(x.p[1],y.p[1])+r];
-    if(nearby.test(lens,q=>dist2(q.p,x.p)<d2&&dist2(q.p,y.p)<d2))continue;
-    edge.ruralLink=true;out.set(id,edge);
+  if (out.size === sparse.size) return [...out.values()];
+  const nearby = new Grid(d * 1.55);
+  for (const q of sites) nearby.add([q.p[0], q.p[1], q.p[0], q.p[1]], q);
+  for (const [id, edge] of sparse) {
+    if (out.has(id)) continue;
+    const { x, y, d2 } = edge,
+      r = Math.sqrt(d2);
+    const lens = [
+      Math.max(x.p[0], y.p[0]) - r,
+      Math.max(x.p[1], y.p[1]) - r,
+      Math.min(x.p[0], y.p[0]) + r,
+      Math.min(x.p[1], y.p[1]) + r
+    ];
+    if (nearby.test(lens, q => dist2(q.p, x.p) < d2 && dist2(q.p, y.p) < d2)) continue;
+    edge.ruralLink = true;
+    out.set(id, edge);
   }
   return [...out.values()];
 }
 // Determine incident links in a fixed neighbourhood. A viewport that sees
 // just one exit must agree with one which sees the whole metropolitan area.
-function expressPlan(w,town){
-  if(!town.metro)return;
-  return w.expressways.get(town.id,()=>{
-    const [x,y]=town.p,near=edgesNear(w,[x,y,x,y],0);
-    const neighbours=near.filter(e=>!e.ruralLink&&roll(e.s,1)<.49&&(e.x.id===town.id||e.y.id===town.id))
-      .map(e=>e.x.id===town.id?e.y:e.x).sort((a,b)=>a.id<b.id?-1:1);
-    return motorwayLayout(w,town,neighbours,curveRoad)||null;
+function expressPlan(w, town) {
+  if (!town.metro) return;
+  return w.expressways.get(town.id, () => {
+    const [x, y] = town.p,
+      near = edgesNear(w, [x, y, x, y], 0);
+    const neighbours = near
+      .filter(e => !e.ruralLink && roll(e.s, 1) < 0.49 && (e.x.id === town.id || e.y.id === town.id))
+      .map(e => (e.x.id === town.id ? e.y : e.x))
+      .sort((a, b) => (a.id < b.id ? -1 : 1));
+    return motorwayLayout(w, town, neighbours, curveRoad) || null;
   });
 }
-function approach(town,other,rail,plan,s) {
-  const gate=plan?.gates.get(other.id);
-  if(gate)return gate;
-  const hub=rail?town.stop:town.interchange,target=other.p,axis=sub(hub,town.p),out=unit(axis),to=unit(sub(target,hub));
-  const sign=dot(normal(out),to)<0?-1:1,u=normal(out);
-  if(rail){
-    const d=town.r;
-    return [hub,add(hub,u,d*.11*sign),add(add(hub,u,d*.28*sign),to,d*.09),add(add(hub,u,d*.44*sign),to,d*.32)];
+function approach(town, other, rail, plan, s) {
+  const gate = plan?.gates.get(other.id);
+  if (gate) return gate;
+  const hub = rail ? town.stop : town.interchange,
+    target = other.p,
+    axis = sub(hub, town.p),
+    out = unit(axis),
+    to = unit(sub(target, hub));
+  const sign = dot(normal(out), to) < 0 ? -1 : 1,
+    u = normal(out);
+  if (rail) {
+    const d = town.r;
+    return [
+      hub,
+      add(hub, u, d * 0.11 * sign),
+      add(add(hub, u, d * 0.28 * sign), to, d * 0.09),
+      add(add(hub, u, d * 0.44 * sign), to, d * 0.32)
+    ];
   }
   // A single approach skirts one side of the built-up area. Avoid a succession
   // of constant-radius arcs even where a smaller city has only one interchange.
-  const r=Math.min(dist(hub,town.p),dist(hub,target)*.28),back=-dot(out,to);
-  const across=add([0,0],u,sign),lead=unit(add(to,across,.63+roll(s,141)*.72));
-  if(back<.36)return [hub,add(hub,lead,.28*r),add(add(hub,lead,.31*r),to,r*.67)];
-  const flank=add(add(town.p,across,r*(1.02+.34*roll(s,149))),out,.26*r);
-  const onward=unit(sub(target,flank));
-  return [hub,add(hub,across,r*.65),flank,add(flank,onward,r*1.18)];
+  const r = Math.min(dist(hub, town.p), dist(hub, target) * 0.28),
+    back = -dot(out, to);
+  const across = add([0, 0], u, sign),
+    lead = unit(add(to, across, 0.63 + roll(s, 141) * 0.72));
+  if (back < 0.36) return [hub, add(hub, lead, 0.28 * r), add(add(hub, lead, 0.31 * r), to, r * 0.67)];
+  const flank = add(add(town.p, across, r * (1.02 + 0.34 * roll(s, 149))), out, 0.26 * r);
+  const onward = unit(sub(target, flank));
+  return [hub, add(hub, across, r * 0.65), flank, add(flank, onward, r * 1.18)];
 }
-function through(x,y,s,rail=false,first,last){
-  const start=approach(x,y,rail,first,s),end=approach(y,x,rail,last,s+1);
-  const trunk=curveRoad(start.at(-1),end.at(-1),s,rail?.49:.61,true);
-  return simplify(smooth([...start,...trunk.slice(1,-1),...end.reverse()],2),rail?2.7:5.5);
+function through(x, y, s, rail = false, first, last) {
+  const start = approach(x, y, rail, first, s),
+    end = approach(y, x, rail, last, s + 1);
+  const trunk = curveRoad(start.at(-1), end.at(-1), s, rail ? 0.49 : 0.61, true);
+  return simplify(smooth([...start, ...trunk.slice(1, -1), ...end.reverse()], 2), rail ? 2.7 : 5.5);
 }
-function routePair(w,{id,x,y,s,ruralLink=false},t,includeRail) {
-  const rnd=random(s),result=[],pr=languageRoads(x.l,profiles);
-  const isFast=t===0&&!ruralLink&&rnd()<.49,rail=t===0&&!ruralLink&&rnd()<.63;
-  const type=t===0?(isFast?'motorway':rnd()<.58?'trunk':'primary'):t===1?(rnd()<.41?'primary':'secondary'):rnd()<.41?'tertiary':'unclassified';
-  const anchor=(a,b)=>{
-    const p=nearRing(a,b.p);
-    return a.coast&&land(w,...p)<.002?a.p:p;
+function routePair(w, { id, x, y, s, ruralLink = false }, t, includeRail) {
+  const rnd = random(s),
+    result = [],
+    pr = languageRoads(x.l, profiles);
+  const isFast = t === 0 && !ruralLink && rnd() < 0.49,
+    rail = t === 0 && !ruralLink && rnd() < 0.63;
+  const type =
+    t === 0
+      ? isFast
+        ? 'motorway'
+        : rnd() < 0.58
+          ? 'trunk'
+          : 'primary'
+      : t === 1
+        ? rnd() < 0.41
+          ? 'primary'
+          : 'secondary'
+        : rnd() < 0.41
+          ? 'tertiary'
+          : 'unclassified';
+  const anchor = (a, b) => {
+    const p = nearRing(a, b.p);
+    return a.coast && land(w, ...p) < 0.002 ? a.p : p;
   };
-  const first=isFast?expressPlan(w,x):null,last=isFast?expressPlan(w,y):null;
-  const initial=isFast?through(x,y,s,false,first,last):curveRoad(anchor(x,y),anchor(y,x),s,t===0?.76:1,false);
-  const path=alignRoad(w,initial,s,t,isFast);
-  if(!path)return [];
-  const ref=(isFast?pr.motor:pr.road)+rnd.int(1,t===0?99:t===1?499:998);
-  const tags={highway:type,surface:'asphalt',lanes:t===0&&isFast?'4':'2',maxspeed:String(t===0?isFast?120:100:t===1?80:60)};
-  if(type!=='unclassified')tags.ref=ref;
-  if(!isFast)tags.name=streetName(x.l,s,true,x.l===y.l?y.name:'');
-  else tags.oneway='no';
-  result.push(line(id,path,tags,{tier:t,from:x.id,to:y.id,ruralLink,detour:initial!==path}));
-  if(rail&&includeRail){
-    const p=through(x,y,s+3854,true);
-    if(p.every(a=>land(w,...a)>.014)&&staysDry(w,p))
-      result.push(line(id+'/rail',p,{railway:'rail',usage:'main',gauge:'1435',electrified:'contact_line',name:x.name+' – '+y.name},{tier:0,from:x.id,to:y.id}));
+  const first = isFast ? expressPlan(w, x) : null,
+    last = isFast ? expressPlan(w, y) : null;
+  const initial = isFast
+    ? through(x, y, s, false, first, last)
+    : curveRoad(anchor(x, y), anchor(y, x), s, t === 0 ? 0.76 : 1, false);
+  const path = alignRoad(w, initial, s, t, isFast);
+  if (!path) return [];
+  const ref = (isFast ? pr.motor : pr.road) + rnd.int(1, t === 0 ? 99 : t === 1 ? 499 : 998);
+  const tags = {
+    highway: type,
+    surface: 'asphalt',
+    lanes: t === 0 && isFast ? '4' : '2',
+    maxspeed: String(t === 0 ? (isFast ? 120 : 100) : t === 1 ? 80 : 60)
+  };
+  if (type !== 'unclassified') tags.ref = ref;
+  if (!isFast) tags.name = streetName(x.l, s, true, x.l === y.l ? y.name : '');
+  else tags.oneway = 'no';
+  result.push(line(id, path, tags, { tier: t, from: x.id, to: y.id, ruralLink, detour: initial !== path }));
+  if (rail && includeRail) {
+    const p = through(x, y, s + 3854, true);
+    if (p.every(a => land(w, ...a) > 0.014) && staysDry(w, p))
+      result.push(
+        line(
+          id + '/rail',
+          p,
+          {
+            railway: 'rail',
+            usage: 'main',
+            gauge: '1435',
+            electrified: 'contact_line',
+            name: x.name + ' – ' + y.name
+          },
+          { tier: 0, from: x.id, to: y.id }
+        )
+      );
   }
-  if(isFast)for(const town of [x,y]){
-    const layout=town===x?first:last;
-    if(layout?.gates.has(town===x?y.id:x.id)){result.push(...layout.roads);continue}
-    const p=nearRing(town,town.interchange);
-    result.push(line(town.id+'/access',curveRoad(p,town.interchange,town.s,.38,false),
-      {highway:'primary',name:streetName(town.l,town.s,true),maxspeed:'70',lanes:'2',surface:'asphalt'},{tier:1}));
-  }
+  if (isFast)
+    for (const town of [x, y]) {
+      const layout = town === x ? first : last;
+      if (layout?.gates.has(town === x ? y.id : x.id)) {
+        result.push(...layout.roads);
+        continue;
+      }
+      const p = nearRing(town, town.interchange);
+      result.push(
+        line(
+          town.id + '/access',
+          curveRoad(p, town.interchange, town.s, 0.38, false),
+          {
+            highway: 'primary',
+            name: streetName(town.l, town.s, true),
+            maxspeed: '70',
+            lanes: '2',
+            surface: 'asphalt'
+          },
+          { tier: 1 }
+        )
+      );
+    }
   return result;
 }
-export function transport(w,b,maxTier=2,includeRail=true) {
-  const map=new Map();
-  for(let t=0;t<=maxTier;t++){
-    for(const edge of edgesNear(w,b,t)){
+export function transport(w, b, maxTier = 2, includeRail = true) {
+  const map = new Map();
+  for (let t = 0; t <= maxTier; t++) {
+    for (const edge of edgesNear(w, b, t)) {
       // The continental display hides railways. Avoid laying a second
       // parallel alignment, keeping a full route if it is already cached.
-      const key=!includeRail&&t===0&&!w.routes.map.has(edge.id)?edge.id+'/road-only':edge.id;
-      const paths=w.routes.get(key,()=>routePair(w,edge,t,includeRail));
-      for(const f of paths)if(hits(f.box,b))map.set(f.id,f);
+      const key = !includeRail && t === 0 && !w.routes.map.has(edge.id) ? edge.id + '/road-only' : edge.id;
+      const paths = w.routes.get(key, () => routePair(w, edge, t, includeRail));
+      for (const f of paths) if (hits(f.box, b)) map.set(f.id, f);
     }
   }
-  return [...map.values()].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+  return [...map.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
-export function anchors(w,town) {
-  const a=town,out=[point(a.id,a.p,a.tags,{region:a.k})];
-  if(a.t<2)out.push(line(a.id+'/inner',a.form==='radial'?a.rim.concat([a.rim[0]]):a.rim,
-    {highway:a.t?'residential':'tertiary',name:streetName(a.l,a.s+100,true),maxspeed:'30',surface:'asphalt'},{tier:2}));
+export function anchors(w, town) {
+  const a = town,
+    out = [point(a.id, a.p, a.tags, { region: a.k })];
+  if (a.t < 2)
+    out.push(
+      line(
+        a.id + '/inner',
+        a.form === 'radial' ? a.rim.concat([a.rim[0]]) : a.rim,
+        {
+          highway: a.t ? 'residential' : 'tertiary',
+          name: streetName(a.l, a.s + 100, true),
+          maxspeed: '30',
+          surface: 'asphalt'
+        },
+        { tier: 2 }
+      )
+    );
   return out;
 }

@@ -2,176 +2,286 @@
 // subdivided. A city with several motorway approaches can carry them on a
 // shared, offset corridor with separate exits instead of stacking parallel
 // arcs around the centre. Every piece is bounded by the same search halo.
-import {add,sub,normal,unit,dist,dist2,dot,lerp,along,intersection,bounds,hits,contains,segDist2,pad,centerBox,clamp,smooth,random,roll,hash,line,point,simplify} from './math.js';
-import {metroGround} from './growth.js';
-import {staysDry} from './alignment.js';
-import {profiles,streetName} from './names.js';
-import {languageRoads} from './languages.js';
+import {
+  add,
+  sub,
+  normal,
+  unit,
+  dist,
+  dist2,
+  dot,
+  lerp,
+  along,
+  intersection,
+  bounds,
+  hits,
+  contains,
+  segDist2,
+  pad,
+  centerBox,
+  clamp,
+  smooth,
+  random,
+  roll,
+  hash,
+  line,
+  point,
+  simplify
+} from './math.js';
+import { metroGround } from './growth.js';
+import { staysDry } from './alignment.js';
+import { profiles, streetName } from './names.js';
+import { languageRoads } from './languages.js';
 
-function incidentFrame(t,neighbours){
-  const directions=neighbours.map(other=>unit(sub(other.p,t.p)));
-  let spread=2,a,b;
-  for(let i=1;i<directions.length;i++)for(let j=0;j<i;j++){
-    const c=dot(directions[i],directions[j]);
-    if(c<spread){spread=c;a=directions[i];b=directions[j]}
-  }
-  if(!a||spread>.65)return;
-  const u=t.coast?normal(t.coast.u):unit(sub(a,b)),v=normal(u);
+function incidentFrame(t, neighbours) {
+  const directions = neighbours.map(other => unit(sub(other.p, t.p)));
+  let spread = 2,
+    a,
+    b;
+  for (let i = 1; i < directions.length; i++)
+    for (let j = 0; j < i; j++) {
+      const c = dot(directions[i], directions[j]);
+      if (c < spread) {
+        spread = c;
+        a = directions[i];
+        b = directions[j];
+      }
+    }
+  if (!a || spread > 0.65) return;
+  const u = t.coast ? normal(t.coast.u) : unit(sub(a, b)),
+    v = normal(u);
   // Prefer the bank or side which already has the greatest demand for access.
-  const demand=directions.reduce((n,d)=>n+dot(d,v),0);
-  const side=t.coast?1:Math.abs(demand)>.16?Math.sign(demand):roll(t.s,499)<.5?1:-1;
-  return {u,v:add([0,0],v,side),spread:Math.sqrt((1-spread)*.5)};
+  const demand = directions.reduce((n, d) => n + dot(d, v), 0);
+  const side = t.coast ? 1 : Math.abs(demand) > 0.16 ? Math.sign(demand) : roll(t.s, 499) < 0.5 ? 1 : -1;
+  return { u, v: add([0, 0], v, side), spread: Math.sqrt((1 - spread) * 0.5) };
 }
 
 // Search the existing avenues for crossings which are close to perpendicular
 // and have enough room on both sides of the proposed bridge for slip roads.
-function clearForExit(centre,west,east,waters){
-  const box=pad(bounds([west,east]),250);
-  for(const f of waters){
-    if(!hits(f.box,box))continue;
-    if(f.surface==='basin'&&contains(centre,f.p))return false;
-    if(f.surface!=='basin'&&!f.tags.waterway)continue;
-    const width=229+(f.width||0)*.5;
-    for(let i=f.surface==='basin'?0:1;i<f.p.length;i++){
-      const p=f.p[(i+f.p.length-1)%f.p.length],q=f.p[i];
-      if(segDist2(p,west,east)<width**2||segDist2(q,west,east)<width**2||
-        segDist2(west,p,q)<width**2||segDist2(east,p,q)<width**2||intersection(p,q,west,east))return false;
+function clearForExit(centre, west, east, waters) {
+  const box = pad(bounds([west, east]), 250);
+  for (const f of waters) {
+    if (!hits(f.box, box)) continue;
+    if (f.surface === 'basin' && contains(centre, f.p)) return false;
+    if (f.surface !== 'basin' && !f.tags.waterway) continue;
+    const width = 229 + (f.width || 0) * 0.5;
+    for (let i = f.surface === 'basin' ? 0 : 1; i < f.p.length; i++) {
+      const p = f.p[(i + f.p.length - 1) % f.p.length],
+        q = f.p[i];
+      if (
+        segDist2(p, west, east) < width ** 2 ||
+        segDist2(q, west, east) < width ** 2 ||
+        segDist2(west, p, q) < width ** 2 ||
+        segDist2(east, p, q) < width ** 2 ||
+        intersection(p, q, west, east)
+      )
+        return false;
     }
   }
   return true;
 }
-function junctionOptions(avenues,at,u,origin,half,positions,waters){
-  const options=[];
-  for(const f of avenues){
-    if(!['primary','secondary','trunk','tertiary'].includes(f.tags.highway))continue;
-    let distance=0;
-    for(let i=1;i<f.p.length;i++){
-      const a=f.p[i-1],b=f.p[i],size=dist(a,b),x0=dot(sub(a,origin),u),x1=dot(sub(b,origin),u);
-      const station=distance;
-      distance+=size;
-      if(Math.min(x0,x1)>half||Math.max(x0,x1)<-half||size<12)continue;
-      const p0=at(x0),p1=at(x1),j=intersection(a,b,p0,p1);
-      if(!j)continue;
-      const x=dot(sub(j.p,origin),u),span=370+roll(hash(f.id),i)*105;
-      if(positions.some(p=>Math.abs(x-p)<span+260))continue;
-      const west=at(x-span),east=at(x+span),axis=unit(sub(east,west)),q=intersection(a,b,west,east);
-      if(!q||q.u<.32||q.u>.68||Math.abs(dot(axis,unit(sub(b,a))))>.52)continue;
-      const d=station+size*q.t,side=146,mid=q.p;
-      const lo=along(f.p,d-side),hi=along(f.p,d+side);
-      if(dist(lo,mid)<133||dist(hi,mid)<133)continue;
-      const left=dot(normal(axis),sub(lo,mid))<0;
-      const inner=left?lo:hi,outer=left?hi:lo;
-      if(Math.max(Math.abs(dot(axis,sub(inner,mid))),Math.abs(dot(axis,sub(outer,mid))))>83)continue;
-      const safe=[west,outer,east,inner],box=bounds(safe);
+function junctionOptions(avenues, at, u, origin, half, positions, waters) {
+  const options = [];
+  for (const f of avenues) {
+    if (!['primary', 'secondary', 'trunk', 'tertiary'].includes(f.tags.highway)) continue;
+    let distance = 0;
+    for (let i = 1; i < f.p.length; i++) {
+      const a = f.p[i - 1],
+        b = f.p[i],
+        size = dist(a, b),
+        x0 = dot(sub(a, origin), u),
+        x1 = dot(sub(b, origin), u);
+      const station = distance;
+      distance += size;
+      if (Math.min(x0, x1) > half || Math.max(x0, x1) < -half || size < 12) continue;
+      const p0 = at(x0),
+        p1 = at(x1),
+        j = intersection(a, b, p0, p1);
+      if (!j) continue;
+      const x = dot(sub(j.p, origin), u),
+        span = 370 + roll(hash(f.id), i) * 105;
+      if (positions.some(p => Math.abs(x - p) < span + 260)) continue;
+      const west = at(x - span),
+        east = at(x + span),
+        axis = unit(sub(east, west)),
+        q = intersection(a, b, west, east);
+      if (!q || q.u < 0.32 || q.u > 0.68 || Math.abs(dot(axis, unit(sub(b, a)))) > 0.52) continue;
+      const d = station + size * q.t,
+        side = 146,
+        mid = q.p;
+      const lo = along(f.p, d - side),
+        hi = along(f.p, d + side);
+      if (dist(lo, mid) < 133 || dist(hi, mid) < 133) continue;
+      const left = dot(normal(axis), sub(lo, mid)) < 0;
+      const inner = left ? lo : hi,
+        outer = left ? hi : lo;
+      if (Math.max(Math.abs(dot(axis, sub(inner, mid))), Math.abs(dot(axis, sub(outer, mid)))) > 83) continue;
+      const safe = [west, outer, east, inner],
+        box = bounds(safe);
       // Reject an exit enclosing a second arterial or railway.
-      const busy=avenues.some(h=>{
-        if(h===f||h.tags.tunnel||!hits(box,h.box))return false;
-        for(let k=1;k<h.p.length;k++)for(let j=0;j<4;j++)
-          if(intersection(h.p[k-1],h.p[k],safe[j],safe[(j+1)%4]))return true;
+      const busy = avenues.some(h => {
+        if (h === f || h.tags.tunnel || !hits(box, h.box)) return false;
+        for (let k = 1; k < h.p.length; k++)
+          for (let j = 0; j < 4; j++)
+            if (intersection(h.p[k - 1], h.p[k], safe[j], safe[(j + 1) % 4])) return true;
         return false;
       });
-      if(busy||!clearForExit(mid,west,east,waters))continue;
-      const cost=f.tags.highway==='tertiary'?1830:f.tags.highway==='secondary'?580:0;
-      options.push({x,span,west,east,inner,outer,centre:mid,axis,access:f,cost});
+      if (busy || !clearForExit(mid, west, east, waters)) continue;
+      const cost = f.tags.highway === 'tertiary' ? 1830 : f.tags.highway === 'secondary' ? 580 : 0;
+      options.push({ x, span, west, east, inner, outer, centre: mid, axis, access: f, cost });
     }
   }
   return options;
 }
 
-function rampLine(id,tip,foot,mid,exit,ref,destination){
+function rampLine(id, tip, foot, mid, exit, ref, destination) {
   // Leave tangentially, then meet the cross street at a T. Collinear ends
   // could visually overlap an avenue without creating a routable junction.
-  const start=add(lerp(tip,mid,.293),sub(foot,mid),.089);
-  const finish=add(foot,sub(tip,mid),.17);
-  const p=simplify(smooth([tip,start,lerp(start,finish,.51),finish,foot],2),.75);
-  const tags={highway:'motorway_link',oneway:'yes',surface:'asphalt',lanes:'1',maxspeed:'50'};
-  if(exit)tags.destination=destination;
-  else{tags['destination:ref']=ref;p.reverse()}
-  return line(id,p,tags,{tier:1});
+  const start = add(lerp(tip, mid, 0.293), sub(foot, mid), 0.089);
+  const finish = add(foot, sub(tip, mid), 0.17);
+  const p = simplify(smooth([tip, start, lerp(start, finish, 0.51), finish, foot], 2), 0.75);
+  const tags = { highway: 'motorway_link', oneway: 'yes', surface: 'asphalt', lanes: '1', maxspeed: '50' };
+  if (exit) tags.destination = destination;
+  else {
+    tags['destination:ref'] = ref;
+    p.reverse();
+  }
+  return line(id, p, tags, { tier: 1 });
 }
 
-export function motorwayLayout(w,t,others,curve){
-  if(!t.metro||others.length<2)return;
-  const frame=incidentFrame(t,others);
-  if(!frame)return;
-  const r=random(t.s+9727),{u,v,spread}=frame,g=metroGround(w,t);
-  const half=r(12800,16900)*(.78+.22*spread),offset=t.coast?r(5300,8600):r(4950,10300);
-  const bend=r(-3300,2900),turn=r(1740,3170)*(r()<.5?-1:1),phase=r(-1.4,1.4);
-  function at(x){
-    const d=x/half;
-    const y=offset+bend*d*d+turn*Math.sin(2.76*d+phase)+.225*turn*Math.cos(6.27*d+phase);
-    return add(add(t.p,u,x),v,y);
+export function motorwayLayout(w, t, others, curve) {
+  if (!t.metro || others.length < 2) return;
+  const frame = incidentFrame(t, others);
+  if (!frame) return;
+  const r = random(t.s + 9727),
+    { u, v, spread } = frame,
+    g = metroGround(w, t);
+  const half = r(12800, 16900) * (0.78 + 0.22 * spread),
+    offset = t.coast ? r(5300, 8600) : r(4950, 10300);
+  const bend = r(-3300, 2900),
+    turn = r(1740, 3170) * (r() < 0.5 ? -1 : 1),
+    phase = r(-1.4, 1.4);
+  function at(x) {
+    const d = x / half;
+    const y =
+      offset + bend * d * d + turn * Math.sin(2.76 * d + phase) + 0.225 * turn * Math.cos(6.27 * d + phase);
+    return add(add(t.p, u, x), v, y);
   }
-  const ranked=others.map(a=>({a,k:dot(unit(sub(a.p,t.p)),u)}))
-    .sort((a,b)=>a.k-b.k||(a.a.id<b.a.id?-1:1));
-  const gates=new Map(),positions=[];
-  for(let i=0;i<ranked.length;i++){
-    const {a,k}=ranked[i],first=i===0,last=i===ranked.length-1;
-    const fraction=first?-1:last?1:clamp(.49*k+.51*(i*2/(ranked.length-1)-1),-.76,.76);
-    const x=fraction*half,p=at(x);
-    const tangent=unit(sub(at(x+180),at(x-180))),outward=unit(sub(a.p,p));
-    const sign=first?-1:last?1:Math.sign(dot(outward,tangent))||1;
-    const bearing=unit(add(outward,tangent,(first||last?1.09:.24)*sign));
-    gates.set(a.id,[p,add(p,bearing,1240),add(add(p,bearing,2090),outward,1270)]);
+  const ranked = others
+    .map(a => ({ a, k: dot(unit(sub(a.p, t.p)), u) }))
+    .sort((a, b) => a.k - b.k || (a.a.id < b.a.id ? -1 : 1));
+  const gates = new Map(),
+    positions = [];
+  for (let i = 0; i < ranked.length; i++) {
+    const { a, k } = ranked[i],
+      first = i === 0,
+      last = i === ranked.length - 1;
+    const fraction = first
+      ? -1
+      : last
+        ? 1
+        : clamp(0.49 * k + 0.51 * ((i * 2) / (ranked.length - 1) - 1), -0.76, 0.76);
+    const x = fraction * half,
+      p = at(x);
+    const tangent = unit(sub(at(x + 180), at(x - 180))),
+      outward = unit(sub(a.p, p));
+    const sign = first ? -1 : last ? 1 : Math.sign(dot(outward, tangent)) || 1;
+    const bearing = unit(add(outward, tangent, (first || last ? 1.09 : 0.24) * sign));
+    gates.set(a.id, [p, add(p, bearing, 1240), add(add(p, bearing, 2090), outward, 1270)]);
     positions.push(x);
   }
-  const id=t.id+'/bypass',pr=languageRoads(t.l,profiles),ref=pr.motor+r.int(11,89);
-  const roads=[],junctions=[],used=new Set(),clear=[];
-  const waters=w.riversIn(centerBox(t.p,23100));
-  const options=junctionOptions(w.cityNetwork(t),at,u,t.p,half,positions,waters);
+  const id = t.id + '/bypass',
+    pr = languageRoads(t.l, profiles),
+    ref = pr.motor + r.int(11, 89);
+  const roads = [],
+    junctions = [],
+    used = new Set(),
+    clear = [];
+  const waters = w.riversIn(centerBox(t.p, 23100));
+  const options = junctionOptions(w.cityNetwork(t), at, u, t.p, half, positions, waters);
   // Smooth the line between fixed ramp tips. No interpolation step may
   // move these vertices or the pathfinder will lose the connection.
-  const n=half>14600?3:2;
-  for(let i=0;i<n;i++){
-    const target=half*((i+.5)/n*2-1+r(-.105,.105));
-    const best=options.filter(o=>Math.abs(o.x-target)<5100&&clear.every(([a,b])=>o.x<a-1990||o.x>b+1990))
-      .sort((a,b)=>Math.abs(a.x-target)+a.cost-Math.abs(b.x-target)-b.cost)[0];
-    const x=best?.x??target;
-    if(positions.some(a=>Math.abs(a-x)<760)||clear.some(([a,b])=>x>=a-1040&&x<=b+1040))continue;
-    const span=best?.span??r(340,517),west=at(x-span),east=at(x+span);
-    const centre=best?.centre??lerp(west,east,.5);
-    const tangent=unit(sub(east,west)),lateral=normal(tangent);
-    const out=dot(lateral,v)>0?lateral:[-lateral[0],-lateral[1]];
-    const inner=best?.inner??add(centre,out,-r(113,172)),outer=best?.outer??add(centre,out,r(113,172));
-    const stem=id+'/exit'+i,seed=hash(stem,t.s),number=String((t.s%37)+i+1);
+  const n = half > 14600 ? 3 : 2;
+  for (let i = 0; i < n; i++) {
+    const target = half * (((i + 0.5) / n) * 2 - 1 + r(-0.105, 0.105));
+    const best = options
+      .filter(o => Math.abs(o.x - target) < 5100 && clear.every(([a, b]) => o.x < a - 1990 || o.x > b + 1990))
+      .sort((a, b) => Math.abs(a.x - target) + a.cost - Math.abs(b.x - target) - b.cost)[0];
+    const x = best?.x ?? target;
+    if (positions.some(a => Math.abs(a - x) < 760) || clear.some(([a, b]) => x >= a - 1040 && x <= b + 1040))
+      continue;
+    const span = best?.span ?? r(340, 517),
+      west = at(x - span),
+      east = at(x + span);
+    const centre = best?.centre ?? lerp(west, east, 0.5);
+    const tangent = unit(sub(east, west)),
+      lateral = normal(tangent);
+    const out = dot(lateral, v) > 0 ? lateral : [-lateral[0], -lateral[1]];
+    const inner = best?.inner ?? add(centre, out, -r(113, 172)),
+      outer = best?.outer ?? add(centre, out, r(113, 172));
+    const stem = id + '/exit' + i,
+      seed = hash(stem, t.s),
+      number = String((t.s % 37) + i + 1);
     let access;
-    if(!best){
-      if(!clearForExit(centre,west,east,waters))continue;
+    if (!best) {
+      if (!clearForExit(centre, west, east, waters)) continue;
       // Where there is no existing road at the right angle, connect an
       // outlying town directly to an older central street.
-      const town=g.lobes.map((a,index)=>({p:a.p,index,d:dist(a.p,outer),heading:dot(unit(sub(a.p,outer)),out)}))
-        .filter(a=>!used.has(a.index)&&a.d>800&&a.d<12600&&a.heading>.27)
-        .sort((a,b)=>a.d*(1.43-a.heading)-b.d*(1.43-b.heading))[0];
-      if(!town)continue;
-      const inward=t.rim.reduce((p,q)=>dist2(q,inner)<dist2(p,inner)?q:p);
-      const a=curve(inward,inner,seed,.39,false),b=curve(outer,town.p,seed+3,.53,false);
-      access=line(stem+'/avenue',[...a,...b],{
-        highway:'primary',maxspeed:'60',lanes:'3',name:streetName(t.l,seed,true),surface:'asphalt',ref:pr.road+(140+seed%612)
-      },{tier:1});
+      const town = g.lobes
+        .map((a, index) => ({ p: a.p, index, d: dist(a.p, outer), heading: dot(unit(sub(a.p, outer)), out) }))
+        .filter(a => !used.has(a.index) && a.d > 800 && a.d < 12600 && a.heading > 0.27)
+        .sort((a, b) => a.d * (1.43 - a.heading) - b.d * (1.43 - b.heading))[0];
+      if (!town) continue;
+      const inward = t.rim.reduce((p, q) => (dist2(q, inner) < dist2(p, inner) ? q : p));
+      const a = curve(inward, inner, seed, 0.39, false),
+        b = curve(outer, town.p, seed + 3, 0.53, false);
+      access = line(
+        stem + '/avenue',
+        [...a, ...b],
+        {
+          highway: 'primary',
+          maxspeed: '60',
+          lanes: '3',
+          name: streetName(t.l, seed, true),
+          surface: 'asphalt',
+          ref: pr.road + (140 + (seed % 612))
+        },
+        { tier: 1 }
+      );
       used.add(town.index);
     }
-    const side=dot(lateral,sub(outer,centre))>0;
-    const links=[],name=best?.access.tags.name||t.name;
-    for(const [j,tip] of [west,east].entries())for(const [k,foot] of [inner,outer].entries()){
-      const leave=(j===k)===side;
-      links.push(rampLine(stem+'/link'+j+k,tip,foot,centre,leave,ref,name));
-    }
-    if(!links.every(f=>staysDry(w,f.p))||access&&!staysDry(w,access.p))continue;
-    positions.push(x-span,x+span);clear.push([x-span,x+span]);
-    junctions.push(...[west,east].map((p,j)=>point(stem+'/junction'+j,p,
-      {highway:'motorway_junction',ref:number,exit_to:name},{detail:11})));
-    if(access)roads.push(access);
+    const side = dot(lateral, sub(outer, centre)) > 0;
+    const links = [],
+      name = best?.access.tags.name || t.name;
+    for (const [j, tip] of [west, east].entries())
+      for (const [k, foot] of [inner, outer].entries()) {
+        const leave = (j === k) === side;
+        links.push(rampLine(stem + '/link' + j + k, tip, foot, centre, leave, ref, name));
+      }
+    if (!links.every(f => staysDry(w, f.p)) || (access && !staysDry(w, access.p))) continue;
+    positions.push(x - span, x + span);
+    clear.push([x - span, x + span]);
+    junctions.push(
+      ...[west, east].map((p, j) =>
+        point(
+          stem + '/junction' + j,
+          p,
+          { highway: 'motorway_junction', ref: number, exit_to: name },
+          { detail: 11 }
+        )
+      )
+    );
+    if (access) roads.push(access);
     roads.push(...links);
   }
-  if(!junctions.length)return;
-  for(let k=-30;k<31;k++){
-    const x=k*half/31;
-    if(clear.every(([a,b])=>x<a||x>b)&&positions.every(d=>Math.abs(x-d)>154))positions.push(x);
+  if (!junctions.length) return;
+  for (let k = -30; k < 31; k++) {
+    const x = (k * half) / 31;
+    if (clear.every(([a, b]) => x < a || x > b) && positions.every(d => Math.abs(x - d) > 154)) positions.push(x);
   }
-  const spine=positions.sort((a,b)=>a-b).map(at);
-  if(!staysDry(w,spine))return;
-  const tags={highway:'motorway',maxspeed:'100',surface:'asphalt',lanes:'4',oneway:'no',ref};
-  roads.push(line(id,spine,tags,{tier:0,junctions}));
-  return {gates,roads};
+  const spine = positions.sort((a, b) => a - b).map(at);
+  if (!staysDry(w, spine)) return;
+  const tags = { highway: 'motorway', maxspeed: '100', surface: 'asphalt', lanes: '4', oneway: 'no', ref };
+  roads.push(line(id, spine, tags, { tier: 0, junctions }));
+  return { gates, roads };
 }
-

@@ -1,279 +1,565 @@
-import {worship} from './languages.js';
-import {add,sub,dist,dist2,unit,normal,dir,dot,lerp,roll,hashInt,random,contains,bounds,pad,hits,polygon,point,line,rectangle,ringsIntersect,intersection,segDist2,Grid} from './math.js';
-import {profiles,facilityName} from './names.js';
+import { worship } from './languages.js';
+import {
+  add,
+  sub,
+  dist,
+  dist2,
+  unit,
+  normal,
+  dir,
+  dot,
+  lerp,
+  roll,
+  hashInt,
+  random,
+  contains,
+  bounds,
+  pad,
+  hits,
+  polygon,
+  point,
+  line,
+  rectangle,
+  ringsIntersect,
+  intersection,
+  segDist2,
+  Grid
+} from './math.js';
+import { profiles, facilityName } from './names.js';
 
-const shops=['bakery','florist','beauty','clothes','optician','bicycle','convenience','books','butcher','shoes','hairdresser','jewelry','deli','gift','supermarket','laundry','greengrocer','electronics'];
-const services=['bank','cafe','restaurant','pharmacy','pub','bar','doctors','cafe','post_office','restaurant','dentist','fast_food','restaurant','ice_cream','cafe','hotel','restaurant','pub','bar','fast_food','cafe','restaurant','cafe','restaurant','bar','bank'];
-const realWidths={motorway_link:6,motorway:15,trunk:10,primary:7,secondary:6.5,tertiary:5.6,residential:4.15,living_street:3.7,service:2.8};
-export function rightOfWay(f){
-  if(f.tags.railway)return 8.9;
-  if(f.tags.waterway)return f.width*.5+3;
-  return realWidths[f.tags.highway]||2;
+const shops = [
+  'bakery',
+  'florist',
+  'beauty',
+  'clothes',
+  'optician',
+  'bicycle',
+  'convenience',
+  'books',
+  'butcher',
+  'shoes',
+  'hairdresser',
+  'jewelry',
+  'deli',
+  'gift',
+  'supermarket',
+  'laundry',
+  'greengrocer',
+  'electronics'
+];
+const services = [
+  'bank',
+  'cafe',
+  'restaurant',
+  'pharmacy',
+  'pub',
+  'bar',
+  'doctors',
+  'cafe',
+  'post_office',
+  'restaurant',
+  'dentist',
+  'fast_food',
+  'restaurant',
+  'ice_cream',
+  'cafe',
+  'hotel',
+  'restaurant',
+  'pub',
+  'bar',
+  'fast_food',
+  'cafe',
+  'restaurant',
+  'cafe',
+  'restaurant',
+  'bar',
+  'bank'
+];
+const realWidths = {
+  motorway_link: 6,
+  motorway: 15,
+  trunk: 10,
+  primary: 7,
+  secondary: 6.5,
+  tertiary: 5.6,
+  residential: 4.15,
+  living_street: 3.7,
+  service: 2.8
+};
+export function rightOfWay(f) {
+  if (f.tags.railway) return 8.9;
+  if (f.tags.waterway) return f.width * 0.5 + 3;
+  return realWidths[f.tags.highway] || 2;
 }
-export function clearOfCorridors(ps,box,corridors) {
+export function clearOfCorridors(ps, box, corridors) {
   // Test polygon edges as well as the vertices. A large warehouse can
   // straddle a narrow stream without a single corner falling in the water.
-  return !corridors.test(pad(box,5),g=>{
-    if(!hits(g.buffer,box))return false;
-    if(g.area){
-      if(g.holes?.some(ring=>contained(ps,ring)))return false;
-      return ringsIntersect(g.area,ps);
+  return !corridors.test(pad(box, 5), g => {
+    if (!hits(g.buffer, box)) return false;
+    if (g.area) {
+      if (g.holes?.some(ring => contained(ps, ring))) return false;
+      return ringsIntersect(g.area, ps);
     }
-    const a=g.a,b=g.b,w=g.w*g.w;
-    if(contains(a,ps)||contains(b,ps))return true;
-    for(let j=0;j<ps.length;j++){
-      const p=ps[j],q=ps[(j+1)%ps.length];
-      if(segDist2(p,a,b)<w||segDist2(a,p,q)<w||segDist2(b,p,q)<w||intersection(p,q,a,b))return true;
+    const a = g.a,
+      b = g.b,
+      w = g.w * g.w;
+    if (contains(a, ps) || contains(b, ps)) return true;
+    for (let j = 0; j < ps.length; j++) {
+      const p = ps[j],
+        q = ps[(j + 1) % ps.length];
+      if (segDist2(p, a, b) < w || segDist2(a, p, q) < w || segDist2(b, p, q) < w || intersection(p, q, a, b))
+        return true;
     }
     return false;
   });
 }
-export function corridorIndex(lines,b,step=66) {
-  const grid=new Grid(step);
-  for(const f of lines){
-    if(f.turningHead&&hits(f.box,b)){
-      const p=f.turningHead,buffer=pad(bounds([p]),8.2);
-      grid.add(buffer,{a:p,b:p,w:8.2,buffer});
+export function corridorIndex(lines, b, step = 66) {
+  const grid = new Grid(step);
+  for (const f of lines) {
+    if (f.turningHead && hits(f.box, b)) {
+      const p = f.turningHead,
+        buffer = pad(bounds([p]), 8.2);
+      grid.add(buffer, { a: p, b: p, w: 8.2, buffer });
     }
-    if(f.surface==='basin'||f.surface==='sea'){
-      if(hits(f.box,b))grid.add(f.box,{area:f.p,holes:f.holes,buffer:f.box});
+    if (f.surface === 'basin' || f.surface === 'sea') {
+      if (hits(f.box, b)) grid.add(f.box, { area: f.p, holes: f.holes, buffer: f.box });
       continue;
     }
-    for(let i=1;i<f.p.length;i++){
-      const a=f.p[i-1],q=f.p[i],w=f.widths?Math.max(f.widths[i],f.widths[i-1])/2+3:rightOfWay(f);
-      const buffer=pad(bounds([a,q]),w);
-      if(hits(buffer,b))grid.add(buffer,{a,b:q,w,buffer});
+    for (let i = 1; i < f.p.length; i++) {
+      const a = f.p[i - 1],
+        q = f.p[i],
+        w = f.widths ? Math.max(f.widths[i], f.widths[i - 1]) / 2 + 3 : rightOfWay(f);
+      const buffer = pad(bounds([a, q]), w);
+      if (hits(buffer, b)) grid.add(buffer, { a, b: q, w, buffer });
     }
   }
   return grid;
 }
-function convexBlock(ps){
+function convexBlock(ps) {
   // The city cutter emits positively wound faces. For a convex plot a
   // rectangle is inside if all four of its corners are inside.
-  for(let i=0;i<ps.length;i++){
-    const a=ps[i],b=ps[(i+1)%ps.length],c=ps[(i+2)%ps.length];
-    if((b[0]-a[0])*(c[1]-b[1])<(b[1]-a[1])*(c[0]-b[0]))return false;
+  for (let i = 0; i < ps.length; i++) {
+    const a = ps[i],
+      b = ps[(i + 1) % ps.length],
+      c = ps[(i + 2) % ps.length];
+    if ((b[0] - a[0]) * (c[1] - b[1]) < (b[1] - a[1]) * (c[0] - b[0])) return false;
   }
   return true;
 }
-function contained(ps,ring,convex=false){
-  for(let i=0;i<ps.length;i++)if(!contains(ps[i],ring))return false;
-  if(convex)return true;
-  for(let j=0;j<ring.length;j++){
-    const a=ring[j],b=ring[(j+1)%ring.length];
-    for(let i=0;i<ps.length;i++)if(intersection(ps[i],ps[(i+1)%ps.length],a,b))return false;
+function contained(ps, ring, convex = false) {
+  for (let i = 0; i < ps.length; i++) if (!contains(ps[i], ring)) return false;
+  if (convex) return true;
+  for (let j = 0; j < ring.length; j++) {
+    const a = ring[j],
+      b = ring[(j + 1) % ring.length];
+    for (let i = 0; i < ps.length; i++) if (intersection(ps[i], ps[(i + 1) % ps.length], a, b)) return false;
   }
   return true;
 }
 function outline(b) {
-  const {ps,c}=b;
-  if(!contains(c,ps))return ps;
-  const factor=1-Math.min(.3,8/Math.sqrt(b.A));
-  return ps.map(p=>lerp(c,p,factor));
+  const { ps, c } = b;
+  if (!contains(c, ps)) return ps;
+  const factor = 1 - Math.min(0.3, 8 / Math.sqrt(b.A));
+  return ps.map(p => lerp(c, p, factor));
 }
-export function zone(b,town){
-  const {kind,s,id}=b,tag={};
-  switch(kind){
-    case 'open':return null;
-    case 'residential':return polygon(id+'/use',b.ps,{landuse:'residential'},{surface:'block'});
-    case 'park':tag.leisure='park';break;
-    case 'pitch':tag.landuse='recreation_ground';break;
-    case 'school':case 'hospital':case 'parking':tag.amenity=kind;break;
-    case 'church':tag.landuse='religious';break;
-    default:tag.landuse=kind;
+export function zone(b, town) {
+  const { kind, s, id } = b,
+    tag = {};
+  switch (kind) {
+    case 'open':
+      return null;
+    case 'residential':
+      return polygon(id + '/use', b.ps, { landuse: 'residential' }, { surface: 'block' });
+    case 'park':
+      tag.leisure = 'park';
+      break;
+    case 'pitch':
+      tag.landuse = 'recreation_ground';
+      break;
+    case 'school':
+    case 'hospital':
+    case 'parking':
+      tag.amenity = kind;
+      break;
+    case 'church':
+      tag.landuse = 'religious';
+      break;
+    default:
+      tag.landuse = kind;
   }
-  if(['park','school','hospital'].includes(kind))tag.name=facilityName(town.l,s,kind,town.name);
-  return polygon(id+'/use',outline(b),tag);
+  if (['park', 'school', 'hospital'].includes(kind)) tag.name = facilityName(town.l, s, kind, town.name);
+  return polygon(id + '/use', outline(b), tag);
 }
-function civic(b,town,corridors,out,detail) {
-  const {c,id,ps,kind,axis,A,s}=b,r=random(s);
-  const park=kind==='park',sport=kind==='pitch';
-  if(!contains(c,ps))return;
-  const sides=ps.map((a,i)=>({a,b:ps[(i+1)%ps.length],f:b.roads[i]}))
-    .filter(g=>g.f.tags.highway&&!['motorway','motorway_link'].includes(g.f.tags.highway)).sort((a,b)=>dist2(b.a,b.b)-dist2(a.a,a.b));
-  const u=sides.length?unit(sub(sides[0].b,sides[0].a)):axis;
-  const link=(q,idx,tags)=>{
-    if(!sides.length)return;
-    const e=sides[idx%sides.length],junction=lerp(e.a,e.b,.5);
-    if(!ps.some((a,j)=>intersection(a,ps[(j+1)%ps.length],q,lerp(q,junction,.99))))
-      out.push(line(id+'/walk'+idx,[junction,q],tags));
+function civic(b, town, corridors, out, detail) {
+  const { c, id, ps, kind, axis, A, s } = b,
+    r = random(s);
+  const park = kind === 'park',
+    sport = kind === 'pitch';
+  if (!contains(c, ps)) return;
+  const sides = ps
+    .map((a, i) => ({ a, b: ps[(i + 1) % ps.length], f: b.roads[i] }))
+    .filter(g => g.f.tags.highway && !['motorway', 'motorway_link'].includes(g.f.tags.highway))
+    .sort((a, b) => dist2(b.a, b.b) - dist2(a.a, a.b));
+  const u = sides.length ? unit(sub(sides[0].b, sides[0].a)) : axis;
+  const link = (q, idx, tags) => {
+    if (!sides.length) return;
+    const e = sides[idx % sides.length],
+      junction = lerp(e.a, e.b, 0.5);
+    if (!ps.some((a, j) => intersection(a, ps[(j + 1) % ps.length], q, lerp(q, junction, 0.99))))
+      out.push(line(id + '/walk' + idx, [junction, q], tags));
   };
-  const path={highway:'footway',surface:'paving_stones'};
-  if(park){
-    for(let j=0;j<Math.min(sides.length,4);j++)link(c,j,path);
-    const w=Math.sqrt(A);
-    if(A>5600&&r()<.51){
-      const pt=add(c,normal(u),w*.21),shape=rectangle(pt,u,26,16);
-      if(contained(shape,ps))out.push(polygon(id+'/play',shape,{leisure:'playground'}));
+  const path = { highway: 'footway', surface: 'paving_stones' };
+  if (park) {
+    for (let j = 0; j < Math.min(sides.length, 4); j++) link(c, j, path);
+    const w = Math.sqrt(A);
+    if (A > 5600 && r() < 0.51) {
+      const pt = add(c, normal(u), w * 0.21),
+        shape = rectangle(pt, u, 26, 16);
+      if (contained(shape, ps)) out.push(polygon(id + '/play', shape, { leisure: 'playground' }));
     }
-    if(detail<16)return;
-    for(let i=0;i<Math.min(142,A/206);i++){
-      const q=add(c,dir(r(0,Math.PI*2)),w*r(.08,.73));
-      if(contains(q,ps)&&clearOfCorridors([q],bounds([q]),corridors))
-        out.push(point(id+'/tree/'+i,q,{natural:'tree',leaf_type:town.k===4?'needleleaved':'broadleaved'},{detail:16}));
+    if (detail < 16) return;
+    for (let i = 0; i < Math.min(142, A / 206); i++) {
+      const q = add(c, dir(r(0, Math.PI * 2)), w * r(0.08, 0.73));
+      if (contains(q, ps) && clearOfCorridors([q], bounds([q]), corridors))
+        out.push(
+          point(
+            id + '/tree/' + i,
+            q,
+            { natural: 'tree', leaf_type: town.k === 4 ? 'needleleaved' : 'broadleaved' },
+            { detail: 16 }
+          )
+        );
     }
-    out.push(point(id+'/bench',add(c,u,2),{amenity:'bench',backrest:'yes'},{detail:17}));return;
+    out.push(point(id + '/bench', add(c, u, 2), { amenity: 'bench', backrest: 'yes' }, { detail: 17 }));
+    return;
   }
-  if(kind==='parking'){
-    link(c,0,{highway:'service',service:'parking_aisle',surface:'asphalt'});return;
+  if (kind === 'parking') {
+    link(c, 0, { highway: 'service', service: 'parking_aisle', surface: 'asphalt' });
+    return;
   }
-  if(kind==='meadow'||kind==='grass'||kind==='allotments')return;
-  const church=kind==='church',school=kind==='school';
-  const size=Math.sqrt(A),width=church?31:sport?Math.min(100,size*.93):Math.min(81,size*.62),height=church?13:sport?width*.589:width*r(.37,.68);
-  for(let mult=1;mult>.24;mult-=.105){
-    const w=width*mult,h=height*mult,ps2=rectangle(c,u,w,h);
-    if(!contained(ps2,ps)||!clearOfCorridors(ps2,bounds(ps2),corridors))continue;
+  if (kind === 'meadow' || kind === 'grass' || kind === 'allotments') return;
+  const church = kind === 'church',
+    school = kind === 'school';
+  const size = Math.sqrt(A),
+    width = church ? 31 : sport ? Math.min(100, size * 0.93) : Math.min(81, size * 0.62),
+    height = church ? 13 : sport ? width * 0.589 : width * r(0.37, 0.68);
+  for (let mult = 1; mult > 0.24; mult -= 0.105) {
+    const w = width * mult,
+      h = height * mult,
+      ps2 = rectangle(c, u, w, h);
+    if (!contained(ps2, ps) || !clearOfCorridors(ps2, bounds(ps2), corridors)) continue;
     let tags;
-    if(sport)tags={leisure:'pitch',sport:w>=52?'soccer':w>29?'basketball':'tennis',surface:w>=52?'grass':'hard'};
-    else if(church){
-      const [building,religion]=worship(town.l);
-      tags={building,amenity:'place_of_worship',religion,name:facilityName(town.l,s,'church',town.name),'building:levels':'2'};
-    }
-    else tags={building:school?'school':'hospital','building:levels':school?'2':'4'};
-    out.push(polygon(id+'/main',ps2,tags));
-    if(sides.length)link(add(c,normal(u),-h*.5),0,path);
-    if(!sport&&A>4000){
-      const q=add(c,normal(u),h*.5+12);
-      const yard=rectangle(q,u,w*.88,15);
-      if(contained(yard,ps)&&clearOfCorridors(yard,bounds(yard),corridors))
-        out.push(polygon(id+'/yard',yard,school?{leisure:'playground'}:{amenity:'parking',access:'customers'}));
+    if (sport)
+      tags = {
+        leisure: 'pitch',
+        sport: w >= 52 ? 'soccer' : w > 29 ? 'basketball' : 'tennis',
+        surface: w >= 52 ? 'grass' : 'hard'
+      };
+    else if (church) {
+      const [building, religion] = worship(town.l);
+      tags = {
+        building,
+        amenity: 'place_of_worship',
+        religion,
+        name: facilityName(town.l, s, 'church', town.name),
+        'building:levels': '2'
+      };
+    } else tags = { building: school ? 'school' : 'hospital', 'building:levels': school ? '2' : '4' };
+    out.push(polygon(id + '/main', ps2, tags));
+    if (sides.length) link(add(c, normal(u), -h * 0.5), 0, path);
+    if (!sport && A > 4000) {
+      const q = add(c, normal(u), h * 0.5 + 12);
+      const yard = rectangle(q, u, w * 0.88, 15);
+      if (contained(yard, ps) && clearOfCorridors(yard, bounds(yard), corridors))
+        out.push(
+          polygon(
+            id + '/yard',
+            yard,
+            school ? { leisure: 'playground' } : { amenity: 'parking', access: 'customers' }
+          )
+        );
     }
     return;
   }
-  if(A<5400&&!sport)out.push(point(id+'/poi',c,{amenity:church?'place_of_worship':kind,name:facilityName(town.l,s,kind,town.name)}));
+  if (A < 5400 && !sport)
+    out.push(
+      point(id + '/poi', c, {
+        amenity: church ? 'place_of_worship' : kind,
+        name: facilityName(town.l, s, kind, town.name)
+      })
+    );
 }
-function address(p,road,side){
-  if(road.numbering){
-    const {origin,u}=road.numbering;
-    const meters=dot(sub(p,origin),u),block=Math.floor(Math.abs(meters)/5.75);
+function address(p, road, side) {
+  if (road.numbering) {
+    const { origin, u } = road.numbering;
+    const meters = dot(sub(p, origin), u),
+      block = Math.floor(Math.abs(meters) / 5.75);
     // Count outward from the common baseline, distinguishing opposite halves.
-    return String(2*block+1+(dot(normal(u),side)<0?1:0))+(meters<0?'A':'');
+    return String(2 * block + 1 + (dot(normal(u), side) < 0 ? 1 : 0)) + (meters < 0 ? 'A' : '');
   }
-  let best=Infinity,along=0,d=0,left=false;
-  for(let i=1;i<road.p.length;i++){
-    const a=road.p[i-1],b=road.p[i],distance=segDist2(p,a,b);
-    if(distance<best){
-      best=distance;const u=unit(sub(b,a));
-      along=d+dot(sub(p,a),u);left=dot(normal(u),side)<0;
+  let best = Infinity,
+    along = 0,
+    d = 0,
+    left = false;
+  for (let i = 1; i < road.p.length; i++) {
+    const a = road.p[i - 1],
+      b = road.p[i],
+      distance = segDist2(p, a, b);
+    if (distance < best) {
+      best = distance;
+      const u = unit(sub(b, a));
+      along = d + dot(sub(p, a), u);
+      left = dot(normal(u), side) < 0;
     }
-    d+=dist(a,b);
+    d += dist(a, b);
   }
-  return String(2*Math.floor(Math.max(0,along)/5.75)+1+(left?1:0));
+  return String(2 * Math.floor(Math.max(0, along) / 5.75) + 1 + (left ? 1 : 0));
 }
-function houseShape(origin,u,w,h,type,r) {
-  const v=normal(u);
-  const pt=(x,y)=>add(add(origin,u,(x-.5)*w),v,y*h);
-  if(type==='rect')return [pt(0,0),pt(1,0),pt(1,1),pt(0,1)];
-  const x=r(.25,.59),y=r(.52,.82),d=r(.15,.33);
-  if(type==='U')return [pt(0,0),pt(1,0),pt(1,1),pt(1-d,1),pt(1-d,y),pt(d,y),pt(d,1),pt(0,1)];
-  if(type==='T')return [pt(0,0),pt(1,0),pt(1,y),pt(1-d,y),pt(1-d,1),pt(d,1),pt(d,y),pt(0,y)];
-  return [pt(0,0),pt(1,0),pt(1,y),pt(x,y),pt(x,1),pt(0,1)];
+function houseShape(origin, u, w, h, type, r) {
+  const v = normal(u);
+  const pt = (x, y) => add(add(origin, u, (x - 0.5) * w), v, y * h);
+  if (type === 'rect') return [pt(0, 0), pt(1, 0), pt(1, 1), pt(0, 1)];
+  const x = r(0.25, 0.59),
+    y = r(0.52, 0.82),
+    d = r(0.15, 0.33);
+  if (type === 'U')
+    return [pt(0, 0), pt(1, 0), pt(1, 1), pt(1 - d, 1), pt(1 - d, y), pt(d, y), pt(d, 1), pt(0, 1)];
+  if (type === 'T')
+    return [pt(0, 0), pt(1, 0), pt(1, y), pt(1 - d, y), pt(1 - d, 1), pt(d, 1), pt(d, y), pt(0, y)];
+  return [pt(0, 0), pt(1, 0), pt(1, y), pt(x, y), pt(x, 1), pt(0, 1)];
 }
 // Place frontages along the actual edges of the block. Corner lots compete
 // for area by deterministic priority and are tested against the whole block.
-export function develop(b,town,corridors,detail=19){
-  const out=[],{id,kind,ps,s,density,A,c}=b;
-  if(kind==='open')return [];
-  if(!['residential','retail','commercial','industrial'].includes(kind)){
-    civic(b,town,corridors,out,detail);return out;
+export function develop(b, town, corridors, detail = 19) {
+  const out = [],
+    { id, kind, ps, s, density, A, c } = b;
+  if (kind === 'open') return [];
+  if (!['residential', 'retail', 'commercial', 'industrial'].includes(kind)) {
+    civic(b, town, corridors, out, detail);
+    return out;
   }
-  const r=random(s+1341),profile=profiles[town.k],taken=new Grid(33);
-  const industry=kind==='industrial',shop=kind==='retail',office=kind==='commercial';
-  const fringe=typeof b.fringe==='number'?b.fringe:0;
-  const dense=density<.36&&fringe<.28||shop||office,urban=town.t===0;
-  const garden=b.layout==='garden',rows=b.layout==='terraces',historic=b.layout==='historic';
-  const terraced=fringe<.47&&!industry&&!garden&&(rows||historic||town.k===2||town.k===0||town.k===3||dense)&&r()<(rows?.933:dense?.87:.54);
-  const flats=fringe<.55&&!industry&&!rows&&(!garden||dense)&&((urban&&dense&&r()<.65)||r()<(town.k===1?.39:.19));
-  const verge=(garden?r(5.5,11):historic?r(.45,2.2):rows?r(.92,3.4):r(dense?.52:1.35,dense?3.3:town.k===5?12:7))+fringe*5.8;
-  const candidates=[],convex=convexBlock(ps);
-  for(let k=0;k<ps.length;k++){
-    const a=ps[k],q=ps[(k+1)%ps.length],road=b.roads[k],hw=road.tags.highway;
-    const l=dist(a,q);
-    if(!hw||hw==='motorway'||hw==='motorway_link'||hw==='footway'||l<9.2)continue;
-    const u=unit(sub(q,a)),v=normal(u),main=['primary','secondary','tertiary','trunk'].includes(hw);
-    const major=industry||office,base=industry?r(31,68):office?r(19,42):flats?r(16,27):
-      (rows?7.8:garden?Math.max(profile.front*1.55,17):profile.front*(dense?.92:1.24)*(terraced?.91:1.18))*(town.t===2?1.31:1)*(1+fringe*.71);
-    const n=Math.max(1,Math.round((l-9)/base)),interval=(l-9)/n;
-    if(interval<5.9)continue;
-    const front=verge+rightOfWay(road)+r(.1,1.62),depth=industry?r(22,58):office?r(17,33):flats?r(14,22):dense?r(12,19):r(9,15.4);
-    for(let i=0;i<n;i++){
-      if(r()<(town.t===2?.19:dense?.012:density>.7?.105:.052)+fringe**2*.41)continue;
-      const roadPt=add(a,u,4.5+interval*(i+.5)),setback=front+(terraced?0:r(-.2,2.3));
-      const w=Math.min(fringe>.45&&!major?18:Infinity,interval*(terraced?.991:major?r(.72,.94):flats?r(.63,.92):r(.5,.798)));
-      const h=depth*r(.77,1.19);
-      candidates.push({u,v,w,h,road,roadPt,setback,main,k,i,score:r()+Number(main)*.68+Math.min(1,l/135)});
+  const r = random(s + 1341),
+    profile = profiles[town.k],
+    taken = new Grid(33);
+  const industry = kind === 'industrial',
+    shop = kind === 'retail',
+    office = kind === 'commercial';
+  const fringe = typeof b.fringe === 'number' ? b.fringe : 0;
+  const dense = (density < 0.36 && fringe < 0.28) || shop || office,
+    urban = town.t === 0;
+  const garden = b.layout === 'garden',
+    rows = b.layout === 'terraces',
+    historic = b.layout === 'historic';
+  const terraced =
+    fringe < 0.47 &&
+    !industry &&
+    !garden &&
+    (rows || historic || town.k === 2 || town.k === 0 || town.k === 3 || dense) &&
+    r() < (rows ? 0.933 : dense ? 0.87 : 0.54);
+  const flats =
+    fringe < 0.55 &&
+    !industry &&
+    !rows &&
+    (!garden || dense) &&
+    ((urban && dense && r() < 0.65) || r() < (town.k === 1 ? 0.39 : 0.19));
+  const verge =
+    (garden
+      ? r(5.5, 11)
+      : historic
+        ? r(0.45, 2.2)
+        : rows
+          ? r(0.92, 3.4)
+          : r(dense ? 0.52 : 1.35, dense ? 3.3 : town.k === 5 ? 12 : 7)) +
+    fringe * 5.8;
+  const candidates = [],
+    convex = convexBlock(ps);
+  for (let k = 0; k < ps.length; k++) {
+    const a = ps[k],
+      q = ps[(k + 1) % ps.length],
+      road = b.roads[k],
+      hw = road.tags.highway;
+    const l = dist(a, q);
+    if (!hw || hw === 'motorway' || hw === 'motorway_link' || hw === 'footway' || l < 9.2) continue;
+    const u = unit(sub(q, a)),
+      v = normal(u),
+      main = ['primary', 'secondary', 'tertiary', 'trunk'].includes(hw);
+    const major = industry || office,
+      base = industry
+        ? r(31, 68)
+        : office
+          ? r(19, 42)
+          : flats
+            ? r(16, 27)
+            : (rows
+                ? 7.8
+                : garden
+                  ? Math.max(profile.front * 1.55, 17)
+                  : profile.front * (dense ? 0.92 : 1.24) * (terraced ? 0.91 : 1.18)) *
+              (town.t === 2 ? 1.31 : 1) *
+              (1 + fringe * 0.71);
+    const n = Math.max(1, Math.round((l - 9) / base)),
+      interval = (l - 9) / n;
+    if (interval < 5.9) continue;
+    const front = verge + rightOfWay(road) + r(0.1, 1.62),
+      depth = industry ? r(22, 58) : office ? r(17, 33) : flats ? r(14, 22) : dense ? r(12, 19) : r(9, 15.4);
+    for (let i = 0; i < n; i++) {
+      if (r() < (town.t === 2 ? 0.19 : dense ? 0.012 : density > 0.7 ? 0.105 : 0.052) + fringe ** 2 * 0.41)
+        continue;
+      const roadPt = add(a, u, 4.5 + interval * (i + 0.5)),
+        setback = front + (terraced ? 0 : r(-0.2, 2.3));
+      const w = Math.min(
+        fringe > 0.45 && !major ? 18 : Infinity,
+        interval * (terraced ? 0.991 : major ? r(0.72, 0.94) : flats ? r(0.63, 0.92) : r(0.5, 0.798))
+      );
+      const h = depth * r(0.77, 1.19);
+      candidates.push({
+        u,
+        v,
+        w,
+        h,
+        road,
+        roadPt,
+        setback,
+        main,
+        k,
+        i,
+        score: r() + Number(main) * 0.68 + Math.min(1, l / 135)
+      });
     }
   }
-  candidates.sort((a,b)=>b.score-a.score);
-  const busy=(urban?(density<.22?.44:density<.48?.22:.085):.064)*(1-fringe*.92);
-  for(const lot of candidates){
-    const {u,v,roadPt,road,setback,main,k,i}=lot,fid=id+'/lot'+k+'-'+i;
-    const seed=hashInt(s^Math.imul(37783,k)^Math.imul(i,3779)),lr=random(seed);
-    const origin=add(roadPt,v,setback);
-    if(!contains(origin,ps))continue;
-    const style=lr()<(rows?.71:garden?.34:.51)?'rect':lr.pick(['T','U','L','L']);
-    for(const m of [1,.77,.53]){
-      const w=lot.w*(m===1?1:.894),h=lot.h*m;
-      if(w<4.45||h<5.7||w*h<(industry?118:39))break;
-      const test=rectangle(add(origin,v,h/2),u,w,h),box=bounds(test);
-      if(!contained(test,ps,convex)||taken.test(box,e=>hits(e.box,box)&&ringsIntersect(e.test,test))||!clearOfCorridors(test,box,corridors))continue;
-      const shape=houseShape(origin,u,w,h,style,lr);
-      const building=industry?lr.pick(['warehouse','industrial','industrial']):office?'commercial':shop?'retail':flats?'apartments':terraced?'house':lr.pick(['house','detached','house','semidetached_house']);
-      const levels=industry?lr.int(1,2):office?lr.int(3,urban?8:4):flats?lr.int(3,dense?6:4):dense?lr.int(2,4):lr.int(1,2);
-      const tags={building,'building:levels':String(levels),'roof:shape':industry||office||town.k===3?'flat':lr.pick(['gabled','hipped','gabled'])};
-      if(terraced&&building==='house')tags.house='terraced';
-      if(road.tags.name){
-        tags['addr:street']=road.tags.name;tags['addr:housenumber']=address(origin,road,v);
-        tags['addr:city']=town.name;
+  candidates.sort((a, b) => b.score - a.score);
+  const busy = (urban ? (density < 0.22 ? 0.44 : density < 0.48 ? 0.22 : 0.085) : 0.064) * (1 - fringe * 0.92);
+  for (const lot of candidates) {
+    const { u, v, roadPt, road, setback, main, k, i } = lot,
+      fid = id + '/lot' + k + '-' + i;
+    const seed = hashInt(s ^ Math.imul(37783, k) ^ Math.imul(i, 3779)),
+      lr = random(seed);
+    const origin = add(roadPt, v, setback);
+    if (!contains(origin, ps)) continue;
+    const style = lr() < (rows ? 0.71 : garden ? 0.34 : 0.51) ? 'rect' : lr.pick(['T', 'U', 'L', 'L']);
+    for (const m of [1, 0.77, 0.53]) {
+      const w = lot.w * (m === 1 ? 1 : 0.894),
+        h = lot.h * m;
+      if (w < 4.45 || h < 5.7 || w * h < (industry ? 118 : 39)) break;
+      const test = rectangle(add(origin, v, h / 2), u, w, h),
+        box = bounds(test);
+      if (
+        !contained(test, ps, convex) ||
+        taken.test(box, e => hits(e.box, box) && ringsIntersect(e.test, test)) ||
+        !clearOfCorridors(test, box, corridors)
+      )
+        continue;
+      const shape = houseShape(origin, u, w, h, style, lr);
+      const building = industry
+        ? lr.pick(['warehouse', 'industrial', 'industrial'])
+        : office
+          ? 'commercial'
+          : shop
+            ? 'retail'
+            : flats
+              ? 'apartments'
+              : terraced
+                ? 'house'
+                : lr.pick(['house', 'detached', 'house', 'semidetached_house']);
+      const levels = industry
+        ? lr.int(1, 2)
+        : office
+          ? lr.int(3, urban ? 8 : 4)
+          : flats
+            ? lr.int(3, dense ? 6 : 4)
+            : dense
+              ? lr.int(2, 4)
+              : lr.int(1, 2);
+      const tags = {
+        building,
+        'building:levels': String(levels),
+        'roof:shape': industry || office || town.k === 3 ? 'flat' : lr.pick(['gabled', 'hipped', 'gabled'])
+      };
+      if (terraced && building === 'house') tags.house = 'terraced';
+      if (road.tags.name) {
+        tags['addr:street'] = road.tags.name;
+        tags['addr:housenumber'] = address(origin, road, v);
+        tags['addr:city'] = town.name;
       }
-      const center=add(origin,v,h*.36);
+      const center = add(origin, v, h * 0.36);
       let holes;
-      if(style==='rect'&&w>25&&h>26&&!industry&&lr()<.6){
-        holes=[rectangle(add(origin,v,h*.5),u,w*.38,h*.43).reverse()];
+      if (style === 'rect' && w > 25 && h > 26 && !industry && lr() < 0.6) {
+        holes = [rectangle(add(origin, v, h * 0.5), u, w * 0.38, h * 0.43).reverse()];
       }
-      out.push(polygon(fid,shape,tags,holes?{holes}:undefined));
-      taken.add(box,{box,test});
-      if(!industry&&lr()<(shop?.88:office?.58:busy*(main?1.93:.68))){
-        const service=lr()<.5,type=!service&&roll(seed,967)<.0038?'weapons':lr.pick(service?services:shops);
-        if(detail<16&&!service)break;
-        const tags={[service?(type==='hotel'?'tourism':'amenity'):'shop']:type,name:facilityName(town.l,seed,type,town.name)};
-        for(const key of ['addr:street','addr:housenumber','addr:city'])if(out.at(-1).tags[key])tags[key]=out.at(-1).tags[key];
-        if(type==='restaurant')tags.cuisine=lr.pick(['regional','pizza','italian','asian','indian','local']);
-        out.push(point(fid+'/business',holes?add(origin,v,3.5):center,tags));
+      out.push(polygon(fid, shape, tags, holes ? { holes } : undefined));
+      taken.add(box, { box, test });
+      if (!industry && lr() < (shop ? 0.88 : office ? 0.58 : busy * (main ? 1.93 : 0.68))) {
+        const service = lr() < 0.5,
+          type = !service && roll(seed, 967) < 0.0038 ? 'weapons' : lr.pick(service ? services : shops);
+        if (detail < 16 && !service) break;
+        const tags = {
+          [service ? (type === 'hotel' ? 'tourism' : 'amenity') : 'shop']: type,
+          name: facilityName(town.l, seed, type, town.name)
+        };
+        for (const key of ['addr:street', 'addr:housenumber', 'addr:city'])
+          if (out.at(-1).tags[key]) tags[key] = out.at(-1).tags[key];
+        if (type === 'restaurant')
+          tags.cuisine = lr.pick(['regional', 'pizza', 'italian', 'asian', 'indian', 'local']);
+        out.push(point(fid + '/business', holes ? add(origin, v, 3.5) : center, tags));
       }
       // All remaining draws use a lot-specific RNG. Lower-detail requests
       // can stop here without changing the next building or its business.
-      if(detail<16)break;
-      if(lr()<.51){
-        const entry=lerp(shape[0],shape[1],.5);
-        out.push(point(fid+'/door',entry,{entrance:'main'},{detail:18}));
+      if (detail < 16) break;
+      if (lr() < 0.51) {
+        const entry = lerp(shape[0], shape[1], 0.5);
+        out.push(point(fid + '/door', entry, { entrance: 'main' }, { detail: 18 }));
       }
-      if(setback>4.5&&lr()<(terraced?.38:.74)){
-        const isDrive=!terraced&&!flats&&setback>6&&lr()<.76;
-        out.push(line(fid+'/access',[roadPt,origin],isDrive?{highway:'service',service:'driveway',access:'private'}:{highway:'footway',surface:'paving_stones',access:'private'},{detail:isDrive?16:17}));
+      if (setback > 4.5 && lr() < (terraced ? 0.38 : 0.74)) {
+        const isDrive = !terraced && !flats && setback > 6 && lr() < 0.76;
+        out.push(
+          line(
+            fid + '/access',
+            [roadPt, origin],
+            isDrive
+              ? { highway: 'service', service: 'driveway', access: 'private' }
+              : { highway: 'footway', surface: 'paving_stones', access: 'private' },
+            { detail: isDrive ? 16 : 17 }
+          )
+        );
       }
-      if(!dense&&lr()<.59){
-        const tree=add(origin,v,h+lr(3,10));
-        if(contains(tree,ps)&&!taken.test(bounds([tree]),e=>contains(tree,e.test))&&clearOfCorridors([tree],bounds([tree]),corridors))
-          out.push(point(fid+'/tree',tree,{natural:'tree',leaf_type:'broadleaved'},{detail:16}));
+      if (!dense && lr() < 0.59) {
+        const tree = add(origin, v, h + lr(3, 10));
+        if (
+          contains(tree, ps) &&
+          !taken.test(bounds([tree]), e => contains(tree, e.test)) &&
+          clearOfCorridors([tree], bounds([tree]), corridors)
+        )
+          out.push(point(fid + '/tree', tree, { natural: 'tree', leaf_type: 'broadleaved' }, { detail: 16 }));
       }
       break;
     }
   }
-  if(contains(c,ps)&&A>2900){
-    const u=b.axis,w=Math.min(Math.sqrt(A)*.31,39),q=rectangle(c,u,w,w*.68),box=bounds(q);
-    if(contained(q,ps,convex)&&!taken.test(box,e=>hits(e.box,box)&&ringsIntersect(e.test,q))&&clearOfCorridors(q,box,corridors)){
-      if(industry||office||shop)out.push(polygon(id+'/carpark',q,{amenity:'parking',parking:'surface',access:'customers'}));
-      else if(r()<.39)out.push(polygon(id+'/garden',q,{leisure:'garden',access:'private'}));
-      else if(r()<.34)out.push(polygon(id+'/shed',rectangle(c,u,7,4),{building:'shed'}));
+  if (contains(c, ps) && A > 2900) {
+    const u = b.axis,
+      w = Math.min(Math.sqrt(A) * 0.31, 39),
+      q = rectangle(c, u, w, w * 0.68),
+      box = bounds(q);
+    if (
+      contained(q, ps, convex) &&
+      !taken.test(box, e => hits(e.box, box) && ringsIntersect(e.test, q)) &&
+      clearOfCorridors(q, box, corridors)
+    ) {
+      if (industry || office || shop)
+        out.push(polygon(id + '/carpark', q, { amenity: 'parking', parking: 'surface', access: 'customers' }));
+      else if (r() < 0.39) out.push(polygon(id + '/garden', q, { leisure: 'garden', access: 'private' }));
+      else if (r() < 0.34) out.push(polygon(id + '/shed', rectangle(c, u, 7, 4), { building: 'shed' }));
     }
   }
-  if(detail<16)return out;
-  return out.filter(f=>{
-    if(f.tags.natural)return !taken.test(f.box,e=>contains(f.p[0],e.test));
-    if(f.kind==='line'&&f.id.endsWith('/access')){
-      const a=f.p[0],p=lerp(a,f.p[1],.992);
-      return !taken.test(f.box,e=>hits(f.box,e.box)&&e.test.some((q,i)=>intersection(q,e.test[(i+1)%4],a,p)));
+  if (detail < 16) return out;
+  return out.filter(f => {
+    if (f.tags.natural) return !taken.test(f.box, e => contains(f.p[0], e.test));
+    if (f.kind === 'line' && f.id.endsWith('/access')) {
+      const a = f.p[0],
+        p = lerp(a, f.p[1], 0.992);
+      return !taken.test(
+        f.box,
+        e => hits(f.box, e.box) && e.test.some((q, i) => intersection(q, e.test[(i + 1) % 4], a, p))
+      );
     }
     return true;
   });

@@ -1,159 +1,258 @@
 // Continent-scale relief and guaranteed sample landscapes. Dimensions below are
 // metres. Seeded frames are combined with the same continuous continental field.
 // These are points in the world, never templates loaded when the camera jumps.
-import {dir,normal,add,noise,clamp,mix,random} from './math.js';
+import { dir, normal, add, noise, clamp, mix, random } from './math.js';
 
-function frame(p,angle){
-  const u=dir(angle),v=normal(u);
-  return {p,u,v,angle,at:(x,y)=>add(add(p,u,x),v,y),local:(x,y)=>[(x-p[0])*u[0]+(y-p[1])*u[1],(x-p[0])*v[0]+(y-p[1])*v[1]]};
+function frame(p, angle) {
+  const u = dir(angle),
+    v = normal(u);
+  return {
+    p,
+    u,
+    v,
+    angle,
+    at: (x, y) => add(add(p, u, x), v, y),
+    local: (x, y) => [(x - p[0]) * u[0] + (y - p[1]) * u[1], (x - p[0]) * v[0] + (y - p[1]) * v[1]]
+  };
 }
-export function makeGeography(s){
-  const r=random(s+83339),a=r(-.36,.36),base=frame([0,0],a);
-  const ocean=frame(base.at(-r(2280000,2660000),r(-250000,250000)),a+r(-.18,.18));
-  ocean.w=r(1680000,2030000);ocean.h=r(2500000,3400000);
-  const cape=frame(base.at(r(890000,1220000),r(-290000,-120000)),a+r(-.18,.43));
-  cape.len=r(848000,1220000);cape.w=r(82000,153000);cape.bend=r(-198000,211000);
-  cape.phase=r(-.9,.9);cape.lean=r(-.47,.47);
-  cape.islands=[];
-  for(let i=0;i<r(15,28);i++){
-    const major=i<4,side=(i%3===0?-1:1);
-    const v=i===0?cape.len*1.28:r(.21,1.39)*cape.len;
-    const u=capeAxis(cape,v)+side*(i===0?r(43000,85000):r(235000,539000));
-    cape.islands.push({u,v,w:major?r(48000,103000):r(19000,50000),h:major?r(70000,178000):r(26000,77000),shear:r(-.45,.51)});
+export function makeGeography(s) {
+  const r = random(s + 83339),
+    a = r(-0.36, 0.36),
+    base = frame([0, 0], a);
+  const ocean = frame(base.at(-r(2280000, 2660000), r(-250000, 250000)), a + r(-0.18, 0.18));
+  ocean.w = r(1680000, 2030000);
+  ocean.h = r(2500000, 3400000);
+  const cape = frame(base.at(r(890000, 1220000), r(-290000, -120000)), a + r(-0.18, 0.43));
+  cape.len = r(848000, 1220000);
+  cape.w = r(82000, 153000);
+  cape.bend = r(-198000, 211000);
+  cape.phase = r(-0.9, 0.9);
+  cape.lean = r(-0.47, 0.47);
+  cape.islands = [];
+  for (let i = 0; i < r(15, 28); i++) {
+    const major = i < 4,
+      side = i % 3 === 0 ? -1 : 1;
+    const v = i === 0 ? cape.len * 1.28 : r(0.21, 1.39) * cape.len;
+    const u = capeAxis(cape, v) + side * (i === 0 ? r(43000, 85000) : r(235000, 539000));
+    cape.islands.push({
+      u,
+      v,
+      w: major ? r(48000, 103000) : r(19000, 50000),
+      h: major ? r(70000, 178000) : r(26000, 77000),
+      shear: r(-0.45, 0.51)
+    });
   }
-  const bay=frame(base.at(r(-155000,40000),r(245000,350000)),a+r(-.64,.49));
-  bay.depth=r(10200,19400);bay.width=r(17900,32000);bay.skew=r(-.25,.25);
-  const head=frame(base.at(r(208000,335000),r(-171000,-28000)),a+r(-.55,.55));
-  head.w=r(4680,6140);head.h=r(3590,5170);head.slope=r(-.14,.14);
-  return {base,ocean,cape,bay,head};
+  const bay = frame(base.at(r(-155000, 40000), r(245000, 350000)), a + r(-0.64, 0.49));
+  bay.depth = r(10200, 19400);
+  bay.width = r(17900, 32000);
+  bay.skew = r(-0.25, 0.25);
+  const head = frame(base.at(r(208000, 335000), r(-171000, -28000)), a + r(-0.55, 0.55));
+  head.w = r(4680, 6140);
+  head.h = r(3590, 5170);
+  head.slope = r(-0.14, 0.14);
+  return { base, ocean, cape, bay, head };
 }
-export function capeAxis(c,y){
-  const t=y/c.len;
-  return c.lean*y+c.bend*Math.sin((t*1.65+c.phase)*Math.PI)+c.w*.49*Math.sin(t*8.2+1.7);
+export function capeAxis(c, y) {
+  const t = y / c.len;
+  return c.lean * y + c.bend * Math.sin((t * 1.65 + c.phase) * Math.PI) + c.w * 0.49 * Math.sin(t * 8.2 + 1.7);
 }
-const easing=t=>{t=clamp(t);return t*t*(3-2*t)};
-function promontory(w,x,y){
-  const a=w.earth.head,[u,v]=a.local(x,y);
-  const offset=v-u*a.slope;
-  const side=a.h+.6*Math.max(0,-u-8900)+520*noise(w.s+931,u/4320,v/4130)+164*noise(w.s+938,u/1320,v/1580);
-  return (1-Math.sqrt((Math.max(0,u)/a.w)**2+(offset/side)**2))*a.h+
-     ninety(w.s+304,x,y);
+const easing = t => {
+  t = clamp(t);
+  return t * t * (3 - 2 * t);
+};
+function promontory(w, x, y) {
+  const a = w.earth.head,
+    [u, v] = a.local(x, y);
+  const offset = v - u * a.slope;
+  const side =
+    a.h +
+    0.6 * Math.max(0, -u - 8900) +
+    520 * noise(w.s + 931, u / 4320, v / 4130) +
+    164 * noise(w.s + 938, u / 1320, v / 1580);
+  return (1 - Math.sqrt((Math.max(0, u) / a.w) ** 2 + (offset / side) ** 2)) * a.h + ninety(w.s + 304, x, y);
 }
-function ninety(s,x,y){
-  return noise(s,x/612,y/612)*101+noise(s+2,x/206,y/206)*47+noise(s+8,x/70,y/70)*17;
+function ninety(s, x, y) {
+  return (
+    noise(s, x / 612, y / 612) * 101 + noise(s + 2, x / 206, y / 206) * 47 + noise(s + 8, x / 70, y / 70) * 17
+  );
 }
-function bayDistance(w,x,y){
-  const a=w.earth.bay,[u,v]=a.local(x,y),d=Math.min(1.6,Math.abs(u)/a.width);
-  return 2200+a.skew*u+a.depth*(d**1.75)-v+1620*noise(w.s+991,u/8410,v/8410)
-    +477*noise(w.s+992,u/2680,v/2680)+202*noise(w.s+993,u/970,v/970)+ninety(w.s+303,x,y);
+function bayDistance(w, x, y) {
+  const a = w.earth.bay,
+    [u, v] = a.local(x, y),
+    d = Math.min(1.6, Math.abs(u) / a.width);
+  return (
+    2200 +
+    a.skew * u +
+    a.depth * d ** 1.75 -
+    v +
+    1620 * noise(w.s + 991, u / 8410, v / 8410) +
+    477 * noise(w.s + 992, u / 2680, v / 2680) +
+    202 * noise(w.s + 993, u / 970, v / 970) +
+    ninety(w.s + 303, x, y)
+  );
 }
 // A connected ocean has no closed outer rim. In the ocean frame the spine is
 // a continuous, single-valued function of northing. The inner reach stays
 // submerged even where a continental noise maximum tries to close the shelf.
-export function oceanSection(w,y){
-  const s=w.s,o=w.earth.ocean,t=y/o.h,open=easing(Math.abs(t)*.93);
-  const swing=1680000*noise(s+1097,y/3180000,1.15)+951000*noise(s+1098,y/1620000,3);
-  const meander=367000*noise(s+1099,y/813000,2.32)+193000*noise(s+1100,y/461000,4.18);
-  const centre=open*swing+meander*(.28+.72*open);
-  const throat=395000+555000*(noise(s+1102,y/1120000,1.12)+1)+283000*noise(s+1103,y/611000,1.1);
-  const width=mix(o.w*(1-.275*t*t),Math.max(340000,throat),easing((Math.abs(t)-.31)/.68));
-  return {centre,width};
+export function oceanSection(w, y) {
+  const s = w.s,
+    o = w.earth.ocean,
+    t = y / o.h,
+    open = easing(Math.abs(t) * 0.93);
+  const swing = 1680000 * noise(s + 1097, y / 3180000, 1.15) + 951000 * noise(s + 1098, y / 1620000, 3);
+  const meander = 367000 * noise(s + 1099, y / 813000, 2.32) + 193000 * noise(s + 1100, y / 461000, 4.18);
+  const centre = open * swing + meander * (0.28 + 0.72 * open);
+  const throat =
+    395000 + 555000 * (noise(s + 1102, y / 1120000, 1.12) + 1) + 283000 * noise(s + 1103, y / 611000, 1.1);
+  const width = mix(o.w * (1 - 0.275 * t * t), Math.max(340000, throat), easing((Math.abs(t) - 0.31) / 0.68));
+  return { centre, width };
 }
-export function continentalField(w,x,y) {
-  const s=w.s,e=w.earth,r2=x*x+y*y;
+export function continentalField(w, x, y) {
+  const s = w.s,
+    e = w.earth,
+    r2 = x * x + y * y;
   // At the coast a continuous signed distance controls the settlement as well as the shore.
-  const dh=(x-e.head.p[0])**2+(y-e.head.p[1])**2,db=(x-e.bay.p[0])**2+(y-e.bay.p[1])**2;
-  if(dh<14700**2)return promontory(w,x,y)/8100;
-  if(db<46200**2)return bayDistance(w,x,y)/34000;
+  const dh = (x - e.head.p[0]) ** 2 + (y - e.head.p[1]) ** 2,
+    db = (x - e.bay.p[0]) ** 2 + (y - e.bay.p[1]) ** 2;
+  if (dh < 14700 ** 2) return promontory(w, x, y) / 8100;
+  if (db < 46200 ** 2) return bayDistance(w, x, y) / 34000;
   // The protected starting plain grades into the same fractured shore as
   // the rest of the continent. A smooth radial maximum produces round coasts.
-  let ridge=0;
-  if(r2<292000**2){
-    const distance=Math.sqrt(r2),margin=easing((distance-53500)/64800);
-    const bend=margin*(44500*noise(s+790,x/147000,y/127000)+19100*noise(s+791,x/70500,y/87000));
-    ridge=1-easing((distance+bend-54000)/174000);
+  let ridge = 0;
+  if (r2 < 292000 ** 2) {
+    const distance = Math.sqrt(r2),
+      margin = easing((distance - 53500) / 64800);
+    const bend =
+      margin * (44500 * noise(s + 790, x / 147000, y / 127000) + 19100 * noise(s + 791, x / 70500, y / 87000));
+    ridge = 1 - easing((distance + bend - 54000) / 174000);
   }
-  let m=.027+.89*noise(s+802,x/2010000+1.32,y/2010000+2.4)+
-    .42*noise(s+803,(x-.46*y)/787000,(y+.46*x)/787000);
-  m=Math.max(m,.86*ridge-.17);
-  const ocean=e.ocean,[ox,oy]=ocean.local(x,y);
-  let channel=Infinity,core=0;
-  if(Math.abs(ox)<5900000){
-    const {centre,width}=oceanSection(w,oy);
-    const cross=Math.abs(ox-centre);
-    channel=cross-width;core=Math.min(420000,width*.48);
-    if(cross<core)return -1;
-    if(channel<1080000){
+  let m =
+    0.027 +
+    0.89 * noise(s + 802, x / 2010000 + 1.32, y / 2010000 + 2.4) +
+    0.42 * noise(s + 803, (x - 0.46 * y) / 787000, (y + 0.46 * x) / 787000);
+  m = Math.max(m, 0.86 * ridge - 0.17);
+  const ocean = e.ocean,
+    [ox, oy] = ocean.local(x, y);
+  let channel = Infinity,
+    core = 0;
+  if (Math.abs(ox) < 5900000) {
+    const { centre, width } = oceanSection(w, oy);
+    const cross = Math.abs(ox - centre);
+    channel = cross - width;
+    core = Math.min(420000, width * 0.48);
+    if (cross < core) return -1;
+    if (channel < 1080000) {
       // Keep continental flanks near the centre. At the ends the open water
       // blends into the surrounding oceans instead of growing a ring of land.
-      const flank=(1-easing((Math.abs(oy)/ocean.h-.27)/.92))* (1-easing((channel-115000)/940000));
-      const shelf=channel/635000+.224*noise(s+940,x/652000,y/652000);
-      m=mix(m,clamp(shelf,-1,1),flank);
+      const flank =
+        (1 - easing((Math.abs(oy) / ocean.h - 0.27) / 0.92)) * (1 - easing((channel - 115000) / 940000));
+      const shelf = channel / 635000 + 0.224 * noise(s + 940, x / 652000, y / 652000);
+      m = mix(m, clamp(shelf, -1, 1), flank);
     }
   }
-  const c=e.cape,[cx,cy]=c.local(x,y);
-  if(cy> -595000&&cy<c.len+967000&&Math.abs(cx)<1510000){
-    const axis=capeAxis(c,clamp(cy,-60000,c.len));
-    const breadth=c.w*(1+.21*Math.sin(15*cy/c.len)+.13*Math.sin(22*cy/c.len)+.13*Math.sin(32*cy/c.len+2));
-    const dx=cx-axis;
-    const distToSpine=breadth-Math.sqrt(dx*dx+Math.max(0,cy-c.len)**2);
-    let height=Math.max(distToSpine,-cy+85000+93000*noise(s+51,cx/251000,2.3));
-    for(const isle of c.islands){
-      const v=(cy-isle.v),u=cx-isle.u-v*isle.shear;
-      if(Math.abs(v)<isle.h*2.7&&Math.abs(u)<isle.w*2.7)height=Math.max(height,(1-Math.sqrt((u/isle.w)**2+(v/isle.h)**2))*isle.w);
+  const c = e.cape,
+    [cx, cy] = c.local(x, y);
+  if (cy > -595000 && cy < c.len + 967000 && Math.abs(cx) < 1510000) {
+    const axis = capeAxis(c, clamp(cy, -60000, c.len));
+    const breadth =
+      c.w *
+      (1 +
+        0.21 * Math.sin((15 * cy) / c.len) +
+        0.13 * Math.sin((22 * cy) / c.len) +
+        0.13 * Math.sin((32 * cy) / c.len + 2));
+    const dx = cx - axis;
+    const distToSpine = breadth - Math.sqrt(dx * dx + Math.max(0, cy - c.len) ** 2);
+    let height = Math.max(distToSpine, -cy + 85000 + 93000 * noise(s + 51, cx / 251000, 2.3));
+    for (const isle of c.islands) {
+      const v = cy - isle.v,
+        u = cx - isle.u - v * isle.shear;
+      if (Math.abs(v) < isle.h * 2.7 && Math.abs(u) < isle.w * 2.7)
+        height = Math.max(height, (1 - Math.sqrt((u / isle.w) ** 2 + (v / isle.h) ** 2)) * isle.w);
     }
-    const mask=(1-easing((Math.abs(cx)-635000)/511000))*easing((cy+464000)/245000)*(1-easing((cy-c.len-392000)/475000));
-    m=mix(m,clamp(height/117000,-.99,.92),mask);
+    const mask =
+      (1 - easing((Math.abs(cx) - 635000) / 511000)) *
+      easing((cy + 464000) / 245000) *
+      (1 - easing((cy - c.len - 392000) / 475000));
+    m = mix(m, clamp(height / 117000, -0.99, 0.92), mask);
   }
-  const coarse=.204*noise(s+3,x/302000+3.1,y/302000+2.3)+.143*noise(s+6,(x-y*.35)/116000,(y+x*.35)/116000);
-  const shoreDetail=.102*noise(s+13,x/41500,y/41500)+.071*noise(s+16,x/14200,y/14200)+.037*noise(s+18,x/4150,y/4150)+.019*noise(s+22,x/1370,y/1370)+.009*noise(s+28,x/370,y/370)+.004*noise(s+31,x/118,y/118);
-  let v=m+coarse+shoreDetail;
-  if(channel<703000){
-    const margin=.175*noise(s+564,x/794000,y/794000)+.128*noise(s+567,x/189000,y/189000);
-    v=Math.min(v,channel/519000+margin+coarse+.083*noise(s+568,x/34500,y/34500)+.034*noise(s+569,x/14800,y/14800));
-    if(channel< -135000)v=Math.min(v,(channel+135000)/465000);
+  const coarse =
+    0.204 * noise(s + 3, x / 302000 + 3.1, y / 302000 + 2.3) +
+    0.143 * noise(s + 6, (x - y * 0.35) / 116000, (y + x * 0.35) / 116000);
+  const shoreDetail =
+    0.102 * noise(s + 13, x / 41500, y / 41500) +
+    0.071 * noise(s + 16, x / 14200, y / 14200) +
+    0.037 * noise(s + 18, x / 4150, y / 4150) +
+    0.019 * noise(s + 22, x / 1370, y / 1370) +
+    0.009 * noise(s + 28, x / 370, y / 370) +
+    0.004 * noise(s + 31, x / 118, y / 118);
+  let v = m + coarse + shoreDetail;
+  if (channel < 703000) {
+    const margin = 0.175 * noise(s + 564, x / 794000, y / 794000) + 0.128 * noise(s + 567, x / 189000, y / 189000);
+    v = Math.min(
+      v,
+      channel / 519000 +
+        margin +
+        coarse +
+        0.083 * noise(s + 568, x / 34500, y / 34500) +
+        0.034 * noise(s + 569, x / 14800, y / 14800)
+    );
+    if (channel < -135000) v = Math.min(v, (channel + 135000) / 465000);
   }
   // The ocean and peninsula blends can overlap the inland catchment. Reserve
   // the central river plain after those blends as well, with a noisy watershed.
-  if(ridge>0)v=Math.max(v,.396+.54*coarse+shoreDetail-1.87*(1-ridge));
-  if(dh<85200**2){
-    const [u,t]=e.head.local(x,y),peninsula=promontory(w,x,y);
-    const marine=1-easing((Math.sqrt(dh)-14700)/70500);
-    const merge=easing((Math.sqrt(dh)-14700)/13000);
-    const profile=mix(peninsula/8100,clamp((-u-16800+.42*Math.abs(t)+3700*noise(s+711,x/6200,y/6200))/28900,-.72,.86),merge);
-    v=mix(v,profile,marine);
+  if (ridge > 0) v = Math.max(v, 0.396 + 0.54 * coarse + shoreDetail - 1.87 * (1 - ridge));
+  if (dh < 85200 ** 2) {
+    const [u, t] = e.head.local(x, y),
+      peninsula = promontory(w, x, y);
+    const marine = 1 - easing((Math.sqrt(dh) - 14700) / 70500);
+    const merge = easing((Math.sqrt(dh) - 14700) / 13000);
+    const profile = mix(
+      peninsula / 8100,
+      clamp((-u - 16800 + 0.42 * Math.abs(t) + 3700 * noise(s + 711, x / 6200, y / 6200)) / 28900, -0.72, 0.86),
+      merge
+    );
+    v = mix(v, profile, marine);
   }
-  if(db<177000**2)v=mix(v,clamp(bayDistance(w,x,y)/34000,-.87,.96),1-easing((Math.sqrt(db)-46200)/130800));
+  if (db < 177000 ** 2)
+    v = mix(v, clamp(bayDistance(w, x, y) / 34000, -0.87, 0.96), 1 - easing((Math.sqrt(db) - 46200) / 130800));
   return v;
 }
 // Find the first dry-to-wet crossing on a ray. Used for promenades, headlands,
 // fishing villages and harbour structures independently of the display zoom.
-export function coastRay(w,p,u,limit=12000,step=150){
-  let prev=0;
-  if(continentalField(w,...p)<0)return;
-  for(let d=step;d<=limit;d+=step){
-    if(continentalField(w,...add(p,u,d))<0){
-      let lo=prev,hi=d;
-      for(let k=0;k<16;k++){
-        const t=(lo+hi)/2;
-        if(continentalField(w,...add(p,u,t))>0)lo=t;else hi=t;
+export function coastRay(w, p, u, limit = 12000, step = 150) {
+  let prev = 0;
+  if (continentalField(w, ...p) < 0) return;
+  for (let d = step; d <= limit; d += step) {
+    if (continentalField(w, ...add(p, u, d)) < 0) {
+      let lo = prev,
+        hi = d;
+      for (let k = 0; k < 16; k++) {
+        const t = (lo + hi) / 2;
+        if (continentalField(w, ...add(p, u, t)) > 0) lo = t;
+        else hi = t;
       }
-      const shore=add(p,u,(lo+hi)*.5);
-      return {shore,u,d:(lo+hi)*.5};
+      const shore = add(p, u, (lo + hi) * 0.5);
+      return { shore, u, d: (lo + hi) * 0.5 };
     }
-    prev=d;
+    prev = d;
   }
 }
-export function coastNear(w,p,r){
-  const e=continentalField(w,...p);
-  if(Math.abs(e)>.145)return;
-  const gx=continentalField(w,p[0]-560,p[1])-continentalField(w,p[0]+560,p[1]);
-  const gy=continentalField(w,p[0],p[1]-560)-continentalField(w,p[0],p[1]+560);
-  const a=Math.atan2(gy,gx);
-  for(let theta of [0,-.64,.64,1.56,-1.56,3.14]){
-    const n=dir(a+theta),start=e<0?add(p,n,-r):p;
-    const hit=coastRay(w,start,n,e<0?r*1.5:r,clamp(r/10,58,650));
-    if(!hit)continue;
-    if([80,170,320].every(d=>continentalField(w,...add(hit.shore,n,d))<0&&continentalField(w,...add(hit.shore,n,-d))>0))return hit;
+export function coastNear(w, p, r) {
+  const e = continentalField(w, ...p);
+  if (Math.abs(e) > 0.145) return;
+  const gx = continentalField(w, p[0] - 560, p[1]) - continentalField(w, p[0] + 560, p[1]);
+  const gy = continentalField(w, p[0], p[1] - 560) - continentalField(w, p[0], p[1] + 560);
+  const a = Math.atan2(gy, gx);
+  for (let theta of [0, -0.64, 0.64, 1.56, -1.56, 3.14]) {
+    const n = dir(a + theta),
+      start = e < 0 ? add(p, n, -r) : p;
+    const hit = coastRay(w, start, n, e < 0 ? r * 1.5 : r, clamp(r / 10, 58, 650));
+    if (!hit) continue;
+    if (
+      [80, 170, 320].every(
+        d => continentalField(w, ...add(hit.shore, n, d)) < 0 && continentalField(w, ...add(hit.shore, n, -d)) > 0
+      )
+    )
+      return hit;
   }
 }

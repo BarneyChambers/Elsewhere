@@ -1,196 +1,332 @@
 // Climate fields are evaluated in world metres. The raster uses one shared
 // sample grid for each resolution and a one-sample halo for slope shading.
-import {clamp,noise,gridHash,roll,eachCell,mix,pad,inside,add,dir,point,TAU} from './math.js';
-import {languageAt,languages} from './languages.js';
-import {placeName} from './names.js';
-import {continentalField,capeAxis} from './geography.js';
-export const biomePalette={
-  ice:['Permanent ice','#fcfdff'],alpine:['Alpine rock','#e1deda'],tundra:['Tundra','#dce4dc'],
-  taiga:['Boreal forest','#a4d7c8'],forest:['Temperate forest','#9ad6af'],grass:['Grassland','#cce9c7'],
-  steppe:['Steppe','#e7e5ce'],desert:['Desert','#f5e8d4'],dunes:['Sand desert','#f8efdF'],
-  savanna:['Savanna','#e4e8bc'],rainforest:['Rainforest','#87d5b3'],scrub:['Dry scrub','#e5e7d2'],
-  upland:['Highland','#c7d9ba'],wetland:['Wet lowland','#abe2d4'],ocean:['Open water','#95cfe0']
+import { clamp, noise, gridHash, roll, eachCell, mix, pad, inside, add, dir, point, TAU } from './math.js';
+import { languageAt, languages } from './languages.js';
+import { placeName } from './names.js';
+import { continentalField, capeAxis } from './geography.js';
+export const biomePalette = {
+  ice: ['Permanent ice', '#fcfdff'],
+  alpine: ['Alpine rock', '#e1deda'],
+  tundra: ['Tundra', '#dce4dc'],
+  taiga: ['Boreal forest', '#a4d7c8'],
+  forest: ['Temperate forest', '#9ad6af'],
+  grass: ['Grassland', '#cce9c7'],
+  steppe: ['Steppe', '#e7e5ce'],
+  desert: ['Desert', '#f5e8d4'],
+  dunes: ['Sand desert', '#f8efdF'],
+  savanna: ['Savanna', '#e4e8bc'],
+  rainforest: ['Rainforest', '#87d5b3'],
+  scrub: ['Dry scrub', '#e5e7d2'],
+  upland: ['Highland', '#c7d9ba'],
+  wetland: ['Wet lowland', '#abe2d4'],
+  ocean: ['Open water', '#95cfe0']
 };
-const biomeRGB=Object.fromEntries(Object.entries(biomePalette).map(([k,[,hex]])=>[k,[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16))]));
-function easeRange(lo,hi,x){const u=clamp((x-lo)/(hi-lo));return u*u*(3-2*u)}
-export function climatePoint(w,x,y,out){
-  const s=w.s;
-  const broad=noise(s+8807,x/1340000,y/921000),regional=noise(s+8808,x/348000,y/193000);
-  const wx=x+noise(s+159,x/340000,y/400000)*99400+noise(s+196,x/92500,y/118000)*20300;
-  const wy=y+noise(s+163,y/445000,x/450000)*114900+noise(s+199,x/135000,y/83000)*25500;
-  const ux=wx+.57*wy,vy=wy-.57*wx;
-  let belt=1-easeRange(.037,.447,Math.abs(noise(s+208,ux/742000,vy/1430000)));
-  belt*=easeRange(-.48,.45,noise(s+894,x/1140000,y/1020000));
-  const e=w.earth.cape,dx=x-e.p[0],dy=y-e.p[1];
-  if(Math.abs(dx)<1980000&&Math.abs(dy)<1810000){
-    const u=dx*e.u[0]+dy*e.u[1],v=dx*e.v[0]+dy*e.v[1];
-    if(v> -210000&&v<e.len+75000){
-      const spine=capeAxis(e,clamp(v,0,e.len))+regional*e.w*.29;
-      const cross=Math.abs(u-spine)/e.w;
-      belt=Math.max(belt,(1-easeRange(.015,.9,cross))*.82*easeRange(-209000,0,v)*(1-easeRange(e.len-20000,e.len+75000,v)));
+const biomeRGB = Object.fromEntries(
+  Object.entries(biomePalette).map(([k, [, hex]]) => [k, [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))])
+);
+function easeRange(lo, hi, x) {
+  const u = clamp((x - lo) / (hi - lo));
+  return u * u * (3 - 2 * u);
+}
+export function climatePoint(w, x, y, out) {
+  const s = w.s;
+  const broad = noise(s + 8807, x / 1340000, y / 921000),
+    regional = noise(s + 8808, x / 348000, y / 193000);
+  const wx = x + noise(s + 159, x / 340000, y / 400000) * 99400 + noise(s + 196, x / 92500, y / 118000) * 20300;
+  const wy = y + noise(s + 163, y / 445000, x / 450000) * 114900 + noise(s + 199, x / 135000, y / 83000) * 25500;
+  const ux = wx + 0.57 * wy,
+    vy = wy - 0.57 * wx;
+  let belt = 1 - easeRange(0.037, 0.447, Math.abs(noise(s + 208, ux / 742000, vy / 1430000)));
+  belt *= easeRange(-0.48, 0.45, noise(s + 894, x / 1140000, y / 1020000));
+  const e = w.earth.cape,
+    dx = x - e.p[0],
+    dy = y - e.p[1];
+  if (Math.abs(dx) < 1980000 && Math.abs(dy) < 1810000) {
+    const u = dx * e.u[0] + dy * e.u[1],
+      v = dx * e.v[0] + dy * e.v[1];
+    if (v > -210000 && v < e.len + 75000) {
+      const spine = capeAxis(e, clamp(v, 0, e.len)) + regional * e.w * 0.29;
+      const cross = Math.abs(u - spine) / e.w;
+      belt = Math.max(
+        belt,
+        (1 - easeRange(0.015, 0.9, cross)) *
+          0.82 *
+          easeRange(-209000, 0, v) *
+          (1 - easeRange(e.len - 20000, e.len + 75000, v))
+      );
     }
   }
-  const fold=1-Math.abs(noise(s+210,ux/100200,vy/213000));
-  const ridge=1-Math.abs(noise(s+211,ux/30700,vy/78000));
-  const crease=1-Math.abs(noise(s+219,ux/7600,vy/17000));
-  const fine=noise(s+273,x/3540,y/3890);
-  const ramp=Math.max(0,.255+.38*broad+.27*regional);
-  let h=76+940*ramp*ramp+(.75+regional*.26)*belt*(371+2320*fold*fold+1450*ridge*ridge*ridge+665*crease*crease*crease*crease);
-  h+=57*crease+36*fine;
-  const home=easeRange(46000,277000,Math.sqrt(x*x+y*y));
-  const bp=w.earth.bay.p;
-  const bay=easeRange(28000,110000,Math.sqrt((x-bp[0])**2+(y-bp[1])**2));
-  h=mix(112+47*fine+69*ridge,h,home*bay);
-  if(!out)return h;
-  const continental=noise(s+1937,x/2680000,y/1640000);
-  const lat=(y+continental*741000+noise(s+127,x/912000,y/606000)*187000)/2920000;
+  const fold = 1 - Math.abs(noise(s + 210, ux / 100200, vy / 213000));
+  const ridge = 1 - Math.abs(noise(s + 211, ux / 30700, vy / 78000));
+  const crease = 1 - Math.abs(noise(s + 219, ux / 7600, vy / 17000));
+  const fine = noise(s + 273, x / 3540, y / 3890);
+  const ramp = Math.max(0, 0.255 + 0.38 * broad + 0.27 * regional);
+  let h =
+    76 +
+    940 * ramp * ramp +
+    (0.75 + regional * 0.26) *
+      belt *
+      (371 + 2320 * fold * fold + 1450 * ridge * ridge * ridge + 665 * crease * crease * crease * crease);
+  h += 57 * crease + 36 * fine;
+  const home = easeRange(46000, 277000, Math.sqrt(x * x + y * y));
+  const bp = w.earth.bay.p;
+  const bay = easeRange(28000, 110000, Math.sqrt((x - bp[0]) ** 2 + (y - bp[1]) ** 2));
+  h = mix(112 + 47 * fine + 69 * ridge, h, home * bay);
+  if (!out) return h;
+  const continental = noise(s + 1937, x / 2680000, y / 1640000);
+  const lat = (y + continental * 741000 + noise(s + 127, x / 912000, y / 606000) * 187000) / 2920000;
   // Sun belts wander longitudinally and have no polar map boundary.
-  const summer=Math.sin(lat),warm=.533+.429*summer;
-  const wind=noise(s+1209,wx/716000,wy/831000),rain=noise(s+1210,wx/103000,wy/88500);
-  const subtropical=Math.exp(-(((summer-.56)/.285)**2));
-  let wet=.553+.308*wind-.235*subtropical+.195*continental+.147*regional+.092*rain+
-    .064*noise(s+1211,wx/25700,wy/33100)+.044*fine+Math.min(h/18000,.12);
-  wet=mix(.62+rain*.116,wet,home*bay);
-  const heat=warm-h/6500+regional*.058+fine*.024+.037*rain;
-  const forest=wet+.106*noise(s+871,wx/33700,wy/39000)+.045*ridge+.031*fine;
-  const biome=heat<.046?'ice':h>1960&&heat<.283||h>3070?'alpine':
-    heat<.153?'tundra':heat<.323?(forest>.379?'taiga':'steppe'):
-    wet<.151?'dunes':wet<.245?'desert':wet<.318?'scrub':
-    forest<.44?'steppe':h>1780?'upland':heat>.707&&forest<.56?'savanna':
-    forest>.77&&heat>.687?'rainforest':h<167&&wet>.778?'wetland':forest>.644?'forest':'grass';
-  out.height=h;out.heat=heat;out.wet=wet;out.forest=forest;out.biome=biome;out.fine=fine;
+  const summer = Math.sin(lat),
+    warm = 0.533 + 0.429 * summer;
+  const wind = noise(s + 1209, wx / 716000, wy / 831000),
+    rain = noise(s + 1210, wx / 103000, wy / 88500);
+  const subtropical = Math.exp(-(((summer - 0.56) / 0.285) ** 2));
+  let wet =
+    0.553 +
+    0.308 * wind -
+    0.235 * subtropical +
+    0.195 * continental +
+    0.147 * regional +
+    0.092 * rain +
+    0.064 * noise(s + 1211, wx / 25700, wy / 33100) +
+    0.044 * fine +
+    Math.min(h / 18000, 0.12);
+  wet = mix(0.62 + rain * 0.116, wet, home * bay);
+  const heat = warm - h / 6500 + regional * 0.058 + fine * 0.024 + 0.037 * rain;
+  const forest = wet + 0.106 * noise(s + 871, wx / 33700, wy / 39000) + 0.045 * ridge + 0.031 * fine;
+  const biome =
+    heat < 0.046
+      ? 'ice'
+      : (h > 1960 && heat < 0.283) || h > 3070
+        ? 'alpine'
+        : heat < 0.153
+          ? 'tundra'
+          : heat < 0.323
+            ? forest > 0.379
+              ? 'taiga'
+              : 'steppe'
+            : wet < 0.151
+              ? 'dunes'
+              : wet < 0.245
+                ? 'desert'
+                : wet < 0.318
+                  ? 'scrub'
+                  : forest < 0.44
+                    ? 'steppe'
+                    : h > 1780
+                      ? 'upland'
+                      : heat > 0.707 && forest < 0.56
+                        ? 'savanna'
+                        : forest > 0.77 && heat > 0.687
+                          ? 'rainforest'
+                          : h < 167 && wet > 0.778
+                            ? 'wetland'
+                            : forest > 0.644
+                              ? 'forest'
+                              : 'grass';
+  out.height = h;
+  out.heat = heat;
+  out.wet = wet;
+  out.forest = forest;
+  out.biome = biome;
+  out.fine = fine;
   return out;
 }
 // Shorter wavelengths only matter close to the ground. A crosswind field
 // builds dune faces, while intersecting ridges break up exposed mountains.
-function groundHeight(w,x,y,a,step=0){
-  const {height,wet,heat}=a;
-  const ridge=clamp((height-735)/1480),sand=clamp((.264-wet)*7)*clamp((heat-.235)*11);
-  const snow=clamp((.18-heat)*6);
-  let local=0;
-  const u=x*.857+y*.515,v=y*.857-x*.515;
-  if(sand>0){
-    const d=v+383*noise(w.s+1477,u/2917,v/1160)+97*noise(w.s+1482,u/476,v/580);
-    const face=noise(w.s+1493,u/730,d/283);
-    local+=sand*(31*(1-Math.abs(face))**2+11*noise(w.s+1499,u/301,d/117));
+function groundHeight(w, x, y, a, step = 0) {
+  const { height, wet, heat } = a;
+  const ridge = clamp((height - 735) / 1480),
+    sand = clamp((0.264 - wet) * 7) * clamp((heat - 0.235) * 11);
+  const snow = clamp((0.18 - heat) * 6);
+  let local = 0;
+  const u = x * 0.857 + y * 0.515,
+    v = y * 0.857 - x * 0.515;
+  if (sand > 0) {
+    const d = v + 383 * noise(w.s + 1477, u / 2917, v / 1160) + 97 * noise(w.s + 1482, u / 476, v / 580);
+    const face = noise(w.s + 1493, u / 730, d / 283);
+    local += sand * (31 * (1 - Math.abs(face)) ** 2 + 11 * noise(w.s + 1499, u / 301, d / 117));
   }
-  const channels=u+317*noise(w.s+1550,v/1070,u/1730)+78*noise(w.s+1549,v/287,u/340);
-  const main=1-Math.abs(noise(w.s+1548,channels/577,v/1210));
-  local+=(3+ridge*137+snow*15)*main*main;
-  local+=(1.9+ridge*55+snow*6)*noise(w.s+1539,channels/196,v/380);
-  if(step<78)local+=(.86+ridge*22+snow*2.5+sand*2.7)*noise(w.s+1529,u/71,v/84);
-  if(step<27)local+=(.38+ridge*7.2+snow*1.7+sand*1.5)*noise(w.s+1519,u/29,v/36);
-  if(step<10)local+=(.14+ridge*3.71+snow*.52+sand*.63)*noise(w.s+1510,u/11,v/15);
-  return Math.max(0,height+local);
+  const channels = u + 317 * noise(w.s + 1550, v / 1070, u / 1730) + 78 * noise(w.s + 1549, v / 287, u / 340);
+  const main = 1 - Math.abs(noise(w.s + 1548, channels / 577, v / 1210));
+  local += (3 + ridge * 137 + snow * 15) * main * main;
+  local += (1.9 + ridge * 55 + snow * 6) * noise(w.s + 1539, channels / 196, v / 380);
+  if (step < 78) local += (0.86 + ridge * 22 + snow * 2.5 + sand * 2.7) * noise(w.s + 1529, u / 71, v / 84);
+  if (step < 27) local += (0.38 + ridge * 7.2 + snow * 1.7 + sand * 1.5) * noise(w.s + 1519, u / 29, v / 36);
+  if (step < 10) local += (0.14 + ridge * 3.71 + snow * 0.52 + sand * 0.63) * noise(w.s + 1510, u / 11, v / 15);
+  return Math.max(0, height + local);
 }
-export function terrainAt(w,x,y){
-  if(!Number.isFinite(x)||!Number.isFinite(y))throw new TypeError('Expected world coordinates');
-  const a=climatePoint(w,x,y,{}),shore=continentalField(w,x,y),biome=shore<0?'ocean':a.biome;
-  return {biome,name:biomePalette[biome][0],color:biomePalette[biome][1],elevation:shore<0?0:Math.round(groundHeight(w,x,y,a)*easeRange(0,.043,shore)),moisture:clamp(a.wet),temperature:clamp(a.heat),ocean:shore<0};
+export function terrainAt(w, x, y) {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) throw new TypeError('Expected world coordinates');
+  const a = climatePoint(w, x, y, {}),
+    shore = continentalField(w, x, y),
+    biome = shore < 0 ? 'ocean' : a.biome;
+  return {
+    biome,
+    name: biomePalette[biome][0],
+    color: biomePalette[biome][1],
+    elevation: shore < 0 ? 0 : Math.round(groundHeight(w, x, y, a) * easeRange(0, 0.043, shore)),
+    moisture: clamp(a.wet),
+    temperature: clamp(a.heat),
+    ocean: shore < 0
+  };
 }
-const RELIEF_SIZE=96;
-function reliefBlock(w,i,j,step){
-  const n=RELIEF_SIZE,rgba=new Uint8ClampedArray(n*n*4),heights=new Float64Array(n+1),a={};
-  for(let y=-1;y<n;y++){
-    let last=0;
-    for(let x=-1;x<n;x++){
-      const wx=(i*n+x+.5)*step,wy=(j*n+y+.5)*step;
-      climatePoint(w,wx,wy,a);
-      const h=step<183?groundHeight(w,wx,wy,a,step):a.height,above=heights[x+1],left=last;heights[x+1]=h;last=h;
-      if(x<0||y<0)continue;
-      const rgb=biomeRGB[a.biome],k=(y*n+x)*4;
-      const base=step<183?step*(.129+.357*clamp((h-600)/1400)):280+step*.144;
-      const illumination=clamp((h*2-above-left)/base,-1,1);
-      const snow=a.biome==='ice',flora=['forest','rainforest','taiga','grass'].includes(a.biome);
-      const shade=illumination*(step<183?(snow?24:33):(snow?10:16))+a.fine*3-(flora?clamp((a.forest-.653)*36,-5,10):0);
+const RELIEF_SIZE = 96;
+function reliefBlock(w, i, j, step) {
+  const n = RELIEF_SIZE,
+    rgba = new Uint8ClampedArray(n * n * 4),
+    heights = new Float64Array(n + 1),
+    a = {};
+  for (let y = -1; y < n; y++) {
+    let last = 0;
+    for (let x = -1; x < n; x++) {
+      const wx = (i * n + x + 0.5) * step,
+        wy = (j * n + y + 0.5) * step;
+      climatePoint(w, wx, wy, a);
+      const h = step < 183 ? groundHeight(w, wx, wy, a, step) : a.height,
+        above = heights[x + 1],
+        left = last;
+      heights[x + 1] = h;
+      last = h;
+      if (x < 0 || y < 0) continue;
+      const rgb = biomeRGB[a.biome],
+        k = (y * n + x) * 4;
+      const base = step < 183 ? step * (0.129 + 0.357 * clamp((h - 600) / 1400)) : 280 + step * 0.144;
+      const illumination = clamp((h * 2 - above - left) / base, -1, 1);
+      const snow = a.biome === 'ice',
+        flora = ['forest', 'rainforest', 'taiga', 'grass'].includes(a.biome);
+      const shade =
+        illumination * (step < 183 ? (snow ? 24 : 33) : snow ? 10 : 16) +
+        a.fine * 3 -
+        (flora ? clamp((a.forest - 0.653) * 36, -5, 10) : 0);
       // Slightly desaturate high snow fields. Keep the large plain regions calm.
-      rgba[k]=rgb[0]+shade;rgba[k+1]=rgb[1]+shade;rgba[k+2]=rgb[2]+shade;rgba[k+3]=255;
+      rgba[k] = rgb[0] + shade;
+      rgba[k + 1] = rgb[1] + shade;
+      rgba[k + 2] = rgb[2] + shade;
+      rgba[k + 3] = 255;
     }
   }
   return rgba;
 }
-export function terrainRaster(w,b,z){
-  if(!Number.isFinite(z)||!Array.isArray(b)||b.length!==4||!b.every(Number.isFinite)||b[0]>=b[2]||b[1]>=b[3])throw new RangeError('Invalid relief window');
+export function terrainRaster(w, b, z) {
+  if (
+    !Number.isFinite(z) ||
+    !Array.isArray(b) ||
+    b.length !== 4 ||
+    !b.every(Number.isFinite) ||
+    b[0] >= b[2] ||
+    b[1] >= b[3]
+  )
+    throw new RangeError('Invalid relief window');
 
-  const level=clamp(Math.floor(z),4,19),n=RELIEF_SIZE;
-  let step=100000/2**level*(level<7?1.68:level<10?1.95:level<13?3.32:4.3);
-  while((b[2]-b[0])*(b[3]-b[1])/(step*step)>2500000)step*=1.5;
-  const l=Math.floor(b[0]/step)-1,t=Math.floor(b[1]/step)-1;
-  const width=Math.ceil(b[2]/step)-l+1,height=Math.ceil(b[3]/step)-t+1;
-  if(!(width>0&&height>0)||width*height>5e6)throw new RangeError('Invalid relief window');
-  const data=new Uint8ClampedArray(width*height*4);
-  eachCell([l,t,l+width-1,t+height-1],n,(i,j)=>{
-    const block=w.relief.get(step+'/'+i+'/'+j,()=>reliefBlock(w,i,j,step));
-    const x0=Math.max(i*n,l),x1=Math.min(i*n+n,l+width),y0=Math.max(j*n,t),y1=Math.min(j*n+n,t+height);
-    for(let y=y0;y<y1;y++){
-      const p=(y-j*n)*n+x0-i*n;
-      data.set(block.subarray(p*4,(p+x1-x0)*4),((y-t)*width+x0-l)*4);
+  const level = clamp(Math.floor(z), 4, 19),
+    n = RELIEF_SIZE;
+  let step = (100000 / 2 ** level) * (level < 7 ? 1.68 : level < 10 ? 1.95 : level < 13 ? 3.32 : 4.3);
+  while (((b[2] - b[0]) * (b[3] - b[1])) / (step * step) > 2500000) step *= 1.5;
+  const l = Math.floor(b[0] / step) - 1,
+    t = Math.floor(b[1] / step) - 1;
+  const width = Math.ceil(b[2] / step) - l + 1,
+    height = Math.ceil(b[3] / step) - t + 1;
+  if (!(width > 0 && height > 0) || width * height > 5e6) throw new RangeError('Invalid relief window');
+  const data = new Uint8ClampedArray(width * height * 4);
+  eachCell([l, t, l + width - 1, t + height - 1], n, (i, j) => {
+    const block = w.relief.get(step + '/' + i + '/' + j, () => reliefBlock(w, i, j, step));
+    const x0 = Math.max(i * n, l),
+      x1 = Math.min(i * n + n, l + width),
+      y0 = Math.max(j * n, t),
+      y1 = Math.min(j * n + n, t + height);
+    for (let y = y0; y < y1; y++) {
+      const p = (y - j * n) * n + x0 - i * n;
+      data.set(block.subarray(p * 4, (p + x1 - x0) * 4), ((y - t) * width + x0 - l) * 4);
     }
   });
-  return {x:l*step,y:t*step,step,width,height,data};
+  return { x: l * step, y: t * step, step, width, height, data };
 }
 // Pick representative places within continuous stretches of each biome.
 // A sparse seeded walk keeps the index independent from the camera or cache.
-export function biomeDestinations(w){
-  const examples=new Map();
-  const ocean=terrainAt(w,...w.earth.ocean.p);
-  examples.set('ocean',{...ocean,p:w.earth.ocean.p,quality:15,z:4.94});
-  for(let n=0;n<4200;n++){
-    const a=n*2.39996322973,h=gridHash(w.s+113,n,2);
-    const r=(n+1)**.59*58300,p=[r*Math.cos(a)+roll(h,37)*32500,r*Math.sin(a)+roll(h,46)*32500];
-    if(continentalField(w,...p)<.025)continue;
-    const t=terrainAt(w,...p),old=examples.get(t.biome);
-    if(old?.quality>=9.5)continue;
-    let quality=2-r/5000000;
-    for(const d of [21700,69000])for(const [x,y] of [[0,d],[0,-d],[d,0],[-d,0]]){
-      if(terrainAt(w,p[0]+x,p[1]+y).biome===t.biome)quality++;
-    }
-    if(!old||quality>old.quality)examples.set(t.biome,{...t,p,quality,z:t.biome==='ice'?5.21:t.biome==='alpine'?7.29:6.49});
+export function biomeDestinations(w) {
+  const examples = new Map();
+  const ocean = terrainAt(w, ...w.earth.ocean.p);
+  examples.set('ocean', { ...ocean, p: w.earth.ocean.p, quality: 15, z: 4.94 });
+  for (let n = 0; n < 4200; n++) {
+    const a = n * 2.39996322973,
+      h = gridHash(w.s + 113, n, 2);
+    const r = (n + 1) ** 0.59 * 58300,
+      p = [r * Math.cos(a) + roll(h, 37) * 32500, r * Math.sin(a) + roll(h, 46) * 32500];
+    if (continentalField(w, ...p) < 0.025) continue;
+    const t = terrainAt(w, ...p),
+      old = examples.get(t.biome);
+    if (old?.quality >= 9.5) continue;
+    let quality = 2 - r / 5000000;
+    for (const d of [21700, 69000])
+      for (const [x, y] of [
+        [0, d],
+        [0, -d],
+        [d, 0],
+        [-d, 0]
+      ]) {
+        if (terrainAt(w, p[0] + x, p[1] + y).biome === t.biome) quality++;
+      }
+    if (!old || quality > old.quality)
+      examples.set(t.biome, {
+        ...t,
+        p,
+        quality,
+        z: t.biome === 'ice' ? 5.21 : t.biome === 'alpine' ? 7.29 : 6.49
+      });
   }
-  return Array.from(examples.values()).sort((a,b)=>a.name.localeCompare(b.name,'en'));
+  return Array.from(examples.values()).sort((a, b) => a.name.localeCompare(b.name, 'en'));
 }
 
 // Summit candidates are compared with a halo of neighbouring samples, then
 // refined in metres. IDs and labels are independent of which tile loads first.
-const summitRays=Array.from({length:8},(_,i)=>dir(i*TAU/8));
-const summitPitch=1080;
-function summitProbe(w,i,j){
-  const s=gridHash(w.s+5183,i,j);
-  const p=[(i+roll(s,9)*.51+.245)*summitPitch,(j+roll(s,4)*.51+.245)*summitPitch];
-  const a=climatePoint(w,...p,{});
-  return {p,h:a.height>640?groundHeight(w,...p,a):a.height,s};
+const summitRays = Array.from({ length: 8 }, (_, i) => dir((i * TAU) / 8));
+const summitPitch = 1080;
+function summitProbe(w, i, j) {
+  const s = gridHash(w.s + 5183, i, j);
+  const p = [(i + roll(s, 9) * 0.51 + 0.245) * summitPitch, (j + roll(s, 4) * 0.51 + 0.245) * summitPitch];
+  const a = climatePoint(w, ...p, {});
+  return { p, h: a.height > 640 ? groundHeight(w, ...p, a) : a.height, s };
 }
-function findSummit(w,i,j){
-  const {s,p,h}=summitProbe(w,i,j);
-  if(h<880||continentalField(w,...p)<.015)return;
-  let relief=0;
-  for(let y=j-1;y<=j+1;y++)for(let x=i-1;x<=i+1;x++){
-    if(x===i&&y===j)continue;
-    const other=summitProbe(w,x,y).h;
-    if(other>=h)return;
-    relief+=h-other;
-  }
-  if(relief<480)return;
-  let top=p,ele=Math.round(terrainAt(w,...p).elevation);
-  for(const step of [310,140,65,27,12,5]){
-    const from=top;
-    for(const ray of summitRays){
-      const q=add(from,ray,step),height=terrainAt(w,...q).elevation;
-      if(height>ele){ele=height;top=q}
+function findSummit(w, i, j) {
+  const { s, p, h } = summitProbe(w, i, j);
+  if (h < 880 || continentalField(w, ...p) < 0.015) return;
+  let relief = 0;
+  for (let y = j - 1; y <= j + 1; y++)
+    for (let x = i - 1; x <= i + 1; x++) {
+      if (x === i && y === j) continue;
+      const other = summitProbe(w, x, y).h;
+      if (other >= h) return;
+      relief += h - other;
+    }
+  if (relief < 480) return;
+  let top = p,
+    ele = Math.round(terrainAt(w, ...p).elevation);
+  for (const step of [310, 140, 65, 27, 12, 5]) {
+    const from = top;
+    for (const ray of summitRays) {
+      const q = add(from, ray, step),
+        height = terrainAt(w, ...q).elevation;
+      if (height > ele) {
+        ele = height;
+        top = q;
+      }
     }
   }
-  if(ele<820)return;
-  const tags={natural:'peak',ele:String(ele)};
-  if(relief>1740||roll(s,72)<.38){
-    const k=languageAt(w,top);tags.name=placeName(k,s);tags['name:'+languages[k].code]=tags.name;
+  if (ele < 820) return;
+  const tags = { natural: 'peak', ele: String(ele) };
+  if (relief > 1740 || roll(s, 72) < 0.38) {
+    const k = languageAt(w, top);
+    tags.name = placeName(k, s);
+    tags['name:' + languages[k].code] = tags.name;
   }
-  return point('peak/'+i+'/'+j,top,tags,{detail:relief>1850?10:relief>950?11:12});
+  return point('peak/' + i + '/' + j, top, tags, { detail: relief > 1850 ? 10 : relief > 950 ? 11 : 12 });
 }
-export function summits(w,b,z){
-  const out=[];
-  eachCell(pad(b,580),summitPitch,(i,j)=>{
-    const f=w.peaks.get(i+'/'+j,()=>findSummit(w,i,j));
-    if(f&&z>=f.detail&&inside(f.p[0],b))out.push(f);
+export function summits(w, b, z) {
+  const out = [];
+  eachCell(pad(b, 580), summitPitch, (i, j) => {
+    const f = w.peaks.get(i + '/' + j, () => findSummit(w, i, j));
+    if (f && z >= f.detail && inside(f.p[0], b)) out.push(f);
   });
   return out;
 }

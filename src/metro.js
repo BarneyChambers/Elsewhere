@@ -1,401 +1,649 @@
-import {reserveLandmarks} from './landmarks.js';
-import {roadSettlements,trimLocalStreets} from './fringe.js';
-import {languages,languageRoads,labelled} from './languages.js';
+import { reserveLandmarks } from './landmarks.js';
+import { roadSettlements, trimLocalStreets } from './fringe.js';
+import { languages, languageRoads, labelled } from './languages.js';
 // The metropolis is a network of centres, not a scaled-up town. A bounded
 // district graph is cached at regional scale. Only intersecting faces are
 // subdivided into blocks and lots at street zoom.
-import {TAU,add,sub,lerp,normal,unit,dir,dist2,dist,dot,clamp,random,roll,hash,hashInt,noise,area,hits,bounds,centerBox,pad,contains,centroid,point,line,polygon,key,Grid,smooth,length,along,nearest,simplify,intersection,segDist2} from './math.js';
-import {profiles,placeName,streetName,facilityName,distinctName} from './names.js';
-import {land} from './terrain.js';
-import {rivers,riverEdge} from './drainage.js';
-import {dryParts,dryCorridors,trimShore,waterfront} from './coast.js';
-import {metroGround,fringeValue,buildingDemand,settlementCover} from './growth.js';
-import {transport,anchors,findSites} from './network.js';
-import {segments,faces} from './topology.js';
-import {parcelate,districtPlan} from './city.js';
+import {
+  TAU,
+  add,
+  sub,
+  lerp,
+  normal,
+  unit,
+  dir,
+  dist2,
+  dist,
+  dot,
+  clamp,
+  random,
+  roll,
+  hash,
+  hashInt,
+  noise,
+  area,
+  hits,
+  bounds,
+  centerBox,
+  pad,
+  contains,
+  centroid,
+  point,
+  line,
+  polygon,
+  key,
+  Grid,
+  smooth,
+  length,
+  along,
+  nearest,
+  simplify,
+  intersection,
+  segDist2
+} from './math.js';
+import { profiles, placeName, streetName, facilityName, distinctName } from './names.js';
+import { land } from './terrain.js';
+import { rivers, riverEdge } from './drainage.js';
+import { dryParts, dryCorridors, trimShore, waterfront } from './coast.js';
+import { metroGround, fringeValue, buildingDemand, settlementCover } from './growth.js';
+import { transport, anchors, findSites } from './network.js';
+import { segments, faces } from './topology.js';
+import { parcelate, districtPlan } from './city.js';
 
-function metroCurve(a,b,s,factor=.114){
-  const l=dist(a,b),n=Math.max(3,Math.round(l/458)),v=normal(unit(sub(b,a))),out=[a];
-  for(let i=1;i<n;i++){
-    const d=i/n,t=d*l;
-    const k=(factor*noise(s,t/5940,3)*l+noise(s+4,t/1860,0)*201+noise(s+7,t/588,2)*68)*Math.sin(d*Math.PI);
-    out.push(add(lerp(a,b,d),v,k));
+function metroCurve(a, b, s, factor = 0.114) {
+  const l = dist(a, b),
+    n = Math.max(3, Math.round(l / 458)),
+    v = normal(unit(sub(b, a))),
+    out = [a];
+  for (let i = 1; i < n; i++) {
+    const d = i / n,
+      t = d * l;
+    const k =
+      (factor * noise(s, t / 5940, 3) * l + noise(s + 4, t / 1860, 0) * 201 + noise(s + 7, t / 588, 2) * 68) *
+      Math.sin(d * Math.PI);
+    out.push(add(lerp(a, b, d), v, k));
   }
-  out.push(b);return simplify(smooth(out,2),4.5);
+  out.push(b);
+  return simplify(smooth(out, 2), 4.5);
 }
-export function metroLayout(w,t){
-  return w.conurbations.get(t.id,()=>{
-    const ground=metroGround(w,t),bay=t.form==='bay',r=random(t.s+572),pr=languageRoads(t.l,profiles);
-    const {loc,score,lobes}=ground;
-    const hubs=[],stops=[],roads=[],rails=[],districts=[],names=new Set([t.name]);
-    const id=t.id+'/metro',hubIndex=new Grid(2300);
-    function hub(p,level,space){
-      if(land(w,...p)<.003||hubIndex.test(centerBox(p,space),q=>dist2(q.p,p)<space*space))return;
-      const s=hash(key(p),t.s);
-      const h={p,s,level,name:!hubs.length?t.name:distinctName(t.l,s,names),i:hubs.length};
-      hubs.push(h);hubIndex.add(bounds([p]),h);
+export function metroLayout(w, t) {
+  return w.conurbations.get(t.id, () => {
+    const ground = metroGround(w, t),
+      bay = t.form === 'bay',
+      r = random(t.s + 572),
+      pr = languageRoads(t.l, profiles);
+    const { loc, score, lobes } = ground;
+    const hubs = [],
+      stops = [],
+      roads = [],
+      rails = [],
+      districts = [],
+      names = new Set([t.name]);
+    const id = t.id + '/metro',
+      hubIndex = new Grid(2300);
+    function hub(p, level, space) {
+      if (land(w, ...p) < 0.003 || hubIndex.test(centerBox(p, space), q => dist2(q.p, p) < space * space)) return;
+      const s = hash(key(p), t.s);
+      const h = { p, s, level, name: !hubs.length ? t.name : distinctName(t.l, s, names), i: hubs.length };
+      hubs.push(h);
+      hubIndex.add(bounds([p]), h);
       return h;
     }
-    hub(t.p,0,1);
-    for(const l of lobes)hub(l.p,1,3250);
-    const count=bay?9:r.int(6,9);
-    for(let j=0;j<count;j++){
+    hub(t.p, 0, 1);
+    for (const l of lobes) hub(l.p, 1, 3250);
+    const count = bay ? 9 : r.int(6, 9);
+    for (let j = 0; j < count; j++) {
       // Stations on through lines function as independent commercial nuclei.
-      const angle=bay?r(-.86,.86):j/count*Math.PI+r(-.183,.183);
-      const u=dir(angle+ground.a),v=normal(u);
-      const origin=add(t.p,v,bay?r(-15600,6900):r(-9500,9100));
-      const phase=r(0,TAU),bend=r(580,2960),stopsOnLine=[];
-      for(let q=-15;q<=15;q++){
-        const d=q*r(1650,1770),wave=bend*Math.sin(phase+d/7280)+.31*bend*Math.cos(phase*2+d/3800);
-        const p=add(add(origin,u,d),v,wave);
+      const angle = bay ? r(-0.86, 0.86) : (j / count) * Math.PI + r(-0.183, 0.183);
+      const u = dir(angle + ground.a),
+        v = normal(u);
+      const origin = add(t.p, v, bay ? r(-15600, 6900) : r(-9500, 9100));
+      const phase = r(0, TAU),
+        bend = r(580, 2960),
+        stopsOnLine = [];
+      for (let q = -15; q <= 15; q++) {
+        const d = q * r(1650, 1770),
+          wave = bend * Math.sin(phase + d / 7280) + 0.31 * bend * Math.cos(phase * 2 + d / 3800);
+        const p = add(add(origin, u, d), v, wave);
         stopsOnLine.push(p);
       }
-      const smoothPath=smooth(stopsOnLine,2);
-      const kind=j%4===0?'rail':'subway',ref=(bay?'T':'M')+(j+1);
-      const parts=bay?dryParts(w,smoothPath,.002,150):[smoothPath];
-      parts.forEach((ps,index)=>{
-        if(length(ps)<1200)return;
-        const stem=id+'/transit'+j+'.'+index;
-        const tags={railway:kind,ref,name:labelled(t.l,'railway',placeName(t.l,hash(stem,t.s))),electrified:'contact_line'};
-        if(kind==='subway'){tags.layer='-2';tags.tunnel='yes'}
-        rails.push(line(stem,ps,tags,{tier:1}));
-        for(let i=2;i<ps.length-1;i+=4){
-          const p=ps[i];
-          if(score(p)>1.05||land(w,...p)<.005||stops.some(f=>dist2(f.p[0],p)<460**2))continue;
-          const seed=hash(key(p),t.s);
-          if(!bay&&roll(seed,174)<.155)continue;
-          const ph=hub(p,2,2020),name=ph?ph.name:distinctName(t.l,seed,names);
-          const st={name,['name:'+languages[t.l].code]:name,public_transport:'station',railway:'station',ref};
-          if(kind==='subway'){st.station='subway';st.subway='yes';st.layer='-2'}else st.train='yes';
-          stops.push(point(stem+'/stop'+i,p,st));
+      const smoothPath = smooth(stopsOnLine, 2);
+      const kind = j % 4 === 0 ? 'rail' : 'subway',
+        ref = (bay ? 'T' : 'M') + (j + 1);
+      const parts = bay ? dryParts(w, smoothPath, 0.002, 150) : [smoothPath];
+      parts.forEach((ps, index) => {
+        if (length(ps) < 1200) return;
+        const stem = id + '/transit' + j + '.' + index;
+        const tags = {
+          railway: kind,
+          ref,
+          name: labelled(t.l, 'railway', placeName(t.l, hash(stem, t.s))),
+          electrified: 'contact_line'
+        };
+        if (kind === 'subway') {
+          tags.layer = '-2';
+          tags.tunnel = 'yes';
+        }
+        rails.push(line(stem, ps, tags, { tier: 1 }));
+        for (let i = 2; i < ps.length - 1; i += 4) {
+          const p = ps[i];
+          if (score(p) > 1.05 || land(w, ...p) < 0.005 || stops.some(f => dist2(f.p[0], p) < 460 ** 2)) continue;
+          const seed = hash(key(p), t.s);
+          if (!bay && roll(seed, 174) < 0.155) continue;
+          const ph = hub(p, 2, 2020),
+            name = ph ? ph.name : distinctName(t.l, seed, names);
+          const st = {
+            name,
+            ['name:' + languages[t.l].code]: name,
+            public_transport: 'station',
+            railway: 'station',
+            ref
+          };
+          if (kind === 'subway') {
+            st.station = 'subway';
+            st.subway = 'yes';
+            st.layer = '-2';
+          } else st.train = 'yes';
+          stops.push(point(stem + '/stop' + i, p, st));
         }
       });
     }
     // A minimum spacing process fills intervening centres without a square lattice.
-    for(let j=0;j<2400;j++){
-      const p=loc(r(-32000,32000),r(-30000,30000));
-      if(score(p)<1.075)hub(p,3,r(1540,2520));
+    for (let j = 0; j < 2400; j++) {
+      const p = loc(r(-32000, 32000), r(-30000, 30000));
+      if (score(p) < 1.075) hub(p, 3, r(1540, 2520));
     }
-    const delaunay=globalThis.Delaunator.from(hubs,h=>h.p[0],h=>h.p[1]);
-    const edges=new Map(),tri=delaunay.triangles;
-    for(let i=0;i<tri.length;i+=3)for(let k=0;k<3;k++){
-      let a=hubs[tri[i+k]],b=hubs[tri[i+(k+1)%3]],c=hubs[tri[i+(k+2)%3]];
-      if(a.i>b.i)[a,b]=[b,a];
-      const eid=a.i+'-'+b.i,d=dist(a.p,b.p);
-      if(d>5460||score(lerp(a.p,b.p,.5))>1.108)continue;
-      if(!edges.has(eid))edges.set(eid,{a,b,long:false,s:hash(eid,t.s)});
-      if(d>Math.max(dist(a.p,c.p),dist(b.p,c.p))*.99)edges.get(eid).long=true;
+    const delaunay = globalThis.Delaunator.from(
+      hubs,
+      h => h.p[0],
+      h => h.p[1]
+    );
+    const edges = new Map(),
+      tri = delaunay.triangles;
+    for (let i = 0; i < tri.length; i += 3)
+      for (let k = 0; k < 3; k++) {
+        let a = hubs[tri[i + k]],
+          b = hubs[tri[i + ((k + 1) % 3)]],
+          c = hubs[tri[i + ((k + 2) % 3)]];
+        if (a.i > b.i) [a, b] = [b, a];
+        const eid = a.i + '-' + b.i,
+          d = dist(a.p, b.p);
+        if (d > 5460 || score(lerp(a.p, b.p, 0.5)) > 1.108) continue;
+        if (!edges.has(eid)) edges.set(eid, { a, b, long: false, s: hash(eid, t.s) });
+        if (d > Math.max(dist(a.p, c.p), dist(b.p, c.p)) * 0.99) edges.get(eid).long = true;
+      }
+    for (const [eid, { a, b, long, s }] of edges) {
+      if (long && roll(s, 1) < 0.62) continue;
+      const p = metroCurve(a.p, b.p, s, bay ? 0.051 : 0.108),
+        main = roll(s, 4) < 0.27;
+      const tags = {
+        highway: main ? 'secondary' : 'tertiary',
+        name: streetName(t.l, s, true, b.name),
+        lanes: main ? '3' : '2',
+        surface: 'asphalt',
+        maxspeed: main ? '50' : '40'
+      };
+      if (main && roll(s, 5) < 0.43) tags.ref = pr.road + (10 + Math.floor(roll(s, 6) * 890));
+      roads.push(line(id + '/connector/' + eid, p, tags, { tier: main ? 1 : 2 }));
     }
-    for(const [eid,{a,b,long,s}] of edges){
-      if(long&&roll(s,1)<.62)continue;
-      const p=metroCurve(a.p,b.p,s,bay?.051:.108),main=roll(s,4)<.27;
-      const tags={highway:main?'secondary':'tertiary',name:streetName(t.l,s,true,b.name),lanes:main?'3':'2',surface:'asphalt',maxspeed:main?'50':'40'};
-      if(main&&roll(s,5)<.43)tags.ref=pr.road+(10+Math.floor(roll(s,6)*890));
-      roads.push(line(id+'/connector/'+eid,p,tags,{tier:main?1:2}));
-    }
-    for(const h of hubs.slice(1)){
-      if(h.level!==3||roll(h.s,3)<.28){
-        const tag={name:h.name,['name:'+languages[t.l].code]:h.name,place:h.level===1?'town':h.level===2?'suburb':'neighbourhood'};
-        if(h.level===1)tag.population=String(Math.round(83000+roll(h.s,9)*279000));
-        districts.push(point(id+'/centre/'+h.i,h.p,tag));
+    for (const h of hubs.slice(1)) {
+      if (h.level !== 3 || roll(h.s, 3) < 0.28) {
+        const tag = {
+          name: h.name,
+          ['name:' + languages[t.l].code]: h.name,
+          place: h.level === 1 ? 'town' : h.level === 2 ? 'suburb' : 'neighbourhood'
+        };
+        if (h.level === 1) tag.population = String(Math.round(83000 + roll(h.s, 9) * 279000));
+        districts.push(point(id + '/centre/' + h.i, h.p, tag));
       }
     }
     // Long corridors connect opposite sides, independent of district edges.
-    for(let j=0;j<(bay?8:7);j++){
-      const angle=(bay?[-.33,.15,.4,-.1,.04,.61,1.3,1.77][j]:j/7*Math.PI)+ground.a;
-      const u=dir(angle+r(-.135,.145)),v=normal(u),s=hashInt(t.s+91*j);
-      const offsetDistance=bay?r(-20500,4000):r(-14400,14400);
-      const c=add(t.p,v,offsetDistance),ps=[];
-      for(let k=-12;k<=12;k++){
-        const d=k*2140;
-        const p=add(add(c,u,d),v,noise(s,k/3,4)*1420+noise(s+1,k/7,2)*2800);
+    for (let j = 0; j < (bay ? 8 : 7); j++) {
+      const angle = (bay ? [-0.33, 0.15, 0.4, -0.1, 0.04, 0.61, 1.3, 1.77][j] : (j / 7) * Math.PI) + ground.a;
+      const u = dir(angle + r(-0.135, 0.145)),
+        v = normal(u),
+        s = hashInt(t.s + 91 * j);
+      const offsetDistance = bay ? r(-20500, 4000) : r(-14400, 14400);
+      const c = add(t.p, v, offsetDistance),
+        ps = [];
+      for (let k = -12; k <= 12; k++) {
+        const d = k * 2140;
+        const p = add(add(c, u, d), v, noise(s, k / 3, 4) * 1420 + noise(s + 1, k / 7, 2) * 2800);
         ps.push(p);
       }
-      const fast=j===0||j===3;
-      roads.push(line(id+'/artery'+j,simplify(smooth(ps,2),6),{highway:fast?'trunk':'primary',ref:pr.road+(1+Math.floor(roll(s,42)*90)),name:streetName(t.l,s,true),surface:'asphalt',lanes:fast?'4':'3',maxspeed:fast?'70':'50'},{tier:1}));
+      const fast = j === 0 || j === 3;
+      roads.push(
+        line(
+          id + '/artery' + j,
+          simplify(smooth(ps, 2), 6),
+          {
+            highway: fast ? 'trunk' : 'primary',
+            ref: pr.road + (1 + Math.floor(roll(s, 42) * 90)),
+            name: streetName(t.l, s, true),
+            surface: 'asphalt',
+            lanes: fast ? '4' : '3',
+            maxspeed: fast ? '70' : '50'
+          },
+          { tier: 1 }
+        )
+      );
     }
     // Grow the city towards nearby villages. Rural roads run through the
     // planning envelope and terminate at real centres on both ends.
-    const nearby=findSites(w,centerBox(t.p,43900),2).filter(a=>!a.metro&&dist2(a.p,t.p)<43900**2);
-    const fringeHubs=hubs.filter(h=>score(h.p)>.661||dist2(h.p,t.p)>14600**2);
-    const linked=new Set(),entries=[];
-    const dry=ps=>ps.every((a,i)=>land(w,...a)>.002&&(i===0||land(w,...lerp(a,ps[i-1],.5))>.002));
-    const endpoint=(a,p)=>a.rim.reduce((best,q)=>dist2(p,q)<dist2(p,best)?q:best);
+    const nearby = findSites(w, centerBox(t.p, 43900), 2).filter(a => !a.metro && dist2(a.p, t.p) < 43900 ** 2);
+    const fringeHubs = hubs.filter(h => score(h.p) > 0.661 || dist2(h.p, t.p) > 14600 ** 2);
+    const linked = new Set(),
+      entries = [];
+    const dry = ps =>
+      ps.every((a, i) => land(w, ...a) > 0.002 && (i === 0 || land(w, ...lerp(a, ps[i - 1], 0.5)) > 0.002));
+    const endpoint = (a, p) => a.rim.reduce((best, q) => (dist2(p, q) < dist2(p, best) ? q : best));
     // Continue the arterial to a settlement beyond the outermost built block.
-    for(const rd of roads.filter(f=>f.id.includes('/artery'))){
-      for(const start of [false,true]){
-        const path=start?rd.p.slice().reverse():rd.p;
-        const tip=path.at(-1),dirOut=unit(sub(tip,path.at(-3)));
-        const candidates=nearby.map(a=>{
-          const d=dist(a.p,tip),heading=dot(unit(sub(a.p,tip)),dirOut);
-          return {a,d,heading,cost:d*(1.55-heading*.64)*(a.t===2?1:.74)};
-        }).filter(q=>q.d<15100&&q.heading>-.17).sort((a,b)=>a.cost-b.cost);
-        for(const {a} of candidates.slice(0,4)){
-          const continuation=metroCurve(tip,endpoint(a,tip),hash(rd.id+a.id,t.s),.062);
-          if(!dry(continuation))continue;
-          path.push(...continuation.slice(1));linked.add(a.id);entries.push(a.p);break;
+    for (const rd of roads.filter(f => f.id.includes('/artery'))) {
+      for (const start of [false, true]) {
+        const path = start ? rd.p.slice().reverse() : rd.p;
+        const tip = path.at(-1),
+          dirOut = unit(sub(tip, path.at(-3)));
+        const candidates = nearby
+          .map(a => {
+            const d = dist(a.p, tip),
+              heading = dot(unit(sub(a.p, tip)), dirOut);
+            return { a, d, heading, cost: d * (1.55 - heading * 0.64) * (a.t === 2 ? 1 : 0.74) };
+          })
+          .filter(q => q.d < 15100 && q.heading > -0.17)
+          .sort((a, b) => a.cost - b.cost);
+        for (const { a } of candidates.slice(0, 4)) {
+          const continuation = metroCurve(tip, endpoint(a, tip), hash(rd.id + a.id, t.s), 0.062);
+          if (!dry(continuation)) continue;
+          path.push(...continuation.slice(1));
+          linked.add(a.id);
+          entries.push(a.p);
+          break;
         }
-        if(start)rd.p=path.reverse();
+        if (start) rd.p = path.reverse();
       }
-      rd.box=bounds(rd.p);
+      rd.box = bounds(rd.p);
     }
-    const approaches=[];
-    for(const a of nearby){
-      if(linked.has(a.id)||a.head)continue;
-      let h,best=Infinity;
-      for(const q of fringeHubs){
-        const d=dist2(a.p,q.p);
-        if(d<best){best=d;h=q}
+    const approaches = [];
+    for (const a of nearby) {
+      if (linked.has(a.id) || a.head) continue;
+      let h,
+        best = Infinity;
+      for (const q of fringeHubs) {
+        const d = dist2(a.p, q.p);
+        if (d < best) {
+          best = d;
+          h = q;
+        }
       }
-      if(!h||best>(a.t===2?8990:12500)**2)continue;
-      approaches.push({a,h,priority:Math.sqrt(best)*(a.t===2?1:.55)});
+      if (!h || best > (a.t === 2 ? 8990 : 12500) ** 2) continue;
+      approaches.push({ a, h, priority: Math.sqrt(best) * (a.t === 2 ? 1 : 0.55) });
     }
-    for(const {a,h} of approaches.sort((a,b)=>a.priority-b.priority)){
-      const g=hash(a.id,t.s);
-      if(entries.some(p=>dist2(p,a.p)<(a.t===2?2170:1400)**2)||a.t===2&&roll(g,2)<.09&&dist2(a.p,h.p)>5900**2)continue;
-      const ps=metroCurve(h.p,endpoint(a,h.p),g,.12);
-      if(!dry(ps))continue;
-      const type=a.t===2?roll(g,3)<.54?'unclassified':'tertiary':'secondary';
-      const tags={highway:type,name:streetName(t.l,g,true,a.l===t.l?a.name:''),surface:'asphalt',lanes:'2',maxspeed:'60'};
-      roads.push(line(id+'/approach/'+a.id,ps,tags,{tier:2,from:t.id,to:a.id,approach:true}));
+    for (const { a, h } of approaches.sort((a, b) => a.priority - b.priority)) {
+      const g = hash(a.id, t.s);
+      if (
+        entries.some(p => dist2(p, a.p) < (a.t === 2 ? 2170 : 1400) ** 2) ||
+        (a.t === 2 && roll(g, 2) < 0.09 && dist2(a.p, h.p) > 5900 ** 2)
+      )
+        continue;
+      const ps = metroCurve(h.p, endpoint(a, h.p), g, 0.12);
+      if (!dry(ps)) continue;
+      const type = a.t === 2 ? (roll(g, 3) < 0.54 ? 'unclassified' : 'tertiary') : 'secondary';
+      const tags = {
+        highway: type,
+        name: streetName(t.l, g, true, a.l === t.l ? a.name : ''),
+        surface: 'asphalt',
+        lanes: '2',
+        maxspeed: '60'
+      };
+      roads.push(line(id + '/approach/' + a.id, ps, tags, { tier: 2, from: t.id, to: a.id, approach: true }));
       entries.push(a.p);
     }
-    let network=bay?dryCorridors(w,roads,120):roads;
-    network=network.concat(rails);
-    const water=waterfront(w,t);
-    for(const f of water)if(f.kind==='line'&&f.tags.highway&&!f.id.includes('quay-access'))network.push(f);
-    return {ground,hubs,stops,districts,network,water,hubIndex,nearby};
+    let network = bay ? dryCorridors(w, roads, 120) : roads;
+    network = network.concat(rails);
+    const water = waterfront(w, t);
+    for (const f of water)
+      if (f.kind === 'line' && f.tags.highway && !f.id.includes('quay-access')) network.push(f);
+    return { ground, hubs, stops, districts, network, water, hubIndex, nearby };
   });
 }
 
-
-function metroSubdivision(w,t,model) {
-  return w.subdivisions.get(t.id,()=>{
-    const bay=t.form==='bay';
-    const raw=model.ground.planning,surface=bay?trimShore(w,raw,t.p):raw;
-    const limit=pad(bounds(surface),320);
-    const rim=line(t.id+'/frontier',surface.concat([surface[0]]),{});
-    const external=transport(w,limit,2),water=rivers(w,limit,14),hydro=water.filter(f=>f.tags.waterway);
-    const banks=[];
-    for(const f of hydro)if(f.width>=19)for(const sign of [-1,1]){
-      const path=riverEdge(f,sign,19);
-      // Use a complete, continuous bank in the planar subdivision. Only its
-      // developed stretches receive street geometry and a name.
-      const pts=simplify(path,4.7),s=hash(f.id+sign,t.s);
-      const tags={highway:sign===1?'tertiary':'residential',name:streetName(t.l,s,true),surface:'asphalt'};
-      const roads=[line(t.id+'/'+f.id+'/bank'+sign,pts,tags,{bank:sign})];
-      banks.push(...(bay?dryCorridors(w,roads,92):roads));
-    }
-    const primary=[...model.network.filter(f=>f.tags.tunnel!=='yes'),...external,...anchors(w,t).filter(f=>f.kind==='line'),...banks];
-    const districtFaces=faces([rim,...primary],limit);
-    const wet=segments(hydro,242,limit).grid;
-    const corridors=segments(primary.filter(f=>f.tags.highway&&f.tags.highway!=='motorway'&&f.tags.highway!=='motorway_link'),380,limit).grid;
-    const parcels=[];
-    let i=0;
-    for(const face of districtFaces){
-      const a=face.ps[0],b=face.ps[1],m=add(lerp(a,b,.5),normal(unit(sub(b,a))),.18);
-      if(!contains(m,surface))continue;
+function metroSubdivision(w, t, model) {
+  return w.subdivisions.get(t.id, () => {
+    const bay = t.form === 'bay';
+    const raw = model.ground.planning,
+      surface = bay ? trimShore(w, raw, t.p) : raw;
+    const limit = pad(bounds(surface), 320);
+    const rim = line(t.id + '/frontier', surface.concat([surface[0]]), {});
+    const external = transport(w, limit, 2),
+      water = rivers(w, limit, 14),
+      hydro = water.filter(f => f.tags.waterway);
+    const banks = [];
+    for (const f of hydro)
+      if (f.width >= 19)
+        for (const sign of [-1, 1]) {
+          const path = riverEdge(f, sign, 19);
+          // Use a complete, continuous bank in the planar subdivision. Only its
+          // developed stretches receive street geometry and a name.
+          const pts = simplify(path, 4.7),
+            s = hash(f.id + sign, t.s);
+          const tags = {
+            highway: sign === 1 ? 'tertiary' : 'residential',
+            name: streetName(t.l, s, true),
+            surface: 'asphalt'
+          };
+          const roads = [line(t.id + '/' + f.id + '/bank' + sign, pts, tags, { bank: sign })];
+          banks.push(...(bay ? dryCorridors(w, roads, 92) : roads));
+        }
+    const primary = [
+      ...model.network.filter(f => f.tags.tunnel !== 'yes'),
+      ...external,
+      ...anchors(w, t).filter(f => f.kind === 'line'),
+      ...banks
+    ];
+    const districtFaces = faces([rim, ...primary], limit);
+    const wet = segments(hydro, 242, limit).grid;
+    const corridors = segments(
+      primary.filter(f => f.tags.highway && f.tags.highway !== 'motorway' && f.tags.highway !== 'motorway_link'),
+      380,
+      limit
+    ).grid;
+    const parcels = [];
+    let i = 0;
+    for (const face of districtFaces) {
+      const a = face.ps[0],
+        b = face.ps[1],
+        m = add(lerp(a, b, 0.5), normal(unit(sub(b, a))), 0.18);
+      if (!contains(m, surface)) continue;
       // Leave the narrow land between a slip road and the main carriageway
       // clear, even when the face looks large enough to hold houses.
-      if(area(face.ps)<136000&&face.roads.some(f=>f.tags.highway==='motorway_link')&&
-        face.roads.some(f=>f.tags.highway==='motorway'))continue;
-      const e=face.roads.findIndex(f=>f.bank);
-      if(e!==-1){
-        const p=face.ps[e],q=face.ps[(e+1)%face.ps.length],mid=lerp(p,q,.5);
-        const near=wet.query(centerBox(mid,129)).filter(g=>g.f.width>19)
-          .sort((a,b)=>segDist2(mid,a.a,a.b)-segDist2(mid,b.a,b.b))[0];
-        if(near&&dot(sub(nearest(mid,near.a,near.b),mid),normal(sub(q,p)))>0)continue;
+      if (
+        area(face.ps) < 136000 &&
+        face.roads.some(f => f.tags.highway === 'motorway_link') &&
+        face.roads.some(f => f.tags.highway === 'motorway')
+      )
+        continue;
+      const e = face.roads.findIndex(f => f.bank);
+      if (e !== -1) {
+        const p = face.ps[e],
+          q = face.ps[(e + 1) % face.ps.length],
+          mid = lerp(p, q, 0.5);
+        const near = wet
+          .query(centerBox(mid, 129))
+          .filter(g => g.f.width > 19)
+          .sort((a, b) => segDist2(mid, a.a, a.b) - segDist2(mid, b.a, b.b))[0];
+        if (near && dot(sub(nearest(mid, near.a, near.b), mid), normal(sub(q, p))) > 0) continue;
       }
-      const c=centroid(face.ps),box=bounds(face.ps);
-      if(!Number.isFinite(c[0])||area(face.ps)<320)continue;
-      parcels.push({face,c,box,id:t.id+'/ward/'+(i++).toString(36)});
+      const c = centroid(face.ps),
+        box = bounds(face.ps);
+      if (!Number.isFinite(c[0]) || area(face.ps) < 320) continue;
+      parcels.push({ face, c, box, id: t.id + '/ward/' + (i++).toString(36) });
     }
-    const landmarks=reserveLandmarks(w,t,parcels,wet,water.filter(f=>f.tags.natural==='water'),(d,visitPlot)=>{
-      const {zone,green}=wardZone(t,d,model);
-      if(!green)parcelate({...zone,minimumCutArea:142000,visitPlot},d.face,[],[],d.id);
-    });
-    return {parcels,banks,wet,corridors,landmarks};
+    const landmarks = reserveLandmarks(
+      w,
+      t,
+      parcels,
+      wet,
+      water.filter(f => f.tags.natural === 'water'),
+      (d, visitPlot) => {
+        const { zone, green } = wardZone(t, d, model);
+        if (!green) parcelate({ ...zone, minimumCutArea: 142000, visitPlot }, d.face, [], [], d.id);
+      }
+    );
+    return { parcels, banks, wet, corridors, landmarks };
   });
 }
 // A face can use a local grid, a rotated housing estate or an older irregular
 // alignment. It shares its actual enclosing arterial roads with both neighbours.
-function wardZone(t,district,model){
-    const {face,c,id}=district,s=hash(id,t.s),r=random(s),bay=t.form==='bay';
-    const hubs=model.hubIndex.query(pad(district.box,4800));
-    const hub=hubs.reduce((best,h)=>!best||dist2(h.p,c)<dist2(best.p,c)?h:best,null);
-    const relative=dist(c,t.p),strength=model.ground.score(c);
-    const edgeZone=clamp((strength-.54)/.536);
-    const intensity=p=>{
-      let grade=.094+.77*clamp(dist(p,t.p)/21500);
-      for(const h of hubs){
-        const d2=dist2(h.p,p);
-        if(d2>11700000)continue;
-        const q=h.level===1?.115:h.level===2?.265:.487;
-        grade=Math.min(grade,q+Math.sqrt(d2)/(h.level===1?5400:3300));
-      }
-      return Math.max(grade,.12+.72*edgeZone);
-    };
-    const scale=(bay?r(.86,1.18):r(.902,1.27))*(1+.347*edgeZone);
-    function planAt(p){
-      const near=hubs.reduce((best,h)=>!best||dist2(h.p,p)<dist2(best.p,p)?h:best,null);
-      const geometry=districtPlan(t,p,near,model.ground.score(p),bay?model.ground.a:t.rotation);
-      return {...geometry,stop:near?.p||t.p,blockScale:geometry.scale*scale};
+function wardZone(t, district, model) {
+  const { face, c, id } = district,
+    s = hash(id, t.s),
+    r = random(s),
+    bay = t.form === 'bay';
+  const hubs = model.hubIndex.query(pad(district.box, 4800));
+  const hub = hubs.reduce((best, h) => (!best || dist2(h.p, c) < dist2(best.p, c) ? h : best), null);
+  const relative = dist(c, t.p),
+    strength = model.ground.score(c);
+  const edgeZone = clamp((strength - 0.54) / 0.536);
+  const intensity = p => {
+    let grade = 0.094 + 0.77 * clamp(dist(p, t.p) / 21500);
+    for (const h of hubs) {
+      const d2 = dist2(h.p, p);
+      if (d2 > 11700000) continue;
+      const q = h.level === 1 ? 0.115 : h.level === 2 ? 0.265 : 0.487;
+      grade = Math.min(grade, q + Math.sqrt(d2) / (h.level === 1 ? 5400 : 3300));
     }
-    const zone={...t,...planAt(c),r:3600,intensity,s,planAt:area(face.ps)>1830000?planAt:null};
-    const A=area(face.ps),n=roll(s,81);
-    const green=A>75000&&A<1200000&&n<.072&&relative>640;
-    zone.reserved=district.reserved;
-    return {zone,green,hub,relative,strength,A,n};
+    return Math.max(grade, 0.12 + 0.72 * edgeZone);
+  };
+  const scale = (bay ? r(0.86, 1.18) : r(0.902, 1.27)) * (1 + 0.347 * edgeZone);
+  function planAt(p) {
+    const near = hubs.reduce((best, h) => (!best || dist2(h.p, p) < dist2(best.p, p) ? h : best), null);
+    const geometry = districtPlan(t, p, near, model.ground.score(p), bay ? model.ground.a : t.rotation);
+    return { ...geometry, stop: near?.p || t.p, blockScale: geometry.scale * scale };
+  }
+  const zone = { ...t, ...planAt(c), r: 3600, intensity, s, planAt: area(face.ps) > 1830000 ? planAt : null };
+  const A = area(face.ps),
+    n = roll(s, 81);
+  const green = A > 75000 && A < 1200000 && n < 0.072 && relative > 640;
+  zone.reserved = district.reserved;
+  return { zone, green, hub, relative, strength, A, n };
 }
-function ward(w,t,district,model,subdivision,overview=false){
-  const cache=overview?w.avenues:w.wards;
-  return cache.get(district.id,()=>{
-    const {face,c,id}=district,bay=t.form==='bay';
-    const {zone,green,hub,relative,strength,A,n}=wardZone(t,district,model),{s}=zone;
-    const plan=[],blocks=[],extra=[];
-    if(green){
-      const garden=polygon(id+'/green',face.ps,n<.041?{leisure:'park',name:facilityName(t.l,s,'park',t.name)}:{natural:'wood'});
-      garden.surface='districtGreen';extra.push(garden);
-      return {plan,blocks,extra};
+function ward(w, t, district, model, subdivision, overview = false) {
+  const cache = overview ? w.avenues : w.wards;
+  return cache.get(district.id, () => {
+    const { face, c, id } = district,
+      bay = t.form === 'bay';
+    const { zone, green, hub, relative, strength, A, n } = wardZone(t, district, model),
+      { s } = zone;
+    const plan = [],
+      blocks = [],
+      extra = [];
+    if (green) {
+      const garden = polygon(
+        id + '/green',
+        face.ps,
+        n < 0.041 ? { leisure: 'park', name: facilityName(t.l, s, 'park', t.name) } : { natural: 'wood' }
+      );
+      garden.surface = 'districtGreen';
+      extra.push(garden);
+      return { plan, blocks, extra };
     }
-    if(overview){
+    if (overview) {
       // Stop the same sequence of subdivision cuts before minor streets.
       // This retains the real collectors, parks and commercial centres in the
       // regional drawing without allocating every individual house parcel.
-      zone.minimumCutArea=179000;
-      if(strength<.973&&A>zone.minimumCutArea)parcelate(zone,face,plan,blocks,id);
-      for(const f of plan){
-        const mid=f.p[Math.floor(f.p.length/2)];
-        if(model.ground.score(mid)>1||f.tags.highway==='service')continue;
-        if(bay&&f.p.some(p=>land(w,...p)<.004))continue;
-        if(subdivision.wet.test(pad(f.box,80),g=>g.f.width>17&&f.p.some((p,j)=>j&&intersection(f.p[j-1],p,g.a,g.b))))continue;
+      zone.minimumCutArea = 179000;
+      if (strength < 0.973 && A > zone.minimumCutArea) parcelate(zone, face, plan, blocks, id);
+      for (const f of plan) {
+        const mid = f.p[Math.floor(f.p.length / 2)];
+        if (model.ground.score(mid) > 1 || f.tags.highway === 'service') continue;
+        if (bay && f.p.some(p => land(w, ...p) < 0.004)) continue;
+        if (
+          subdivision.wet.test(
+            pad(f.box, 80),
+            g => g.f.width > 17 && f.p.some((p, j) => j && intersection(f.p[j - 1], p, g.a, g.b))
+          )
+        )
+          continue;
         extra.push(f);
       }
-      if(A>8000&&A<440000&&strength<.83){
-        const near=hub&&dist2(hub.p,c)<(hub.level<2?740:430)**2;
-        const style=relative<1340||near?'commercial':noise(s+77,c[0]/820,c[1]/820)>.56?'industrial':null;
-        if(style)extra.push(polygon(id+'/district-use',face.ps,{landuse:style},{surface:'ward'}));
+      if (A > 8000 && A < 440000 && strength < 0.83) {
+        const near = hub && dist2(hub.p, c) < (hub.level < 2 ? 740 : 430) ** 2;
+        const style =
+          relative < 1340 || near
+            ? 'commercial'
+            : noise(s + 77, c[0] / 820, c[1] / 820) > 0.56
+              ? 'industrial'
+              : null;
+        if (style) extra.push(polygon(id + '/district-use', face.ps, { landuse: style }, { surface: 'ward' }));
       }
-      return {plan:[],blocks,extra};
+      return { plan: [], blocks, extra };
     }
-    parcelate(zone,face,plan,blocks,id);
-    const sites={};
-    for(const b of blocks){
-      if(b.kind==='landmark')continue;
-      const value=model.ground.score(b.c),[x,y]=b.c;
-      if(value>.473){
-        const access=subdivision.corridors.test(centerBox(b.c,190),g=>segDist2(b.c,g.a,g.b)<166**2);
-        const station=hub&&hub.level<=2&&dist2(hub.p,b.c)<870**2;
-        const fringe=fringeValue(t.s,x,y,value,(access?.123:0)+(station?.1:0));
-        b.fringe=fringe;
+    parcelate(zone, face, plan, blocks, id);
+    const sites = {};
+    for (const b of blocks) {
+      if (b.kind === 'landmark') continue;
+      const value = model.ground.score(b.c),
+        [x, y] = b.c;
+      if (value > 0.473) {
+        const access = subdivision.corridors.test(centerBox(b.c, 190), g => segDist2(b.c, g.a, g.b) < 166 ** 2);
+        const station = hub && hub.level <= 2 && dist2(hub.p, b.c) < 870 ** 2;
+        const fringe = fringeValue(t.s, x, y, value, (access ? 0.123 : 0) + (station ? 0.1 : 0));
+        b.fringe = fringe;
         // Correlated patches form fingers of growth and country wedges. The
         // final few houses prefer a road frontage over an isolated clearing.
-        if(buildingDemand(t.s,x,y,fringe,.20*(roll(b.s,981)-.5))<0){
-          b.kind=roll(b.s,47)<.092?'meadow':'open';continue;
+        if (buildingDemand(t.s, x, y, fringe, 0.2 * (roll(b.s, 981) - 0.5)) < 0) {
+          b.kind = roll(b.s, 47) < 0.092 ? 'meadow' : 'open';
+          continue;
         }
-        if(fringe>.47&&!station&&['commercial','retail','hospital'].includes(b.kind)&&roll(b.s,262)<fringe)b.kind='residential';
-        if(fringe>.48&&b.kind==='industrial'&&!access)b.kind='residential';
+        if (
+          fringe > 0.47 &&
+          !station &&
+          ['commercial', 'retail', 'hospital'].includes(b.kind) &&
+          roll(b.s, 262) < fringe
+        )
+          b.kind = 'residential';
+        if (fringe > 0.48 && b.kind === 'industrial' && !access) b.kind = 'residential';
       }
-      const min={church:840,hospital:1720,park:315,pitch:520,school:597}[b.kind];
-      if(min){
-        const ps=sites[b.kind]??=[];
-        if(ps.some(p=>dist2(p,b.c)<min*min))b.kind='residential';else ps.push(b.c);
+      const min = { church: 840, hospital: 1720, park: 315, pitch: 520, school: 597 }[b.kind];
+      if (min) {
+        const ps = (sites[b.kind] ??= []);
+        if (ps.some(p => dist2(p, b.c) < min * min)) b.kind = 'residential';
+        else ps.push(b.c);
       }
-      if(bay&&land(w,...b.c)<.026&&b.A>7400&&b.kind==='residential')b.kind='industrial';
-      if(hub&&dist2(hub.p,b.c)<232**2&&b.kind==='residential')b.kind=roll(b.s,19)<.49?'commercial':'retail';
+      if (bay && land(w, ...b.c) < 0.026 && b.A > 7400 && b.kind === 'residential') b.kind = 'industrial';
+      if (hub && dist2(hub.p, b.c) < 232 ** 2 && b.kind === 'residential')
+        b.kind = roll(b.s, 19) < 0.49 ? 'commercial' : 'retail';
     }
-    let streets=trimLocalStreets(plan,blocks,extra).filter(f=>!subdivision.wet.test(pad(f.box,82),g=>g.f.width>17&&f.p.some((p,j)=>segDist2(p,g.a,g.b)<(g.f.widths[g.i]*.5+2)**2||j&&intersection(f.p[j-1],p,g.a,g.b))));
-    if(bay&&land(w,...c)<.19)streets=dryCorridors(w,streets,55,true);
-    return {plan:streets,blocks,extra};
+    let streets = trimLocalStreets(plan, blocks, extra).filter(
+      f =>
+        !subdivision.wet.test(
+          pad(f.box, 82),
+          g =>
+            g.f.width > 17 &&
+            f.p.some(
+              (p, j) =>
+                segDist2(p, g.a, g.b) < (g.f.widths[g.i] * 0.5 + 2) ** 2 ||
+                (j && intersection(f.p[j - 1], p, g.a, g.b))
+            )
+        )
+    );
+    if (bay && land(w, ...c) < 0.19) streets = dryCorridors(w, streets, 55, true);
+    return { plan: streets, blocks, extra };
   });
 }
-export function populateMetro(w,t,b,z,streets,plans,append){
-  if(z<8){
-    if(hits(centerBox(t.p,36000),b))
-      for(const f of settlementCover(w,t,metroGround(w,t),null,z))append(f);
+export function populateMetro(w, t, b, z, streets, plans, append) {
+  if (z < 8) {
+    if (hits(centerBox(t.p, 36000), b))
+      for (const f of settlementCover(w, t, metroGround(w, t), null, z)) append(f);
     return;
   }
-  const m=metroLayout(w,t);
-  if(z<=12&&hits(centerBox(t.p,36000),b))
-    for(const f of settlementCover(w,t,m.ground,m,z))append(f);
-  const around=pad(b,2100);
-  if(z>=11){
-    m.ribbon??=roadSettlements(w,t,m.network,m.nearby);
-    for(const f of m.ribbon.streets)if(hits(around,f.box))streets.push(f);
-    plans.push([t,m.ribbon]);
+  const m = metroLayout(w, t);
+  if (z <= 12 && hits(centerBox(t.p, 36000), b)) for (const f of settlementCover(w, t, m.ground, m, z)) append(f);
+  const around = pad(b, 2100);
+  if (z >= 11) {
+    m.ribbon ??= roadSettlements(w, t, m.network, m.nearby);
+    for (const f of m.ribbon.streets) if (hits(around, f.box)) streets.push(f);
+    plans.push([t, m.ribbon]);
   }
-  if(!hits(pad(b,2400),bounds(m.ground.planning)))return;
-  if(z>=9)for(const f of m.districts)append(f);
-  if(z>=12){
-    for(const f of m.stops)append(f);
-    for(const f of m.water){
-      if(!f.tags.highway)append(f);
-      else if(f.id.includes('quay-access')&&hits(f.box,around))streets.push(f);
+  if (!hits(pad(b, 2400), bounds(m.ground.planning))) return;
+  if (z >= 9) for (const f of m.districts) append(f);
+  if (z >= 12) {
+    for (const f of m.stops) append(f);
+    for (const f of m.water) {
+      if (!f.tags.highway) append(f);
+      else if (f.id.includes('quay-access') && hits(f.box, around)) streets.push(f);
     }
   }
-  if(z<10)return;
-  const subdivision=metroSubdivision(w,t,m),near=pad(b,210);
-  if(z>=11)for(const site of subdivision.landmarks)if(hits(around,site.box))for(const f of site.parts){
-    if(f.kind==='line'&&f.tags.highway){
-      if(z>=f.detail&&hits(around,f.box))streets.push(f);
-    }else append(f);
-  }
-  if(z>=12)for(const f of subdivision.banks)if(hits(f.box,around))streets.push(f);
-  if(z<13){
-    for(const district of subdivision.parcels)if(hits(district.box,near)){
-      const summary=ward(w,t,district,m,subdivision,true);
-      for(const f of summary.extra){
-        if(f.kind==='area')append(f);
-        else if((z>=12||f.tags.highway==='tertiary')&&hits(f.box,near))streets.push(f);
+  if (z < 10) return;
+  const subdivision = metroSubdivision(w, t, m),
+    near = pad(b, 210);
+  if (z >= 11)
+    for (const site of subdivision.landmarks)
+      if (hits(around, site.box))
+        for (const f of site.parts) {
+          if (f.kind === 'line' && f.tags.highway) {
+            if (z >= f.detail && hits(around, f.box)) streets.push(f);
+          } else append(f);
+        }
+  if (z >= 12) for (const f of subdivision.banks) if (hits(f.box, around)) streets.push(f);
+  if (z < 13) {
+    for (const district of subdivision.parcels)
+      if (hits(district.box, near)) {
+        const summary = ward(w, t, district, m, subdivision, true);
+        for (const f of summary.extra) {
+          if (f.kind === 'area') append(f);
+          else if ((z >= 12 || f.tags.highway === 'tertiary') && hits(f.box, near)) streets.push(f);
+        }
       }
-    }
     return;
   }
-  for(const district of subdivision.parcels)if(hits(district.box,near)){
-    const u=ward(w,t,district,m,subdivision);
-    for(const f of u.plan)if(hits(near,f.box))streets.push(f);
-    for(const f of u.extra)append(f);
-    plans.push([t,u]);
-  }
+  for (const district of subdivision.parcels)
+    if (hits(district.box, near)) {
+      const u = ward(w, t, district, m, subdivision);
+      for (const f of u.plan) if (hits(near, f.box)) streets.push(f);
+      for (const f of u.extra) append(f);
+      plans.push([t, u]);
+    }
 }
 
-export function metroLandmarks(w,t){
-  return metroSubdivision(w,t,metroLayout(w,t)).landmarks;
+export function metroLandmarks(w, t) {
+  return metroSubdivision(w, t, metroLayout(w, t)).landmarks;
 }
 
 // Choose actual street locations in this city, so a tour stays meaningful
 // after changing seed. Sampling is deterministic and does not inspect cache
 // order or depend on which districts the player has previously visited.
-export function cityExamples(w,t){
-  const m=metroLayout(w,t),subdivision=metroSubdivision(w,t,m);
-  if(m.examples)return m.examples;
-  const styles=[
-    ['historic','Old quarter','Short lanes and small blocks'],
-    ['grid','Planned avenues','Straight streets and long sightlines'],
-    ['terraces','Terraced streets','Narrow plots and rows of houses'],
-    ['lanes','Mixed neighbourhood','Older streets and newer infill'],
-    ['garden','Garden suburb','Curved streets and footpaths']
+export function cityExamples(w, t) {
+  const m = metroLayout(w, t),
+    subdivision = metroSubdivision(w, t, m);
+  if (m.examples) return m.examples;
+  const styles = [
+    ['historic', 'Old quarter', 'Short lanes and small blocks'],
+    ['grid', 'Planned avenues', 'Straight streets and long sightlines'],
+    ['terraces', 'Terraced streets', 'Narrow plots and rows of houses'],
+    ['lanes', 'Mixed neighbourhood', 'Older streets and newer infill'],
+    ['garden', 'Garden suburb', 'Curved streets and footpaths']
   ];
-  const entries=new Map();
-  const candidates=subdivision.parcels.map(d=>({d,a:area(d.face.ps),score:m.ground.score(d.c)}))
-    .filter(e=>e.a>195000&&e.score<.86)
-    .sort((a,b)=>Math.abs(a.a-1150000)-Math.abs(b.a-1150000)+(.05*(dist2(a.d.c,t.p)-dist2(b.d.c,t.p))));
-  for(const {d} of candidates.slice(0,96)){
-    const near=m.hubIndex.query(pad(d.box,4800)).reduce((best,h)=>!best||dist2(h.p,d.c)<dist2(best.p,d.c)?h:best,null);
-    const dominant=districtPlan(t,d.c,near,m.ground.score(d.c),t.form==='bay'?m.ground.a:t.rotation).layout;
-    if(entries.has(dominant)&&area(d.face.ps)<1830000)continue;
-    const district=ward(w,t,d,m,subdivision);
-    for(const [layout,name,description] of styles){
-      if(entries.has(layout))continue;
-      const roads=district.plan.filter(f=>f.layout===layout&&f.tags.highway==='residential'&&!f.tags.bridge);
-      if(roads.length<(layout==='garden'?14:22))continue;
-      const pts=roads.map(f=>f.turningHead||along(f.p,length(f.p)*.5));
-      const focus=pts.reduce((a,p)=>[a[0]+p[0]/pts.length,a[1]+p[1]/pts.length],[0,0]);
-      const p=pts.reduce((best,q)=>dist2(q,focus)<dist2(best,focus)?q:best);
-      if(land(w,...p)<.004)continue;
-      entries.set(layout,{layout,name,description,p,city:t.name,z:layout==='terraces'?16.44:15.96});
+  const entries = new Map();
+  const candidates = subdivision.parcels
+    .map(d => ({ d, a: area(d.face.ps), score: m.ground.score(d.c) }))
+    .filter(e => e.a > 195000 && e.score < 0.86)
+    .sort(
+      (a, b) => Math.abs(a.a - 1150000) - Math.abs(b.a - 1150000) + 0.05 * (dist2(a.d.c, t.p) - dist2(b.d.c, t.p))
+    );
+  for (const { d } of candidates.slice(0, 96)) {
+    const near = m.hubIndex
+      .query(pad(d.box, 4800))
+      .reduce((best, h) => (!best || dist2(h.p, d.c) < dist2(best.p, d.c) ? h : best), null);
+    const dominant = districtPlan(
+      t,
+      d.c,
+      near,
+      m.ground.score(d.c),
+      t.form === 'bay' ? m.ground.a : t.rotation
+    ).layout;
+    if (entries.has(dominant) && area(d.face.ps) < 1830000) continue;
+    const district = ward(w, t, d, m, subdivision);
+    for (const [layout, name, description] of styles) {
+      if (entries.has(layout)) continue;
+      const roads = district.plan.filter(
+        f => f.layout === layout && f.tags.highway === 'residential' && !f.tags.bridge
+      );
+      if (roads.length < (layout === 'garden' ? 14 : 22)) continue;
+      const pts = roads.map(f => f.turningHead || along(f.p, length(f.p) * 0.5));
+      const focus = pts.reduce((a, p) => [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length], [0, 0]);
+      const p = pts.reduce((best, q) => (dist2(q, focus) < dist2(best, focus) ? q : best));
+      if (land(w, ...p) < 0.004) continue;
+      entries.set(layout, {
+        layout,
+        name,
+        description,
+        p,
+        city: t.name,
+        z: layout === 'terraces' ? 16.44 : 15.96
+      });
     }
-    if(entries.size===styles.length)break;
+    if (entries.size === styles.length) break;
   }
-  return m.examples=styles.map(([id])=>entries.get(id)).filter(Boolean);
+  return (m.examples = styles.map(([id]) => entries.get(id)).filter(Boolean));
 }

@@ -1,128 +1,179 @@
-import {key,dist,dist2,pad,bounds,nearest} from './math.js';
-import {nodeLines} from './topology.js';
+import { key, dist, dist2, pad, bounds, nearest } from './math.js';
+import { nodeLines } from './topology.js';
 
 class Heap {
-  constructor(){this.items=[]}
-  put(node,score){
-    const heap=this.items,item=[node,score];
-    let i=heap.length;
-    while(i>0){
-      const parent=(i-1)>>1;
-      if(heap[parent][1]<=score)break;
-      heap[i]=heap[parent];i=parent;
-    }
-    heap[i]=item;
+  constructor() {
+    this.items = [];
   }
-  pop(){
-    const a=this.items,out=a[0],tail=a.pop();if(!a.length)return out[0];
-    let i=0;
-    for(;;){
-      const l=2*i+1,r=l+1;
-      if(l>=a.length)break;
-      const j=r<a.length&&a[r][1]<a[l][1]?r:l;
-      if(a[j][1]>=tail[1])break;
-      a[i]=a[j];i=j;
+  put(node, score) {
+    const heap = this.items,
+      item = [node, score];
+    let i = heap.length;
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (heap[parent][1] <= score) break;
+      heap[i] = heap[parent];
+      i = parent;
     }
-    a[i]=tail;return out[0];
+    heap[i] = item;
+  }
+  pop() {
+    const a = this.items,
+      out = a[0],
+      tail = a.pop();
+    if (!a.length) return out[0];
+    let i = 0;
+    for (;;) {
+      const l = 2 * i + 1,
+        r = l + 1;
+      if (l >= a.length) break;
+      const j = r < a.length && a[r][1] < a[l][1] ? r : l;
+      if (a[j][1] >= tail[1]) break;
+      a[i] = a[j];
+      i = j;
+    }
+    a[i] = tail;
+    return out[0];
   }
 }
-export function roadGraph(features,{mode='drive',noded=false}={}){
-  const walk=mode==='walk';
-  const usable=features.filter(f=>f.kind==='line'&&f.tags.highway&&
-    (walk?!['motorway','motorway_link'].includes(f.tags.highway):!['cycleway','path','footway','track'].includes(f.tags.highway))&&
-    f.tags.access!=='private');
-  const ways=noded?usable:nodeLines(usable).lines;
-  const nodes=[],lookup=new Map(),edges=[];
-  function idOf(p){
-    const k=key(p,100);if(lookup.has(k))return lookup.get(k);
-    const id=nodes.length;lookup.set(k,id);nodes.push({id,p,next:[]});return id;
+export function roadGraph(features, { mode = 'drive', noded = false } = {}) {
+  const walk = mode === 'walk';
+  const usable = features.filter(
+    f =>
+      f.kind === 'line' &&
+      f.tags.highway &&
+      (walk
+        ? !['motorway', 'motorway_link'].includes(f.tags.highway)
+        : !['cycleway', 'path', 'footway', 'track'].includes(f.tags.highway)) &&
+      f.tags.access !== 'private'
+  );
+  const ways = noded ? usable : nodeLines(usable).lines;
+  const nodes = [],
+    lookup = new Map(),
+    edges = [];
+  function idOf(p) {
+    const k = key(p, 100);
+    if (lookup.has(k)) return lookup.get(k);
+    const id = nodes.length;
+    lookup.set(k, id);
+    nodes.push({ id, p, next: [] });
+    return id;
   }
-  for(const f of ways){
-    for(let i=1;i<f.p.length;i++){
-      const a=idOf(f.p[i-1]),b=idOf(f.p[i]);if(a===b)continue;
-      const len=dist(nodes[a].p,nodes[b].p);
-      const speed=walk?4.8:Number(f.tags.maxspeed)||30;
-      const one=!walk&&f.tags.oneway==='yes';
-      edges.push({a,b,metres:len,seconds:len*3.6/speed,oneway:one,way:f.id});
-      nodes[a].next.push([b,len,f.id]);
-      if(!one)nodes[b].next.push([a,len,f.id]);
+  for (const f of ways) {
+    for (let i = 1; i < f.p.length; i++) {
+      const a = idOf(f.p[i - 1]),
+        b = idOf(f.p[i]);
+      if (a === b) continue;
+      const len = dist(nodes[a].p, nodes[b].p);
+      const speed = walk ? 4.8 : Number(f.tags.maxspeed) || 30;
+      const one = !walk && f.tags.oneway === 'yes';
+      edges.push({ a, b, metres: len, seconds: (len * 3.6) / speed, oneway: one, way: f.id });
+      nodes[a].next.push([b, len, f.id]);
+      if (!one) nodes[b].next.push([a, len, f.id]);
     }
   }
-  return {nodes,edges};
+  return { nodes, edges };
 }
 // Split only the chosen graph segments in a local overlay. The cached graph
 // is left intact for other queries and two points on one road stay distinct.
-function snapCandidates(graph,p,limit){
-  const candidates=[];
-  for(const e of graph.edges){
-    const a=graph.nodes[e.a].p,b=graph.nodes[e.b].p;
-    if(Math.max(a[0],b[0])<p[0]-limit||Math.min(a[0],b[0])>p[0]+limit||
-       Math.max(a[1],b[1])<p[1]-limit||Math.min(a[1],b[1])>p[1]+limit)continue;
-    const q=nearest(p,a,b),d=dist2(p,q);
-    if(d>limit*limit)continue;
-    candidates.push({e,p:q,d:Math.sqrt(d),at:dist(a,q)});
-    limit=Math.min(limit,Math.sqrt(d)+28);
+function snapCandidates(graph, p, limit) {
+  const candidates = [];
+  for (const e of graph.edges) {
+    const a = graph.nodes[e.a].p,
+      b = graph.nodes[e.b].p;
+    if (
+      Math.max(a[0], b[0]) < p[0] - limit ||
+      Math.min(a[0], b[0]) > p[0] + limit ||
+      Math.max(a[1], b[1]) < p[1] - limit ||
+      Math.min(a[1], b[1]) > p[1] + limit
+    )
+      continue;
+    const q = nearest(p, a, b),
+      d = dist2(p, q);
+    if (d > limit * limit) continue;
+    candidates.push({ e, p: q, d: Math.sqrt(d), at: dist(a, q) });
+    limit = Math.min(limit, Math.sqrt(d) + 28);
   }
-  return candidates.sort((a,b)=>a.d-b.d).filter(c=>c.d<=limit).slice(0,5);
+  return candidates
+    .sort((a, b) => a.d - b.d)
+    .filter(c => c.d <= limit)
+    .slice(0, 5);
 }
-function routeBetween(graph,start,end){
-  const {nodes}=graph,n=nodes.length,source=n,target=n+1;
-  const first=start.e,last=end.e;
-  const arcs=[],incoming=new Map();
-  const cost=(e,d)=>Math.max(0,e.metres-d);
-  arcs.push([first.b,cost(first,start.at),first.way]);
-  if(!first.oneway||start.at<.0001)arcs.push([first.a,start.at,first.way]);
-  incoming.set(last.a,[target,end.at,last.way]);
-  if(!last.oneway||cost(last,end.at)<.0001)incoming.set(last.b,[target,cost(last,end.at),last.way]);
-  if(first===last&&(!first.oneway||start.at<=end.at))
-    arcs.push([target,Math.abs(end.at-start.at),first.way]);
-  const at=i=>i===source?start.p:i===target?end.p:nodes[i].p;
-  const best=new Float64Array(n+2).fill(Infinity),parent=new Int32Array(n+2).fill(-1);
-  const closed=new Uint8Array(n+2),open=new Heap(),way=[];
-  function visit(a,[b,len,id]){
-    const next=best[a]+len;
-    if(closed[b]||best[b]<=next)return;
-    parent[b]=a;if(len>.0001)way[b]=id;else way[b]=null;best[b]=next;
-    open.put(b,next+dist(at(b),end.p));
+function routeBetween(graph, start, end) {
+  const { nodes } = graph,
+    n = nodes.length,
+    source = n,
+    target = n + 1;
+  const first = start.e,
+    last = end.e;
+  const arcs = [],
+    incoming = new Map();
+  const cost = (e, d) => Math.max(0, e.metres - d);
+  arcs.push([first.b, cost(first, start.at), first.way]);
+  if (!first.oneway || start.at < 0.0001) arcs.push([first.a, start.at, first.way]);
+  incoming.set(last.a, [target, end.at, last.way]);
+  if (!last.oneway || cost(last, end.at) < 0.0001) incoming.set(last.b, [target, cost(last, end.at), last.way]);
+  if (first === last && (!first.oneway || start.at <= end.at))
+    arcs.push([target, Math.abs(end.at - start.at), first.way]);
+  const at = i => (i === source ? start.p : i === target ? end.p : nodes[i].p);
+  const best = new Float64Array(n + 2).fill(Infinity),
+    parent = new Int32Array(n + 2).fill(-1);
+  const closed = new Uint8Array(n + 2),
+    open = new Heap(),
+    way = [];
+  function visit(a, [b, len, id]) {
+    const next = best[a] + len;
+    if (closed[b] || best[b] <= next) return;
+    parent[b] = a;
+    if (len > 0.0001) way[b] = id;
+    else way[b] = null;
+    best[b] = next;
+    open.put(b, next + dist(at(b), end.p));
   }
-  best[source]=0;open.put(source,dist(start.p,end.p));
-  while(open.items.length){
-    const a=open.pop();if(closed[a])continue;closed[a]=1;
-    if(a===target){
-      const path=[],ways=[];
-      for(let i=a;i!==-1;i=parent[i]){
-        const q=at(i);
-        if(!path.length||dist2(q,path.at(-1))>1e-10)path.push(q);
-        if(way[i]&&way[i]!==ways.at(-1))ways.push(way[i]);
+  best[source] = 0;
+  open.put(source, dist(start.p, end.p));
+  while (open.items.length) {
+    const a = open.pop();
+    if (closed[a]) continue;
+    closed[a] = 1;
+    if (a === target) {
+      const path = [],
+        ways = [];
+      for (let i = a; i !== -1; i = parent[i]) {
+        const q = at(i);
+        if (!path.length || dist2(q, path.at(-1)) > 1e-10) path.push(q);
+        if (way[i] && way[i] !== ways.at(-1)) ways.push(way[i]);
       }
-      return {p:path.reverse(),ways:ways.reverse(),metres:best[a],snap:[start.d,end.d]};
+      return { p: path.reverse(), ways: ways.reverse(), metres: best[a], snap: [start.d, end.d] };
     }
-    if(incoming.has(a))visit(a,incoming.get(a));
-    for(const edge of a===source?arcs:nodes[a].next)visit(a,edge);
+    if (incoming.has(a)) visit(a, incoming.get(a));
+    for (const edge of a === source ? arcs : nodes[a].next) visit(a, edge);
   }
   return null;
 }
-export function pathfind(graph,start,end,{maxSnap=650}={}){
-  if(![start,end].every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)))throw new TypeError('Two finite points are required');
-  if(!Number.isFinite(maxSnap)||maxSnap<0)throw new RangeError('Expected a finite snap distance in metres');
-  const a=snapCandidates(graph,start,maxSnap),b=snapCandidates(graph,end,maxSnap);
-  const options=[];
-  for(const x of a)for(const y of b)options.push([x,y,x.d+y.d]);
+export function pathfind(graph, start, end, { maxSnap = 650 } = {}) {
+  if (![start, end].every(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)))
+    throw new TypeError('Two finite points are required');
+  if (!Number.isFinite(maxSnap) || maxSnap < 0) throw new RangeError('Expected a finite snap distance in metres');
+  const a = snapCandidates(graph, start, maxSnap),
+    b = snapCandidates(graph, end, maxSnap);
+  const options = [];
+  for (const x of a) for (const y of b) options.push([x, y, x.d + y.d]);
   // Try a secondary street only if the nearest one is disconnected.
-  for(const [x,y] of options.sort((l,r)=>l[2]-r[2]).slice(0,8)){
-    const found=routeBetween(graph,x,y);
-    if(found)return found;
+  for (const [x, y] of options.sort((l, r) => l[2] - r[2]).slice(0, 8)) {
+    const found = routeBetween(graph, x, y);
+    if (found) return found;
   }
   return null;
 }
-export function route(world,start,end,{mode='drive',buffer=1300,maxSnap=650}={}){
-  if(!Number.isFinite(buffer)||buffer<=0)throw new RangeError('Expected a positive search buffer');
-  for(const margin of [buffer,Math.min(4200,buffer*2.35)]){
-    const b=pad(bounds([start,end]),margin);
-    const graph=roadGraph(world.query(b,13,{roadsOnly:true}),{mode});
-    const result=pathfind(graph,start,end,{maxSnap});
-    if(result)return result;
-    if(margin>=4200)break;
+export function route(world, start, end, { mode = 'drive', buffer = 1300, maxSnap = 650 } = {}) {
+  if (!Number.isFinite(buffer) || buffer <= 0) throw new RangeError('Expected a positive search buffer');
+  for (const margin of [buffer, Math.min(4200, buffer * 2.35)]) {
+    const b = pad(bounds([start, end]), margin);
+    const graph = roadGraph(world.query(b, 13, { roadsOnly: true }), { mode });
+    const result = pathfind(graph, start, end, { maxSnap });
+    if (result) return result;
+    if (margin >= 4200) break;
   }
   return null;
 }

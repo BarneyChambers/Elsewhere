@@ -1,638 +1,1259 @@
 // A fast, client-side interpretation of selected Carto layers. For the complete
 // stylesheets and the production renderer use the separate carto/ export path.
-import {pad,hits,inside,centroid,dist,clamp,lerp,length,along,Grid,hash} from './math.js';
-import {metersPerPixel} from './world.js';
-import {colors as C,widths,icons} from './style.js';
+import { pad, hits, inside, centroid, dist, clamp, lerp, length, along, Grid, hash } from './math.js';
+import { metersPerPixel } from './world.js';
+import { colors as C, widths, icons } from './style.js';
 
-const landmarkGlyphs={
-  palace:'M2 21H22M4 21V8H2V4h2v1h2V4h2v4H7v3h3V6l2-3 2 3v5h3V8h-1V4h2v1h2V4h2v4h-2v13M10 21v-4a2 2 0 0 1 4 0v4M7 14v2m10-2v2',
-  observation_tower:'M12 2v3M10 5h4c.3 5 1.8 10.7 6 16h-4a4 4 0 0 0-8 0H4c4.2-5.3 5.7-11 6-16ZM6 15h12M8 10h8',
-  residence:'M2 21h20M3 21V10h18v11M6 10l6-5 6 5M12 5V2h4M6 14v3m12-3v3m-8 4v-7h4v7',
-  museum:'M2 21h20M3 18h18M3 8l9-5 9 5ZM6 11v7m4-7v7m4-7v7m4-7v7',
-  opera_house:'M2 21h20M4 21V10h16v11M6 10a6 6 0 0 1 12 0m-6-6V2M8 21v-4a4 4 0 0 1 8 0v4',
-  monument:'M3 21h18M6 21v-4h12v4M9 17l1-12 2-3 2 3 1 12M9 13h6'
+const landmarkGlyphs = {
+  palace:
+    'M2 21H22M4 21V8H2V4h2v1h2V4h2v4H7v3h3V6l2-3 2 3v5h3V8h-1V4h2v1h2V4h2v4h-2v13M10 21v-4a2 2 0 0 1 4 0v4M7 14v2m10-2v2',
+  observation_tower: 'M12 2v3M10 5h4c.3 5 1.8 10.7 6 16h-4a4 4 0 0 0-8 0H4c4.2-5.3 5.7-11 6-16ZM6 15h12M8 10h8',
+  residence: 'M2 21h20M3 21V10h18v11M6 10l6-5 6 5M12 5V2h4M6 14v3m12-3v3m-8 4v-7h4v7',
+  museum: 'M2 21h20M3 18h18M3 8l9-5 9 5ZM6 11v7m4-7v7m4-7v7m4-7v7',
+  opera_house: 'M2 21h20M4 21V10h16v11M6 10a6 6 0 0 1 12 0m-6-6V2M8 21v-4a4 4 0 0 1 8 0v4',
+  monument: 'M3 21h18M6 21v-4h12v4M9 17l1-12 2-3 2 3 1 12M9 13h6'
 };
-const roadOrder=['track','footway','cycleway','path','service','living_street','residential','unclassified','tertiary','secondary','primary','trunk','motorway_link','motorway'];
-const major=['motorway','trunk','primary','secondary'];
-const palette={
-  scree:['#ede6dd','#baa995'],glacier:['#f9fcff','#cbdfe5'],sand:['#f6e5c2','#ebd9b6'],bare_rock:['#dedbd6','#cbc4bc'],
-  scrub:['#d2dfb1','#aab58e'],heath:['#dedec9','#b0bca4'],wetland:['#badbc9','#90b4aa'],
-  grassland:['#d7e7bf','#bacda8'],
-  aerodrome:[C['transportation-area'],'#858b99'],apron:[C.apron,'#b9b9c8'],
-  military:['#f3dfd8','#dd6969'],
-  districtWood:[C.forest,'#9abd8b'],field:[C.farmland,C['farmland-line']],farmland:[C.farmland,C['farmland-line']],farmyard:[C.farmyard,C['farmyard-line']],
-  meadow:[C.grass,'#acc98f'],park:[C.park,'#8abe92'],allotments:[C.allotments,'#b4c7a6'],pitch:[C.pitch,'#65b796'],
-  recreation_ground:['#d4fed8','#a3c597'],playground:['#ccfff1','#93c5b8'],garden:[C.grass,'#b1cf93'],grass:[C.grass,'#b0ce8b'],
-  vineyard:[C.orchard,'#9dc493'],orchard:[C.orchard,'#9dc493'],wood:[C.forest,'#9abd8b'],forest:[C.forest,'#9abd8b'],
-  residential:[C.residential,C['residential-line']],retail:[C.retail,C['retail-line']],commercial:[C.commercial,C['commercial-line']],
-  industrial:[C.industrial,C['industrial-line']],religious:['#d0d0d0','#aaa'],school:[C.societal_amenities,'#c9b875'],
-  hospital:[C.societal_amenities,'#c9b875'],parking:[C.parking,'#bbb'],water:[C['water-color'],'#8db8ca'],
-  estate:['#d1efbf','#a8c79c'],paving:['#efe9df','#cec7bf'],flowers:['#e6c4c2','#c89193'],lawn:['#b6e3a2','#8ebb87'],
-  stone:['#c5b3a6','#806e64'],monument:['#cfad94','#967863'],
-  building:[C['building-fill'],'#b9a99c'],landmark:['#c9bdb1','#a99888']
+const roadOrder = [
+  'track',
+  'footway',
+  'cycleway',
+  'path',
+  'service',
+  'living_street',
+  'residential',
+  'unclassified',
+  'tertiary',
+  'secondary',
+  'primary',
+  'trunk',
+  'motorway_link',
+  'motorway'
+];
+const major = ['motorway', 'trunk', 'primary', 'secondary'];
+const palette = {
+  scree: ['#ede6dd', '#baa995'],
+  glacier: ['#f9fcff', '#cbdfe5'],
+  sand: ['#f6e5c2', '#ebd9b6'],
+  bare_rock: ['#dedbd6', '#cbc4bc'],
+  scrub: ['#d2dfb1', '#aab58e'],
+  heath: ['#dedec9', '#b0bca4'],
+  wetland: ['#badbc9', '#90b4aa'],
+  grassland: ['#d7e7bf', '#bacda8'],
+  aerodrome: [C['transportation-area'], '#858b99'],
+  apron: [C.apron, '#b9b9c8'],
+  military: ['#f3dfd8', '#dd6969'],
+  districtWood: [C.forest, '#9abd8b'],
+  field: [C.farmland, C['farmland-line']],
+  farmland: [C.farmland, C['farmland-line']],
+  farmyard: [C.farmyard, C['farmyard-line']],
+  meadow: [C.grass, '#acc98f'],
+  park: [C.park, '#8abe92'],
+  allotments: [C.allotments, '#b4c7a6'],
+  pitch: [C.pitch, '#65b796'],
+  recreation_ground: ['#d4fed8', '#a3c597'],
+  playground: ['#ccfff1', '#93c5b8'],
+  garden: [C.grass, '#b1cf93'],
+  grass: [C.grass, '#b0ce8b'],
+  vineyard: [C.orchard, '#9dc493'],
+  orchard: [C.orchard, '#9dc493'],
+  wood: [C.forest, '#9abd8b'],
+  forest: [C.forest, '#9abd8b'],
+  residential: [C.residential, C['residential-line']],
+  retail: [C.retail, C['retail-line']],
+  commercial: [C.commercial, C['commercial-line']],
+  industrial: [C.industrial, C['industrial-line']],
+  religious: ['#d0d0d0', '#aaa'],
+  school: [C.societal_amenities, '#c9b875'],
+  hospital: [C.societal_amenities, '#c9b875'],
+  parking: [C.parking, '#bbb'],
+  water: [C['water-color'], '#8db8ca'],
+  estate: ['#d1efbf', '#a8c79c'],
+  paving: ['#efe9df', '#cec7bf'],
+  flowers: ['#e6c4c2', '#c89193'],
+  lawn: ['#b6e3a2', '#8ebb87'],
+  stone: ['#c5b3a6', '#806e64'],
+  monument: ['#cfad94', '#967863'],
+  building: [C['building-fill'], '#b9a99c'],
+  landmark: ['#c9bdb1', '#a99888']
 };
-const order=['sand','bare_rock','scree','glacier','scrub','heath','wetland','grassland','farmland','meadow','farmyard','orchard','vineyard','wood','forest','residential','retail','commercial','industrial','districtWood','aerodrome','military','apron','allotments','recreation_ground','park','pitch','school','hospital','religious','parking','playground','grass','garden','estate','paving','lawn','flowers','water','building','landmark','stone','monument'];
-function fillType(f){
-  if(f.landmark)return 'monument';
-  if(f.site&&palette[f.surface])return f.surface;
-  if(f.surface==='districtGreen'&&f.tags.natural==='wood')return 'districtWood';
-  const t=f.tags;
-  return t.building?(t.building==='church'?'landmark':'building'):t.natural||t.landuse||t.leisure||t.amenity||t.aeroway;
+const order = [
+  'sand',
+  'bare_rock',
+  'scree',
+  'glacier',
+  'scrub',
+  'heath',
+  'wetland',
+  'grassland',
+  'farmland',
+  'meadow',
+  'farmyard',
+  'orchard',
+  'vineyard',
+  'wood',
+  'forest',
+  'residential',
+  'retail',
+  'commercial',
+  'industrial',
+  'districtWood',
+  'aerodrome',
+  'military',
+  'apron',
+  'allotments',
+  'recreation_ground',
+  'park',
+  'pitch',
+  'school',
+  'hospital',
+  'religious',
+  'parking',
+  'playground',
+  'grass',
+  'garden',
+  'estate',
+  'paving',
+  'lawn',
+  'flowers',
+  'water',
+  'building',
+  'landmark',
+  'stone',
+  'monument'
+];
+function fillType(f) {
+  if (f.landmark) return 'monument';
+  if (f.site && palette[f.surface]) return f.surface;
+  if (f.surface === 'districtGreen' && f.tags.natural === 'wood') return 'districtWood';
+  const t = f.tags;
+  return t.building
+    ? t.building === 'church'
+      ? 'landmark'
+      : 'building'
+    : t.natural || t.landuse || t.leisure || t.amenity || t.aeroway;
 }
-const symbolCache=new Map();
+const symbolCache = new Map();
 function symbol(t) {
-  const ico=t.shop||t.tourism||(t.amenity==='place_of_worship'?'christian':t.amenity)||(t.highway==='bus_stop'?'bus_stop':t.railway);
-  const col=t.shop?C['shop-icon']:t.railway||['aerodrome','parking','bus_stop','hotel'].includes(ico)?C['transportation-icon']:
-    ['bar','restaurant','ice_cream','fast_food','cafe','pub'].includes(ico)?C['gastronomy-icon']:
-    ['dentist','doctors','pharmacy','hospital'].includes(ico)?C['health-color']:ico==='christian'?'#252525':C['amenity-brown'];
-  return [ico,col];
+  const ico =
+    t.shop ||
+    t.tourism ||
+    (t.amenity === 'place_of_worship' ? 'christian' : t.amenity) ||
+    (t.highway === 'bus_stop' ? 'bus_stop' : t.railway);
+  const col = t.shop
+    ? C['shop-icon']
+    : t.railway || ['aerodrome', 'parking', 'bus_stop', 'hotel'].includes(ico)
+      ? C['transportation-icon']
+      : ['bar', 'restaurant', 'ice_cream', 'fast_food', 'cafe', 'pub'].includes(ico)
+        ? C['gastronomy-icon']
+        : ['dentist', 'doctors', 'pharmacy', 'hospital'].includes(ico)
+          ? C['health-color']
+          : ico === 'christian'
+            ? '#252525'
+            : C['amenity-brown'];
+  return [ico, col];
 }
 function iconImage(t) {
-  const [name,col]=symbol(t),id=name+col;
-  if(!icons[name])return null;
-  if(!symbolCache.has(id)){
-    const data=icons[name].replace('<svg ','<svg fill="'+col+'" ').replace(/#000000/g,col);
-    const image=new Image();image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(data);
-    symbolCache.set(id,image);
+  const [name, col] = symbol(t),
+    id = name + col;
+  if (!icons[name]) return null;
+  if (!symbolCache.has(id)) {
+    const data = icons[name].replace('<svg ', '<svg fill="' + col + '" ').replace(/#000000/g, col);
+    const image = new Image();
+    image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(data);
+    symbolCache.set(id, image);
   }
   return symbolCache.get(id);
 }
-export async function loadSymbols(){
-  const arr=[];
-  for(const n of Object.keys(icons)){
-    for(const t of [{shop:n},{amenity:n}]){
-      const im=iconImage(t);if(im)arr.push(im.decode().catch(()=>{}));
+export async function loadSymbols() {
+  const arr = [];
+  for (const n of Object.keys(icons)) {
+    for (const t of [{ shop: n }, { amenity: n }]) {
+      const im = iconImage(t);
+      if (im) arr.push(im.decode().catch(() => {}));
     }
   }
   return Promise.all(arr);
 }
-function atZoom(data,z) {
-  if(!data)return 0;
-  for(let i=Math.floor(z);i>=0;i--)if(data[i]!=null)return data[i];
+function atZoom(data, z) {
+  if (!data) return 0;
+  for (let i = Math.floor(z); i >= 0; i--) if (data[i] != null) return data[i];
   return 0;
 }
-function roadPaint(cls,z,deck) {
-  const data=widths[cls]||widths.residential;
-  const whole=atZoom(data.line_width,z);
-  if(!whole)return null;
-  let w=whole*2**((z-Math.floor(z))*.58),edge=atZoom(data[deck?'bridge_casing_width':'casing_width'],z);
-  if(z>19)w=whole*2**((z-19)*.7);
-  if(cls==='motorway_link')cls='motorway';
-  const important=major.includes(cls),low=z<12;
-  let color=important?C[cls+(low?'-low-zoom':'-fill')]:cls==='living_street'?C['living-street-fill']:low?'#fff':'#fff';
-  let stroke=deck?'#424040':(important?C[cls+(low?'-low-zoom-casing':'-casing')]:cls==='tertiary'?'#8f8f8f':'#b9b9b9');
-  if(low&&important&&z>=9)edge=.2;
-  if(low&&!important)color='#b6b6b6';
-  if(z<13&&z>=12&&['residential','unclassified'].includes(cls)){color='#aaa';edge=0}
-  return {w,edge,stroke,color};
+function roadPaint(cls, z, deck) {
+  const data = widths[cls] || widths.residential;
+  const whole = atZoom(data.line_width, z);
+  if (!whole) return null;
+  let w = whole * 2 ** ((z - Math.floor(z)) * 0.58),
+    edge = atZoom(data[deck ? 'bridge_casing_width' : 'casing_width'], z);
+  if (z > 19) w = whole * 2 ** ((z - 19) * 0.7);
+  if (cls === 'motorway_link') cls = 'motorway';
+  const important = major.includes(cls),
+    low = z < 12;
+  let color = important
+    ? C[cls + (low ? '-low-zoom' : '-fill')]
+    : cls === 'living_street'
+      ? C['living-street-fill']
+      : low
+        ? '#fff'
+        : '#fff';
+  let stroke = deck
+    ? '#424040'
+    : important
+      ? C[cls + (low ? '-low-zoom-casing' : '-casing')]
+      : cls === 'tertiary'
+        ? '#8f8f8f'
+        : '#b9b9b9';
+  if (low && important && z >= 9) edge = 0.2;
+  if (low && !important) color = '#b6b6b6';
+  if (z < 13 && z >= 12 && ['residential', 'unclassified'].includes(cls)) {
+    color = '#aaa';
+    edge = 0;
+  }
+  return { w, edge, stroke, color };
 }
-const textures=new Map();
-function texture(ctx,cls,sx,sy){
-  const tree=cls==='wood'||cls==='forest',restricted=cls==='military';
-  if(!textures.has(cls)){
-    const el=document.createElement('canvas'),size=tree?63:['wetland','scrub','scree','bare_rock','heath','grassland'].includes(cls)?89:20;
-    el.width=el.height=size;
-    const c=el.getContext('2d');c.strokeStyle='rgba(68,130,59,.44)';c.fillStyle='rgba(74,130,64,.48)';c.lineWidth=.85;
-    if(restricted){
-      c.lineWidth=2;c.strokeStyle='#dc565679';c.beginPath();
-      for(let i=-10;i<=20;i+=10){c.moveTo(i,0);c.lineTo(i+20,20)}
-      c.moveTo(-20,0);c.lineTo(0,20);c.stroke();
-    }else if(tree)for(const [x,y] of [[9,9],[38,43],[57,19],[14,53],[30,23]]){
-      c.beginPath();c.moveTo(x,y+4);c.lineTo(x,y+2);c.stroke();
-      c.beginPath();c.arc(x,y,2.35,0,Math.PI*2);c.stroke();
-    }else if(size===89){
-      const clumps=[[11,12],[36,19],[69,7],[24,49],[13,75],[62,39],[44,68],[78,77],[78,57]];
-      c.strokeStyle=cls==='wetland'?'#388f967d':cls==='scree'||cls==='bare_rock'?'#8b827460':'#67915883';
-      for(const [x,y] of clumps){
+const textures = new Map();
+function texture(ctx, cls, sx, sy) {
+  const tree = cls === 'wood' || cls === 'forest',
+    restricted = cls === 'military';
+  if (!textures.has(cls)) {
+    const el = document.createElement('canvas'),
+      size = tree ? 63 : ['wetland', 'scrub', 'scree', 'bare_rock', 'heath', 'grassland'].includes(cls) ? 89 : 20;
+    el.width = el.height = size;
+    const c = el.getContext('2d');
+    c.strokeStyle = 'rgba(68,130,59,.44)';
+    c.fillStyle = 'rgba(74,130,64,.48)';
+    c.lineWidth = 0.85;
+    if (restricted) {
+      c.lineWidth = 2;
+      c.strokeStyle = '#dc565679';
+      c.beginPath();
+      for (let i = -10; i <= 20; i += 10) {
+        c.moveTo(i, 0);
+        c.lineTo(i + 20, 20);
+      }
+      c.moveTo(-20, 0);
+      c.lineTo(0, 20);
+      c.stroke();
+    } else if (tree)
+      for (const [x, y] of [
+        [9, 9],
+        [38, 43],
+        [57, 19],
+        [14, 53],
+        [30, 23]
+      ]) {
         c.beginPath();
-        if(cls==='wetland'){
-          c.moveTo(x-5,y+2);c.lineTo(x+5,y+2);c.moveTo(x-2,y+4);c.lineTo(x+3,y+4);
-          c.moveTo(x,y+1);c.lineTo(x-2.5,y-2);c.moveTo(x,y+1);c.lineTo(x+.6,y-4);
-          c.moveTo(x,y+1);c.lineTo(x+3,y-1);
-        }else if(cls==='scrub'||cls==='heath'||cls==='grassland'){
-          const h=cls==='scrub'?3:1.75;
-          c.moveTo(x-h,y);c.lineTo(x,y+h);c.lineTo(x+h,y);c.moveTo(x,y+h);c.lineTo(x-.5,y-.75);
-        }else if(cls==='scree'){
-          c.moveTo(x-2,y+1);c.lineTo(x-1,y-2);c.lineTo(x+2,y+1);c.closePath();c.moveTo(x+5,y-3);c.lineTo(x+6,y-3);
-        }else{
-          c.moveTo(x-2,y+.8);c.lineTo(x,y-1);c.lineTo(x+2,y+1);c.lineTo(x+4,y-2);
+        c.moveTo(x, y + 4);
+        c.lineTo(x, y + 2);
+        c.stroke();
+        c.beginPath();
+        c.arc(x, y, 2.35, 0, Math.PI * 2);
+        c.stroke();
+      }
+    else if (size === 89) {
+      const clumps = [
+        [11, 12],
+        [36, 19],
+        [69, 7],
+        [24, 49],
+        [13, 75],
+        [62, 39],
+        [44, 68],
+        [78, 77],
+        [78, 57]
+      ];
+      c.strokeStyle =
+        cls === 'wetland' ? '#388f967d' : cls === 'scree' || cls === 'bare_rock' ? '#8b827460' : '#67915883';
+      for (const [x, y] of clumps) {
+        c.beginPath();
+        if (cls === 'wetland') {
+          c.moveTo(x - 5, y + 2);
+          c.lineTo(x + 5, y + 2);
+          c.moveTo(x - 2, y + 4);
+          c.lineTo(x + 3, y + 4);
+          c.moveTo(x, y + 1);
+          c.lineTo(x - 2.5, y - 2);
+          c.moveTo(x, y + 1);
+          c.lineTo(x + 0.6, y - 4);
+          c.moveTo(x, y + 1);
+          c.lineTo(x + 3, y - 1);
+        } else if (cls === 'scrub' || cls === 'heath' || cls === 'grassland') {
+          const h = cls === 'scrub' ? 3 : 1.75;
+          c.moveTo(x - h, y);
+          c.lineTo(x, y + h);
+          c.lineTo(x + h, y);
+          c.moveTo(x, y + h);
+          c.lineTo(x - 0.5, y - 0.75);
+        } else if (cls === 'scree') {
+          c.moveTo(x - 2, y + 1);
+          c.lineTo(x - 1, y - 2);
+          c.lineTo(x + 2, y + 1);
+          c.closePath();
+          c.moveTo(x + 5, y - 3);
+          c.lineTo(x + 6, y - 3);
+        } else {
+          c.moveTo(x - 2, y + 0.8);
+          c.lineTo(x, y - 1);
+          c.lineTo(x + 2, y + 1);
+          c.lineTo(x + 4, y - 2);
         }
         c.stroke();
       }
-    }else if(cls==='vineyard'){
-      c.beginPath();c.moveTo(0,20);c.lineTo(20,0);c.moveTo(-10,20);c.lineTo(10,0);c.moveTo(10,20);c.lineTo(30,0);c.stroke();
-    }else for(const [x,y] of [[5,5],[15,5],[5,15],[15,15]]){c.beginPath();c.arc(x,y,1.35,0,Math.PI*2);c.fill()}
-    textures.set(cls,el);
+    } else if (cls === 'vineyard') {
+      c.beginPath();
+      c.moveTo(0, 20);
+      c.lineTo(20, 0);
+      c.moveTo(-10, 20);
+      c.lineTo(10, 0);
+      c.moveTo(10, 20);
+      c.lineTo(30, 0);
+      c.stroke();
+    } else
+      for (const [x, y] of [
+        [5, 5],
+        [15, 5],
+        [5, 15],
+        [15, 15]
+      ]) {
+        c.beginPath();
+        c.arc(x, y, 1.35, 0, Math.PI * 2);
+        c.fill();
+      }
+    textures.set(cls, el);
   }
-  const el=textures.get(cls),pat=ctx.createPattern(el,'repeat');
-  pat.setTransform(new DOMMatrix().translate(sx%el.width,sy%el.height));return pat;
+  const el = textures.get(cls),
+    pat = ctx.createPattern(el, 'repeat');
+  pat.setTransform(new DOMMatrix().translate(sx % el.width, sy % el.height));
+  return pat;
 }
-export function renderMap(ctx,features,camera,opts={}) {
-  const {x,y,z,w,h}=camera,px=1/metersPerPixel(z),zoom=Math.floor(z),layers=opts.layers||{};
-  const keep=pad([x-w/px*.5,y-h/px*.5,x+w/px*.5,y+h/px*.5],135/px);
-  const X=v=>(v-x)*px+w/2,Y=v=>(v-y)*px+h/2,project=p=>[X(p[0]),Y(p[1])];
-  const areas={},roads={},rivers=[],rail=[],trees=[],furniture=[],marine=[],subways=[],places=[],pois=[],boundaries=[],sea=[],hedges=[],labels=[],addresses=[],summitLabels=[],airways=[],facilities=[],turns=[],junctions=[],landmarks=[];
-  const group=(list,k,f)=>(list[k]??=[]).push(f);
+export function renderMap(ctx, features, camera, opts = {}) {
+  const { x, y, z, w, h } = camera,
+    px = 1 / metersPerPixel(z),
+    zoom = Math.floor(z),
+    layers = opts.layers || {};
+  const keep = pad([x - (w / px) * 0.5, y - (h / px) * 0.5, x + (w / px) * 0.5, y + (h / px) * 0.5], 135 / px);
+  const X = v => (v - x) * px + w / 2,
+    Y = v => (v - y) * px + h / 2,
+    project = p => [X(p[0]), Y(p[1])];
+  const areas = {},
+    roads = {},
+    rivers = [],
+    rail = [],
+    trees = [],
+    furniture = [],
+    marine = [],
+    subways = [],
+    places = [],
+    pois = [],
+    boundaries = [],
+    sea = [],
+    hedges = [],
+    labels = [],
+    addresses = [],
+    summitLabels = [],
+    airways = [],
+    facilities = [],
+    turns = [],
+    junctions = [],
+    landmarks = [];
+  const group = (list, k, f) => (list[k] ??= []).push(f);
   ctx.save();
   // Pixel-aligned pans may reuse the previous unlabelled map. Keep labels
   // independent so collision decisions always see the whole new viewport.
-  const previous=opts.reuse;
-  let interior=null;
-  if(previous){
-    const {dx,dy,width,height,canvas}=previous;
-    ctx.drawImage(canvas,dx,dy,width,height);
-    ctx.save();ctx.beginPath();ctx.rect(0,0,w,h);ctx.rect(dx,dy,width,height);
+  const previous = opts.reuse;
+  let interior = null;
+  if (previous) {
+    const { dx, dy, width, height, canvas } = previous;
+    ctx.drawImage(canvas, dx, dy, width, height);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, w, h);
+    ctx.rect(dx, dy, width, height);
     ctx.clip('evenodd');
-    const margin=24;
-    interior=[x+(dx-w/2+margin)/px,y+(dy-h/2+margin)/px,
-      x+(dx+width-w/2-margin)/px,y+(dy+height-h/2-margin)/px];
+    const margin = 24;
+    interior = [
+      x + (dx - w / 2 + margin) / px,
+      y + (dy - h / 2 + margin) / px,
+      x + (dx + width - w / 2 - margin) / px,
+      y + (dy + height - h / 2 - margin) / px
+    ];
   }
-  const covered=b=>interior&&b[0]>=interior[0]&&b[1]>=interior[1]&&b[2]<=interior[2]&&b[3]<=interior[3];
-  ctx.fillStyle=C['land-color'];ctx.fillRect(0,0,w,h);
-  const relief=opts.relief||(opts.world?opts.world.terrainRaster(keep,z):null);
-  if(relief&&layers.land!==false&&layers.terrain!==false){
-    const a=relief,c=document.createElement('canvas');c.width=a.width;c.height=a.height;
-    c.getContext('2d').putImageData(new ImageData(a.data,a.width,a.height),0,0);
-    ctx.save();ctx.globalAlpha=clamp((14.55-z)*.24,.74,1);
-    ctx.drawImage(c,X(a.x),Y(a.y),a.step*a.width*px,a.step*a.height*px);ctx.restore();
+  const covered = b =>
+    interior && b[0] >= interior[0] && b[1] >= interior[1] && b[2] <= interior[2] && b[3] <= interior[3];
+  ctx.fillStyle = C['land-color'];
+  ctx.fillRect(0, 0, w, h);
+  const relief = opts.relief || (opts.world ? opts.world.terrainRaster(keep, z) : null);
+  if (relief && layers.land !== false && layers.terrain !== false) {
+    const a = relief,
+      c = document.createElement('canvas');
+    c.width = a.width;
+    c.height = a.height;
+    c.getContext('2d').putImageData(new ImageData(a.data, a.width, a.height), 0, 0);
+    ctx.save();
+    ctx.globalAlpha = clamp((14.55 - z) * 0.24, 0.74, 1);
+    ctx.drawImage(c, X(a.x), Y(a.y), a.step * a.width * px, a.step * a.height * px);
+    ctx.restore();
   }
-  ctx.lineJoin='round';ctx.lineCap='round';
-  for(const f of features){
-    if(!hits(keep,f.box))continue;
-    const t=f.tags;
-    if(t.aeroway&&f.kind==='line'){if(layers.roads!==false)airways.push(f);continue}
-    if(t.aeroway==='gate'){if(layers.pois!==false)facilities.push(f);continue}
-    if((t.aeroway==='aerodrome'||t.landuse==='military')&&layers.land!==false)facilities.push(f);
-    if(f.landmark){
-      if(layers.pois!==false)landmarks.push(f);
-      if(f.kind==='point'||layers.buildings===false)continue;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  for (const f of features) {
+    if (!hits(keep, f.box)) continue;
+    const t = f.tags;
+    if (t.aeroway && f.kind === 'line') {
+      if (layers.roads !== false) airways.push(f);
+      continue;
     }
-    if(f.surface==='stone'&&layers.buildings===false)continue;
-    if(!f.landmark&&t.man_made||t.natural==='beach'||t.leisure==='marina'||t.amenity==='ferry_terminal'){marine.push(f);continue}
-    if(f.kind==='area'){
-      const cls=fillType(f);
-      if(t.building){
-        if(layers.buildings===false||z<(t.aeroway||f.landmark?12:14))continue;
-        if(z>=17&&t['addr:housenumber'])addresses.push(f);
+    if (t.aeroway === 'gate') {
+      if (layers.pois !== false) facilities.push(f);
+      continue;
+    }
+    if ((t.aeroway === 'aerodrome' || t.landuse === 'military') && layers.land !== false) facilities.push(f);
+    if (f.landmark) {
+      if (layers.pois !== false) landmarks.push(f);
+      if (f.kind === 'point' || layers.buildings === false) continue;
+    }
+    if (f.surface === 'stone' && layers.buildings === false) continue;
+    if (
+      (!f.landmark && t.man_made) ||
+      t.natural === 'beach' ||
+      t.leisure === 'marina' ||
+      t.amenity === 'ferry_terminal'
+    ) {
+      marine.push(f);
+      continue;
+    }
+    if (f.kind === 'area') {
+      const cls = fillType(f);
+      if (t.building) {
+        if (layers.buildings === false || z < (t.aeroway || f.landmark ? 12 : 14)) continue;
+        if (z >= 17 && t['addr:housenumber']) addresses.push(f);
       }
-      if(f.surface==='sea')sea.push(f);
-      else if(t.natural==='water'||t.building||f.landmark||layers.land!==false)group(areas,cls,f);
-      if(['park','hospital','school'].includes(cls)&&t.name)labels.push(f);
-      if(t.amenity==='place_of_worship'||(t.amenity==='parking'&&z>=16))pois.push(f);
-      if(t.water==='lake'&&z>=12)labels.push(f);
-    }else if(f.kind==='line'){
-      if(t.highway)group(roads,(t.bridge?'b':'g')+t.highway,f);
-      else if(t.railway==='subway')subways.push(f);
-      else if(t.railway)rail.push(f);
-      else if(t.waterway)rivers.push(f);
-      else if(t.boundary)boundaries.push(f);
-      else if(t.barrier)hedges.push(f);
-    }else if(t.natural==='tree')trees.push(f);
-    else if(t.natural==='peak'){if(layers.land!==false&&layers.terrain!==false)summitLabels.push(f)}
-    else if(t.highway==='turning_circle')turns.push(f);
-    else if(t.highway==='motorway_junction')junctions.push(f);
-    else if(t.place)places.push(f);
-    else if(t.entrance||t.highway==='street_lamp'||t.highway==='crossing'||t.highway==='traffic_signals')furniture.push(f);
+      if (f.surface === 'sea') sea.push(f);
+      else if (t.natural === 'water' || t.building || f.landmark || layers.land !== false) group(areas, cls, f);
+      if (['park', 'hospital', 'school'].includes(cls) && t.name) labels.push(f);
+      if (t.amenity === 'place_of_worship' || (t.amenity === 'parking' && z >= 16)) pois.push(f);
+      if (t.water === 'lake' && z >= 12) labels.push(f);
+    } else if (f.kind === 'line') {
+      if (t.highway) group(roads, (t.bridge ? 'b' : 'g') + t.highway, f);
+      else if (t.railway === 'subway') subways.push(f);
+      else if (t.railway) rail.push(f);
+      else if (t.waterway) rivers.push(f);
+      else if (t.boundary) boundaries.push(f);
+      else if (t.barrier) hedges.push(f);
+    } else if (t.natural === 'tree') trees.push(f);
+    else if (t.natural === 'peak') {
+      if (layers.land !== false && layers.terrain !== false) summitLabels.push(f);
+    } else if (t.highway === 'turning_circle') turns.push(f);
+    else if (t.highway === 'motorway_junction') junctions.push(f);
+    else if (t.place) places.push(f);
+    else if (
+      t.entrance ||
+      t.highway === 'street_lamp' ||
+      t.highway === 'crossing' ||
+      t.highway === 'traffic_signals'
+    )
+      furniture.push(f);
     else pois.push(f);
   }
-  function trace(ps,closed=false) {
-    const p=ps[0];ctx.moveTo(X(p[0]),Y(p[1]));
-    for(let i=1;i<ps.length;i++)ctx.lineTo(X(ps[i][0]),Y(ps[i][1]));
-    if(closed)ctx.closePath();
+  function trace(ps, closed = false) {
+    const p = ps[0];
+    ctx.moveTo(X(p[0]), Y(p[1]));
+    for (let i = 1; i < ps.length; i++) ctx.lineTo(X(ps[i][0]), Y(ps[i][1]));
+    if (closed) ctx.closePath();
   }
-  function stroke(list,color,width,dash=null){
-    if(!list?.length||width<.025)return;
-    ctx.beginPath();for(const f of list)if(!f.box||!covered(f.box))trace(f.p);
-    ctx.strokeStyle=color;ctx.lineWidth=width;
-    if(dash)ctx.setLineDash(dash);
-    ctx.stroke();if(dash)ctx.setLineDash([]);
+  function stroke(list, color, width, dash = null) {
+    if (!list?.length || width < 0.025) return;
+    ctx.beginPath();
+    for (const f of list) if (!f.box || !covered(f.box)) trace(f.p);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    if (dash) ctx.setLineDash(dash);
+    ctx.stroke();
+    if (dash) ctx.setLineDash([]);
   }
-  function paint(list,cls){
-    if(!list?.length)return;
-    let [color,border]=palette[cls],outline=z>=15?.45:0;
-    if(cls==='water'&&z<10)color=z<7?'#95cfe0':z<8?'#9ad0df':'#a0d1df';
-    if(cls==='residential'&&z<13)color=z<12?'#e0ddda':'#e3e1df';
-    if(cls==='commercial'&&z<13)color='#ead4d6';
-    if(cls==='industrial'&&z<13)color='#ded2e0';
-    if(cls==='monument'||cls==='stone')outline=z>=17?1.1:.7;
-    if(cls==='building'||cls==='landmark'){
-      outline=z<15?0:.72;
-      if(z<15)color='#cfc4bb';
+  function paint(list, cls) {
+    if (!list?.length) return;
+    let [color, border] = palette[cls],
+      outline = z >= 15 ? 0.45 : 0;
+    if (cls === 'water' && z < 10) color = z < 7 ? '#95cfe0' : z < 8 ? '#9ad0df' : '#a0d1df';
+    if (cls === 'residential' && z < 13) color = z < 12 ? '#e0ddda' : '#e3e1df';
+    if (cls === 'commercial' && z < 13) color = '#ead4d6';
+    if (cls === 'industrial' && z < 13) color = '#ded2e0';
+    if (cls === 'monument' || cls === 'stone') outline = z >= 17 ? 1.1 : 0.7;
+    if (cls === 'building' || cls === 'landmark') {
+      outline = z < 15 ? 0 : 0.72;
+      if (z < 15) color = '#cfc4bb';
     }
-    if(['residential','water','forest','wood','sand','bare_rock','scree','glacier','scrub','heath','wetland','grassland'].includes(cls))outline=0;
-    if(['park','school','hospital','pitch','parking'].includes(cls)&&z>=13)outline=.62;
-    if(cls==='military')outline=z>=11?1.35:.73;
-    if(cls==='aerodrome')outline=.65;
-    const textured=cls==='military'||z>=14&&['wood','forest','orchard','vineyard','wetland','scrub','scree','bare_rock','heath','grassland'].includes(cls);
-    const fade=relief&&layers.terrain!==false&&z>=10&&['sand','glacier','bare_rock','scree','wetland','grassland','scrub','heath','wood'].includes(cls);
-    const pattern=textured?texture(ctx,cls,X(0),Y(0)):null;
-    function flush(holes=false){
-      ctx.fillStyle=color;
-      if(fade)ctx.globalAlpha=cls==='wood'?.81:cls==='glacier'?.36:.55;
-      ctx.fill(holes?'evenodd':'nonzero');
-      if(fade)ctx.globalAlpha=1;
-      if(outline){ctx.strokeStyle=border;ctx.lineWidth=outline;ctx.stroke()}
-      if(pattern){ctx.fillStyle=pattern;ctx.fill(holes?'evenodd':'nonzero')}
+    if (
+      [
+        'residential',
+        'water',
+        'forest',
+        'wood',
+        'sand',
+        'bare_rock',
+        'scree',
+        'glacier',
+        'scrub',
+        'heath',
+        'wetland',
+        'grassland'
+      ].includes(cls)
+    )
+      outline = 0;
+    if (['park', 'school', 'hospital', 'pitch', 'parking'].includes(cls) && z >= 13) outline = 0.62;
+    if (cls === 'military') outline = z >= 11 ? 1.35 : 0.73;
+    if (cls === 'aerodrome') outline = 0.65;
+    const textured =
+      cls === 'military' ||
+      (z >= 14 &&
+        [
+          'wood',
+          'forest',
+          'orchard',
+          'vineyard',
+          'wetland',
+          'scrub',
+          'scree',
+          'bare_rock',
+          'heath',
+          'grassland'
+        ].includes(cls));
+    const fade =
+      relief &&
+      layers.terrain !== false &&
+      z >= 10 &&
+      ['sand', 'glacier', 'bare_rock', 'scree', 'wetland', 'grassland', 'scrub', 'heath', 'wood'].includes(cls);
+    const pattern = textured ? texture(ctx, cls, X(0), Y(0)) : null;
+    function flush(holes = false) {
+      ctx.fillStyle = color;
+      if (fade) ctx.globalAlpha = cls === 'wood' ? 0.81 : cls === 'glacier' ? 0.36 : 0.55;
+      ctx.fill(holes ? 'evenodd' : 'nonzero');
+      if (fade) ctx.globalAlpha = 1;
+      if (outline) {
+        ctx.strokeStyle = border;
+        ctx.lineWidth = outline;
+        ctx.stroke();
+      }
+      if (pattern) {
+        ctx.fillStyle = pattern;
+        ctx.fill(holes ? 'evenodd' : 'nonzero');
+      }
       ctx.beginPath();
     }
-    let count=0;ctx.beginPath();
-    for(const f of list){
-      if(covered(f.box))continue;
-      if(f.holes?.length){
-        if(count)flush();count=0;trace(f.p,true);
-        for(const ring of f.holes)trace(ring,true);
+    let count = 0;
+    ctx.beginPath();
+    for (const f of list) {
+      if (covered(f.box)) continue;
+      if (f.holes?.length) {
+        if (count) flush();
+        count = 0;
+        trace(f.p, true);
+        for (const ring of f.holes) trace(ring, true);
         flush(true);
-      }else{
-        trace(f.p,true);
-        if(++count>=1200){flush();count=0}
-      }
-    }
-    if(count)flush();
-  }
-  function paintHomes({data:d}){
-    ctx.fillStyle=z<15?'#cfc4bb':palette.building[0];
-    ctx.strokeStyle=palette.building[1];ctx.lineWidth=.72;
-    const flush=()=>{ctx.fill();if(z>=15)ctx.stroke();ctx.beginPath()};
-    ctx.beginPath();let count=0;
-    for(let i=0;i<d.length;i+=d[i]){
-      if(d[i+3]<keep[0]||d[i+4]<keep[1]||d[i+1]>keep[2]||d[i+2]>keep[3])continue;
-      if(interior&&d[i+1]>=interior[0]&&d[i+2]>=interior[1]&&d[i+3]<=interior[2]&&d[i+4]<=interior[3])continue;
-      ctx.moveTo(X(d[i+5]),Y(d[i+6]));
-      for(let j=i+7;j<i+d[i];j+=2)ctx.lineTo(X(d[j]),Y(d[j+1]));
-      ctx.closePath();
-      if(++count===1200){flush();count=0}
-    }
-    if(count)flush();
-  }
-  for(const cls of order){
-    if(cls==='building'&&airways.length){
-      ctx.save();ctx.lineCap='butt';
-      for(const kind of ['taxiway','runway','parking_position'])for(const f of airways){
-        if(f.tags.aeroway!==kind)continue;
-        const width=Math.max(kind==='runway'?1.48:.72,px*Number(f.tags.width||1.2));
-        if(kind==='parking_position'){stroke([f],'#af9362',Math.max(.7,px*.54));continue}
-        if(kind==='runway'&&z>=13)stroke([f],'#a7a8b7',width+1.2);
-        stroke([f],kind==='runway'?'#a9aab9':C['aeroway-fill'],width);
-        if(kind==='taxiway'&&z>=16)stroke([f],'#f8e4a5',clamp(px*.5,.7,2));
-        if(kind==='runway'&&z>=13){
-          stroke([f],'#fffffff2',clamp(px*.86,.77,3),[26*px,19*px]);
-          if(z>=15)for(const [i,dir] of [[0,1],[f.p.length-1,-1]]){
-            const a=project(f.p[i]),b=project(f.p[i+dir]);
-            ctx.save();ctx.translate(...a);ctx.rotate(Math.atan2(b[1]-a[1],b[0]-a[0]));
-            ctx.fillStyle='#fff';
-            for(let k=-4;k<4;k++)ctx.fillRect(px*6,(k+.14)*width/10,px*28,width*.057);
-            if(z>=16){
-              ctx.translate(px*67,0);ctx.rotate(-Math.PI/2);
-              ctx.font='bold '+Math.round(width*.33)+'px sans-serif';ctx.textAlign='center';
-              ctx.fillText(f.tags.ref.split('/')[dir===1?0:1],0,0);
-            }
-            ctx.restore();
-          }
+      } else {
+        trace(f.p, true);
+        if (++count >= 1200) {
+          flush();
+          count = 0;
         }
       }
+    }
+    if (count) flush();
+  }
+  function paintHomes({ data: d }) {
+    ctx.fillStyle = z < 15 ? '#cfc4bb' : palette.building[0];
+    ctx.strokeStyle = palette.building[1];
+    ctx.lineWidth = 0.72;
+    const flush = () => {
+      ctx.fill();
+      if (z >= 15) ctx.stroke();
+      ctx.beginPath();
+    };
+    ctx.beginPath();
+    let count = 0;
+    for (let i = 0; i < d.length; i += d[i]) {
+      if (d[i + 3] < keep[0] || d[i + 4] < keep[1] || d[i + 1] > keep[2] || d[i + 2] > keep[3]) continue;
+      if (
+        interior &&
+        d[i + 1] >= interior[0] &&
+        d[i + 2] >= interior[1] &&
+        d[i + 3] <= interior[2] &&
+        d[i + 4] <= interior[3]
+      )
+        continue;
+      ctx.moveTo(X(d[i + 5]), Y(d[i + 6]));
+      for (let j = i + 7; j < i + d[i]; j += 2) ctx.lineTo(X(d[j]), Y(d[j + 1]));
+      ctx.closePath();
+      if (++count === 1200) {
+        flush();
+        count = 0;
+      }
+    }
+    if (count) flush();
+  }
+  for (const cls of order) {
+    if (cls === 'building' && airways.length) {
+      ctx.save();
+      ctx.lineCap = 'butt';
+      for (const kind of ['taxiway', 'runway', 'parking_position'])
+        for (const f of airways) {
+          if (f.tags.aeroway !== kind) continue;
+          const width = Math.max(kind === 'runway' ? 1.48 : 0.72, px * Number(f.tags.width || 1.2));
+          if (kind === 'parking_position') {
+            stroke([f], '#af9362', Math.max(0.7, px * 0.54));
+            continue;
+          }
+          if (kind === 'runway' && z >= 13) stroke([f], '#a7a8b7', width + 1.2);
+          stroke([f], kind === 'runway' ? '#a9aab9' : C['aeroway-fill'], width);
+          if (kind === 'taxiway' && z >= 16) stroke([f], '#f8e4a5', clamp(px * 0.5, 0.7, 2));
+          if (kind === 'runway' && z >= 13) {
+            stroke([f], '#fffffff2', clamp(px * 0.86, 0.77, 3), [26 * px, 19 * px]);
+            if (z >= 15)
+              for (const [i, dir] of [
+                [0, 1],
+                [f.p.length - 1, -1]
+              ]) {
+                const a = project(f.p[i]),
+                  b = project(f.p[i + dir]);
+                ctx.save();
+                ctx.translate(...a);
+                ctx.rotate(Math.atan2(b[1] - a[1], b[0] - a[0]));
+                ctx.fillStyle = '#fff';
+                for (let k = -4; k < 4; k++)
+                  ctx.fillRect(px * 6, ((k + 0.14) * width) / 10, px * 28, width * 0.057);
+                if (z >= 16) {
+                  ctx.translate(px * 67, 0);
+                  ctx.rotate(-Math.PI / 2);
+                  ctx.font = 'bold ' + Math.round(width * 0.33) + 'px sans-serif';
+                  ctx.textAlign = 'center';
+                  ctx.fillText(f.tags.ref.split('/')[dir === 1 ? 0 : 1], 0, 0);
+                }
+                ctx.restore();
+              }
+          }
+        }
       ctx.restore();
     }
-    if(cls==='building'&&opts.houses&&layers.buildings!==false)paintHomes(opts.houses);
-    paint(areas[cls],cls);
+    if (cls === 'building' && opts.houses && layers.buildings !== false) paintHomes(opts.houses);
+    paint(areas[cls], cls);
   }
-  const regionalLabels=[];
-  if(layers.languages&&opts.world){
-    const regions=opts.world.languageRegions(keep,z);
+  const regionalLabels = [];
+  if (layers.languages && opts.world) {
+    const regions = opts.world.languageRegions(keep, z);
     ctx.save();
-    for(const a of regions){
-      ctx.beginPath();trace(a.p,true);
-      ctx.fillStyle=a.color;ctx.globalAlpha=z>=11?.07:.27;ctx.fill();
-      ctx.globalAlpha=.87;stroke(a.edges,'#6b5d78',z>=7?1.7:.83,[5,3]);
-      if(z<=10&&inside(a.anchor,keep)&&!opts.world.terrainAt(...a.anchor).ocean&&
-        !regionalLabels.some(f=>f.tags.name===a.lang.name&&dist(a.anchor,f.p[0])*px<335)){
-        regionalLabels.push({p:[a.anchor],tags:{name:a.lang.name,place:'language'}});
+    for (const a of regions) {
+      ctx.beginPath();
+      trace(a.p, true);
+      ctx.fillStyle = a.color;
+      ctx.globalAlpha = z >= 11 ? 0.07 : 0.27;
+      ctx.fill();
+      ctx.globalAlpha = 0.87;
+      stroke(a.edges, '#6b5d78', z >= 7 ? 1.7 : 0.83, [5, 3]);
+      if (
+        z <= 10 &&
+        inside(a.anchor, keep) &&
+        !opts.world.terrainAt(...a.anchor).ocean &&
+        !regionalLabels.some(f => f.tags.name === a.lang.name && dist(a.anchor, f.p[0]) * px < 335)
+      ) {
+        regionalLabels.push({ p: [a.anchor], tags: { name: a.lang.name, place: 'language' } });
       }
     }
     ctx.restore();
     places.push(...regionalLabels);
   }
-  for(const type of ['river','stream']){
-    const ws=type==='river'?[0,0,0,0,0,0,.35,.55,.7,1.2,1.5,1.8,2.3,3,4.5,6,8,10,12,13,14]:[0,0,0,0,0,0,0,0,0,0,0,.4,.8,1.4,2,2.5,3,3.5,4,4.5,5];
-    const regional=z<12;
-    const group=rivers.filter(f=>f.tags.waterway===type);
-    const color=regional?'#84bed7':C['water-color'];
-    for(const scale of regional?[.8,1.32,1.91]:[1]){
-      const fs=group.filter(f=>!f.tags.intermittent&&(!regional||(f.width<18?.8:f.width<51?1.32:1.91)===scale));
-      stroke(fs,color,ws[zoom]*scale);
+  for (const type of ['river', 'stream']) {
+    const ws =
+      type === 'river'
+        ? [0, 0, 0, 0, 0, 0, 0.35, 0.55, 0.7, 1.2, 1.5, 1.8, 2.3, 3, 4.5, 6, 8, 10, 12, 13, 14]
+        : [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.4, 0.8, 1.4, 2, 2.5, 3, 3.5, 4, 4.5, 5];
+    const regional = z < 12;
+    const group = rivers.filter(f => f.tags.waterway === type);
+    const color = regional ? '#84bed7' : C['water-color'];
+    for (const scale of regional ? [0.8, 1.32, 1.91] : [1]) {
+      const fs = group.filter(
+        f => !f.tags.intermittent && (!regional || (f.width < 18 ? 0.8 : f.width < 51 ? 1.32 : 1.91) === scale)
+      );
+      stroke(fs, color, ws[zoom] * scale);
     }
-    stroke(group.filter(f=>f.tags.intermittent),color,Math.min(ws[zoom],2.4),[5,3]);
+    stroke(
+      group.filter(f => f.tags.intermittent),
+      color,
+      Math.min(ws[zoom], 2.4),
+      [5, 3]
+    );
   }
-  if(layers.land!==false)stroke(hedges,'#91b783',Math.max(1.1,px*1.2));
-  function tracks(fs){
-    if(!fs?.length||z<8||layers.roads===false)return;
-    if(z<12){stroke(fs,'#9a9595',z<10?.5:.85);return}
-    const n=z>=17?3.2:z>=15?2.8:z>=13?2:1.2;
-    ctx.lineCap='butt';
-    stroke(fs,'#737373',n);
-    stroke(fs,'white',n*.53,[8,8]);ctx.lineCap='round';
+  if (layers.land !== false) stroke(hedges, '#91b783', Math.max(1.1, px * 1.2));
+  function tracks(fs) {
+    if (!fs?.length || z < 8 || layers.roads === false) return;
+    if (z < 12) {
+      stroke(fs, '#9a9595', z < 10 ? 0.5 : 0.85);
+      return;
+    }
+    const n = z >= 17 ? 3.2 : z >= 15 ? 2.8 : z >= 13 ? 2 : 1.2;
+    ctx.lineCap = 'butt';
+    stroke(fs, '#737373', n);
+    stroke(fs, 'white', n * 0.53, [8, 8]);
+    ctx.lineCap = 'round';
   }
-  if(layers.roads!==false&&z>=11)stroke(subways,'#70707080',z>=14?1.3:.82,[5,4]);
-  if(layers.roads!==false)for(const level of ['g','b']){
-    for(const type of ['track','path','footway','cycleway']){
-      const all=roads[level+type];
-      if(!all)continue;
-      const fs=all.filter(f=>!f.site&&(z>=17||!f.tags.footway)),p=roadPaint(type,z,level==='b');
-      for(const f of all)if(f.site){
-        const width=clamp(Number(f.tags.width)*px,1.15,28);
-        stroke([f],'#c9b99e',width+1.25);stroke([f],'#fff6e8',width);
+  if (layers.roads !== false && z >= 11) stroke(subways, '#70707080', z >= 14 ? 1.3 : 0.82, [5, 4]);
+  if (layers.roads !== false)
+    for (const level of ['g', 'b']) {
+      for (const type of ['track', 'path', 'footway', 'cycleway']) {
+        const all = roads[level + type];
+        if (!all) continue;
+        const fs = all.filter(f => !f.site && (z >= 17 || !f.tags.footway)),
+          p = roadPaint(type, z, level === 'b');
+        for (const f of all)
+          if (f.site) {
+            const width = clamp(Number(f.tags.width) * px, 1.15, 28);
+            stroke([f], '#c9b99e', width + 1.25);
+            stroke([f], '#fff6e8', width);
+          }
+        if (!fs?.length || !p) continue;
+        stroke(fs, '#fff9', p.w + 1.55);
+        ctx.lineCap = 'butt';
+        stroke(
+          fs,
+          type === 'track' ? '#a47840' : type === 'cycleway' ? '#6666fa' : 'salmon',
+          p.w,
+          type === 'track' ? [5, 3] : [2.2, 2.5]
+        );
+        ctx.lineCap = 'round';
       }
-      if(!fs?.length||!p)continue;
-      stroke(fs,'#fff9',p.w+1.55);
-      ctx.lineCap='butt';stroke(fs,type==='track'?'#a47840':type==='cycleway'?'#6666fa':'salmon',p.w,type==='track'?[5,3]:[2.2,2.5]);ctx.lineCap='round';
-    }
-    for(const casing of [true,false])for(const type of roadOrder.slice(4)){
-      const list=roads[level+type],paint=roadPaint(type,z,level==='b');
-      if(!list||!paint)continue;
-      let {edge,color,w,stroke:col}=paint;
-      if(casing&&!edge)continue;
-      const pass=fs=>stroke(fs,casing?col:color,casing?w:w-2*edge);
-      if(type==='residential'&&level==='g'&&turns.length){
-        ctx.beginPath();
-        for(const f of turns){
-          const [a,b]=project(f.p[0]),r=Math.max(.73*w,Number(f.tags.diameter||15)*px*.5)-(casing?0:edge);
-          ctx.moveTo(a+r,b);ctx.arc(a,b,Math.max(.28,r),0,2*Math.PI);
+      for (const casing of [true, false])
+        for (const type of roadOrder.slice(4)) {
+          const list = roads[level + type],
+            paint = roadPaint(type, z, level === 'b');
+          if (!list || !paint) continue;
+          let { edge, color, w, stroke: col } = paint;
+          if (casing && !edge) continue;
+          const pass = fs => stroke(fs, casing ? col : color, casing ? w : w - 2 * edge);
+          if (type === 'residential' && level === 'g' && turns.length) {
+            ctx.beginPath();
+            for (const f of turns) {
+              const [a, b] = project(f.p[0]),
+                r = Math.max(0.73 * w, Number(f.tags.diameter || 15) * px * 0.5) - (casing ? 0 : edge);
+              ctx.moveTo(a + r, b);
+              ctx.arc(a, b, Math.max(0.28, r), 0, 2 * Math.PI);
+            }
+            ctx.fillStyle = casing ? col : color;
+            ctx.fill();
+          }
+          if (type === 'service') {
+            pass(list.filter(f => !f.tags.service));
+            const data = widths.service_minor;
+            w = atZoom(data.line_width, z);
+            edge = atZoom(data.casing_width, z);
+            if (w > 0) pass(list.filter(f => f.tags.service));
+          } else pass(list);
         }
-        ctx.fillStyle=casing?col:color;ctx.fill();
-      }
-      if(type==='service'){
-        pass(list.filter(f=>!f.tags.service));
-        const data=widths.service_minor;
-        w=atZoom(data.line_width,z);edge=atZoom(data.casing_width,z);
-        if(w>0)pass(list.filter(f=>f.tags.service));
-      }else pass(list);
+      tracks(rail.filter(f => !!f.tags.bridge === (level === 'b')));
     }
-    tracks(rail.filter(f=>!!f.tags.bridge===(level==='b')));
-  }
-  if(layers.roads!==false&&z>=11){
-    const seen=new Set();
-    for(const f of junctions){
-      const [a,b]=project(f.p[0]),k=f.id.split('/junction')[0];
-      if(z<15&&seen.has(k))continue;
+  if (layers.roads !== false && z >= 11) {
+    const seen = new Set();
+    for (const f of junctions) {
+      const [a, b] = project(f.p[0]),
+        k = f.id.split('/junction')[0];
+      if (z < 15 && seen.has(k)) continue;
       seen.add(k);
-      ctx.fillStyle='#5488ae';ctx.strokeStyle='#ffffff';ctx.lineWidth=1;
-      ctx.beginPath();ctx.arc(a,b,z>=13?3.5:2.6,0,2*Math.PI);ctx.fill();ctx.stroke();
+      ctx.fillStyle = '#5488ae';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(a, b, z >= 13 ? 3.5 : 2.6, 0, 2 * Math.PI);
+      ctx.fill();
+      ctx.stroke();
     }
   }
-  for(const level of ['4','2']){
-    const list=boundaries.filter(f=>f.tags.admin_level===level);
-    if(level==='2'){
-      stroke(list,'#975e952b',z<8?3.6:6);
-      stroke(list,'#8d618bd4',z<8?1:1.9,[9,3,2,3]);
-    }else stroke(list,'#9c709d99',1.2,[6,4]);
+  for (const level of ['4', '2']) {
+    const list = boundaries.filter(f => f.tags.admin_level === level);
+    if (level === '2') {
+      stroke(list, '#975e952b', z < 8 ? 3.6 : 6);
+      stroke(list, '#8d618bd4', z < 8 ? 1 : 1.9, [9, 3, 2, 3]);
+    } else stroke(list, '#9c709d99', 1.2, [6, 4]);
   }
-  paint(sea,'water');
-  for(const f of marine){
-    const t=f.tags;
-    if(f.kind==='area'){
-      ctx.beginPath();trace(f.p,true);
-      ctx.fillStyle=t.natural==='beach'?'#fff1ba':t.leisure==='marina'?'#99cbdc':'#e2dfd7';ctx.fill();
-      if(t.leisure==='marina'){ctx.strokeStyle='#688cbe';ctx.lineWidth=1;ctx.setLineDash([3,2]);ctx.stroke();ctx.setLineDash([])}
-      if(t.name)labels.push(f);
-    }else if(f.kind==='line'){
-      const br=t.man_made==='breakwater';stroke([f],br?'#939590':'#756b61',clamp(px*(br?10:6),1.6,28));
-      if(!br)stroke([f],'#eee7d6',Math.max(.6,px*5));
-    }else if(f.kind==='point'){
-      const q=project(f.p[0]);ctx.beginPath();ctx.arc(...q,3,0,Math.PI*2);ctx.fillStyle=t.man_made?'#555':'#1489b2';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1;ctx.stroke();
-      if(z>=14&&t.name)pois.push(f);
+  paint(sea, 'water');
+  for (const f of marine) {
+    const t = f.tags;
+    if (f.kind === 'area') {
+      ctx.beginPath();
+      trace(f.p, true);
+      ctx.fillStyle = t.natural === 'beach' ? '#fff1ba' : t.leisure === 'marina' ? '#99cbdc' : '#e2dfd7';
+      ctx.fill();
+      if (t.leisure === 'marina') {
+        ctx.strokeStyle = '#688cbe';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 2]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      if (t.name) labels.push(f);
+    } else if (f.kind === 'line') {
+      const br = t.man_made === 'breakwater';
+      stroke([f], br ? '#939590' : '#756b61', clamp(px * (br ? 10 : 6), 1.6, 28));
+      if (!br) stroke([f], '#eee7d6', Math.max(0.6, px * 5));
+    } else if (f.kind === 'point') {
+      const q = project(f.p[0]);
+      ctx.beginPath();
+      ctx.arc(...q, 3, 0, Math.PI * 2);
+      ctx.fillStyle = t.man_made ? '#555' : '#1489b2';
+      ctx.fill();
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      if (z >= 14 && t.name) pois.push(f);
     }
   }
-  if(z>=16&&layers.land!==false){
-    const size=clamp(1.87*px,1.55,14.5);
-    ctx.fillStyle='#98c784a8';ctx.strokeStyle='#84ab73';ctx.lineWidth=.52;
+  if (z >= 16 && layers.land !== false) {
+    const size = clamp(1.87 * px, 1.55, 14.5);
+    ctx.fillStyle = '#98c784a8';
+    ctx.strokeStyle = '#84ab73';
+    ctx.lineWidth = 0.52;
     ctx.beginPath();
-    for(const f of trees){
-      const p=project(f.p[0]);ctx.moveTo(p[0]+size,p[1]);ctx.arc(...p,size,0,2*Math.PI);
+    for (const f of trees) {
+      const p = project(f.p[0]);
+      ctx.moveTo(p[0] + size, p[1]);
+      ctx.arc(...p, size, 0, 2 * Math.PI);
     }
-    ctx.fill();if(z>17)ctx.stroke();
-    if(z>=18){
-      ctx.beginPath();for(const f of trees){const p=project(f.p[0]);ctx.moveTo(p[0]+1,p[1]);ctx.arc(...p,1,0,Math.PI*2)}
-      ctx.fillStyle='#67935b';ctx.fill();
-    }
-  }
-  if(layers.roads!==false&&z>=16)for(const f of furniture){
-    const t=f.tags,p=project(f.p[0]);
-    if(t.highway==='crossing'){
-      ctx.save();ctx.translate(...p);ctx.rotate(f.angle||0);
-      ctx.fillStyle='#b5b2ab';for(let j=-3;j<=3;j++)ctx.fillRect(-2.9,j*1.63-.38,5.8,.84);ctx.restore();
-    }else if(t.highway==='traffic_signals'){
-      if(z<17)continue;
-      const im=iconImage({amenity:'traffic_light'});
-      if(im?.complete)ctx.drawImage(im,p[0]-6,p[1]-7,12,14);
-    }else if(t.highway==='street_lamp'){
-      ctx.lineWidth=.72;ctx.strokeStyle='#bbb884';ctx.fillStyle='#ffffb7';ctx.beginPath();ctx.arc(...p,2.36,0,Math.PI*2);ctx.fill();ctx.stroke();
-    }else if(t.entrance&&layers.buildings!==false){
-      ctx.fillStyle='#8e7970';ctx.fillRect(p[0]-1.2,p[1]-1.2,2.4,2.4);
+    ctx.fill();
+    if (z > 17) ctx.stroke();
+    if (z >= 18) {
+      ctx.beginPath();
+      for (const f of trees) {
+        const p = project(f.p[0]);
+        ctx.moveTo(p[0] + 1, p[1]);
+        ctx.arc(...p, 1, 0, Math.PI * 2);
+      }
+      ctx.fillStyle = '#67935b';
+      ctx.fill();
     }
   }
-  if(previous)ctx.restore();
-  if(opts.captureBase)opts.captureBase(ctx.canvas);
-  if(layers.labels!==false)drawLabels(ctx,{landmarks,places,roads,rivers,pois,labels,addresses,facilities,summitLabels,project,px,z,w,h,layers});
+  if (layers.roads !== false && z >= 16)
+    for (const f of furniture) {
+      const t = f.tags,
+        p = project(f.p[0]);
+      if (t.highway === 'crossing') {
+        ctx.save();
+        ctx.translate(...p);
+        ctx.rotate(f.angle || 0);
+        ctx.fillStyle = '#b5b2ab';
+        for (let j = -3; j <= 3; j++) ctx.fillRect(-2.9, j * 1.63 - 0.38, 5.8, 0.84);
+        ctx.restore();
+      } else if (t.highway === 'traffic_signals') {
+        if (z < 17) continue;
+        const im = iconImage({ amenity: 'traffic_light' });
+        if (im?.complete) ctx.drawImage(im, p[0] - 6, p[1] - 7, 12, 14);
+      } else if (t.highway === 'street_lamp') {
+        ctx.lineWidth = 0.72;
+        ctx.strokeStyle = '#bbb884';
+        ctx.fillStyle = '#ffffb7';
+        ctx.beginPath();
+        ctx.arc(...p, 2.36, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else if (t.entrance && layers.buildings !== false) {
+        ctx.fillStyle = '#8e7970';
+        ctx.fillRect(p[0] - 1.2, p[1] - 1.2, 2.4, 2.4);
+      }
+    }
+  if (previous) ctx.restore();
+  if (opts.captureBase) opts.captureBase(ctx.canvas);
+  if (layers.labels !== false)
+    drawLabels(ctx, {
+      landmarks,
+      places,
+      roads,
+      rivers,
+      pois,
+      labels,
+      addresses,
+      facilities,
+      summitLabels,
+      project,
+      px,
+      z,
+      w,
+      h,
+      layers
+    });
   ctx.restore();
 }
-function drawLabels(ctx,{landmarks,places,roads,rivers,pois,labels,addresses,facilities,summitLabels,project,px,z,w,h,layers}) {
-  const grid=new Grid(42),view=[-100,-100,w+100,h+100],font='"Noto Sans", Arial, sans-serif';
-  const textStyle=(sz,weight=400,italic=false)=>{ctx.font=(italic?'italic ':'')+weight+' '+sz+'px '+font};
-  ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
-  const free=b=>!grid.test(b,e=>hits(e,b));
-  function reserve(x,y,ww,hh,pad=1.1,angle=0) {
-    if(x<-ww||x>w+ww||y<-hh||y>h+hh)return false;
-    const ca=Math.cos(angle),sa=Math.sin(angle);
-    const boxes=[];
-    const count=angle===0?1:Math.max(1,Math.ceil(ww/13));
-    const half=(ww/count)*.5+pad,H=hh*.5+pad;
-    for(let i=0;i<count;i++){
-      const t=ww*((i+.5)/count-.5),a=x+ca*t,b=y+sa*t;
-      const W=Math.abs(ca)*half+Math.abs(sa)*H,R=Math.abs(sa)*half+Math.abs(ca)*H;
-      const box=[a-W,b-R,a+W,b+R];
-      if(!free(box))return false;
+function drawLabels(
+  ctx,
+  {
+    landmarks,
+    places,
+    roads,
+    rivers,
+    pois,
+    labels,
+    addresses,
+    facilities,
+    summitLabels,
+    project,
+    px,
+    z,
+    w,
+    h,
+    layers
+  }
+) {
+  const grid = new Grid(42),
+    view = [-100, -100, w + 100, h + 100],
+    font = '"Noto Sans", Arial, sans-serif';
+  const textStyle = (sz, weight = 400, italic = false) => {
+    ctx.font = (italic ? 'italic ' : '') + weight + ' ' + sz + 'px ' + font;
+  };
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  const free = b => !grid.test(b, e => hits(e, b));
+  function reserve(x, y, ww, hh, pad = 1.1, angle = 0) {
+    if (x < -ww || x > w + ww || y < -hh || y > h + hh) return false;
+    const ca = Math.cos(angle),
+      sa = Math.sin(angle);
+    const boxes = [];
+    const count = angle === 0 ? 1 : Math.max(1, Math.ceil(ww / 13));
+    const half = (ww / count) * 0.5 + pad,
+      H = hh * 0.5 + pad;
+    for (let i = 0; i < count; i++) {
+      const t = ww * ((i + 0.5) / count - 0.5),
+        a = x + ca * t,
+        b = y + sa * t;
+      const W = Math.abs(ca) * half + Math.abs(sa) * H,
+        R = Math.abs(sa) * half + Math.abs(ca) * H;
+      const box = [a - W, b - R, a + W, b + R];
+      if (!free(box)) return false;
       boxes.push(box);
     }
-    for(const box of boxes)grid.add(box,box);
+    for (const box of boxes) grid.add(box, box);
     return true;
   }
-  function label(text,x,y,fill,halo=2.5,background='#ffffffc7'){
-    ctx.lineWidth=halo;ctx.strokeStyle=background;
-    if(halo)ctx.strokeText(text,x,y);
-    ctx.fillStyle=fill;ctx.fillText(text,x,y);
+  function label(text, x, y, fill, halo = 2.5, background = '#ffffffc7') {
+    ctx.lineWidth = halo;
+    ctx.strokeStyle = background;
+    if (halo) ctx.strokeText(text, x, y);
+    ctx.fillStyle = fill;
+    ctx.fillText(text, x, y);
   }
-  const labelledPlaces=new Map();
-  const rank={language:11,sea:10,state:9,city:8,town:6,suburb:5,village:4,neighbourhood:3,hamlet:1};
-  places.sort((a,b)=>rank[b.tags.place]-rank[a.tags.place]||Number(b.tags.population)-Number(a.tags.population));
-  for(const f of places){
-    const {place:k,name,capital}=f.tags,[x,y]=project(f.p[0]);
-    const [min,max,size,weight]=({
-      language:[4,10.1,z<7?14:16,700],sea:[4,9,16,450],state:[4,9,12,500],city:[capital?4:6,17,Number(f.tags.population)>5000000?(z>=10?20:16):z<8?12:z<11?14:16,capital?650:550],
-      town:[8,17,z<10?11:14,500],suburb:[11,17,z<14?12:15,400],
-      village:[10,18,z<12?10:z<14?12:14,450],neighbourhood:[15,19,12,400],hamlet:[12,17,z<14?10:12,400]
-    })[k];
-    if(z<min||z>=max||!inside([x,y],view))continue;
-    if(layers.languages&&z<9&&k==='state')continue;
+  const labelledPlaces = new Map();
+  const rank = {
+    language: 11,
+    sea: 10,
+    state: 9,
+    city: 8,
+    town: 6,
+    suburb: 5,
+    village: 4,
+    neighbourhood: 3,
+    hamlet: 1
+  };
+  places.sort(
+    (a, b) => rank[b.tags.place] - rank[a.tags.place] || Number(b.tags.population) - Number(a.tags.population)
+  );
+  for (const f of places) {
+    const { place: k, name, capital } = f.tags,
+      [x, y] = project(f.p[0]);
+    const [min, max, size, weight] = {
+      language: [4, 10.1, z < 7 ? 14 : 16, 700],
+      sea: [4, 9, 16, 450],
+      state: [4, 9, 12, 500],
+      city: [
+        capital ? 4 : 6,
+        17,
+        Number(f.tags.population) > 5000000 ? (z >= 10 ? 20 : 16) : z < 8 ? 12 : z < 11 ? 14 : 16,
+        capital ? 650 : 550
+      ],
+      town: [8, 17, z < 10 ? 11 : 14, 500],
+      suburb: [11, 17, z < 14 ? 12 : 15, 400],
+      village: [10, 18, z < 12 ? 10 : z < 14 ? 12 : 14, 450],
+      neighbourhood: [15, 19, 12, 400],
+      hamlet: [12, 17, z < 14 ? 10 : 12, 400]
+    }[k];
+    if (z < min || z >= max || !inside([x, y], view)) continue;
+    if (layers.languages && z < 9 && k === 'state') continue;
     // Unrelated towns can legitimately share a name. At continental scale
     // give the more significant centre priority when both labels are close.
-    const prior=labelledPlaces.get(name);
-    if(prior?.some(p=>(p[0]-x)**2+(p[1]-y)**2<275**2))continue;
-    const dot=z<9&&k!=='state'&&k!=='sea'&&k!=='language',secondary=k==='suburb'||k==='neighbourhood';
-    textStyle(size,weight,k==='state'||k==='sea');const W=ctx.measureText(name).width;
-    const yy=dot?y+11:y;
-    if(!reserve(x,yy,W,dot?size+6:size,secondary?4:5))continue;
-    if(prior)prior.push([x,y]);else labelledPlaces.set(name,[[x,y]]);
-    if(dot){
-      ctx.beginPath();ctx.arc(x,y,capital?3.1:2,0,Math.PI*2);ctx.fillStyle='#666';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1;ctx.stroke();
+    const prior = labelledPlaces.get(name);
+    if (prior?.some(p => (p[0] - x) ** 2 + (p[1] - y) ** 2 < 275 ** 2)) continue;
+    const dot = z < 9 && k !== 'state' && k !== 'sea' && k !== 'language',
+      secondary = k === 'suburb' || k === 'neighbourhood';
+    textStyle(size, weight, k === 'state' || k === 'sea');
+    const W = ctx.measureText(name).width;
+    const yy = dot ? y + 11 : y;
+    if (!reserve(x, yy, W, dot ? size + 6 : size, secondary ? 4 : 5)) continue;
+    if (prior) prior.push([x, y]);
+    else labelledPlaces.set(name, [[x, y]]);
+    if (dot) {
+      ctx.beginPath();
+      ctx.arc(x, y, capital ? 3.1 : 2, 0, Math.PI * 2);
+      ctx.fillStyle = '#666';
+      ctx.fill();
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 1;
+      ctx.stroke();
     }
-    label(name,x,yy,k==='language'?'#155746':k==='sea'?'#4d80b3':k==='state'?'#754b73':secondary?'#555':'#222',z<10?3.6:3.2);
+    label(
+      name,
+      x,
+      yy,
+      k === 'language'
+        ? '#155746'
+        : k === 'sea'
+          ? '#4d80b3'
+          : k === 'state'
+            ? '#754b73'
+            : secondary
+              ? '#555'
+              : '#222',
+      z < 10 ? 3.6 : 3.2
+    );
   }
-  for(const f of landmarks){
-    const [x,y]=project(f.focus),text=f.tags.name;
-    if(!inside([x,y],view))continue;
-    const size=z<13?10:z<16?12:14,scale=z<13?.64:z<16?.8:1.04;
-    if(!reserve(x,y,22*scale,22*scale,3))continue;
-    const icon=new Path2D(landmarkGlyphs[f.landmark]);
-    ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);ctx.translate(-12,-12);
-    ctx.strokeStyle='#fffffff2';ctx.lineWidth=5;ctx.stroke(icon);
-    ctx.strokeStyle='#83482f';ctx.lineWidth=2.05;ctx.stroke(icon);ctx.restore();
-    textStyle(size,600);
-    const W=ctx.measureText(text).width;
-    for(const d of [1,-1]){
-      const yy=y+d*(13*scale+size*.7+2);
-      if(!reserve(x,yy,W,size,2.5))continue;
-      label(text,x,yy,'#84482d',3.4,'#fffffff0');break;
+  for (const f of landmarks) {
+    const [x, y] = project(f.focus),
+      text = f.tags.name;
+    if (!inside([x, y], view)) continue;
+    const size = z < 13 ? 10 : z < 16 ? 12 : 14,
+      scale = z < 13 ? 0.64 : z < 16 ? 0.8 : 1.04;
+    if (!reserve(x, y, 22 * scale, 22 * scale, 3)) continue;
+    const icon = new Path2D(landmarkGlyphs[f.landmark]);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.translate(-12, -12);
+    ctx.strokeStyle = '#fffffff2';
+    ctx.lineWidth = 5;
+    ctx.stroke(icon);
+    ctx.strokeStyle = '#83482f';
+    ctx.lineWidth = 2.05;
+    ctx.stroke(icon);
+    ctx.restore();
+    textStyle(size, 600);
+    const W = ctx.measureText(text).width;
+    for (const d of [1, -1]) {
+      const yy = y + d * (13 * scale + size * 0.7 + 2);
+      if (!reserve(x, yy, W, size, 2.5)) continue;
+      label(text, x, yy, '#84482d', 3.4, '#fffffff0');
+      break;
     }
   }
-  for(const f of facilities){
-    const gate=f.tags.aeroway==='gate',air=f.tags.aeroway==='aerodrome';
-    if(!air&&!gate&&z<11||gate&&z<16||air&&z>16.65)continue;
-    const [x,y]=project(gate?f.p[0]:centroid(f.p));
-    if(!inside([x,y],view))continue;
-    const text=gate?f.tags.ref:f.tags.name,sz=gate?10:z<12?11:z<14?12:14;
-    textStyle(sz,gate?600:550);
-    if(air&&layers.pois!==false&&reserve(x,y,17,17,2)){
-      const image=iconImage({amenity:'aerodrome'});
-      if(image?.complete&&image.naturalWidth){
-        ctx.save();ctx.shadowBlur=3;ctx.shadowColor='#fff';ctx.drawImage(image,x-9,y-9,18,18);ctx.restore();
+  for (const f of facilities) {
+    const gate = f.tags.aeroway === 'gate',
+      air = f.tags.aeroway === 'aerodrome';
+    if ((!air && !gate && z < 11) || (gate && z < 16) || (air && z > 16.65)) continue;
+    const [x, y] = project(gate ? f.p[0] : centroid(f.p));
+    if (!inside([x, y], view)) continue;
+    const text = gate ? f.tags.ref : f.tags.name,
+      sz = gate ? 10 : z < 12 ? 11 : z < 14 ? 12 : 14;
+    textStyle(sz, gate ? 600 : 550);
+    if (air && layers.pois !== false && reserve(x, y, 17, 17, 2)) {
+      const image = iconImage({ amenity: 'aerodrome' });
+      if (image?.complete && image.naturalWidth) {
+        ctx.save();
+        ctx.shadowBlur = 3;
+        ctx.shadowColor = '#fff';
+        ctx.drawImage(image, x - 9, y - 9, 18, 18);
+        ctx.restore();
       }
     }
-    const yy=y+(air?25:0);
-    if((air&&z<10.8)||!reserve(x,yy,ctx.measureText(text).width,sz,3))continue;
-    label(text,x,yy,air?'#1371ad':gate?'#485d88':'#a14d52',3.2,'#ffffffe8');
+    const yy = y + (air ? 25 : 0);
+    if ((air && z < 10.8) || !reserve(x, yy, ctx.measureText(text).width, sz, 3)) continue;
+    label(text, x, yy, air ? '#1371ad' : gate ? '#485d88' : '#a14d52', 3.2, '#ffffffe8');
   }
-  summitLabels.sort((a,b)=>b.tags.ele-a.tags.ele);
-  for(const f of summitLabels){
-    const [x,y]=project(f.p[0]),name=f.tags.name,alt=f.tags.ele+' m';
-    if(!inside([x,y],view))continue;
-    const size=z<12?10:11;
-    textStyle(size,500,true);
-    const width=Math.max(ctx.measureText(alt).width,name?ctx.measureText(name).width:0);
-    if(!reserve(x,y+(name?11:6),width,name?size*3.6:size*2.3,z<12?9:4))continue;
-    ctx.fillStyle='#906645';ctx.strokeStyle='#ffffffea';ctx.lineWidth=1.2;
-    ctx.beginPath();ctx.moveTo(x,y-5);ctx.lineTo(x-4.5,y+3.8);ctx.lineTo(x+4.5,y+3.8);
-    ctx.closePath();ctx.stroke();ctx.fill();
-    if(name)label(name,x,y+size+2,'#805838');
-    textStyle(size-1);
-    label(alt,x,y+(name?size*2.1:size)+2,'#805838');
+  summitLabels.sort((a, b) => b.tags.ele - a.tags.ele);
+  for (const f of summitLabels) {
+    const [x, y] = project(f.p[0]),
+      name = f.tags.name,
+      alt = f.tags.ele + ' m';
+    if (!inside([x, y], view)) continue;
+    const size = z < 12 ? 10 : 11;
+    textStyle(size, 500, true);
+    const width = Math.max(ctx.measureText(alt).width, name ? ctx.measureText(name).width : 0);
+    if (!reserve(x, y + (name ? 11 : 6), width, name ? size * 3.6 : size * 2.3, z < 12 ? 9 : 4)) continue;
+    ctx.fillStyle = '#906645';
+    ctx.strokeStyle = '#ffffffea';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(x, y - 5);
+    ctx.lineTo(x - 4.5, y + 3.8);
+    ctx.lineTo(x + 4.5, y + 3.8);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.fill();
+    if (name) label(name, x, y + size + 2, '#805838');
+    textStyle(size - 1);
+    label(alt, x, y + (name ? size * 2.1 : size) + 2, '#805838');
   }
-  function badges(){
-    if(z<8||z>=17||layers.roads===false)return;
-    textStyle(z<13?9:10,500);
-    for(const cls of ['motorway','trunk','primary','secondary','tertiary']){
-      if((cls==='primary'&&z<10)||(cls==='secondary'&&z<11)||(cls==='tertiary'&&z<13))continue;
-      for(const f of roads['g'+cls]||[]){
-        const text=f.tags.ref;
-        if(!text)continue;
-        const ww=ctx.measureText(text).width+8,l=length(f.p)*px;
-        if(l<ww+12)continue;
-        const n=Math.max(1,Math.floor(l/346));
-        for(let k=0;k<n;k++){
-          const [x,y]=project(along(f.p,l*(k+.5)/n/px));
-          if(!inside([x,y],view)||!reserve(x,y,ww,13,7))continue;
-          ctx.fillStyle=C[cls+'-fill']||'#fff';ctx.strokeStyle=C[cls+'-casing']||'#777';ctx.lineWidth=.75;
-          ctx.beginPath();ctx.roundRect(x-ww/2,y-6.6,ww,13.2,3);ctx.fill();ctx.stroke();
-          label(text,x,y+.3,C[cls+'-shield']||'#444',0);
+  function badges() {
+    if (z < 8 || z >= 17 || layers.roads === false) return;
+    textStyle(z < 13 ? 9 : 10, 500);
+    for (const cls of ['motorway', 'trunk', 'primary', 'secondary', 'tertiary']) {
+      if ((cls === 'primary' && z < 10) || (cls === 'secondary' && z < 11) || (cls === 'tertiary' && z < 13))
+        continue;
+      for (const f of roads['g' + cls] || []) {
+        const text = f.tags.ref;
+        if (!text) continue;
+        const ww = ctx.measureText(text).width + 8,
+          l = length(f.p) * px;
+        if (l < ww + 12) continue;
+        const n = Math.max(1, Math.floor(l / 346));
+        for (let k = 0; k < n; k++) {
+          const [x, y] = project(along(f.p, (l * (k + 0.5)) / n / px));
+          if (!inside([x, y], view) || !reserve(x, y, ww, 13, 7)) continue;
+          ctx.fillStyle = C[cls + '-fill'] || '#fff';
+          ctx.strokeStyle = C[cls + '-casing'] || '#777';
+          ctx.lineWidth = 0.75;
+          ctx.beginPath();
+          ctx.roundRect(x - ww / 2, y - 6.6, ww, 13.2, 3);
+          ctx.fill();
+          ctx.stroke();
+          label(text, x, y + 0.3, C[cls + '-shield'] || '#444', 0);
         }
       }
     }
   }
   badges();
-  const here=f=>project(f.kind==='point'?f.p[0]:centroid(f.p));
-  if(z>=14)for(const f of labels){
-    const [x,y]=here(f),name=f.tags.name;
-    if(!inside([x,y],view))continue;
-    const size=z>=16?12:10;
-    textStyle(size,450,!!(f.tags.leisure||f.tags.water));
-    const max=Math.max(54,(f.box[2]-f.box[0])*px*1.1),ww=ctx.measureText(name).width;
-    if(ww>max*1.5||!reserve(x,y,ww,size,2))continue;
-    label(name,x,y,f.tags.water?C['water-text']:f.tags.leisure?'#228036':f.tags.amenity==='hospital'?'#ae2929':'#875513');
-  }
+  const here = f => project(f.kind === 'point' ? f.p[0] : centroid(f.p));
+  if (z >= 14)
+    for (const f of labels) {
+      const [x, y] = here(f),
+        name = f.tags.name;
+      if (!inside([x, y], view)) continue;
+      const size = z >= 16 ? 12 : 10;
+      textStyle(size, 450, !!(f.tags.leisure || f.tags.water));
+      const max = Math.max(54, (f.box[2] - f.box[0]) * px * 1.1),
+        ww = ctx.measureText(name).width;
+      if (ww > max * 1.5 || !reserve(x, y, ww, size, 2)) continue;
+      label(
+        name,
+        x,
+        y,
+        f.tags.water
+          ? C['water-text']
+          : f.tags.leisure
+            ? '#228036'
+            : f.tags.amenity === 'hospital'
+              ? '#ae2929'
+              : '#875513'
+      );
+    }
   // Use distance along the line, never the viewport edges, to phase repeats.
-  function pathLabels(list,water=false) {
-    for(const f of list){
-      const name=f.tags.name;if(!name||f.tags.bridge)continue;
-      const type=f.tags.highway,majorRoad=major.includes(type)||type==='tertiary';
-      if(!water&&z<(majorRoad?13.85:15))continue;
-      const size=water?clamp(z-3,10,13):clamp(Math.floor(z)-(majorRoad?4:6),9,13);
-      textStyle(size,400,water);
-      const ww=ctx.measureText(name).width,l=length(f.p)*px;
-      if(l<ww+9)continue;
-      const n=Math.max(1,Math.round(l/(water?486:327)));
-      const cap=Math.min(250,n);
-      for(let j=0;j<cap;j++){
-        const d=(j+.5)*l/cap;
-        const p=project(along(f.p,d/px));
-        if(!inside(p,view))continue;
-        const a=project(along(f.p,(d-ww*.49)/px)),b=project(along(f.p,(d+ww*.49)/px));
-        if(dist(a,b)<ww*.91||dist(lerp(a,b,.5),p)>size*.53)continue;
-        let angle=Math.atan2(b[1]-a[1],b[0]-a[0]);
-        if(angle>Math.PI/2)angle-=Math.PI;if(angle< -Math.PI/2)angle+=Math.PI;
-        if(!reserve(...p,ww,size,1.4,angle))continue;
-        ctx.save();ctx.translate(...p);ctx.rotate(angle);
-        label(name,0,.3,water?C['water-text']:majorRoad?'#37342b':'#333',water?2.2:2,water?'#d8f3fbc7':'#ffffffc8');
+  function pathLabels(list, water = false) {
+    for (const f of list) {
+      const name = f.tags.name;
+      if (!name || f.tags.bridge) continue;
+      const type = f.tags.highway,
+        majorRoad = major.includes(type) || type === 'tertiary';
+      if (!water && z < (majorRoad ? 13.85 : 15)) continue;
+      const size = water ? clamp(z - 3, 10, 13) : clamp(Math.floor(z) - (majorRoad ? 4 : 6), 9, 13);
+      textStyle(size, 400, water);
+      const ww = ctx.measureText(name).width,
+        l = length(f.p) * px;
+      if (l < ww + 9) continue;
+      const n = Math.max(1, Math.round(l / (water ? 486 : 327)));
+      const cap = Math.min(250, n);
+      for (let j = 0; j < cap; j++) {
+        const d = ((j + 0.5) * l) / cap;
+        const p = project(along(f.p, d / px));
+        if (!inside(p, view)) continue;
+        const a = project(along(f.p, (d - ww * 0.49) / px)),
+          b = project(along(f.p, (d + ww * 0.49) / px));
+        if (dist(a, b) < ww * 0.91 || dist(lerp(a, b, 0.5), p) > size * 0.53) continue;
+        let angle = Math.atan2(b[1] - a[1], b[0] - a[0]);
+        if (angle > Math.PI / 2) angle -= Math.PI;
+        if (angle < -Math.PI / 2) angle += Math.PI;
+        if (!reserve(...p, ww, size, 1.4, angle)) continue;
+        ctx.save();
+        ctx.translate(...p);
+        ctx.rotate(angle);
+        label(
+          name,
+          0,
+          0.3,
+          water ? C['water-text'] : majorRoad ? '#37342b' : '#333',
+          water ? 2.2 : 2,
+          water ? '#d8f3fbc7' : '#ffffffc8'
+        );
         ctx.restore();
       }
     }
   }
-  if(z>=12)pathLabels(rivers,true);
-  const priorities={station:14,christian:12,hospital:12,pharmacy:10,bus_stop:8,parking:4,bench:1};
-  const ordered=pois.map(f=>[f,priorities[symbol(f.tags)[0]]||5]);
-  ordered.sort((a,b)=>b[1]-a[1]||hash(a[0].id)-hash(b[0].id));
-  function businesses(high){
-    if(layers.pois===false||z<12)return;
-    for(const [f,score] of ordered){
-      if((score>=9)!==high)continue;
-      const [ico,col]=symbol(f.tags);
-      if(!ico||z<(ico==='station'?12:ico==='christian'?14:ico==='bench'?18:ico==='bus_stop'?15:ico==='parking'?15:f.tags.shop?16:15))continue;
-      const [x,y]=here(f);if(!inside([x,y],view))continue;
-      const size=ico==='station'?13:ico==='bench'?9:z>=17?14:12;
-      if(!reserve(x,y,size,size,z>=17?2.4:z>=16?4.5:8.5))continue;
-      const im=iconImage(f.tags);
-      if(im&&im.complete&&im.naturalWidth){
-        ctx.save();ctx.shadowColor='#fff';ctx.shadowBlur=2.4;
-        ctx.drawImage(im,x-size/2,y-size/2,size,size);ctx.restore();
-      }else{
-        ctx.fillStyle=col;ctx.strokeStyle='#fff';ctx.lineWidth=1.15;
-        ctx.beginPath();ctx.arc(x,y,ico==='station'?5:3,0,Math.PI*2);ctx.fill();ctx.stroke();
+  if (z >= 12) pathLabels(rivers, true);
+  const priorities = { station: 14, christian: 12, hospital: 12, pharmacy: 10, bus_stop: 8, parking: 4, bench: 1 };
+  const ordered = pois.map(f => [f, priorities[symbol(f.tags)[0]] || 5]);
+  ordered.sort((a, b) => b[1] - a[1] || hash(a[0].id) - hash(b[0].id));
+  function businesses(high) {
+    if (layers.pois === false || z < 12) return;
+    for (const [f, score] of ordered) {
+      if (score >= 9 !== high) continue;
+      const [ico, col] = symbol(f.tags);
+      if (
+        !ico ||
+        z <
+          (ico === 'station'
+            ? 12
+            : ico === 'christian'
+              ? 14
+              : ico === 'bench'
+                ? 18
+                : ico === 'bus_stop'
+                  ? 15
+                  : ico === 'parking'
+                    ? 15
+                    : f.tags.shop
+                      ? 16
+                      : 15)
+      )
+        continue;
+      const [x, y] = here(f);
+      if (!inside([x, y], view)) continue;
+      const size = ico === 'station' ? 13 : ico === 'bench' ? 9 : z >= 17 ? 14 : 12;
+      if (!reserve(x, y, size, size, z >= 17 ? 2.4 : z >= 16 ? 4.5 : 8.5)) continue;
+      const im = iconImage(f.tags);
+      if (im && im.complete && im.naturalWidth) {
+        ctx.save();
+        ctx.shadowColor = '#fff';
+        ctx.shadowBlur = 2.4;
+        ctx.drawImage(im, x - size / 2, y - size / 2, size, size);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = col;
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 1.15;
+        ctx.beginPath();
+        ctx.arc(x, y, ico === 'station' ? 5 : 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
       }
-      const name=f.tags.name;
-      if(!name||z<(ico==='station'?13:ico==='christian'?15:ico==='bus_stop'?17:f.tags.shop?17:16.4))continue;
-      const fs=z>18?11:10;textStyle(fs,400);
-      const ww=ctx.measureText(name).width;
-      for(const sign of [1,-1]){
-        const cy=y+sign*(size*.5+fs*.5+(z<16?11:6));
-        if(reserve(x,cy,ww,fs,.9)){label(name,x,cy,f.tags.shop?C['shop-text']:col,2.4,'#ffffffe6');break}
+      const name = f.tags.name;
+      if (
+        !name ||
+        z < (ico === 'station' ? 13 : ico === 'christian' ? 15 : ico === 'bus_stop' ? 17 : f.tags.shop ? 17 : 16.4)
+      )
+        continue;
+      const fs = z > 18 ? 11 : 10;
+      textStyle(fs, 400);
+      const ww = ctx.measureText(name).width;
+      for (const sign of [1, -1]) {
+        const cy = y + sign * (size * 0.5 + fs * 0.5 + (z < 16 ? 11 : 6));
+        if (reserve(x, cy, ww, fs, 0.9)) {
+          label(name, x, cy, f.tags.shop ? C['shop-text'] : col, 2.4, '#ffffffe6');
+          break;
+        }
       }
     }
   }
   businesses(true);
-  if(z>=13&&layers.roads!==false)for(const cls of roadOrder.slice(5).reverse())pathLabels(roads['g'+cls]||[]);
+  if (z >= 13 && layers.roads !== false)
+    for (const cls of roadOrder.slice(5).reverse()) pathLabels(roads['g' + cls] || []);
   businesses(false);
-  if(z>=17&&layers.buildings!==false){
-    textStyle(10,400);
-    for(const f of addresses){
-      const [x,y]=here(f),text=f.tags['addr:housenumber'];
-      if(reserve(x,y,text.length*5.9,9,2.25))label(text,x,y,'#666',2.2,'#fff9');
+  if (z >= 17 && layers.buildings !== false) {
+    textStyle(10, 400);
+    for (const f of addresses) {
+      const [x, y] = here(f),
+        text = f.tags['addr:housenumber'];
+      if (reserve(x, y, text.length * 5.9, 9, 2.25)) label(text, x, y, '#666', 2.2, '#fff9');
     }
   }
 }
