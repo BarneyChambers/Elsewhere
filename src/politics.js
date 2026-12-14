@@ -116,6 +116,27 @@ export function regionalSeas(w, box) {
   return out;
 }
 
+// Sample outwards from the fixed label. Extending a pan along this ray
+// must not move any previous probes. Ignore scattered islets, but stop
+// beyond a broad headland or a substantial band of island landmass.
+function sameSea(w, anchor, p, length) {
+  let dry = 0,
+    total = 0;
+  for (let d = 1000; d < length; ) {
+    const field = continentalField(w, ...lerp(anchor, p, d / length));
+    if (field < 0) {
+      dry = 0;
+      d += field < -0.035 ? 4000 : 1000;
+      continue;
+    }
+    d += 1000;
+    dry += 1000;
+    total += 1000;
+    if (dry >= 8000 || total >= 24000) return false;
+  }
+  return true;
+}
+
 // Keep the viewer's location readout on the same side of a peninsula
 // as the label. Leave unnamed water descriptive instead of borrowing a
 // name across the intervening land.
@@ -131,13 +152,7 @@ export function seaLabelAt(w, p) {
     const q = f.p[0],
       length = dist(p, q);
     if (length > radius) continue;
-    let clear = true;
-    for (let d = 12000; d < length; d += 12000)
-      if (continentalField(w, ...lerp(p, q, d / length)) >= 0) {
-        clear = false;
-        break;
-      }
-    if (clear) return f.tags.name;
+    if (sameSea(w, q, p, length)) return f.tags.name;
   }
   return null;
 }
