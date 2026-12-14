@@ -68,6 +68,17 @@ for (const [seed, i, j] of [
     assert.ok(!joined.some(row => row.includes('k="railway" v="rail"')));
   });
 }
+test('a street reconnecting outside the station neighbourhood still wins the shorter approach', () => {
+  const w = new World('Audit-e0328f93'),
+    town = site(w, 0, 2, -3);
+  const mouth = [89824.7838087714, -163243.65292672967];
+  const walk = w.query(centerBox(mouth, 0.3), 17).find(f => f.id === town.id + '/station/access');
+  assert.ok(dist(walk.p[0], [89789.16326923652, -163244.75166542688]) < 0.001);
+  assert.ok(dist(walk.p.at(-1), mouth) < 0.001);
+  const trip = route(w, town.p, mouth, { mode: 'walk', buffer: 600, maxSnap: 0.1 });
+  assert.ok(trip?.ways.includes(walk.id));
+});
+
 test('an obstructed mainline stop gets no route through a pond', () => {
   const w = new World('Survey-278a9113'),
     town = site(w, 0, -283, 172),

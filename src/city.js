@@ -37,7 +37,7 @@ import { land, sheets } from './terrain.js';
 import { profiles, streetName, facilityName, distinctName, gridStreetName, streetRegister } from './names.js';
 import { footprint, anchors, townGrid } from './network.js';
 import { riverEdge } from './drainage.js';
-import { faces, segments } from './topology.js';
+import { faces, segments, nodeLines } from './topology.js';
 import { finishSpines, trimTownEnds, townOutskirts, pruneVacantStreets } from './fringe.js';
 
 // Use one width threshold when placing quays, choosing the dry side and
@@ -684,23 +684,18 @@ export function parcelate(town, face, plan, blocks, root, branch = '', orientati
   const block = { ps, roads, c, box: bounds(ps), id: base, s, A, density, kind, axis, layout: style };
   blocks.push(block);
 }
-// Resolve passenger stops against the connected public network before building
-// footprints are assigned. A shop entrance or detached street isn't access.
-function passengerPlatform(w, town, roads, approaches, waters, extra, station) {
-  const belt = station ? approaches : coastBelt(w);
-  const stop = station || belt.find(f => f.id === town.id + '/halt');
-  if (!stop || ['private', 'no'].includes(stop.tags.access)) return;
-  const id = stop.id,
-    s = stop.p[0];
-  const ways = [...roads.plan, ...approaches, ...(roads.shore || [])].filter(
-    f =>
-      f.tags.highway &&
-      !['private', 'customers', 'no'].includes(f.tags.access) &&
-      f.tags.foot !== 'no' &&
-      !f.tags.bridge &&
-      !f.tags.tunnel
-  );
-  const { nodes } = roadGraph([...new Map(ways.map(f => [f.id, f])).values()], { mode: 'walk' });
+// Most station walks can be verified along the corridor between the town
+// centre and the stop. Keep complete ways but node only nearby intersections.
+const boardingMargin = 260,
+  boardingReach = 120;
+function boardingStreets(town, s, ways, station, limit) {
+  const lines = limit
+    ? nodeLines(
+        ways.filter(f => hits(f.box, limit)),
+        { limit }
+      ).lines
+    : ways;
+  const { nodes } = roadGraph(lines, { mode: 'walk', noded: !!limit });
   let root,
     near = station ? Math.max(25, town.r * 0.21) ** 2 : 25 ** 2;
   for (const n of nodes) {
@@ -710,7 +705,7 @@ function passengerPlatform(w, town, roads, approaches, waters, extra, station) {
       root = n;
     }
   }
-  if (!root) return;
+  if (!root || (limit && near > boardingMargin ** 2)) return [];
   const seen = new Set(),
     queue = [root],
     candidates = [];
@@ -724,12 +719,44 @@ function passengerPlatform(w, town, roads, approaches, waters, extra, station) {
       const p = nearest(s, n.p, nodes[j].p),
         d = dist(s, p);
       if (station && d < 6) continue;
-      if (d < 0.1) return; // branch halt already on a public street
-      if (d < 120) candidates.push({ p, d });
+      if (d < 0.1) return []; // branch halt already on a public street
+      if (d < boardingReach) candidates.push({ p, d });
     }
   }
-  if (!candidates.length || (station && seen.size < 6)) return;
-  const b = pad(bounds([s]), 122),
+  if (station && seen.size < 6) return [];
+  // A street just outside this component may reconnect beyond the local
+  // window. Retry citywide before choosing a more distant entrance.
+  if (
+    limit &&
+    nodes.some(n => !seen.has(n.id) && n.next.some(([j]) => segDist2(s, n.p, nodes[j].p) < boardingReach ** 2))
+  )
+    return [];
+  return candidates;
+}
+
+// Resolve passenger stops against the connected public network before building
+// footprints are assigned. A shop entrance or detached street isn't access.
+function passengerPlatform(w, town, roads, approaches, waters, extra, station) {
+  const belt = station ? approaches : coastBelt(w);
+  const stop = station || belt.find(f => f.id === town.id + '/halt');
+  if (!stop || ['private', 'no'].includes(stop.tags.access)) return;
+  const id = stop.id,
+    s = stop.p[0];
+  const ways = [...roads.plan, ...approaches, ...(roads.shore || [])].filter(
+    f =>
+      f.tags.highway &&
+      !f.tags.highway.startsWith('motorway') &&
+      !['private', 'customers', 'no'].includes(f.tags.access) &&
+      f.tags.foot !== 'no' &&
+      !f.tags.bridge &&
+      !f.tags.tunnel
+  );
+  const publicWays = [...new Map(ways.map(f => [f.id, f])).values()];
+  const scope = station ? pad(bounds([s, town.p]), boardingMargin) : null;
+  let candidates = boardingStreets(town, s, publicWays, station, scope);
+  if (scope && !candidates.length) candidates = boardingStreets(town, s, publicWays, station);
+  if (!candidates.length) return;
+  const b = pad(bounds([s]), boardingReach + 2),
     water = sheets(w, b, 14, 'sea').concat(waters.filter(f => f.surface === 'basin' && hits(f.box, b)));
   const barriers = segments(
     [
