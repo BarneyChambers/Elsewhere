@@ -1,0 +1,419 @@
+{
+  "round": 10,
+  "captured": "2026-12-14T12:45:15.877Z",
+  "viewport": [
+    1280,
+    820
+  ],
+  "initialBundleSHA256": "94caa7cc39d1b09b5a55627944eae59ec8a009d36ae55809d93adec963cd76cf",
+  "picks": [
+    {
+      "slug": "01-world",
+      "category": "world",
+      "seed": "Survey-33c86510",
+      "name": "Calderia",
+      "type": "untargeted",
+      "x": -5196054,
+      "y": -521121,
+      "z": 5.34,
+      "camera": "#seed=Survey-33c86510&x=-5196054&y=-521121&z=5.34",
+      "mpp": 2468.879099573054,
+      "terrain": "Open water",
+      "language": "en",
+      "site": {
+        "x": -5583625,
+        "y": -516283
+      },
+      "fallback": null,
+      "offsetMetres": 387601.194896249,
+      "bearingRadians": 6.270703375163847,
+      "maximumOffset": 520000,
+      "biome": "ocean",
+      "elevation": 0,
+      "water": true,
+      "reference": {
+        "slug": "01-world",
+        "name": "The Adriatic and central Mediterranean",
+        "lat": 42.52,
+        "lon": 16.15,
+        "z": 4.55,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#4.55/42.52/16.15",
+        "mpp": 2462.68685818677,
+        "nominalScaleOffsetPercent": -0.251
+      },
+      "issues": [
+        120
+      ]
+    },
+    {
+      "slug": "02-biome",
+      "category": "biome",
+      "seed": "Survey-5be1e0a0",
+      "name": "Desert",
+      "type": "desert",
+      "x": -274374,
+      "y": 717335,
+      "z": 9.29,
+      "camera": "#seed=Survey-5be1e0a0&x=-274374&y=717335&z=9.29",
+      "mpp": 159.74649581206674,
+      "terrain": "Desert",
+      "language": "zh",
+      "site": {
+        "x": -313510.11199168523,
+        "y": 718372.636311576,
+        "z": 6.49
+      },
+      "fallback": null,
+      "offsetMetres": 39149.865273597425,
+      "bearingRadians": 6.256667442498569,
+      "maximumOffset": 43800,
+      "biome": "desert",
+      "elevation": 303,
+      "water": false,
+      "reference": {
+        "slug": "02-biome",
+        "name": "Wuwei and the Hexi Corridor",
+        "lat": 37.83,
+        "lon": 102.67,
+        "z": 8.6,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#8.6/37.83/102.67",
+        "mpp": 159.3241483678588,
+        "nominalScaleOffsetPercent": -0.264
+      },
+      "issues": [
+        121
+      ]
+    },
+    {
+      "slug": "03-metro",
+      "category": "metro",
+      "seed": "Survey-e49fe6ab",
+      "name": "علی گاؤں",
+      "type": "bay",
+      "x": -48076,
+      "y": 273739,
+      "z": 12.01,
+      "camera": "#seed=Survey-e49fe6ab&x=-48076&y=273739&z=12.01",
+      "mpp": 24.24542225188076,
+      "terrain": "Temperate forest",
+      "language": "ur",
+      "site": {
+        "x": -53559.501386885,
+        "y": 283684.1571716093,
+        "z": 10.88,
+        "region": "Bay megacity · 14.1M"
+      },
+      "fallback": null,
+      "offsetMetres": 11356.713372625964,
+      "bearingRadians": 5.216335974882485,
+      "maximumOffset": 13300,
+      "biome": "forest",
+      "elevation": 155,
+      "water": false,
+      "reference": {
+        "slug": "03-metro",
+        "name": "Lahore metropolitan district",
+        "lat": 31.507,
+        "lon": 74.343,
+        "z": 11.43,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#11.43/31.507/74.343",
+        "mpp": 24.186006649581117,
+        "nominalScaleOffsetPercent": -0.245
+      },
+      "issues": [
+        122
+      ]
+    },
+    {
+      "slug": "04-village",
+      "category": "village",
+      "seed": "Survey-c454e2df",
+      "name": "Várzea da Cruz",
+      "type": "market",
+      "x": -7929501,
+      "y": -14270741,
+      "z": 14.41,
+      "camera": "#seed=Survey-c454e2df&x=-7929501&y=-14270741&z=14.41",
+      "mpp": 4.5936485211519384,
+      "terrain": "Savanna",
+      "language": "pt",
+      "site": {
+        "id": "p2/-1897/-3414",
+        "draws": 4,
+        "x": -7928964.578166799,
+        "y": -14271026.92711641,
+        "region": "Atlantic shires"
+      },
+      "fallback": null,
+      "offsetMetres": 607.8673367060076,
+      "bearingRadians": 2.651580693607075,
+      "maximumOffset": 1470,
+      "biome": "savanna",
+      "elevation": 382,
+      "water": false,
+      "reference": {
+        "slug": "04-village",
+        "name": "Monte do Trigo and the Alentejo fields",
+        "lat": 38.396,
+        "lon": -7.721,
+        "z": 13.71,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#13.71/38.396/-7.721",
+        "mpp": 4.577757265495887,
+        "nominalScaleOffsetPercent": -0.346
+      },
+      "issues": [
+        123
+      ]
+    },
+    {
+      "slug": "05-town",
+      "category": "town",
+      "seed": "Survey-68203dcd",
+      "name": "Краснополь",
+      "type": "market",
+      "x": -7500051,
+      "y": -21898367,
+      "z": 13.63,
+      "camera": "#seed=Survey-68203dcd&x=-7500051&y=-21898367&z=13.63",
+      "mpp": 7.8878956948089085,
+      "terrain": "Tundra",
+      "language": "ru",
+      "site": {
+        "id": "p1/-478/-1395",
+        "draws": 4,
+        "x": -7500540.121424635,
+        "y": -21899421.08942654,
+        "region": "Southern terraces"
+      },
+      "fallback": null,
+      "offsetMetres": 1162.0431520300783,
+      "bearingRadians": 1.1360349993994034,
+      "maximumOffset": 1230,
+      "biome": "tundra",
+      "elevation": 187,
+      "water": false,
+      "reference": {
+        "slug": "05-town",
+        "name": "Lovozero on the Kola Peninsula",
+        "lat": 68.005,
+        "lon": 35.017,
+        "z": 11.86,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#11.86/68.005/35.017",
+        "mpp": 7.886232985536686,
+        "nominalScaleOffsetPercent": -0.021
+      },
+      "issues": [
+        124
+      ]
+    },
+    {
+      "slug": "06-coast",
+      "category": "coast",
+      "seed": "Survey-7d38b4d2",
+      "name": "Çayçeşme",
+      "type": "port",
+      "x": 242244,
+      "y": -111603,
+      "z": 12.98,
+      "camera": "#seed=Survey-7d38b4d2&x=242244&y=-111603&z=12.98",
+      "mpp": 12.377435056030626,
+      "terrain": "Grassland",
+      "language": "tr",
+      "site": {
+        "x": 242500.34157563414,
+        "y": -111737.73860311972,
+        "z": 15.12,
+        "region": "Working harbour"
+      },
+      "fallback": null,
+      "offsetMetres": 289.59539804570267,
+      "bearingRadians": 2.6582852665117693,
+      "maximumOffset": 466,
+      "biome": "grass",
+      "elevation": 5,
+      "water": false,
+      "reference": {
+        "slug": "06-coast",
+        "name": "Fatsa and Bolaman on the Black Sea",
+        "lat": 41.027,
+        "lon": 37.584,
+        "z": 12.22,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#12.22/41.027/37.584",
+        "mpp": 12.377105048669835,
+        "nominalScaleOffsetPercent": -0.003
+      },
+      "issues": [
+        125
+      ]
+    },
+    {
+      "slug": "07-station",
+      "category": "station",
+      "seed": "Survey-318abb3a",
+      "name": "Lauterkirchen",
+      "type": "station",
+      "x": 7398,
+      "y": 1356,
+      "z": 16.97,
+      "camera": "#seed=Survey-318abb3a&x=7398&y=1356&z=16.97",
+      "mpp": 0.7789704328210404,
+      "terrain": "Temperate forest",
+      "language": "de",
+      "site": {
+        "id": "p0/0/0/metro/transit2.0/stop74",
+        "x": 7439.666424686553,
+        "y": 1477.0532494764248
+      },
+      "fallback": null,
+      "offsetMetres": 128.02335784911173,
+      "bearingRadians": 4.380816168094303,
+      "maximumOffset": 150,
+      "biome": "forest",
+      "elevation": 151,
+      "water": false,
+      "reference": {
+        "slug": "07-station",
+        "name": "Hamburg Eimsbüttel around the Osterstraße U-Bahn stop",
+        "lat": 53.57633,
+        "lon": 9.95125,
+        "z": 15.86,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.86/53.57633/9.95125",
+        "mpp": 0.781398605936947,
+        "nominalScaleOffsetPercent": 0.312
+      },
+      "issues": [
+        126
+      ]
+    },
+    {
+      "slug": "08-ward",
+      "category": "ward",
+      "seed": "Survey-b3a127f4",
+      "name": "Old quarter",
+      "type": "historic",
+      "x": -126330,
+      "y": 277757,
+      "z": 16.16,
+      "camera": "#seed=Survey-b3a127f4&x=-126330&y=277757&z=16.16",
+      "mpp": 1.3656998762939032,
+      "terrain": "Temperate forest",
+      "language": "hi",
+      "site": {
+        "x": -126232.80661024946,
+        "y": 277864.34783959656,
+        "z": 15.96
+      },
+      "fallback": null,
+      "offsetMetres": 144.81061313746858,
+      "bearingRadians": 3.9806147335392543,
+      "maximumOffset": 410,
+      "biome": "forest",
+      "elevation": 107,
+      "water": false,
+      "reference": {
+        "slug": "08-ward",
+        "name": "Chowk and the Gomti in Lucknow",
+        "lat": 26.8668,
+        "lon": 80.9163,
+        "z": 15.64,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.64/26.8668/80.9163",
+        "mpp": 1.3673776032304883,
+        "nominalScaleOffsetPercent": 0.123
+      },
+      "issues": [
+        127
+      ]
+    },
+    {
+      "slug": "09-landmark",
+      "category": "landmark",
+      "seed": "Survey-7059788e",
+      "name": "श्यामघाट मीनार",
+      "type": "observation_tower",
+      "x": -28707,
+      "y": 289360,
+      "z": 15.94,
+      "camera": "#seed=Survey-7059788e&x=-28707&y=289360&z=15.94",
+      "mpp": 1.590676514955325,
+      "terrain": "Temperate forest",
+      "language": "hi",
+      "site": {
+        "id": "bay/landmark/observation_tower",
+        "x": -28834.26748276494,
+        "y": 289377.1288132199,
+        "z": 17.75540338111823
+      },
+      "fallback": null,
+      "offsetMetres": 128.4149851522249,
+      "bearingRadians": 6.151338731540424,
+      "maximumOffset": 159,
+      "biome": "forest",
+      "elevation": 153,
+      "water": false,
+      "reference": {
+        "slug": "09-landmark",
+        "name": "Qutb Minar and Mehrauli in Delhi",
+        "lat": 28.5245,
+        "lon": 77.1855,
+        "z": 15.4,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.4/28.5245/77.1855",
+        "mpp": 1.5905211215362915,
+        "nominalScaleOffsetPercent": -0.01
+      },
+      "issues": [
+        128
+      ]
+    },
+    {
+      "slug": "10-street",
+      "category": "street",
+      "seed": "Survey-42b6922a",
+      "name": "北源",
+      "type": "terraces",
+      "x": -15859786,
+      "y": 21367028,
+      "z": 17.63,
+      "camera": "#seed=Survey-42b6922a&x=-15859786&y=21367028&z=17.63",
+      "mpp": 0.4929934809255574,
+      "terrain": "Dry scrub",
+      "language": "zh",
+      "site": {
+        "id": "p0/-297/400",
+        "draws": 3,
+        "x": -15860191.72605625,
+        "y": 21366919.605431665,
+        "region": "Northern lakes"
+      },
+      "fallback": null,
+      "offsetMetres": 419.9559681259622,
+      "bearingRadians": 0.261217427157245,
+      "maximumOffset": 427,
+      "biome": "scrub",
+      "elevation": 154,
+      "water": false,
+      "reference": {
+        "slug": "10-street",
+        "name": "Wenhua East Road and Yuhuangge North Street in Yinchuan",
+        "lat": 38.4664,
+        "lon": 106.2795,
+        "z": 16.92,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.92/38.4664/106.2795",
+        "mpp": 0.49422311870185065,
+        "nominalScaleOffsetPercent": 0.249
+      },
+      "issues": [
+        129
+      ]
+    }
+  ]
+}

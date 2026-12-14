@@ -1,0 +1,115 @@
+{
+  "original": "e0683384",
+  "views": [
+    {
+      "issue": 120,
+      "name": "Lindenia and Lindenshire",
+      "file": "neighbour-names",
+      "seed": "Survey-33c86510",
+      "x": -4519300,
+      "y": -305000,
+      "z": 5.95,
+      "match": "Austria and the western Balkans",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#5.06/46.39/16.42"
+    },
+    {
+      "issue": 121,
+      "name": "Unwatered urban edge of 山海",
+      "file": "dry-meadow",
+      "seed": "Survey-5be1e0a0",
+      "x": -261269,
+      "y": 684849,
+      "z": 15.11,
+      "match": "Dry margin of Wuwei",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.41/37.966/102.642"
+    },
+    {
+      "issue": 122,
+      "name": "Cultivation under the bay metropolis",
+      "file": "land-overlap",
+      "seed": "Survey-e49fe6ab",
+      "x": -47569,
+      "y": 273206,
+      "z": 16.52,
+      "match": "Mixed-use blocks in Lahore",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.94/31.521/74.338"
+    },
+    {
+      "issue": 123,
+      "name": "Warehouse doors at the village approaches",
+      "file": "depot-drive",
+      "seed": "Survey-c454e2df",
+      "x": -7929132,
+      "y": -14271071,
+      "z": 16.96,
+      "match": "Outlying barns near Monte do Trigo",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.26/38.385/-7.7373"
+    },
+    {
+      "issue": 124,
+      "name": "Town approach at Краснополь",
+      "file": "town-speeds",
+      "seed": "Survey-68203dcd",
+      "x": -7500595,
+      "y": -21899198,
+      "z": 15.86,
+      "match": "Main street and homes in Apatity",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.12/67.569/33.408"
+    },
+    {
+      "issue": 125,
+      "name": "Station, marina and ferry terminal at Çayçeşme",
+      "file": "ferry-status",
+      "seed": "Survey-7d38b4d2",
+      "x": 242491,
+      "y": -111564,
+      "z": 15.38,
+      "match": "Port and waterfront in Sinop",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.6/42.024/35.148"
+    },
+    {
+      "issue": 126,
+      "name": "Rear apartment approaches in Lauterkirchen",
+      "file": "rear-address",
+      "seed": "Survey-318abb3a",
+      "x": 7020,
+      "y": 1464,
+      "z": 18.4,
+      "match": "Rear courtyard buildings on Osterstraße in Hamburg",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.29/53.57622/9.94967"
+    },
+    {
+      "issue": 127,
+      "name": "Riverside junction across the channel",
+      "file": "channel-street",
+      "seed": "Survey-b3a127f4",
+      "x": -126035,
+      "y": 278014,
+      "z": 18.45,
+      "match": "Narrow canal crossings at the Oudezijds Achterburgwal in Amsterdam",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.38/52.3713/4.8976"
+    },
+    {
+      "issue": 128,
+      "name": "Entrance beside the tower grounds",
+      "file": "temple-door",
+      "seed": "Survey-7059788e",
+      "x": -28880,
+      "y": 289192,
+      "z": 19,
+      "match": "Brihadishvara temple entrance in Thanjavur",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#18.62/10.78273/79.13274"
+    },
+    {
+      "issue": 129,
+      "name": "School gate near the shops in 北源",
+      "file": "school-crossing",
+      "seed": "Survey-42b6922a",
+      "x": -15859857,
+      "y": 21367155,
+      "z": 18.41,
+      "match": "Playgrounds and pedestrian crossings by Osterstraße in Hamburg",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.3/53.5761/9.9529"
+    }
+  ]
+}
