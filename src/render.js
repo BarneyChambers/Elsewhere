@@ -1,6 +1,20 @@
 // A fast, client-side interpretation of selected Carto layers. For the complete
 // stylesheets and the production renderer use the separate carto/ export path.
-import { pad, hits, inside, centroid, dist, clamp, lerp, length, along, Grid, hash } from './math.js';
+import {
+  pad,
+  hits,
+  inside,
+  centroid,
+  dist,
+  clamp,
+  lerp,
+  length,
+  along,
+  Grid,
+  hash,
+  centerBox,
+  segDist2
+} from './math.js';
 import { metersPerPixel } from './world.js';
 import { colors as C, widths, icons } from './style.js';
 
@@ -40,6 +54,8 @@ const palette = {
   wetland: ['#badbc9', '#90b4aa'],
   grassland: ['#d7e7bf', '#bacda8'],
   aerodrome: [C['transportation-area'], '#858b99'],
+  infield: ['#d6e5be', '#bdcfa7'],
+  dryInfield: ['#f4e5c7', '#dbceb1'],
   apron: [C.apron, '#b9b9c8'],
   military: ['#f3dfd8', '#dd6969'],
   districtWood: [C.forest, '#9abd8b'],
@@ -98,6 +114,8 @@ const order = [
   'industrial',
   'districtWood',
   'aerodrome',
+  'infield',
+  'dryInfield',
   'military',
   'apron',
   'allotments',
@@ -122,6 +140,7 @@ const order = [
   'monument'
 ];
 function fillType(f) {
+  if (f.surface === 'infield') return f.tags.natural === 'sand' ? 'dryInfield' : 'infield';
   if (f.landmark) return 'monument';
   if (f.site && palette[f.surface]) return f.surface;
   if (f.surface === 'districtGreen' && f.tags.natural === 'wood') return 'districtWood';
@@ -888,7 +907,62 @@ export function renderMap(ctx, features, camera, opts = {}) {
       h,
       layers
     });
+  else if (z >= 16 && layers.roads !== false) drawDirections(ctx, roads, px, project, w, h);
   ctx.restore();
+}
+// Direction follows the way geometry, including bends and westbound streets
+// whose names are rotated independently for readability.
+function drawDirections(ctx, roads, px, project, w, h, reserve) {
+  const ways = Object.values(roads).flat();
+  const clearance = 10 / px;
+  function atJunction(way, p) {
+    const box = centerBox(p, clearance);
+    return ways.some(f => {
+      if (f === way || !hits(f.box, box) || f.tags.bridge !== way.tags.bridge) return false;
+      for (let i = 1; i < f.p.length; i++)
+        if (segDist2(p, f.p[i - 1], f.p[i]) < clearance * clearance) return true;
+      return false;
+    });
+  }
+  for (const f of ways) {
+    const reverse = f.tags.oneway === '-1';
+    if (!reverse && f.tags.oneway !== 'yes') continue;
+    const span = length(f.p) * px;
+    if (span < 30) continue;
+    const count = clamp(Math.round(span / 120), 1, 500);
+    for (let i = 0; i < count; i++) {
+      // A label often occupies the middle. Try both sides before skipping.
+      for (const t of [0.5, 0.24, 0.76]) {
+        const d = ((i + t) * span) / count;
+        if (d < 12 || span - d < 12) continue;
+        const p = along(f.p, d / px),
+          [x, y] = project(p);
+        if (x < 0 || y < 0 || x > w || y > h || atJunction(f, p)) continue;
+        const a = along(f.p, (d - 6) / px),
+          b = along(f.p, (d + 6) / px);
+        if (dist(a, b) * px < 11.5) continue;
+        const angle = Math.atan2(b[1] - a[1], b[0] - a[0]) + (reverse ? Math.PI : 0);
+        if (reserve && !reserve(x, y, 11, 6, 1.6, angle)) continue;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(angle);
+        ctx.beginPath();
+        ctx.moveTo(-4.7, 0);
+        ctx.lineTo(4.7, 0);
+        ctx.moveTo(1, -2.7);
+        ctx.lineTo(4.7, 0);
+        ctx.lineTo(1, 2.7);
+        ctx.strokeStyle = '#ffffffdc';
+        ctx.lineWidth = 2.9;
+        ctx.stroke();
+        ctx.strokeStyle = '#4d5359';
+        ctx.lineWidth = 1.35;
+        ctx.stroke();
+        ctx.restore();
+        break;
+      }
+    }
+  }
 }
 function drawLabels(
   ctx,
@@ -1270,6 +1344,7 @@ function drawLabels(
   businesses(true);
   if (z >= 13 && layers.roads !== false)
     for (const cls of roadOrder.slice(5).reverse()) pathLabels(roads['g' + cls] || []);
+  if (z >= 16 && layers.roads !== false) drawDirections(ctx, roads, px, project, w, h, reserve);
   businesses(false);
   if (z >= 17 && layers.buildings !== false) {
     textStyle(10, 400);

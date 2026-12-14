@@ -470,11 +470,59 @@ export function localStreet(l, s, major, dest) {
     value = (l === 11 ? 'de ' : 'di ') + value;
   return pick(major ? a.major : a.minor, s, 11).replace('@', value);
 }
+// These shop types used to share the same generic Casa or Emporio label.
+Object.assign(lexicons[11].business, {
+  beauty: 'Estética @',
+  optician: 'Óptica @',
+  bicycle: 'Bicicletas @',
+  butcher: 'Talho @',
+  shoes: 'Calçados @',
+  hairdresser: 'Salão @',
+  jewelry: 'Joalharia @',
+  deli: 'Mercearia @',
+  laundry: 'Lavandaria @',
+  greengrocer: 'Frutaria @',
+  electronics: 'Eletrónica @',
+  ice_cream: 'Gelataria @',
+  gift: 'Presentes @',
+  post_office: 'Correios @'
+});
+Object.assign(lexicons[16].business, {
+  beauty: 'Estetica @',
+  optician: 'Ottica @',
+  bicycle: 'Cicli @',
+  butcher: 'Macelleria @',
+  shoes: 'Calzature @',
+  hairdresser: 'Parrucchieri @',
+  jewelry: 'Gioielleria @',
+  deli: 'Salumeria @',
+  laundry: 'Lavanderia @',
+  greengrocer: 'Ortofrutta @',
+  electronics: 'Elettronica @',
+  ice_cream: 'Gelateria @',
+  gift: 'Regali @',
+  post_office: 'Poste @'
+});
+const proprietors = {
+  11: 'Santos Silva Sousa Pereira Oliveira Costa Rodrigues Almeida Correia Neves Dias Marques Carvalho Fernandes Alves Lopes Soares Martins Araújo Cunha Rocha Gomes Nunes Ribeiro'.split(
+    ' '
+  ),
+  16: 'Rossi Bianchi Romano Marino Ferri Lombardi Mancini Costa Gallo Colombo Rinaldi Martini Serra Conti Marchetti Rizzo Villa Caruso Bellini Greco Moretti Ricci Barbieri Fiore'.split(
+    ' '
+  )
+};
 export function localFacility(l, s, type, town) {
-  const a = lexicons[l],
-    brand = pick(a.brands, s, 55);
+  const a = lexicons[l];
+  if (type in a.places && type !== 'cafe' && type !== 'hotel')
+    return labelled(l, type, type === 'station' ? town : localPlace(l, hashInt(s)));
+  const variant = roll(s, 8);
+  const brand =
+    variant < 0.11
+      ? pick(a.brands, s, 55)
+      : variant < 0.3 && proprietors[l]
+        ? pick(proprietors[l], s, 72)
+        : localPlace(l, hashInt(s));
   if (type === 'cafe' || type === 'hotel') return labelled(l, type, brand);
-  if (type in a.places) return labelled(l, type, type === 'station' ? town : localPlace(l, hashInt(s)));
   const alt = {
     pub: 'bar',
     fast_food: 'restaurant',
@@ -483,7 +531,7 @@ export function localFacility(l, s, type, town) {
     convenience: 'supermarket'
   };
   const pattern = a.business[alt[type] || type] || a.business.shop;
-  return pattern.replace('@', roll(s, 8) < 0.7 ? brand : localPlace(l, hashInt(s)));
+  return pattern.replace('@', brand);
 }
 export function worship(l) {
   if (l === 6) return ['shrine', 'shinto'];

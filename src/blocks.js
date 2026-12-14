@@ -357,7 +357,8 @@ export function develop(b, town, corridors, detail = 19) {
           ? r(0.92, 3.4)
           : r(dense ? 0.52 : 1.35, dense ? 3.3 : town.k === 5 ? 12 : 7)) +
     fringe * 5.8;
-  const candidates = [],
+  const venueNames = new Set(),
+    candidates = [],
     convex = convexBlock(ps);
   for (let k = 0; k < ps.length; k++) {
     const a = ps[k],
@@ -477,10 +478,16 @@ export function develop(b, town, corridors, detail = 19) {
       if (!industry && lr() < (shop ? 0.88 : office ? 0.58 : busy * (main ? 1.93 : 0.68))) {
         const service = lr() < 0.5,
           type = !service && roll(seed, 967) < 0.0038 ? 'weapons' : lr.pick(service ? services : shops);
+        // Work through the whole block in stable lot order, including stores
+        // hidden at this zoom. Search, exports and nested views must all agree.
+        let name = facilityName(town.l, seed, type, town.name);
+        for (let n = 1; n <= 8 && venueNames.has(name); n++)
+          name = facilityName(town.l, hashInt(seed + n * 2654435769), type, town.name);
+        venueNames.add(name);
         if (detail < 16 && !service) break;
         const tags = {
           [service ? (type === 'hotel' ? 'tourism' : 'amenity') : 'shop']: type,
-          name: facilityName(town.l, seed, type, town.name)
+          name
         };
         for (const key of ['addr:street', 'addr:housenumber', 'addr:city'])
           if (out.at(-1).tags[key]) tags[key] = out.at(-1).tags[key];

@@ -182,7 +182,7 @@ function campusSites(w, t) {
           }
         if (!valid || Math.max(...samples) - Math.min(...samples) > (large ? 109 : 91)) continue;
         if (Math.min(...samples) > 3500) continue;
-        const campus = buildCampus(t, plan);
+        const campus = buildCampus(t, plan, w.terrainAt(...p).biome);
         sites.push(campus);
         reserved.push(plan);
         return true;
@@ -245,7 +245,7 @@ export function facilitiesIn(w, b) {
   }
   return sites;
 }
-function buildCampus(t, plan) {
+function buildCampus(t, plan, biome) {
   const { kind, p, gate, u, v, length, width, s } = plan,
     airport = kind === 'aerodrome';
   const id = t.id + '/' + kind,
@@ -321,10 +321,45 @@ function buildCampus(t, plan) {
   const ref = n => String((n + 36) % 36 || 36).padStart(2, '0');
   // A shared station table keeps turnoffs connected to both centre lines.
   const stations = [-0.86, -0.7, -0.46, -0.23, 0, 0.23, 0.46, 0.7, 0.86];
+  const taxiWidth = dual ? 23 : 18;
   const tw = (suffix, ps, ref) =>
-    flight('taxi/' + suffix, ps, { aeroway: 'taxiway', ref, surface: 'asphalt', width: dual ? '23' : '18' }, 12);
+    flight('taxi/' + suffix, ps, { aeroway: 'taxiway', ref, surface: 'asphalt', width: String(taxiWidth) }, 12);
   const taxiLevel = 0.195;
-  for (const [idx, y] of (dual ? [-0.67, -0.074] : [-0.44]).entries()) {
+  const levels = dual ? [-0.67, -0.074] : [-0.44];
+  const crossways = [-0.7, 0, 0.7],
+    exits = [0, 2, 4, 6, 8];
+  // Fill the intervening ground using pavement widths in metres. Leave
+  // shoulders along each runway and extra space beside angled turnoffs.
+  const cover = ['desert', 'dunes'].includes(biome) ? { natural: 'sand' } : { landuse: 'grass' };
+  const runwayGap = (runwayWidth / 2 + 9) / h,
+    taxiGap = (taxiWidth / 2 + 6) / h;
+  function infield(band, top, bottom, cuts, angled = false) {
+    const edges = [-0.946, ...cuts, 0.946];
+    for (let i = 1; i < edges.length; i++) {
+      const gap = x => (taxiWidth / 2 + 5) / w + (angled && Math.abs(x) === 0.86 ? 0.046 : 0);
+      const left = edges[i - 1] + gap(edges[i - 1]),
+        right = edges[i] - gap(edges[i]);
+      const corner = Math.min(randomizer(10, 26), (right - left) * w * 0.28, (bottom - top) * h * 0.26);
+      if (corner < 4) continue;
+      const dx = corner / w,
+        dy = corner / h;
+      const ring = local([
+        [left + dx, top],
+        [right - dx, top],
+        [right, top + dy],
+        [right, bottom - dy],
+        [right - dx, bottom],
+        [left + dx, bottom],
+        [left, bottom - dy],
+        [left, top + dy]
+      ]);
+      features.push(
+        polygon(id + '/infield/' + band + '-' + i, ring, { ...cover }, { detail: 12, surface: 'infield' })
+      );
+    }
+  }
+  infield('edge', -0.917, levels[0] - runwayGap, []);
+  for (const [idx, y] of levels.entries()) {
     const d = idx === 0 ? 'L' : 'R',
       opposite = idx === 0 ? 'R' : 'L',
       number = ref(heading) + (dual ? d : '') + '/' + ref(heading + 18) + (dual ? opposite : '');
@@ -337,13 +372,23 @@ function buildCampus(t, plan) {
       9
     );
     const parallel = dual && idx === 0 ? -0.41 : taxiLevel;
+    const cuts = exits.map(k => stations[k]);
+    if (idx === 1) cuts.push(crossways[0], crossways[2]);
+    infield(
+      idx,
+      y + runwayGap,
+      parallel - taxiGap,
+      cuts.sort((a, b) => a - b),
+      true
+    );
+    if (dual && idx === 0) infield('middle', parallel + taxiGap, levels[1] - runwayGap, crossways);
     const letter = idx === 0 ? 'A' : 'B';
     tw(
       letter,
       stations.map(x => relative(x, parallel)),
       letter
     );
-    for (const [j, k] of [0, 2, 4, 6, 8].entries()) {
+    for (const [j, k] of exits.entries()) {
       const x = stations[k],
         bend = k === 0 ? 0.046 : k === 8 ? -0.046 : 0;
       tw(
@@ -358,7 +403,7 @@ function buildCampus(t, plan) {
     }
   }
   if (dual)
-    for (const [j, x] of [-0.7, 0, 0.7].entries())
+    for (const [j, x] of crossways.entries())
       tw(
         'cross' + j,
         local([

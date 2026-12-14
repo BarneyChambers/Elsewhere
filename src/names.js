@@ -270,6 +270,23 @@ export function streetName(k, s, major = false, dest = '') {
             );
   }
 }
+// Proprietors, local place names and occasional short trade names give
+// independent venues more variety than a single short list of brands.
+const familyNames = [
+  'Martin Dubois Fournier Caron Lefèvre Lambert Mercier Legrand Brunet Petit Dumas Renard Morel Perrin Duval Aubert Rousseau Faure Vidal Simon Giraud Laurent Hubert Roux',
+  'Schmidt Maier Schulz Schneider Hoffmann Fischer Müller Braun Werner Richter Krüger Kramer Klein Huber Hartmann Becker Lorenz Weiss Jung Wagner Zimmermann Koch Bauer König',
+  'Evans Walker Morgan Harris Edwards Wilson Foster Carter Bennett Shaw Dawson Hill Cooper Wood Reed Clarke Ward Hughes Parker Davies Bell Dixon Baker Ellis',
+  'Torres Soto Navarro Ramírez Morales Ortiz Ramos Medina García Durán Romero Serrano Vega Díaz Reyes Rojas León Cruz Herrera Castro Márquez Cabrera Gil Suárez',
+  'Andersson Bergström Lindgren Lund Bergqvist Sjöberg Johansson Blom Nilsson Nordin Sandberg Lindberg Holm Dahl Sjögren Ekström Olsson Nyström Lindén Ekberg Norberg Öberg Viklund Engström'
+].map(s => s.split(' '));
+const trades = {
+  bakery: ['Boulangerie @', 'Bäckerei @', '@ Bakery', 'Panadería @', '@ Bageri'],
+  pharmacy: ['Pharmacie @', '@ Apotheke', '@ Pharmacy', 'Farmacia @', 'Apotek @'],
+  books: ['Librairie @', 'Buchhandlung @', '@ Books', 'Librería @', '@ Bokhandel'],
+  restaurant: ['Restaurant @', 'Gasthaus @', '@ Kitchen', 'Restaurante @', 'Restaurang @'],
+  bar: ['Bar @', '@ Bar', '@ Bar', 'Bar @', 'Bar @'],
+  bank: ['Banque @', '@ Bank', '@ Bank', 'Banco @', '@ Bank']
+};
 export function facilityName(k, s, type, town) {
   if (k >= 6) return localFacility(k, s, type, town);
   const p = profiles[k],
@@ -295,11 +312,14 @@ export function facilityName(k, s, type, town) {
         5
       )
     );
-  if (type === 'hotel') return english ? name + ' Hotel' : p.hotel + name;
-  if (type === 'cafe') return english ? name + ' Coffee' : p.cafe + name;
-  if (['bar', 'pub', 'restaurant', 'fast_food'].includes(type))
-    return roll(s, 3) < 0.6 ? pick(p.brand, s, 1) : name;
-  const base = pick(p.head, s, 6).replaceAll('-', ' ');
+  const locale = english ? 2 : k;
+  const base = roll(s, 18) < 0.17 ? pick(familyNames[locale], s, 11) : name;
+  if (type === 'hotel') return english ? base + ' Hotel' : p.hotel + base;
+  if (type === 'cafe') return english ? base + ' Coffee' : p.cafe + base;
+  if (['bar', 'pub', 'restaurant', 'fast_food'].includes(type) && roll(s, 3) < 0.1) return pick(p.brand, s, 1);
+  if (type === 'pub' && english) return 'The ' + base + ' Arms';
+  if (type === 'pub' || type === 'fast_food') return base;
+  if (trades[type]) return trades[type][locale].replace('@', base);
   const retail = {
     0: ['& Fils', 'Marché', '& Cie', 'Services', 'Plus', 'Rive', 'Centre', 'Boutique'],
     1: ['& Söhne', 'Markt', '& Partner', 'Handel', 'Hof', 'Haus', 'Zentrum'],
@@ -307,5 +327,5 @@ export function facilityName(k, s, type, town) {
     3: ['y Hermanos', 'Centro', 'Mercado', 'y Cía', 'Plaza', 'Comercio', 'Sol'],
     4: ['& Söner', 'Handel', 'Butik', 'Hallen', 'Torget', 'Centrum', 'Huset']
   };
-  return base + ' ' + pick(retail[k] || retail[2], s, 77);
+  return base + ' ' + pick(retail[locale], s, 77);
 }

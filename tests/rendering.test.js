@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { line, polygon, dist } from '../src/math.js';
 import { renderMap } from '../src/render.js';
+import { metersPerPixel } from '../src/world.js';
 
 // A recording context keeps the map tests dependency-free. Include only the
 // drawing operations exercised by these small, isolated scenes.
@@ -101,4 +102,56 @@ test('street labels are spaced across adjacent ways but repeat on a long road', 
   assert.ok(names.length >= 2);
   for (const [i, a] of names.entries()) for (const b of names.slice(i + 1)) assert.ok(dist(a.p, b.p) >= 150);
   assert.equal(record(roads, { roads: false }).names.length, 0);
+});
+
+test('one-way cues follow bends, avoid junctions and honour the roads layer', () => {
+  const path = [
+      [-190, 80],
+      [80, 80],
+      [80, -120]
+    ],
+    tags = { highway: 'residential', oneway: 'yes' };
+  for (const reverse of [false, true]) {
+    const f = line('bend', reverse ? [...path].reverse() : path, tags);
+    const { rotations } = record([f]);
+    const sign = reverse ? -1 : 1;
+    assert.ok(rotations.some(q => Math.cos(q.angle) * sign > 0.95));
+    assert.ok(rotations.some(q => -Math.sin(q.angle) * sign > 0.95));
+    assert.ok(rotations.every(q => dist(q.p, [512 + 80 / metersPerPixel(17), 256 + 80 / metersPerPixel(17)]) > 6));
+    assert.equal(record([f], { roads: false }).rotations.length, 0);
+    assert.ok(record([f], { labels: false }).rotations.length);
+  }
+  const street = line(
+    'street',
+    [
+      [-42, 0],
+      [42, 0]
+    ],
+    tags
+  );
+  const crossing = line(
+    'crossing',
+    [
+      [0, -20],
+      [0, 20]
+    ],
+    { highway: 'residential' }
+  );
+  const { rotations } = record([street, crossing]);
+  assert.ok(rotations.length && rotations.every(q => Math.abs(q.p[0] - 512) >= 10));
+  assert.equal(
+    record([
+      line(
+        'tiny',
+        [
+          [0, 0],
+          [5, 0]
+        ],
+        tags
+      )
+    ]).rotations.length,
+    0
+  );
+  assert.equal(record([line('both', path, { ...tags, oneway: 'no' })]).rotations.length, 0);
+  assert.equal(record([street], {}, 14).rotations.length, 0);
 });
