@@ -16,6 +16,21 @@ const searchAliases = {
   monument: 'monuments|memorial|memorials|記念碑|纪念碑|نصب|мемориал',
   aerodrome:
     'airports|airport|airfield|airfields|aerodromes|aeropuerto|flughafen|aeroport|aeroporto|runway|runways',
+  passenger_terminal:
+    'airport terminal|airport terminals|passenger terminal|passenger terminals|passenger airport|passenger airports|terminal|terminals',
+  international_airport: 'international airports|international hub|international hubs|hub airports',
+  regional_airport: 'regional airports|regional airfield|regional airfields',
+  cargo_airport: 'cargo airports|cargo hub|cargo hubs|freight airport|freight airports|air freight|air cargo',
+  airstrip: 'airstrips|small airfield|small airfields|landing strip|landing strips',
+  private_airfield: 'private airports|private airport|private airfields|private airstrip|private airstrips',
+  flying_club: 'flying clubs|flight school|flight schools|training airfield|training airfields',
+  remote_airstrip: 'remote airstrips|remote airport|remote airports|bush airstrip|bush airstrips',
+  seaplane:
+    'seaplanes|seaplane base|seaplane bases|water aerodrome|water aerodromes|water airport|floatplane|floatplanes',
+  heliport: 'heliports|helipad|helipads|helicopter base|helicopter bases',
+  emergency_aviation: 'emergency heliport|emergency heliports|air ambulance|medical heliport|rescue heliport',
+  disused_aerodrome:
+    'disused airfield|disused airfields|disused airport|disused airports|abandoned airport|abandoned airports|former airport|former airports|closed airport|closed airports',
   military:
     'military areas|military area|military zone|military zones|restricted area|restricted areas|military base|military bases',
   cafe: 'café|cafes|cafés|coffee|coffee shop|coffee shops|coffeehouse|espresso|kaffee|kaffeehaus|caffè|kafe|kahve|кофейня|кафе|咖啡店|カフェ|مقهى|कैफ़े|ক্যাফে|کیفے',
@@ -78,11 +93,13 @@ for (const [key, aliases] of Object.entries(searchAliases)) {
 }
 export function categoryOf(query) {
   const value = searchText(query)
+    .replace(/^aerodrome:type\s*=\s*(international|regional)$/, '$1 airport')
     .replace(
       /^(shop|amenity|tourism|leisure|railway|aeroway|landuse|historic|castle type|man made|tower:type)\s*=\s*/,
       ''
     )
     .replace(/\s+(near me|nearby)$/, '');
+  if (/^e [01][a-z0-9]{6}$/.test(value)) return 'airport_code';
   return categoryIndex.get(value) || categoryIndex.get(value.replace(/s$/, '')) || null;
 }
 const friendlyTypes = {
@@ -92,6 +109,10 @@ const friendlyTypes = {
   observation_tower: 'Observation tower',
   opera_house: 'Opera house',
   aerodrome: 'Airport',
+  airport_code: 'Airport reference',
+  passenger_terminal: 'Passenger terminal',
+  seaplane: 'Seaplane base',
+  disused_aerodrome: 'Disused airfield',
   military: 'Military area',
   weapons: 'Gun shop',
   cafe: 'Café',
@@ -117,7 +138,29 @@ export function categoryLabel(type) {
   );
 }
 const landmarkCategory = type => type === 'landmark' || landmarkKinds.includes(type);
-export const regionalCategory = type => type === 'aerodrome' || type === 'military' || landmarkCategory(type);
+const airSearch = {
+  aerodrome: () => true,
+  airport_code: (a, term) => searchText(a.code) === term.replace(/\s+(near me|nearby)$/, ''),
+  passenger_terminal: a =>
+    a.access === 'public' &&
+    a.roles.includes('passenger') &&
+    a.terminal !== 'none' &&
+    a.arrival.walk &&
+    a.arrival.drive,
+  international_airport: a => a.type === 'international',
+  regional_airport: a => a.type === 'regional',
+  cargo_airport: a => a.roles.includes('cargo'),
+  airstrip: a => a.type === 'airstrip',
+  private_airfield: a => a.access === 'private',
+  flying_club: a => a.roles.includes('flying_club') || a.roles.includes('training'),
+  remote_airstrip: a => a.roles.includes('remote'),
+  seaplane: a => a.surface === 'water',
+  heliport: a => a.pads > 0,
+  emergency_aviation: a => a.roles.includes('emergency'),
+  disused_aerodrome: a => a.status === 'disused'
+};
+export const regionalCategory = type =>
+  Object.hasOwn(airSearch, type) || type === 'military' || landmarkCategory(type);
 const foodKinds = new Set(['restaurant', 'fast_food', 'cafe', 'pub', 'bar', 'bakery', 'deli', 'ice_cream']);
 // Expand only until the requested number of neighbours is present in a full
 // circle. A lower-detail map can therefore find businesses in unloaded blocks.
@@ -166,10 +209,31 @@ export function nearby(world, origin, query = '', options = {}) {
   }
   if (regional) {
     for (const site of world.facilitiesIn(centerBox(origin, radius))) {
-      if (site.kind !== category || (open && !open(site.zone.tags))) continue;
-      const distance = Math.sqrt(dist2(site.p, origin));
-      if (distance <= radius)
-        matches.push({ id: site.id, type: site.kind, name: site.name, p: site.p, distance, feature: site.zone });
+      const a = site.aviation;
+      if (open && !open(site.zone.tags)) continue;
+      if (a) {
+        if (
+          category === 'military' ||
+          (a.status === 'disused' && category !== 'disused_aerodrome' && category !== 'airport_code')
+        )
+          continue;
+        if (!airSearch[category](a, term)) continue;
+      } else if (category !== site.kind) continue;
+      const terminal = category === 'passenger_terminal';
+      const p = terminal ? a.arrival.walk : site.p;
+      const distance = Math.sqrt(dist2(p, origin));
+      if (distance > radius) continue;
+      const feature = terminal ? site.features.find(f => f.tags.aeroway === 'terminal') : site.zone;
+      if (!feature) continue;
+      matches.push({
+        id: feature.id,
+        type: category,
+        name: site.name,
+        p,
+        distance,
+        feature,
+        ...(a ? { airportId: site.id, aviation: a, city: a.context.city } : {})
+      });
     }
     return matches.sort((a, b) => a.distance - b.distance || a.id.localeCompare(b.id, 'en')).slice(0, limit);
   }
@@ -185,7 +249,13 @@ export function nearby(world, origin, query = '', options = {}) {
         t.shop ||
         (t.amenity === 'ferry_terminal' && t.ferry === 'no' ? 'landing_stage' : t.amenity) ||
         t.tourism ||
-        (t.aeroway === 'aerodrome' ? 'aerodrome' : t.landuse === 'military' ? 'military' : null) ||
+        (f.aviation?.status === 'disused'
+          ? 'disused_aerodrome'
+          : f.aviation || t.aeroway === 'aerodrome'
+            ? 'aerodrome'
+            : t.landuse === 'military'
+              ? 'military'
+              : null) ||
         (t.railway === 'station' ? 'station' : t.leisure === 'park' ? 'park' : null);
       if (!type || f.kind === 'line' || seen.has(f.id)) continue;
       if (

@@ -2,6 +2,7 @@ import { GENERATOR_ID } from './revision.js';
 import { DisplayCache } from './display.js';
 import { landmarkProgramme } from './landmarks.js';
 import { facilitiesIn, facilitiesFor, facilityReservations } from './facilities.js';
+import { airportsIn } from './aviation.js';
 import { languageAt, languageCell, languages, languageList, languageRegions } from './languages.js';
 import {
   hash,
@@ -345,6 +346,9 @@ export class World {
   facilitiesIn(b) {
     return facilitiesIn(this, b);
   }
+  airportsIn(b, options) {
+    return airportsIn(this, b, options);
+  }
   startingFacilities() {
     return facilitiesFor(this, this.home);
   }
@@ -519,6 +523,7 @@ export class World {
           t.tourism ||
           t.railway === 'station' ||
           t.leisure === 'park' ||
+          f.aviation ||
           t.aeroway === 'aerodrome' ||
           t.landuse === 'military'
         )
