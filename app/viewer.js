@@ -189,13 +189,7 @@ function updateHUD() {
     const biome = lookupWorld.terrainAt(...point);
     const region = lookupWorld.region(...point);
     $('district').textContent =
-      towns[0]?.name ||
-      country?.name ||
-      (biome.ocean
-        ? dist2(point, lookupWorld.earth.ocean.p) < 1450000 ** 2
-          ? lookupWorld.oceanName
-          : 'Open sea'
-        : region);
+      towns[0]?.name || country?.name || (biome.ocean ? seaLabelAt(lookupWorld, point) || 'Open sea' : region);
     $('district').title = country ? country.name + ' · ' + country.capital.name + ' · ' + region : biome.name;
     const lang = lookupWorld.languageAt(...point);
     $('language').textContent = lang.code.toUpperCase();

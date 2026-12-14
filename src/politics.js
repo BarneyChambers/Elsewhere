@@ -25,6 +25,7 @@ import {
 import {
   languages,
   languageAt,
+  placePhrase,
   languageFrame,
   eachLanguageShape,
   languageShape,
@@ -32,9 +33,114 @@ import {
 } from './languages.js';
 import { countryName } from './country-names.js';
 import { placeName } from './names.js';
-import { continentalField, shoreMarginAt } from './geography.js';
+import { continentalField, shoreMarginAt, coastalWater } from './geography.js';
 import { pitches, site } from './network.js';
 import { coastalPlaces } from './coast.js';
+
+// Sample broad channels away from the two named waters at the origin.
+// Each planning cell owns a single inset anchor, so names keep their
+// spacing even when two neighbouring sheets are requested independently.
+const seaPitch = 1420000;
+const seaReach = 660000;
+const seaNames = {
+  fr: 'Mer de @',
+  de: '@see',
+  en: '@ Sea',
+  es: 'Mar de @',
+  sv: '@havet',
+  ja: '@海',
+  zh: '@海',
+  hi: '@ सागर',
+  ar: 'بحر @',
+  bn: '@ সাগর',
+  pt: 'Mar de @',
+  id: 'Laut @',
+  ur: 'بحیرۂ @',
+  ru: 'Море @',
+  tr: '@ Denizi',
+  it: 'Mare di @'
+};
+const seaBearings = Array.from({ length: 12 }, (_, i) => dir((TAU * i) / 12));
+function namedChannel(w, i, j) {
+  return w.seaLabels.get(i + '/' + j, () => {
+    const s = gridHash(w.s + 6609, i, j);
+    for (let trial = 0; trial < 9; trial++) {
+      const p = [
+        (i + 0.22 + 0.56 * roll(s, trial * 2)) * seaPitch,
+        (j + 0.22 + 0.56 * roll(s, trial * 2 + 1)) * seaPitch
+      ];
+      if (
+        continentalField(w, ...p) > -0.09 ||
+        dist2(p, w.earth.ocean.p) < 2100000 ** 2 ||
+        dist2(p, w.earth.cape.at(-447000, w.earth.cape.len * 0.6)) < 1040000 ** 2
+      )
+        continue;
+      // Avoid narrow inlets, isolated lakes and open stretches that have
+      // no nearby coast to draw a local name from. Look along each bearing
+      // for a wide passage and use the nearest sampled shore as the root.
+      const at = (d, r) => [p[0] + r * d[0], p[1] + r * d[1]];
+      if (seaBearings.some(d => continentalField(w, ...at(d, 154000)) >= 0)) continue;
+      let nearest,
+        reach = Infinity;
+      const passages = [];
+      for (const d of seaBearings) {
+        let r = 206000;
+        for (; r <= 1190000; r += 56000) {
+          const q = at(d, r);
+          if (continentalField(w, ...q) < 0) continue;
+          if (r < reach) {
+            nearest = q;
+            reach = r;
+          }
+          break;
+        }
+        if (r > seaReach) passages.push(d);
+      }
+      if (!nearest || !passages.some(a => passages.some(b => dot(a, b) < -0.45))) continue;
+      const language = languageAt(w, nearest),
+        code = languages[language].code;
+      const root = placeName(language, hashInt(s + 733));
+      const name = placePhrase(language, seaNames[code], root);
+      return point('regional-sea/' + i + '/' + j, p, { place: 'sea', name, ['name:' + code]: name });
+    }
+    return null;
+  });
+}
+
+export function regionalSeas(w, box) {
+  const out = [];
+  eachCell(box, seaPitch, (i, j) => {
+    const f = namedChannel(w, i, j);
+    if (f && inside(f.p[0], box)) out.push(f);
+  });
+  return out;
+}
+
+// Keep the viewer's location readout on the same side of a peninsula
+// as the label. Leave unnamed water descriptive instead of borrowing a
+// name across the intervening land.
+export function seaLabelAt(w, p) {
+  if (continentalField(w, ...p) >= 0 || coastalWater(w, ...p) !== 'ocean') return null;
+  if (dist2(p, w.earth.ocean.p) < 1450000 ** 2) return w.oceanName;
+  const cape = w.earth.cape.at(-447000, w.earth.cape.len * 0.6);
+  if (dist2(p, cape) < 388000 ** 2) return w.straitName;
+  const radius = 1000000;
+  const candidates = regionalSeas(w, pad(bounds([p]), radius));
+  candidates.sort((a, b) => dist2(a.p[0], p) - dist2(b.p[0], p));
+  for (const f of candidates) {
+    const q = f.p[0],
+      length = dist(p, q);
+    if (length > radius) continue;
+    let clear = true;
+    for (let d = 12000; d < length; d += 12000)
+      if (continentalField(w, ...lerp(p, q, d / length)) >= 0) {
+        clear = false;
+        break;
+      }
+    if (clear) return f.tags.name;
+  }
+  return null;
+}
 
 // Split a convex parent with interior sites. Only one child owns a shared
 // edge. The parent retains all outer edges, even when siblings meet them.

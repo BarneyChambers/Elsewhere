@@ -25,7 +25,7 @@ import { coastalPlaces, coastBelt, waterfront, passengerFerries } from './coast.
 import { populateMetro, metroLayout, cityExamples, metroLandmarks } from './metro.js';
 import { makeGeography, coastalWater } from './geography.js';
 import { sheets, regionAt, land, protectedAreas } from './terrain.js';
-import { civicPlace, politicalMap, countryAt, countriesIn } from './politics.js';
+import { civicPlace, politicalMap, countryAt, countriesIn, regionalSeas } from './politics.js';
 import { makeBasin, rivers, watercourseAt, riverProfile, terrainAt } from './drainage.js';
 import {
   site,
@@ -104,6 +104,7 @@ export class World {
       // before finishing a wide screen. Keep one atlas view plus its edges.
       cultures: 1680,
       countries: 1500,
+      seaLabels: 768,
       provinces: 130,
       frontiers: 5600,
       peaks: 6200,
@@ -535,6 +536,7 @@ export class World {
     }
     const e = this.earth;
     if (z <= 8) {
+      if (!opts.roadsOnly && !opts.poisOnly) for (const f of regionalSeas(this, b)) append(f);
       append(point('sea/' + this.s, e.ocean.p, { place: 'sea', name: this.oceanName }));
       append(
         point('coast-name/' + this.s, e.cape.at(-447000, e.cape.len * 0.6), {
