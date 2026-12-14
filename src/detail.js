@@ -50,7 +50,29 @@ function clearVerge(p, corridors) {
     return segDist2(p, g.a, g.b) < clearance ** 2;
   });
 }
-function vergePoint(corridors, f, a, q, t, side, setback, shifts, paths) {
+// Street furniture uses the walking surface itself, not the wider
+// reservation used to set buildings back from the carriageway.
+function vergeClearances(features, box) {
+  const index = new Grid(36);
+  for (const f of features) {
+    const t = f.tags;
+    if (t.bridge || t.tunnel) continue;
+    const service = t.highway === 'service' || t.highway === 'track';
+    const nominal = service ? 1.5 : t.highway === 'cycleway' ? 1.2 : 1;
+    const radius = Math.max(nominal, Number(t.width) / 2 || 0);
+    const tree = radius ** 2,
+      lamp = (service ? 1.5 : 0.5) ** 2;
+    const first = f.kind === 'point' ? 0 : 1;
+    for (let i = first; i < f.p.length; i++) {
+      const a = f.p[i ? i - 1 : 0],
+        b = f.p[i],
+        buffer = pad(bounds([a, b]), radius);
+      if (hits(buffer, box)) index.add(buffer, { a, b, tree, lamp });
+    }
+  }
+  return index;
+}
+function vergePoint(corridors, f, a, q, t, side, setback, shifts, paths, tree = false) {
   const d = dist(a, q);
   if (d < 1) return;
   const offset = normal(unit(sub(q, a)));
@@ -60,13 +82,7 @@ function vergePoint(corridors, f, a, q, t, side, setback, shifts, paths) {
     if (at <= 0 || at >= 1) continue;
     const p = add(lerp(a, q, at), offset, edge);
     if (!clearVerge(p, corridors)) continue;
-    if (
-      paths?.test(
-        [p[0], p[1], p[0], p[1]],
-        g => segDist2(p, g.a, g.b) < (g.f?.tags.highway === 'service' ? 1.5 : 0.5) ** 2
-      )
-    )
-      continue;
+    if (paths?.test([p[0], p[1], p[0], p[1]], g => segDist2(p, g.a, g.b) < (tree ? g.tree : g.lamp))) continue;
     return p;
   }
 }
@@ -634,8 +650,9 @@ export function streetDetails(w, roads, towns, box, z, fixtures, corridors = fix
     // lights only after all driveways and pedestrian links are known.
     for (const f of out) if (f.kind === 'line') fixtures.paths.push(f);
     for (const f of roads)
-      if (['path', 'cycleway', 'footway'].includes(f.tags.highway) && !f.tags.bridge) fixtures.paths.push(f);
-    const paths = corridorIndex(fixtures.paths, fixtures.box, 36);
+      if (['path', 'steps', 'pedestrian', 'cycleway', 'footway', 'service', 'track'].includes(f.tags.highway))
+        fixtures.paths.push(f);
+    const paths = vergeClearances(fixtures.paths, fixtures.box);
     for (const { f, a, q, i, major, n } of verges) {
       for (let j = 0; j < n; j++) {
         const t = (j + 0.5) / n,
@@ -643,7 +660,7 @@ export function streetDetails(w, roads, towns, box, z, fixtures, corridors = fix
         const lamp = vergePoint(fixtures.corridors, f, a, q, t, s, 0.75, fixtureShifts, paths);
         if (lamp) out.push(point(f.id + '/lamp/' + i + '/' + j, lamp, { highway: 'street_lamp' }, { detail: 18 }));
         if (major && roll(hash(key(lerp(a, q, t))), i) < 0.46) {
-          const tree = vergePoint(fixtures.corridors, f, a, q, t, -s, 0.18, fixtureShifts, paths);
+          const tree = vergePoint(fixtures.corridors, f, a, q, t, -s, 0.18, fixtureShifts, paths, true);
           if (tree)
             out.push(
               point(

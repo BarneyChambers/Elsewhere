@@ -441,7 +441,17 @@ export class World {
       world = this;
     let atlas;
     let basins = [];
+    // A fixture may shift along the verge to clear a gate or path just
+    // outside this crop. Keep those approaches until placement is complete.
+    const fixtures = z >= 18 && !opts.roadsOnly && !opts.poisOnly ? { box: pad(b, 24), paths: [] } : null;
     function append(f, detail = z) {
+      if (
+        fixtures &&
+        f?.kind === 'point' &&
+        (f.tags.barrier === 'gate' || f.tags.barrier === 'entrance') &&
+        hits(f.box, fixtures.box)
+      )
+        fixtures.paths.push(f);
       if (!f || f.detail > detail || !hits(f.box, b)) return;
       const t = f.tags;
       if (atlas?.hidden.has(f.id)) return;
@@ -626,9 +636,6 @@ export class World {
     // blocks need their lots generated, even on intercity routes.
     const access = opts.roadsOnly && z >= 13 && opts.accessPoints?.map(p => centerBox(p, 35));
     const walkAccess = access && opts.walkAccess;
-    // A lamp can move up to 8 m on either side of its first candidate.
-    // Include access paths in neighbouring plots before choosing a side.
-    const fixtures = z >= 18 && !opts.roadsOnly && !opts.poisOnly ? { box: pad(b, 20), paths: [] } : null;
     const mainlines = passages.length
       ? local.filter(f => f.tags.railway === 'rail' && f.tags.usage === 'main')
       : [];
@@ -666,7 +673,18 @@ export class World {
         }
       }
       if (!opts.poisOnly && !opts.roadsOnly)
-        for (const f of countryside(this, b, z, towns, local, corridors, facilityReservations(sites))) append(f);
+        for (const f of countryside(
+          this,
+          fixtures?.box || b,
+          z,
+          towns,
+          local,
+          corridors,
+          facilityReservations(sites)
+        )) {
+          if (fixtures && f.kind === 'line' && f.tags.highway) fixtures.paths.push(f);
+          append(f);
+        }
       else if (farmEnds?.length) {
         const seen = new Set(),
           reserved = facilityReservations(sites);
