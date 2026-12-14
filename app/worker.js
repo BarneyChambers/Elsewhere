@@ -59,7 +59,7 @@ self.onmessage = async ({ data: q, ports }) => {
               : JSON.stringify(model);
       payload = { blob: new Blob([str], { type: q.format === 'osm' ? 'application/xml' : 'application/json' }) };
     } else if (q.cmd === 'route') {
-      payload = route(workerWorld, q.start, q.end);
+      payload = route(workerWorld, q.start, q.end, { mode: q.mode, maxSnap: q.maxSnap });
     }
     reply.postMessage({ cmd: q.cmd, id: q.id, seed: q.seed, payload }, displayTransfer(payload));
   } catch (e) {

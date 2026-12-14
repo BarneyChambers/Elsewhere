@@ -41,7 +41,7 @@
       <button id="home" data-icon="home" aria-label="Starting city" title="Starting city (Home)"></button>
     </div>
     <div class="floating">
-      <button id="route" data-icon="route" aria-label="Find a driving route" title="Find a driving route (D)"></button>
+      <button id="route" data-icon="route" aria-label="Plan a route" title="Plan a route (D)" aria-controls="directions" aria-pressed="false"></button>
       <button id="link" data-icon="link" aria-label="Copy view link" title="Copy a link to this view"></button>
       <button id="clean" data-icon="expand" aria-label="Hide controls" title="Map only (M)"></button>
     </div>
@@ -108,7 +108,7 @@
       <li>Scroll, pinch or double-click to zoom.</li>
       <li>Open Places to explore regions or find nearby cafés, shops and services.</li>
       <li>Click a feature to see its tags.</li>
-      <li>Choose two roads in route mode to test a drive.</li>
+      <li>Press D and choose two points to plan a route. Switch between Drive and Walk to compare the same trip.</li>
     </ul>
     <div class="eyebrow">Shortcuts</div>
     <div id="shortcuts"></div>
@@ -153,7 +153,17 @@
     <button id="return-results" class="wide small" hidden>Back to results</button>
     <button id="centre" class="wide small">Centre on feature</button>
   </section>
-  <div id="directions" class="floating" hidden><i data-icon="route"></i><span></span><button id="reset-route" aria-label="Start a new route" data-icon="reset"></button><button id="cancel-route" aria-label="Exit route mode" data-icon="x"></button></div>
+  <div id="directions" class="floating" role="group" aria-label="Route planner" hidden>
+    <div id="route-modes" role="group" aria-label="Travel mode">
+      <button data-travel="drive" aria-pressed="true"><i data-icon="drive"></i>Drive</button>
+      <button data-travel="walk" aria-pressed="false"><i data-icon="walk"></i>Walk</button>
+    </div>
+    <span id="route-status" role="status" aria-live="polite"></span>
+    <div id="route-actions">
+      <button id="reset-route" aria-label="Start a new route" title="Start a new route" data-icon="reset" hidden></button>
+      <button id="cancel-route" aria-label="Exit route mode" title="Exit route mode (Esc)" data-icon="x"></button>
+    </div>
+  </div>
   <div id="notice" role="status" hidden></div>
   <div id="scale"><span></span><b></b></div>
   <div id="location" class="floating">

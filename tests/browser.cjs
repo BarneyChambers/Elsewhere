@@ -153,7 +153,7 @@ const { pathToFileURL } = require('node:url');
     console.log('Scrolled and zoomed', await text('zoom'));
     await go('Starting city');
     await wait(650);
-    await go('Find a driving route');
+    await go('Plan a route');
     await click(410, 529);
     await click(1050, 370);
     await wait(750);

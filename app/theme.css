@@ -683,12 +683,43 @@ dd {
   box-shadow: var(--shadow);
   font-weight: 540;
 }
-#directions i {
-  color: var(--green);
+#directions {
+  width: max-content;
+  padding: 6px;
+  gap: 13px;
 }
-#directions button {
-  width: 29px;
-  height: 32px;
+#route-modes,
+#route-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+#route-modes {
+  padding: 3px;
+  border-radius: 8px;
+  background: #eef3f1;
+}
+#route-modes button {
+  padding: 0 12px;
+  gap: 6px;
+  border-radius: 6px;
+  height: 34px;
+  font-size: 13px;
+}
+#route-modes button[aria-pressed='true'] {
+  background: var(--green);
+  color: white;
+  box-shadow: 0 1px 3px #153a3026;
+}
+#route-status {
+  max-width: 243px;
+  line-height: 1.5;
+  padding: 0 3px;
+}
+#route-actions button {
+  color: #425c56;
+  width: 34px;
+  height: 34px;
   padding: 0;
 }
 #notice {
@@ -809,10 +840,34 @@ body.clean #scale {
     bottom: 69px;
   }
   #directions {
-    width: max-content;
+    width: min(330px, calc(100% - 28px));
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 5px 6px;
+    padding: 8px 9px;
+  }
+  #route-status {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    max-width: none;
+    padding: 1px 5px 3px;
+  }
+  #route-modes button {
+    flex: 1;
+    padding: 0 6px;
+    height: 36px;
   }
 }
 @media (max-height: 420px) {
+  #directions {
+    top: auto;
+    bottom: max(18px, env(safe-area-inset-bottom));
+    max-width: calc(100% - 24px);
+  }
+  #directions:not([hidden]) ~ #location,
+  #directions:not([hidden]) ~ #scale {
+    display: none;
+  }
   #tools {
     display: flex;
   }

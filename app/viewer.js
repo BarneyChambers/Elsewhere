@@ -14,6 +14,8 @@ const glyphs = {
   compass: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Zm-6-4-2.6 5.4L8 16l2.6-5.4z',
   home: 'm3 10 9-7 9 7M5 9v11h5v-6h4v6h5V9',
   link: 'M10 13a5 5 0 0 0 7.1 0l3-3A5 5 0 0 0 13 3l-1.8 1.8m2.8 6.2a5 5 0 0 0-7.1 0l-3 3A5 5 0 0 0 11 21l1.8-1.8',
+  drive: 'M3 10l2.6-6h12.8l2.6 6M3 10h18a1 1 0 0 1 1 1v6H2v-6a1 1 0 0 1 1-1ZM5 13.5h2m10 0h2M4 17v2.5h3V17m10 0v2.5h3V17',
+  walk: 'M15 4a1.7 1.7 0 1 1-3.4 0A1.7 1.7 0 1 1 15 4ZM5.5 12.5l1-3.5 5-2 2.5 1 2 3.5 3.5 1M12 7.5l-1.5 6 4.5 3 1 5M10.5 14l-1.8 4-4 3',
   route:
     'M8 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm14 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM8 6h9a3 3 0 1 1 0 6H7a3 3 0 1 0 0 6h9',
   expand: 'M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6',
@@ -99,6 +101,8 @@ let lookupWorld,
   picked = null,
   riverPoint = null,
   routeMode = false,
+  travelMode = 'drive',
+  routeSnap = 80,
   waypoints = [],
   journey,
   routeId = 0;
@@ -310,12 +314,17 @@ function paintOverlay() {
     ctx.strokeStyle = '#fff';
     ctx.lineWidth = 8;
     ctx.stroke();
-    ctx.strokeStyle = '#1475ed';
-    ctx.lineWidth = 5.1;
+    const walk = travelMode === 'walk';
+    ctx.strokeStyle = walk ? '#08735e' : '#1475ed';
+    ctx.lineWidth = walk ? 4.3 : 5.1;
+    if (walk) ctx.setLineDash([3.2, 7.4]);
     ctx.stroke();
+    if (walk) ctx.setLineDash([]);
   }
-  for (let i = 0; i < waypoints.length; i++) {
-    const p = screen(waypoints[i]);
+  // Display the snapped ends, but keep the two original clicks for rerouting.
+  const markers = journey ? [journey.p[0], journey.p.at(-1)] : waypoints;
+  for (let i = 0; i < markers.length; i++) {
+    const p = screen(markers[i]);
     ctx.fillStyle = i ? '#c95244' : '#0c6555';
     ctx.strokeStyle = '#fff';
     ctx.lineWidth = 2.6;
@@ -1257,16 +1266,39 @@ function refreshLayers() {
   requestPaint();
 }
 function setRoute(on) {
-  routeId++;
+  routeId = ++id;
   routeMode = on;
   waypoints = [];
   journey = null;
   $('route').classList.toggle('on', on);
+  $('route').setAttribute('aria-pressed', String(on));
   $('directions').hidden = !on;
-  $('directions').querySelector('span').textContent = 'Click a starting road';
   $('reset-route').hidden = true;
   map.classList.toggle('routing', on);
   if (on) closePanel();
+  updateRoute();
+}
+function updateRoute() {
+  journey = null;
+  for (const button of all('[data-travel]'))
+    button.setAttribute('aria-pressed', String(button.dataset.travel === travelMode));
+  const msg = $('route-status');
+  if (!waypoints.length)
+    msg.textContent = travelMode === 'walk' ? 'Choose a starting path or street' : 'Choose a starting road';
+  else if (waypoints.length === 1) msg.textContent = 'Now choose the destination';
+  else {
+    msg.textContent = 'Finding a route…';
+    routeId = ++id;
+    worker.postMessage({
+      cmd: 'route',
+      id: routeId,
+      seed: state.seed,
+      start: waypoints[0],
+      end: waypoints[1],
+      mode: travelMode,
+      maxSnap: routeSnap
+    });
+  }
   requestPaint();
 }
 function pickRoute(p) {
@@ -1279,25 +1311,23 @@ function pickRoute(p) {
     notify('Choose an end point within 28 km.');
     return;
   }
+  if (!waypoints.length) routeSnap = clamp(metersPerPixel(state.z) * 24, 30, 160);
   waypoints.push(p);
-  const msg = $('directions').querySelector('span');
-  if (waypoints.length === 1) msg.textContent = 'Now choose the destination';
-  else {
-    msg.textContent = 'Finding a route…';
-    routeId = ++id;
-    worker.postMessage({ cmd: 'route', id: routeId, seed: state.seed, start: waypoints[0], end: waypoints[1] });
-  }
   $('reset-route').hidden = false;
-  requestPaint();
+  updateRoute();
 }
 function showRoute(path) {
-  if (!routeMode) return;
-  const msg = $('directions').querySelector('span');
-  if (path && Math.max(...path.snap) < 650 && path.p.length > 1) {
+  if (!routeMode || waypoints.length !== 2) return;
+  const msg = $('route-status'),
+    walk = travelMode === 'walk';
+  if (path && path.p.length > 1) {
     journey = path;
-    waypoints = [path.p[0], path.p.at(-1)];
-    msg.textContent = measure(path.metres) + ' by road';
-  } else msg.textContent = 'No connecting route nearby. Try two other roads.';
+    // Match the walking speed of the game graph (4.8 km/h).
+    const minutes = Math.max(1, Math.round(path.metres / 80));
+    msg.textContent = measure(path.metres) + (walk ? ' on foot · ~' + minutes + ' min' : ' by road');
+  } else {
+    msg.textContent = walk ? 'No walking route. Try a nearby path.' : 'No driving route. Try a nearby road.';
+  }
   requestPaint();
 }
 function exportBounds() {
@@ -1494,6 +1524,12 @@ $('link').onclick = async () => {
   }
 };
 $('route').onclick = () => setRoute(!routeMode);
+for (const button of all('[data-travel]'))
+  button.onclick = () => {
+    if (travelMode === button.dataset.travel) return;
+    travelMode = button.dataset.travel;
+    updateRoute();
+  };
 $('reset-route').onclick = () => setRoute(true);
 $('cancel-route').onclick = () => setRoute(false);
 function cleanView(on) {
