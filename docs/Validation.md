@@ -74,12 +74,19 @@ Only three generated centres now exceed the highest reference street density. Co
 
 The scripts count tags on nodes and on simple closed ways whose centroids fall inside each window. They do not combine separate OSM objects describing the same establishment. The source for the comparison is the Geofabrik snapshot credited above. Run `python tools/density-audit.py` for the current world rules.
 
+## How far should a town extend?
+
+A town outline helps the generator cut street blocks. Using that outline to decide the location of every last house created the sharp edge in [Vikslätt](reviews/02/05-town.webp). We measured street ends within one metre of the planning line, including footpaths. The count fell from 38 to eight there and from 982 to 432 across 31 inland towns. The remaining ends can serve houses, public sites or connecting roads. Houses now also follow existing approaches beyond the last closed block.
+
+`node tools/town-audit.mjs` repeats that set. With `22` as its argument the survey included 101 towns, 2,478 roadside plots and 218 new side streets. All 218 returned a driving route to their town centre. No plot intersected an earlier plot or the planning outline. A second, narrower camera in each town reproduced the sampled buildings and tags. The checks cover inland towns with existing roads. A coast, mountain or other obstacle can still stop growth abruptly.
+
 ## Regression checks
 
 ```sh
 node --test
 node tools/drainage-audit.mjs 32
 node tools/network-audit.mjs --routes
+node tools/town-audit.mjs 22
 node tools/interchange-audit.mjs 60
 node tools/mountain-audit.mjs
 node tools/landmark-audit.mjs

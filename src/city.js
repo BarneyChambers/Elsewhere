@@ -35,8 +35,12 @@ import { profiles, streetName, facilityName, distinctName } from './names.js';
 import { footprint, anchors } from './network.js';
 import { riverEdge } from './drainage.js';
 import { faces, segments } from './topology.js';
-import { finishSpines } from './fringe.js';
+import { finishSpines, trimTownEnds, townOutskirts } from './fringe.js';
 
+// Use one width threshold when placing quays, choosing the dry side and
+// suppressing accidental bridges. Otherwise an intermediate-width river
+// deletes entire parent roads after their side streets have been allocated.
+const needsQuays = f => f.width > 10;
 function localRoad(town, id, ps, type = 'residential', seedKey = id) {
   const major = type === 'tertiary' || type === 'secondary';
   const s = hash(seedKey, town.s);
@@ -167,7 +171,7 @@ function skeleton(town, shape, roads, hydro) {
   }
   // River banks are promenades. Local streets end at these lines.
   for (const f of hydro)
-    if (f.tags.waterway && f.width > 15) {
+    if (needsQuays(f)) {
       for (const side of [-1, 1]) {
         const bank = riverEdge(f, side, 14);
         let path = contains(bank[0], shape) ? [bank[0]] : [];
@@ -634,6 +638,7 @@ export function planTown(w, town, transport, waters) {
   const wet = segments(hydro, 160, limit).grid;
   const lakes = waters.filter(f => f.surface === 'basin' && hits(f.box, limit));
   const candidates = landmarkProgramme(town).length ? [] : null;
+  const parents = town.t < 2 ? new Map() : null;
   for (const face of fs) {
     const a = face.ps[0],
       b = face.ps[1],
@@ -648,7 +653,7 @@ export function planTown(w, town, transport, waters) {
         m = lerp(p, q, 0.5);
       const near = wet
         .query(pad(bounds([m]), 127))
-        .filter(g => g.f.width > 15)
+        .filter(g => needsQuays(g.f))
         .sort((a, b) => segDist2(m, a.a, a.b) - segDist2(m, b.a, b.b))[0];
       if (near && dot(sub(nearest(m, near.a, near.b), m), normal(sub(q, p))) > 0) continue;
     }
@@ -660,7 +665,7 @@ export function planTown(w, town, transport, waters) {
       continue;
     const id = town.id + '/b' + hash(key(c)).toString(36);
     const planForm = districtPlan(town, center, null, dist(center, town.p) / town.r);
-    const zone = { ...town, ...planForm, blockScale: planForm.scale };
+    const zone = { ...town, ...planForm, blockScale: planForm.scale, parents };
     if (candidates) candidates.push({ face, id, zone, c: center });
     else parcelate(zone, face, plan, blocks, id);
   }
@@ -673,7 +678,7 @@ export function planTown(w, town, transport, waters) {
       wet,
       waters.filter(f => f.tags.natural === 'water' && hits(f.box, limit)),
       (d, visitPlot) => {
-        parcelate({ ...d.zone, minimumCutArea: 142000, visitPlot }, d.face, [], [], d.id);
+        parcelate({ ...d.zone, parents: null, minimumCutArea: 142000, visitPlot }, d.face, [], [], d.id);
       }
     );
     for (const d of candidates) parcelate({ ...d.zone, reserved: d.reserved }, d.face, plan, blocks, d.id);
@@ -686,6 +691,7 @@ export function planTown(w, town, transport, waters) {
     limit
   ).grid;
   const occupied = new Set();
+  const corridorWidth = Math.min(195, Math.max(86, town.r * 0.13));
   for (const b of blocks) {
     if (b.kind === 'landmark') {
       for (const road of b.roads) occupied.add(road.id);
@@ -697,18 +703,41 @@ export function planTown(w, town, transport, waters) {
       b.kind = 'open';
       continue;
     }
-    const connected = arterials.test(pad(b.box, 168), edge => segDist2(b.c, edge.a, edge.b) < 195 ** 2);
+    const connected = arterials.test(
+      pad(b.box, corridorWidth),
+      edge => segDist2(b.c, edge.a, edge.b) < corridorWidth ** 2
+    );
     const rough =
       noise(town.s + 440, x / 534, y / 534) * 0.16 +
       noise(town.s + 441, x / 970, y / 970) * 0.246 +
       noise(town.s + 449, x / 165, y / 165) * 0.079;
-    const edge = town.t === 2 ? 1.46 : Math.max(0.56, 0.802 + rough + (connected ? 0.42 : 0));
+    // Leave wider wooded wedges between access roads, particularly in
+    // small gridded towns where a fixed-width corridor filled the whole rim.
+    const edge =
+      town.t === 2 ? 1.46 : Math.max(0.52, (town.t === 1 ? 0.73 : 0.802) + rough + (connected ? 0.48 : 0));
     if (b.density > edge) {
       b.fringe = 1;
       b.kind = roll(b.s, 806) < 0.67 ? 'open' : 'meadow';
     } else {
-      b.fringe = Math.min(1, Math.max(0, (b.density - 0.41 + rough * 0.48 - (connected ? 0.12 : 0)) / 0.61));
+      b.fringe = Math.min(1, Math.max(0, (b.density - 0.41 - rough * 0.48 - (connected ? 0.12 : 0)) / 0.61));
       for (const road of b.roads) occupied.add(road.id);
+    }
+  }
+  // A quiet street across two undeveloped plots can be the only way to
+  // reach a cluster farther along the road. Keep a parent cut for every
+  // occupied side street, following the subdivision back to a through road.
+  if (parents) {
+    for (let i = plan.length - 1; i >= 0; i--) {
+      const f = plan[i];
+      if (!occupied.has(f.id) && f.tags.highway !== 'tertiary') continue;
+      const links = parents.get(f);
+      if (!links) continue;
+      const ends = f.turningHead
+        ? links.filter(g => g?.p.some((p, j) => j && segDist2(f.p[0], g.p[j - 1], p) < 0.01))
+        : links;
+      if (ends.some(g => g && (!parents.has(g) || occupied.has(g.id)))) continue;
+      const connector = ends.find(g => g);
+      if (connector) occupied.add(connector.id);
     }
   }
   const limits = { church: 731, hospital: 1950, school: 640, pitch: 458, park: 265 },
@@ -754,7 +783,7 @@ export function planTown(w, town, transport, waters) {
     return !wet.test(
       pad(f.box, 86),
       g =>
-        g.f.width > 10 &&
+        needsQuays(g.f) &&
         f.p.some(
           (p, i) =>
             segDist2(p, g.a, g.b) < (g.f.widths[g.i] * 0.5 + 3) ** 2 ||
@@ -772,9 +801,15 @@ export function planTown(w, town, transport, waters) {
       if (f.kind === 'line' && f.tags.highway) streets.push(f);
       else extra.push(f);
     }
+  const approaches = [...regional, ...ring];
+  const local = town.t < 2 ? trimTownEnds(streets, blocks, approaches, rim, limit) : streets;
+  const finished = finishSpines(local, blocks, approaches, limit, extra);
+  if (town.t < 2) {
+    const outskirts = townOutskirts(w, town, shape, transport, waters);
+    blocks.push(...outskirts.blocks);
+    finished.push(...outskirts.streets);
+  }
   // A simplified town boundary can extend a little past the analytic
   // shore. Keep the existing junction vertices when trimming its streets.
-  const approaches = [...regional, ...ring];
-  const finished = finishSpines(streets, blocks, approaches, limit, extra);
   return { plan: town.coast ? coastalStreets(w, finished, approaches) : finished, blocks, extra, landmarks };
 }

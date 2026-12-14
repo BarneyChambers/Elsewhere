@@ -11,6 +11,9 @@ import {
   roll,
   random,
   noise,
+  pad,
+  contains,
+  inside,
   bounds,
   hits,
   rectangle,
@@ -23,6 +26,7 @@ import {
   point,
   Grid
 } from './math.js';
+import { clearOfCorridors, corridorIndex } from './blocks.js';
 import { segments } from './topology.js';
 import { land } from './terrain.js';
 import { metroOverlap } from './growth.js';
@@ -109,6 +113,69 @@ export function trimLocalStreets(plan, blocks, extra) {
   return result;
 }
 
+// A face may end at the artificial town outline. Keep the last junction
+// and every occupied frontage, drop bare extensions into open country.
+// A walking link may serve a civic site even when no houses face the path.
+export function trimTownEnds(streets, blocks, approaches, rim, limit) {
+  const edge = segments([rim], 160, limit).grid;
+  const onEdge = p => edge.test(pad(bounds([p]), 0.2), e => segDist2(p, e.a, e.b) < 0.01);
+  const ends = new Map();
+  for (const f of streets) {
+    if (f.tags.bridge || (!f.bank && !f.id.includes('/b'))) continue;
+    const start = onEdge(f.p[0]),
+      end = onEdge(f.p.at(-1));
+    if (start || end) ends.set(f, { start, end });
+  }
+  if (!ends.size) return streets;
+  const civic = new Set();
+  for (const b of blocks)
+    if (['landmark', 'park', 'school', 'pitch', 'hospital', 'church'].includes(b.kind))
+      for (const f of b.roads) civic.add(f.id);
+  const fronts = occupiedSpans(ends.keys(), blocks);
+  const junctions = segments(
+    [...streets, ...approaches].filter(f => f.tags.highway && !f.tags.bridge && !f.tags.tunnel),
+    160,
+    limit
+  ).grid;
+  const out = [];
+  for (const f of streets) {
+    const end = ends.get(f);
+    if (!end) {
+      out.push(f);
+      continue;
+    }
+    const served = f.tags.highway === 'footway' && !civic.has(f.id) ? null : fronts.get(f);
+    const len = length(f.p);
+    let lo = end.start ? (served?.lo ?? len) : 0,
+      hi = end.end ? (served?.hi ?? 0) : len;
+    if (lo > 0.1 || hi < len - 0.1) {
+      let covered = 0;
+      for (let i = 1; i < f.p.length; i++) {
+        const a = f.p[i - 1],
+          b = f.p[i],
+          size = dist(a, b);
+        for (const g of junctions.query(bounds([a, b]))) {
+          if (g.f === f) continue;
+          const joint = intersection(a, b, g.a, g.b);
+          if (!joint) continue;
+          const at = covered + size * joint.t;
+          lo = Math.min(lo, at);
+          hi = Math.max(hi, at);
+        }
+        covered += size;
+      }
+    }
+    if (hi - lo < 0.1) continue;
+    if (lo < 0.1 && hi > len - 0.1) {
+      out.push(f);
+      continue;
+    }
+    const p = frontagePath(f.p, lo, hi);
+    out.push({ ...f, p, box: bounds(p) });
+  }
+  return out;
+}
+
 // A town outline closes faces for the parcel cutter. Its intersections are
 // not junctions. Keep the collector between genuine connections and only
 // retain a local dead end where an occupied frontage or footpath needs it.
@@ -189,6 +256,170 @@ export function finishSpines(plan, blocks, approaches, limit, extra) {
   return result;
 }
 
+// Reserve the first edge for lots fronting the real, uncut street.
+// Green space behind the gardens is not another frontage.
+const gardenEdge = { id: 'unused', tags: {} };
+function frontageStrip(rd, origin, u, span, depth, id, s, density) {
+  const c = add(origin, normal(u), depth * 0.5);
+  const ps = rectangle(c, u, span, depth);
+  return {
+    id,
+    ps,
+    roads: [rd, gardenEdge, gardenEdge, gardenEdge],
+    box: bounds(ps),
+    c,
+    A: span * depth,
+    density,
+    fringe: density - 0.25,
+    kind: roll(s, 5) < 0.039 ? 'commercial' : 'residential',
+    axis: u,
+    s
+  };
+}
+
+// Continue a few frontages beyond the last enclosed block. The maximum
+// reach includes the garden depth and fits the margin used by townPlan.
+// The last dwelling remains inside the zone already excluded from farms.
+export const townMargin = 600;
+const approachTypes = new Set(['primary', 'secondary', 'tertiary', 'unclassified']);
+export function townOutskirts(w, town, shape, transport, waters) {
+  const blocks = [],
+    taken = new Grid(190),
+    limit = pad(shape.box, townMargin);
+  const hazards = waters.filter(f => (f.surface === 'basin' || f.tags.waterway) && hits(limit, f.box));
+  const obstacles = corridorIndex(hazards, limit, 140);
+  const radius = (town.r * 1.47) ** 2;
+  const streets = [];
+  let crossings;
+  const verge = 2.5;
+  function clearPlot({ ps, box }) {
+    return (
+      !ps.some(p => !inside(p, limit) || dist2(p, town.p) > radius || land(w, ...p) < 0.004) &&
+      !overlaps(ps, shape.p) &&
+      !taken.test(box, e => overlaps(ps, e.ps)) &&
+      clearOfCorridors(ps, box, obstacles)
+    );
+  }
+  function gardens(road, origin, u, span, depth, id, s, progress) {
+    const block = frontageStrip(
+      road,
+      add(origin, normal(u), verge),
+      u,
+      span,
+      depth,
+      id,
+      s,
+      0.81 + 0.36 * progress
+    );
+    block.layout = 'garden';
+    block.roadOffset = verge;
+    if (progress > 0.42 || road.tags.highway === 'unclassified' || road.tags.highway === 'residential')
+      block.kind = 'residential';
+    return block;
+  }
+  // A former track can grow a pair of short frontages of its own. Reserve
+  // the whole lane before adding either row so it cannot divide other plots.
+  function sideStreet(road, origin, u, span, id, s, progress) {
+    const axis = unit(add(normal(u), u, (roll(s, 32) - 0.5) * 0.31));
+    const len = 113 + roll(s, 33) * 112,
+      width = Math.min(span - 4, 119);
+    const mid = add(origin, axis, len * 0.5 + 8);
+    const ps = rectangle(mid, axis, len - 6, width);
+    const box = bounds(ps);
+    if (!clearPlot({ ps, box })) return false;
+    crossings ??= corridorIndex(
+      transport.filter(f => f.from && f.to && hits(limit, f.box)),
+      limit,
+      140
+    );
+    if (!clearOfCorridors(ps, box, crossings)) return false;
+    const end = add(origin, axis, len);
+    let name = streetName(town.l, s);
+    if (road.tags.name === name) name = streetName(town.l, s + 17);
+    const lane = line(
+      id + '/lane',
+      [origin, end],
+      { highway: 'residential', surface: 'asphalt', maxspeed: '30', name },
+      { turningHead: end }
+    );
+    for (const side of [1, -1]) {
+      const dir = side === 1 ? axis : [-axis[0], -axis[1]];
+      const key = id + '/garden/' + side;
+      blocks.push(gardens(lane, mid, dir, len - 11, width * 0.5 - verge, key, hash(key, s), progress * 0.7));
+    }
+    taken.add(box, { ps, box });
+    streets.push(lane);
+    return true;
+  }
+  for (const road of transport) {
+    if (
+      !(road.from === town.id || road.to === town.id) ||
+      !approachTypes.has(road.tags.highway) ||
+      road.tags.bridge ||
+      road.tags.tunnel ||
+      !hits(road.box, shape.box)
+    )
+      continue;
+    const path = road.from === town.id ? road.p : road.p.slice().reverse();
+    const prefix = town.id + '/outskirt/' + road.id;
+    const seed = hash(prefix, town.s);
+    const rural = road.tags.highway === 'unclassified';
+    const reach = Math.min(townMargin - 80, town.r * (0.32 + 0.33 * roll(seed, 1)) * (rural ? 0.83 : 1));
+    let fromEdge = null;
+    for (let i = 1; i < path.length; i++) {
+      const a = path[i - 1],
+        b = path[i],
+        len = dist(a, b);
+      let start = 0;
+      if (fromEdge === null) {
+        if (contains(b, shape.p)) continue;
+        for (let j = 0; j < shape.p.length; j++) {
+          const hit = intersection(a, b, shape.p[j], shape.p[(j + 1) % shape.p.length]);
+          if (hit) start = Math.max(start, len * hit.t);
+        }
+        if (!start) break;
+        fromEdge = 0;
+      }
+      if (fromEdge >= reach || dist2(a, town.p) > radius) break;
+      const along = unit(sub(b, a)),
+        last = Math.min(len, start + reach - fromEdge);
+      if (last - start > 54) {
+        for (const side of [1, -1]) {
+          const u = side === 1 ? along : [-along[0], -along[1]];
+          const id = prefix + '/' + i + '/' + side;
+          const rnd = random(hash(id, town.s));
+          let left = start + rnd(3, 14);
+          for (let k = 0; left + 48 <= last; k++) {
+            const end = last - left < 173 ? last - rnd(1, 4) : left + rnd(84, 128);
+            const span = end - left;
+            const distance = fromEdge + (end + left) * 0.5 - start;
+            const progress = distance / reach;
+            const origin = add(a, along, left + span * 0.5);
+            left = end + rnd(3, 23);
+            if (rnd() < (rural ? 0.11 : 0.03) + progress * 0.48) continue;
+            const key = id + '/' + k,
+              s = hash(key, town.s);
+            if (
+              span > 95 &&
+              progress < 0.81 &&
+              roll(s, 31) < 0.32 &&
+              sideStreet(road, origin, u, span, key, s, progress)
+            )
+              continue;
+            const block = gardens(road, origin, u, span, rnd(45, 72), key, s, progress);
+            if (!clearPlot(block)) continue;
+            const { box } = block;
+            taken.add(box, block);
+            blocks.push(block);
+          }
+        }
+      }
+      fromEdge += len - start;
+    }
+  }
+  return { blocks, streets };
+}
+
 // The transition from suburb to open countryside is not a larger disk.
 // Follow a particular road away from the city, leave gaps, then populate
 // narrow strips on either side. The resulting fronts use the usual lot rules.
@@ -196,31 +427,15 @@ export function roadSettlements(w, t, network, neighbours) {
   const taken = new Grid(255),
     blocks = [],
     streets = [];
-  const empty = { id: 'unused', tags: {} };
   const roads = network.filter(f => f.approach || f.id.includes('/artery'));
   function strip(rd, origin, u, span, depth, id, s, density) {
-    const n = normal(u),
-      c = add(origin, n, depth * 0.5),
-      ps = rectangle(c, u, span, depth),
-      box = bounds(ps);
+    const block = frontageStrip(rd, origin, u, span, depth, id, s, density);
+    const { ps, c, box } = block;
     if (taken.test(box, e => hits(box, e.box) && overlaps(ps, e.ps)) || land(w, ...c) < 0.01) return;
     const margin = Math.sqrt(span * span + depth * depth) * 0.54;
     if (metroOverlap(w, t, c, margin * 0.68) || neighbours.some(a => dist2(a.p, c) < (a.r * 1.57 + margin) ** 2))
       return;
     if (ps.some(p => land(w, ...p) < 0.001)) return;
-    const block = {
-      id,
-      ps,
-      roads: [rd, empty, empty, empty],
-      box,
-      c,
-      A: span * depth,
-      density,
-      fringe: density - 0.25,
-      kind: roll(s, 5) < 0.039 ? 'commercial' : 'residential',
-      axis: u,
-      s
-    };
     taken.add(box, block);
     blocks.push(block);
   }

@@ -420,7 +420,10 @@ export function develop(b, town, corridors, detail = 19) {
     for (let i = 0; i < n; i++) {
       if (r() < (town.t === 2 ? 0.19 : dense ? 0.012 : density > 0.7 ? 0.105 : 0.052) + fringe ** 2 * 0.41)
         continue;
-      const roadPt = add(a, u, 4.5 + interval * (i + 0.5)),
+      // On a roadside strip the polygon begins at the verge. Driveways
+      // and addresses still start on the actual street centreline.
+      const gate = add(a, u, 4.5 + interval * (i + 0.5)),
+        roadPt = b.roadOffset ? add(gate, v, -b.roadOffset) : gate,
         setback = front + (terraced ? 0 : r(-0.2, 2.3));
       const w = Math.min(
         fringe > 0.45 && !major ? 18 : Infinity,

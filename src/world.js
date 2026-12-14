@@ -27,6 +27,7 @@ import { sheets, regionAt, land } from './terrain.js';
 import { civicPlace, politicalMap, countryAt, countriesIn } from './politics.js';
 import { makeBasin, rivers } from './drainage.js';
 import { site, findSites, regionalCities, footprint, transport, anchors, pitches } from './network.js';
+import { townMargin } from './fringe.js';
 import { planTown } from './city.js';
 import { corridorIndex, develop, zone } from './blocks.js';
 import { countryside } from './country.js';
@@ -220,7 +221,7 @@ export class World {
   townPlan(t, roads, water) {
     return this.towns.get(t.id, () => {
       if (landmarkProgramme(t).length) {
-        const full = pad(footprint(this, t).box, 600);
+        const full = pad(footprint(this, t).box, townMargin);
         return planTown(this, t, transport(this, full, 2), rivers(this, full, 14));
       }
       return planTown(this, t, roads, water);
@@ -528,7 +529,7 @@ export class World {
         populateMetro(this, t, streetBox, z, streets, plans, append, opts.junctionRoads);
         continue;
       }
-      if (!inside(t.p, pad(b, 1.6 * t.r + 600))) continue;
+      if (!inside(t.p, pad(b, 1.6 * t.r + townMargin))) continue;
       if (t.coast && z >= 11)
         for (const f of waterfront(this, t)) {
           if (f.tags.highway) {
@@ -542,7 +543,7 @@ export class World {
         if (f.kind === 'line') streets.push(f);
         else append(f);
       }
-      if (z >= 12 && hits(pad(fp.box, 250), b)) {
+      if (z >= 12 && hits(pad(fp.box, t.t < 2 ? townMargin : 250), b)) {
         const town = this.townPlan(t, trunks, waters);
         for (const f of town.plan) streets.push(f);
         for (const f of town.extra) append(f);
