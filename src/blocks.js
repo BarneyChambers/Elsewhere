@@ -657,6 +657,70 @@ function sharedCourt(b, fronts, taken, corridors, out, detail, convex, onLand) {
   }
   return false;
 }
+// A house's reserved rectangle gives a stable rear wall even if its
+// visible footprint has wings. Compare plausible back plots in the same
+// block before deciding which, if any, can take a private garden.
+function rearGarden(b, taken, corridors, out, detail, convex, onLand) {
+  const parcels = taken.query(b.box || bounds(b.ps)).filter(e => e.edge != null);
+  const r = random(b.s + 31407);
+  const candidates = [];
+  for (const { test, edge } of parcels) {
+    const front = lerp(test[0], test[1], 0.5);
+    const gate = nearest(front, b.ps[edge], b.ps[(edge + 1) % b.ps.length]);
+    const rear = lerp(test[2], test[3], 0.5);
+    const u = unit(sub(test[2], test[3])),
+      v = normal(u);
+    const width = dist(test[2], test[3]) - r(0.7, 1.8);
+    const depth = Math.min(dot(sub(b.c, rear), v), width * r(1.1, 2.3), Math.sqrt(b.A) * r(0.16, 0.26));
+    // Favour large plots sheltered inside the block. At one quarter of
+    // the typical block width from the core, halve the area score.
+    const balance = 1 / (1 + (16 * dist2(add(rear, v, depth / 2), b.c)) / b.A);
+    candidates.push({ front, gate, rear, u, v, width, depth, balance, quality: balance * width * depth });
+  }
+  const usable = candidates.filter(c => c.width > 5 && c.depth > 6).sort((a, b) => b.quality - a.quality);
+  let best,
+    score = 0;
+  for (const { rear, u, v, width, depth, balance } of usable.slice(0, 7)) {
+    for (const factor of [1, 0.76, 0.54]) {
+      const d = depth * factor;
+      if (d < 6 || width * d * balance <= score) break;
+      const start = add(rear, v, 1.15),
+        center = add(start, v, d / 2);
+      const buffer = rectangle(center, u, width + 0.8, d + 0.8),
+        box = bounds(buffer);
+      if (
+        !contained(buffer, b.ps, convex) ||
+        (onLand && !buffer.every(onLand)) ||
+        taken.test(box, e => hits(e.box, box) && ringsIntersect(e.test, buffer)) ||
+        !clearOfCorridors(buffer, box, corridors)
+      )
+        continue;
+      // Also reserve each front path in low-detail views where doors and
+      // driveways haven't been emitted yet.
+      if (
+        candidates.some(({ front, gate }) => buffer.some((p, i) => intersection(p, buffer.at(i - 1), front, gate)))
+      )
+        continue;
+      score = width * d * balance;
+      best = { start, u, v, width, d };
+      break;
+    }
+  }
+  if (!best) return;
+  const { start, u, v, width, d } = best;
+  const at = (x, y) => add(add(start, u, width * x), v, d * y);
+  const id = b.id + '/garden';
+  const ring = [at(-0.5, 0), at(0.5, 0)];
+  if (width > 10 && r() < 0.53) ring.push(at(0.5, r(0.68, 0.9)), at(r(0.19, 0.41), 1));
+  else ring.push(at(0.5, 1));
+  ring.push(at(-0.5, r(0.8, 1)));
+  out.push(polygon(id, ring, { leisure: 'garden', access: 'private' }));
+  if (detail < 16 || r() > 0.62) return;
+  const p = at(r(-0.28, 0.28), r(0.45, 0.72));
+  if (!out.some(f => f.tags.natural === 'tree' && dist2(f.p[0], p) < 4 ** 2))
+    out.push(point(id + '/tree', p, { natural: 'tree', leaf_type: 'broadleaved' }, { detail: 16 }));
+}
+
 // Keep the footprint and lot-specific draws. A wide plot in a small
 // village is often a pair of houses, especially away from the main road.
 function villageHome(tags, town, block, seed, width, main, terraced) {
@@ -928,7 +992,9 @@ export function develop(b, town, corridors, detail = 19, world, packLot) {
     }
   }
   const court = fronts && sharedCourt(b, fronts, taken, corridors, out, detail, convex, onLand);
-  if (!court && contains(c, ps) && A > 2900) {
+  if (!court && kind === 'residential' && A > 2900 && r() < 0.39) {
+    rearGarden(b, taken, corridors, out, detail, convex, onLand);
+  } else if (!court && contains(c, ps) && A > 2900) {
     const u = b.axis,
       w = Math.min(Math.sqrt(A) * 0.31, 39),
       q = rectangle(c, u, w, w * 0.68),
@@ -939,7 +1005,6 @@ export function develop(b, town, corridors, detail = 19, world, packLot) {
       clearOfCorridors(q, box, corridors)
     ) {
       if (industry || office || shop) customerParking(b, '/carpark', q, c, corridors, taken, out);
-      else if (r() < 0.39) out.push(polygon(id + '/garden', q, { leisure: 'garden', access: 'private' }));
       else if (r() < 0.34) out.push(polygon(id + '/shed', rectangle(c, u, 7, 4), { building: 'shed' }));
     }
   }
