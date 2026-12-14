@@ -13,7 +13,6 @@ import {
   eachCell,
   polygon,
   simplify,
-  pad,
   add,
   dir,
   noise,
