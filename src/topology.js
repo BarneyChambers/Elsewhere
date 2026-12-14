@@ -62,6 +62,13 @@ function crosses(f, g) {
   }
   return true;
 }
+// At a slip tip the incoming and outgoing bearings must agree on the
+// direction of travel. Ordinary junctions support turns in either direction.
+export function motorwayConflict(a, b, c, from, to) {
+  if (!from || !to) return false;
+  if (from === 'motorway' && to === 'motorway') return a === c;
+  return (b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1]) < 0;
+}
 // Node a set of lines without changing their direction, identities or input arrays.
 export function nodeLines(lines, { planar = false, limit = null, spacers = [] } = {}) {
   const splits = new Map(),

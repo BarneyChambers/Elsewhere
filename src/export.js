@@ -1,6 +1,6 @@
 import { booleanRings, ringExterior } from './geometry.js';
 import { boxMid, hits, lerp, dist2, area, segDist2, polygon, line, Grid, key } from './math.js';
-import { nodeLines, subwayService } from './topology.js';
+import { motorwayConflict, nodeLines, subwayService } from './topology.js';
 import { VERSION } from './world.js';
 
 export const ANCHOR = { lat: 50.63, lon: -30 };
@@ -352,11 +352,15 @@ export function toOSM(bundle) {
     lookup = new Map();
   // Different tunnels can have the same projected point, especially at a
   // crop edge. Share a node only within a service or at an explicit switch.
-  const switches = new Set(
-    bundle.features
-      .filter(f => f.tags.railway === 'switch' && Number(f.tags.layer) < 0)
-      .map(f => f.tags.layer + '/' + key(f.p[0]))
-  );
+  const switches = new Set(),
+    slipTips = new Set();
+  for (const f of bundle.features) {
+    if (f.tags.railway === 'switch' && Number(f.tags.layer) < 0) switches.add(f.tags.layer + '/' + key(f.p[0]));
+    if (f.kind === 'line' && f.tags.highway === 'motorway_link') {
+      slipTips.add(key(f.p[0]));
+      slipTips.add(key(f.p.at(-1)));
+    }
+  }
   function node(p, tags, projected = false, service = '', layer) {
     if (switches.size && (service || tags?.railway === 'switch') && switches.has(layer + '/' + key(p)))
       service = 'switch/' + layer;
@@ -405,6 +409,36 @@ export function toOSM(bundle) {
     }
     return a;
   }
+  // A turn relation refers to the actual way ending at its via node.
+  // Split only at slip tips present in this crop and use the emitted
+  // member nearest the tip even when a long way needed several chains.
+  const approaches = new Map();
+  function motorwayWays(f) {
+    const kind = f.tags.highway,
+      all = [];
+    let first = 0;
+    for (let i = 1; i < f.p.length; i++) {
+      if (i !== f.p.length - 1 && !(kind === 'motorway' && slipTips.has(key(f.p[i])))) continue;
+      const part = f.p.slice(first, i + 1);
+      first = i;
+      const ids = refs(part, false, f);
+      if (ids.length < 2) continue;
+      const pieces = chain(ids, f.tags);
+      all.push(...pieces);
+      const both = f.tags.oneway !== 'yes';
+      for (const start of [true, false]) {
+        const at = start ? part[0] : part.at(-1);
+        if (!slipTips.has(key(at))) continue;
+        const via = start ? ids[0] : ids.at(-1),
+          way = start ? pieces[0] : pieces.at(-1);
+        if (!approaches.has(via)) approaches.set(via, []);
+        approaches
+          .get(via)
+          .push({ at, way, kind, q: start ? part[1] : part.at(-2), enter: both || !start, exit: both || start });
+      }
+    }
+    return all;
+  }
   const routeMembers = new Map();
   for (const f of bundle.features) {
     if (f.kind === 'point') {
@@ -417,9 +451,12 @@ export function toOSM(bundle) {
       continue;
     }
     if (f.kind === 'line') {
-      const ids = refs(f.p, false, f);
-      if (ids.length < 2) continue;
-      const members = chain(ids, f.tags);
+      const kind = f.tags.highway;
+      const members =
+        slipTips.size && (kind === 'motorway' || kind === 'motorway_link')
+          ? motorwayWays(f)
+          : chain(refs(f.p, false, f), f.tags);
+      if (!members.length) continue;
       if (f.tags.highway && f.tags.ref) {
         const k = f.id.split('/part/')[0].split('/bridge/')[0].split('#')[0].split(':')[0];
         if (!routeMembers.has(k)) routeMembers.set(k, { ref: f.tags.ref, members: [] });
@@ -441,6 +478,21 @@ export function toOSM(bundle) {
         if (ids.length) members.push(...chain(ids).map(id => [id, i ? 'inner' : 'outer']));
       }
     if (members.length) relations.push({ tags: { type: 'multipolygon', ...f.tags }, members });
+  }
+  for (const [via, arms] of approaches) {
+    if (!arms.some(h => h.kind === 'motorway')) continue;
+    for (const a of arms)
+      for (const b of arms) {
+        if (a === b || !a.enter || !b.exit || !motorwayConflict(a.q, a.at, b.q, a.kind, b.kind)) continue;
+        relations.push({
+          tags: { type: 'restriction', restriction: 'no_u_turn' },
+          members: [
+            [a.way, 'from'],
+            [via, 'via', 'node'],
+            [b.way, 'to']
+          ]
+        });
+      }
   }
   for (const r of routeMembers.values())
     if (r.members.length > 1)
@@ -472,7 +524,9 @@ export function toOSM(bundle) {
       '<relation id="' +
         (i + 1) +
         '" version="1">' +
-        r.members.map(([id, role]) => '<member type="way" ref="' + id + '" role="' + role + '"/>').join('') +
+        r.members
+          .map(([id, role, type = 'way']) => '<member type="' + type + '" ref="' + id + '" role="' + role + '"/>')
+          .join('') +
         xmlTags(r.tags) +
         '</relation>'
     )

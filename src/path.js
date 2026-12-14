@@ -1,5 +1,5 @@
 import { key, dist, dist2, pad, bounds, nearest } from './math.js';
-import { nodeLines } from './topology.js';
+import { motorwayConflict, nodeLines } from './topology.js';
 
 export class Heap {
   constructor() {
@@ -50,7 +50,10 @@ export function roadGraph(features, { mode = 'drive', noded = false } = {}) {
   const ways = noded ? usable : nodeLines(usable).lines;
   const nodes = [],
     lookup = new Map(),
-    edges = [];
+    edges = [],
+    controlled = new Map(),
+    fastEdges = [];
+  let slips = false;
   function idOf(p) {
     const k = key(p, 100);
     if (lookup.has(k)) return lookup.get(k);
@@ -60,6 +63,10 @@ export function roadGraph(features, { mode = 'drive', noded = false } = {}) {
     return id;
   }
   for (const f of ways) {
+    const kind = f.tags.highway,
+      motorway = kind === 'motorway' || kind === 'motorway_link';
+    if (motorway) controlled.set(f.id, kind);
+    if (kind === 'motorway_link') slips = true;
     for (let i = 1; i < f.p.length; i++) {
       const a = idOf(f.p[i - 1]),
         b = idOf(f.p[i]);
@@ -68,11 +75,39 @@ export function roadGraph(features, { mode = 'drive', noded = false } = {}) {
       const speed = walk ? 4.8 : Number(f.tags.maxspeed) || 30;
       const one = !walk && f.tags.oneway === 'yes';
       edges.push({ a, b, metres: len, seconds: (len * 3.6) / speed, oneway: one, way: f.id });
+      if (motorway) fastEdges.push(edges.at(-1));
       nodes[a].next.push([b, len, f.id]);
       if (!one) nodes[b].next.push([a, len, f.id]);
     }
   }
-  return { nodes, edges };
+  const graph = { nodes, edges };
+  if (slips) graph.turns = motorwayTurns(nodes, controlled, fastEdges);
+  return graph;
+}
+// A physical junction can be approached from either side. Only split
+// the search states that have prohibited onward movements. Include the
+// adjoining motorway vertices so reversing there cannot bypass the rule.
+function motorwayTurns(nodes, controlled, edges) {
+  const states = [],
+    arrivals = new Map();
+  function approach(a, b, way) {
+    const from = controlled.get(way),
+      node = nodes[b];
+    if (from !== 'motorway' && !node.next.some(e => controlled.get(e[2]) === 'motorway')) return;
+    const blocked = [];
+    for (const [to, , ref] of node.next) {
+      if (motorwayConflict(nodes[a].p, node.p, nodes[to].p, from, controlled.get(ref))) blocked.push(to);
+    }
+    if (!blocked.length) return;
+    if (!arrivals.has(b)) arrivals.set(b, new Map());
+    arrivals.get(b).set(a, nodes.length + states.length);
+    states.push({ at: b, blocked });
+  }
+  for (const e of edges) {
+    approach(e.a, e.b, e.way);
+    if (!e.oneway) approach(e.b, e.a, e.way);
+  }
+  return { states, arrivals, ways: controlled };
 }
 // Split only the chosen graph segments in a local overlay. The cached graph
 // is left intact for other queries and two points on one road stay distinct.
@@ -94,14 +129,16 @@ function snapCandidates(graph, p, limit) {
     candidates.push({ e, p: q, d: Math.sqrt(d), at: dist(a, q) });
     limit = Math.min(limit, Math.sqrt(d) + 28);
   }
-  return candidates
-    .sort((a, b) => a.d - b.d)
-    .filter(c => c.d <= limit)
-    .slice(0, 5);
+  candidates.sort((a, b) => a.d - b.d);
+  // A neighbouring slip can lie within the normal fallback distance.
+  // Never snap an on-carriageway endpoint onto it to evade a turn ban.
+  const first = candidates[0];
+  if (first?.d < 1 && graph.turns?.ways.has(first.e.way)) limit = Math.min(limit, first.d + 0.02);
+  return candidates.filter(c => c.d <= limit).slice(0, 5);
 }
 function routeBetween(graph, start, end) {
-  const { nodes } = graph,
-    n = nodes.length,
+  const { nodes, turns } = graph,
+    n = nodes.length + (turns?.states.length ?? 0),
     source = n,
     target = n + 1;
   const first = start.e,
@@ -109,19 +146,32 @@ function routeBetween(graph, start, end) {
   const arcs = [],
     incoming = new Map();
   const cost = (e, d) => Math.max(0, e.metres - d);
-  arcs.push([first.b, cost(first, start.at), first.way]);
-  if (!first.oneway || start.at < 0.0001) arcs.push([first.a, start.at, first.way]);
-  incoming.set(last.a, [target, end.at, last.way]);
-  if (!last.oneway || cost(last, end.at) < 0.0001) incoming.set(last.b, [target, cost(last, end.at), last.way]);
+  // A partial first or last edge still has a direction. At a zero-length
+  // snap on the junction itself there is no approach to constrain.
+  arcs.push([first.b, cost(first, start.at), first.way, first.a]);
+  if (!first.oneway || start.at < 0.0001) arcs.push([first.a, start.at, first.way, first.b]);
+  incoming.set(last.a, [target, end.at, last.way, last.b]);
+  if (!last.oneway || cost(last, end.at) < 0.0001)
+    incoming.set(last.b, [target, cost(last, end.at), last.way, last.a]);
   if (first === last && (!first.oneway || start.at <= end.at))
     arcs.push([target, Math.abs(end.at - start.at), first.way]);
-  const at = i => (i === source ? start.p : i === target ? end.p : nodes[i].p);
+  const vertex = i => (i < nodes.length ? i : turns.states[i - nodes.length].at);
+  const at = i => (i === source ? start.p : i === target ? end.p : nodes[vertex(i)].p);
   const best = new Float64Array(n + 2).fill(Infinity),
     parent = new Int32Array(n + 2).fill(-1);
   const closed = new Uint8Array(n + 2),
     open = new Heap(),
     way = [];
-  function visit(a, [b, len, id]) {
+  function visit(a, [b, len, id, opposite]) {
+    if (turns && len > 0.0001) {
+      if (
+        a >= nodes.length &&
+        a !== source &&
+        turns.states[a - nodes.length].blocked.includes(b === target ? opposite : b)
+      )
+        return;
+      if (b !== target) b = turns.arrivals.get(b)?.get(a === source ? opposite : vertex(a)) ?? b;
+    }
     const next = best[a] + len;
     if (closed[b] || best[b] <= next) return;
     parent[b] = a;
@@ -146,8 +196,9 @@ function routeBetween(graph, start, end) {
       }
       return { p: path.reverse(), ways: ways.reverse(), metres: best[a], snap: [start.d, end.d] };
     }
-    if (incoming.has(a)) visit(a, incoming.get(a));
-    for (const edge of a === source ? arcs : nodes[a].next) visit(a, edge);
+    const v = a === source ? a : vertex(a);
+    if (incoming.has(v)) visit(a, incoming.get(v));
+    for (const edge of a === source ? arcs : nodes[v].next) visit(a, edge);
   }
   return null;
 }
