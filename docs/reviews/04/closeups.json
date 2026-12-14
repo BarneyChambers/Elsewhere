@@ -106,7 +106,8 @@
       "y": 3201048,
       "z": 13.16,
       "match": "Roads below Darjeeling",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#12.64/27.004/88.257"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#12.64/27.004/88.257",
+      "revision": "e743714e"
     },
     {
       "issue": 62,

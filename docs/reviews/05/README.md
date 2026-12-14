@@ -8,13 +8,17 @@ Use the camera fragment after the filename in the address bar of the offline vie
 
 All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://openmaptiles.org/) references use data by [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and are hosted by the project.
 
+The follow-up uses commit `e743714e` and viewer checksum `417377788226`. Each pair uses the same seed, zoom and camera.
+
 ## 01 · Permanent ice
 
 `#seed=Survey-4e9e4a87&x=-3333417&y=-21777829&z=4.46`
 
 [Compare with Eastern Greenland, the Arctic Ocean and Iceland](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#2.73/67.31/-36.5) · 4543.66 m/px
 
-[![Generated 01-world](01-world.webp)](01-world.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 01-world](01-world.webp)](01-world.webp) | [![Follow-up 01-world](01-world-after.webp)](01-world-after.webp) |
 
 ## 02 · Highland
 
@@ -22,7 +26,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Upper Engadine and the Bernina range](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#8.71/46.433/9.862) · 128.86 m/px · [#70](https://github.com/BarneyChambers/Elsewhere/issues/70)
 
-[![Generated 02-biome](02-biome.webp)](02-biome.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 02-biome](02-biome.webp)](02-biome.webp) | [![Follow-up 02-biome](02-biome-after.webp)](02-biome-after.webp) |
 
 - [#70](https://github.com/BarneyChambers/Elsewhere/issues/70) Fit mountain railways to passes and valleys
 
@@ -32,7 +38,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Karachi’s urban coast](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#9.54/24.89/67.04) · 95.65 m/px · [#71](https://github.com/BarneyChambers/Elsewhere/issues/71) · [#72](https://github.com/BarneyChambers/Elsewhere/issues/72)
 
-[![Generated 03-metro](03-metro.webp)](03-metro.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 03-metro](03-metro.webp)](03-metro.webp) | [![Follow-up 03-metro](03-metro-after.webp)](03-metro-after.webp) |
 
 - [#71](https://github.com/BarneyChambers/Elsewhere/issues/71) Keep freight piers clear of waterfront buildings and streets
 - [#72](https://github.com/BarneyChambers/Elsewhere/issues/72) Give working quays distinct equipment and circulation
@@ -43,7 +51,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Villages and pastures along the Asturian coast near Colunga](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#11.95/43.484/-5.26) · 14.32 m/px
 
-[![Generated 04-village](04-village.webp)](04-village.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 04-village](04-village.webp)](04-village.webp) | [![Follow-up 04-village](04-village-after.webp)](04-village-after.webp) |
 
 ## 05 · Dunley
 
@@ -51,7 +61,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Corner Brook, Newfoundland](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#12.81/48.9545/-57.941) · 7.16 m/px · [#65](https://github.com/BarneyChambers/Elsewhere/issues/65)
 
-[![Generated 05-town](05-town.webp)](05-town.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 05-town](05-town.webp)](05-town.webp) | [![Follow-up 05-town](05-town-after.webp)](05-town-after.webp) |
 
 - [#65](https://github.com/BarneyChambers/Elsewhere/issues/65) Reconnect the dry waterfront approach at Dunley
 
@@ -61,7 +73,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Qingdao waterfront and marina](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.34/36.06/120.3993) · 3.05 m/px · [#66](https://github.com/BarneyChambers/Elsewhere/issues/66)
 
-[![Generated 06-coast](06-coast.webp)](06-coast.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 06-coast](06-coast.webp)](06-coast.webp) | [![Follow-up 06-coast](06-coast-after.webp)](06-coast-after.webp) |
 
 - [#66](https://github.com/BarneyChambers/Elsewhere/issues/66) Remove the isolated 48 m road on the islet at 西峰
 
@@ -71,7 +85,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Heathrow, central terminal area and parallel runways](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#13.97/51.4703/-0.4543) · 3.03 m/px · [#67](https://github.com/BarneyChambers/Elsewhere/issues/67)
 
-[![Generated 07-airport](07-airport.webp)](07-airport.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 07-airport](07-airport.webp)](07-airport.webp) | [![Follow-up 07-airport](07-airport-after.webp)](07-airport-after.webp) |
 
 - [#67](https://github.com/BarneyChambers/Elsewhere/issues/67) Give large terminal car parks connected aisles and walking access
 
@@ -81,7 +97,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Kamo River south of Sanjō, Kyoto](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.67/35.0067/135.7712) · 0.62 m/px · [#73](https://github.com/BarneyChambers/Elsewhere/issues/73) · [#74](https://github.com/BarneyChambers/Elsewhere/issues/74)
 
-[![Generated 08-ward](08-ward.webp)](08-ward.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 08-ward](08-ward.webp)](08-ward.webp) | [![Follow-up 08-ward](08-ward-after.webp)](08-ward-after.webp) |
 
 - [#73](https://github.com/BarneyChambers/Elsewhere/issues/73) Give deep urban blocks usable interiors
 - [#74](https://github.com/BarneyChambers/Elsewhere/issues/74) Provide continuous walks on suitable urban riverbanks
@@ -92,7 +110,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Tokyo National Museum, Ueno Park](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.57/35.71883/139.7765) · 0.66 m/px · [#68](https://github.com/BarneyChambers/Elsewhere/issues/68) · [#73](https://github.com/BarneyChambers/Elsewhere/issues/73) · [#74](https://github.com/BarneyChambers/Elsewhere/issues/74)
 
-[![Generated 09-landmark](09-landmark.webp)](09-landmark.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 09-landmark](09-landmark.webp)](09-landmark.webp) | [![Follow-up 09-landmark](09-landmark-after.webp)](09-landmark-after.webp) |
 
 - [#68](https://github.com/BarneyChambers/Elsewhere/issues/68) Share the museum entrance walk before its fountain branches
 - [#73](https://github.com/BarneyChambers/Elsewhere/issues/73) Give deep urban blocks usable interiors
@@ -104,7 +124,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with La Cañada and central Córdoba, Argentina](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.76/-31.417/-64.191) · 0.60 m/px · [#69](https://github.com/BarneyChambers/Elsewhere/issues/69) · [#73](https://github.com/BarneyChambers/Elsewhere/issues/73) · [#74](https://github.com/BarneyChambers/Elsewhere/issues/74)
 
-[![Generated 10-street](10-street.webp)](10-street.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 10-street](10-street.webp)](10-street.webp) | [![Follow-up 10-street](10-street-after.webp)](10-street-after.webp) |
 
 - [#69](https://github.com/BarneyChambers/Elsewhere/issues/69) Join compatible cycle paths at the same corner
 - [#73](https://github.com/BarneyChambers/Elsewhere/issues/73) Give deep urban blocks usable interiors

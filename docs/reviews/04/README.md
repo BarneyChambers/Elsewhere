@@ -35,7 +35,7 @@ The follow-up uses commit `33ddb5f2` and viewer checksum `d77da3252897`. Each pa
 
 - [#55](https://github.com/BarneyChambers/Elsewhere/issues/55) Give rivers a downhill water surface — All 77 complete mountain sections now flow downhill, including মাধবখালী at 2,622 to 2,619 m. Checked 8,510 reaches across 40 more seeds with zero uphill profiles or mismatched junction levels. Select a river and drag the chart to follow it on the map.
 - [#60](https://github.com/BarneyChambers/Elsewhere/issues/60) Generate protected landscapes with local names — Four national parks span 63–198 km² in the surveyed highlands. Each carries a Bengali name and a boundary that follows the terrain. None covers a town or city. The woodland control also kept its tags through a clipped export.
-- [#61](https://github.com/BarneyChambers/Elsewhere/issues/61) Fit primary and secondary roads to mountain terrain
+- [#61](https://github.com/BarneyChambers/Elsewhere/issues/61) Fit primary and secondary roads to mountain terrain — On primary and secondary roads, 65 of 4,326 half-kilometre intervals change more than 125 m in elevation, down from 163 of 4,267. The steepest N368 interval falls from 361 to 197 m and N340 from 292 to 141 m. All 130 route anchors in the view stay fixed, as do the tested urban parcels. Some climbs remain steep.
 
 ## 03 · Ortakaya
 
