@@ -356,6 +356,15 @@ function summitName(code, seed) {
   const [head, tail] = mountainNames[code];
   return pick(head.split('|'), seed, 46) + pick(tail.split('|'), seed, 41);
 }
+// Assign distinct mountain names within a five-cell neighbourhood.
+// All packs have at least 39 combinations. A stride of six keeps nearby
+// cells distinct before the seeded permutation of head and tail.
+export function rangeName(code, seed, i, j) {
+  const [heads, tails] = mountainNames[code].map(v => v.split('|'));
+  const n = heads.length * tails.length;
+  const k = (((seed + 101 * (i + 6 * j)) % n) + n) % n;
+  return heads[k % heads.length] + tails[Math.floor(k / heads.length)];
+}
 // Summit candidates are compared with a halo of neighbouring samples, then
 // refined in metres. IDs and labels are independent of which tile loads first.
 const summitRays = Array.from({ length: 8 }, (_, i) => dir((i * TAU) / 8));

@@ -393,6 +393,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
     labels = [],
     addresses = [],
     summitLabels = [],
+    reserves = [],
     airways = [],
     facilities = [],
     turns = [],
@@ -465,6 +466,10 @@ export function renderMap(ctx, features, camera, opts = {}) {
       continue;
     }
     if (f.kind === 'area') {
+      if (t.boundary === 'protected_area') {
+        if (layers.land !== false && layers.boundaries !== false && !layers.languages) reserves.push(f);
+        continue;
+      }
       const cls = fillType(f);
       if (t.building) {
         if (layers.buildings === false || z < (t.aeroway || f.landmark ? 12 : 14)) continue;
@@ -656,6 +661,21 @@ export function renderMap(ctx, features, camera, opts = {}) {
     if (count) flush();
   }
   for (const cls of order) {
+    if (cls === 'water' && reserves.length) {
+      ctx.save();
+      ctx.setLineDash([5, 3]);
+      ctx.strokeStyle = '#408657bf';
+      ctx.lineWidth = z < 10 ? 1.1 : 1.5;
+      ctx.fillStyle = z < 12 ? '#49a86c26' : '#49a86c12';
+      for (const f of reserves) {
+        if (covered(f.box)) continue;
+        ctx.beginPath();
+        trace(f.p, true);
+        if (z < 15) ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
     if (cls === 'building' && airways.length) {
       ctx.save();
       ctx.lineCap = 'butt';
@@ -986,6 +1006,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
       addresses,
       facilities,
       summitLabels,
+      reserves,
       project,
       px,
       z,
@@ -1065,6 +1086,7 @@ function drawLabels(
     addresses,
     facilities,
     summitLabels,
+    reserves,
     project,
     px,
     z,
@@ -1385,6 +1407,24 @@ function drawLabels(
     textStyle(size - 1);
     label(alt, x, y + (name ? size * 2.1 : size) + 2, '#805838');
   }
+  if (z >= 9 && z < 15)
+    for (const f of reserves) {
+      const size = z < 11 ? 10 : 12,
+        name = f.tags.name;
+      textStyle(size, 550, true);
+      const width = ctx.measureText(name).width;
+      const centre = f.focus || centroid(f.p);
+      for (const p of [centre, ...f.p.filter((_, i) => !(i % 10)).map(q => lerp(centre, q, 0.45))]) {
+        const [x, y] = project(p);
+        if (!inside([x, y], view) || !reserve(x, y, width, size, 5)) continue;
+        label(name, x, y, '#276d40', 3.4, '#ffffffeb');
+        placeLabels?.push({
+          feature: f,
+          box: [x - width / 2 - 3, y - size / 2 - 2, x + width / 2 + 3, y + size / 2 + 2]
+        });
+        break;
+      }
+    }
   // A single named street or route can be split into many short ways. Keep
   // their projected labels apart even when every way gets a centre candidate.
   const repetitions = new Map();

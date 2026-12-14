@@ -1,7 +1,29 @@
 import { naturalCovers, coverScores } from './habitat.js';
-import { climatePoint } from './relief.js';
+import { climatePoint, rangeName } from './relief.js';
 import { continentalField, pondSeed, shoreStep, shoreMarginAt } from './geography.js';
-import { roll, dist2, area, contains, gridHash, hits, inside, lerp, eachCell, polygon, simplify } from './math.js';
+import {
+  roll,
+  dist2,
+  area,
+  contains,
+  gridHash,
+  hits,
+  inside,
+  lerp,
+  eachCell,
+  polygon,
+  simplify,
+  pad,
+  add,
+  dir,
+  noise,
+  TAU,
+  smooth,
+  overlaps,
+  bounds
+} from './math.js';
+import { languageAt, languages, placePhrase } from './languages.js';
+import { placeName } from './names.js';
 
 const REGION = 178000;
 export function climate(world, i, j) {
@@ -33,6 +55,92 @@ export function regionAt(w, p) {
 }
 // Analytical coastline. The opening settlement has a broad inland catchment.
 export const land = continentalField;
+
+const parkTitles = {
+  en: '@ National Park',
+  fr: 'Parc national de @',
+  de: 'Nationalpark @',
+  es: 'Parque nacional de @',
+  sv: '@ nationalpark',
+  pt: 'Parque Nacional de @',
+  it: 'Parco nazionale di @',
+  tr: '@ Millî Parkı',
+  ru: 'Национальный парк «@»',
+  ar: 'منتزه @ الوطني',
+  ur: '@ قومی پارک',
+  hi: '@ राष्ट्रीय उद्यान',
+  bn: '@ জাতীয় উদ্যান',
+  ja: '@国立公園',
+  zh: '@国家公园',
+  id: 'Taman Nasional @'
+};
+// A candidate has room to grow towards its ridges or contiguous forest,
+// while always staying inside its cell. Query the same development halo
+// even for a tiny crop of the perimeter.
+const reservePitch = 32000;
+function protectedLandscape(w, i, j, nearby) {
+  const seed = gridHash(w.s + 21377, i, j);
+  if (roll(seed, 0) > 0.18) return;
+  const p = [(i + 0.32 + 0.36 * roll(seed, 1)) * reservePitch, (j + 0.32 + 0.36 * roll(seed, 2)) * reservePitch];
+  if (land(w, ...p) < 0.12) return;
+  const env = climatePoint(w, ...p, {}),
+    high = env.height > 1540;
+  if (
+    !high &&
+    (!['forest', 'taiga', 'rainforest'].includes(env.biome) || env.forest < 0.72 || roll(seed, 3) > 0.53)
+  )
+    return;
+  const towns = nearby(p).filter(t => dist2(t.p, p) < ((t.extent || t.r * 1.6) + 11000) ** 2);
+  const settled = q => towns.some(t => dist2(t.p, q) < ((t.extent || t.r * 1.6) + 650) ** 2);
+  if (settled(p)) return;
+  const radius = 4700 + roll(seed, 4) * 3700;
+  const orientation = roll(seed, 5) * TAU;
+  const threshold = high ? Math.max(920, env.height - 820) : 0.56;
+  const edge = [];
+  for (let k = 0; k < 40; k++) {
+    const angle = (TAU * k) / 40,
+      u = dir(angle);
+    const trend =
+      0.9 +
+      0.17 * Math.cos(2 * (angle - orientation)) +
+      0.22 * noise(seed + 1, u[0] * 2, u[1] * 2) +
+      0.11 * noise(seed + 2, u[0] * 5, u[1] * 5);
+    let d = Math.min(9600, radius * trend);
+    const n = Math.ceil(d / 850);
+    for (let l = 1; l <= n; l++) {
+      const q = add(p, u, (d * l) / n);
+      const field = climatePoint(w, ...q, {});
+      if (land(w, ...q) < 0.07 || settled(q) || (high ? field.height : field.forest) < threshold) {
+        d = (d * (l - 0.9)) / n;
+        break;
+      }
+    }
+    if (d < 1650) return;
+    edge.push(add(p, u, d));
+  }
+  const ring = smooth(edge, 1, true),
+    b = bounds(ring);
+  if (area(ring) < 20e6 || ring.some(settled)) return;
+  for (const f of sheets(w, b, 8, 'sea'))
+    if (overlaps(ring, f.p) && !f.holes?.some(h => ring.every(q => contains(q, h)))) return;
+  const l = languageAt(w, p),
+    code = languages[l].code,
+    name = placePhrase(l, parkTitles[code], high ? rangeName(code, w.s, i, j) : placeName(l, seed));
+  return polygon(
+    'protected/' + i + '/' + j,
+    ring,
+    { boundary: 'protected_area', protect_class: '2', name, ['name:' + code]: name },
+    { surface: 'reserve', focus: p }
+  );
+}
+export function protectedAreas(w, b, nearby) {
+  const out = [];
+  eachCell(b, reservePitch, (i, j) => {
+    const f = w.reserves.get(i + '/' + j, () => protectedLandscape(w, i, j, nearby));
+    if (f && hits(b, f.box)) out.push(f);
+  });
+  return out;
+}
 // Trace a signed scalar field on a fixed triangulation. The edge keys are local
 // grid indexes, so neighbouring sheets use exactly the same interpolated vertices.
 export function contour(ix, iy, N, step, value, refine, occupied) {

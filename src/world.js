@@ -23,7 +23,7 @@ import { nearby } from './search.js';
 import { coastalPlaces, coastBelt, waterfront } from './coast.js';
 import { populateMetro, metroLayout, cityExamples, metroLandmarks } from './metro.js';
 import { makeGeography, inPond } from './geography.js';
-import { sheets, regionAt, land } from './terrain.js';
+import { sheets, regionAt, land, protectedAreas } from './terrain.js';
 import { civicPlace, politicalMap, countryAt, countriesIn } from './politics.js';
 import { makeBasin, rivers, watercourseAt, riverProfile, terrainAt } from './drainage.js';
 import { site, findSites, regionalCities, footprint, transport, anchors, pitches } from './network.js';
@@ -81,6 +81,7 @@ export class World {
       frontiers: 5600,
       peaks: 6200,
       ridges: 1820,
+      reserves: 520,
       urbanCover: 21,
       avenues: 4700,
       campuses: 84,
@@ -546,7 +547,14 @@ export class World {
       for (const f of sheets(this, b, z, opts.display ? 'display' : null, atlas)) append(f);
     if (!opts.roadsOnly && !opts.poisOnly && z <= 13) for (const f of politicalMap(this, b, z)) append(f);
     for (const f of waters) append(f);
-    if (z >= 8 && !opts.poisOnly && !opts.roadsOnly) for (const f of summits(this, b, z)) append(f);
+    if (z >= 8 && !opts.poisOnly && !opts.roadsOnly) {
+      for (const f of summits(this, b, z)) append(f);
+      const development = p => [
+        ...findSites(this, centerBox(p, 19000), 1).filter(t => t.t === 1),
+        ...findSites(this, centerBox(p, 56500), 0)
+      ];
+      for (const f of protectedAreas(this, b, development)) append(f);
+    }
     for (const t of towns) {
       if (t.metro) {
         for (const f of anchors(this, t))

@@ -1085,7 +1085,7 @@ function hitTest(p) {
       (f.landmark && !layers.pois && (!layers.buildings || f.kind === 'point')) ||
       (t.building && !layers.buildings) ||
       (t.highway && !layers.roads) ||
-      ((t.landuse || t.leisure || t.natural === 'wood') && !layers.land)
+      ((t.landuse || t.leisure || t.natural === 'wood' || t.boundary === 'protected_area') && !layers.land)
     )
       continue;
     let score = Infinity;
