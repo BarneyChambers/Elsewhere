@@ -12,6 +12,7 @@ import {
   lerp,
   eachCell,
   polygon,
+  line,
   simplify,
   add,
   dir,
@@ -272,21 +273,30 @@ function refinedWater(w, f) {
   const rings = contour((x - shoreStep) / span, (y - shoreStep) / span, 50, span / 50, (u, v) => -land(w, u, v));
   return contourAreas(rings, 'pond/' + x + '/' + y, 0.08, { natural: 'water', water: 'pond' }, 'basin');
 }
+// A small coast margin accounts for shoals between coarse atlas samples.
+const coastalShelf = (value, step) => value > -step / 750000;
 function fieldSheet(w, x, y, step, type, occupied) {
   const id = type + '/' + step + '/' + x + '/' + y;
   if (type === 'sea') {
     // Sign checks are sufficient inside a uniform cell. Restore exact
     // values on crossing edges so the interpolated coast is unchanged.
+    const mask = step >= 3200 && !occupied ? new Uint8Array(33 * 33) : null;
+    let index = 0;
     const rings = contour(
       x,
       y,
       32,
       step,
-      (a, b) => -shoreMarginAt(w, [a, b]),
+      (a, b) => {
+        const m = shoreMarginAt(w, [a, b]);
+        if (mask) mask[index++] = +coastalShelf(m, step);
+        return -m;
+      },
       (p, margin) => (Math.abs(margin) > 0.085 ? -land(w, ...p) : margin),
       occupied
     );
     const sea = contourAreas(rings, id, step * 0.015, { natural: 'water', water: 'sea' }, 'sea');
+    if (mask) sea.mask = mask;
     if (step !== shoreStep) return sea;
     for (const f of sea) {
       // A contour vertex lies on a wet/dry edge or on a wet sheet rim.
@@ -424,7 +434,112 @@ export function seaMask(w, z) {
     return true;
   };
 }
-export function sheets(w, b, z, mode = null, atlas) {
+// Offset the regional shoreline by roughly 12 nautical miles. A common
+// halo lets either sheet trace its half of a bay or island independently.
+// The distance is to land, so adjoining islands share an outer limit and
+// small inland water bodies cannot contain one.
+function maritimeLimit(w, mask, i, j, step) {
+  const reach = 22224 / step + 0.35,
+    halo = Math.ceil(reach) + 1,
+    stride = 33 + 2 * halo,
+    rows = new Uint8Array(stride * stride),
+    x0 = i * 32 * step,
+    y0 = j * 32 * step;
+  // Reuse every existing shore sample. Only the thin halo needs new
+  // terrain probes. Two row sweeps give the distance to the nearest
+  // dry sample on either side, then the vertical search is bounded.
+  const neighbours = [];
+  for (let y = -1; y <= 1; y++)
+    for (let x = -1; x <= 1; x++)
+      neighbours.push(w.atlasSheets.map.get('sea' + (i + x) + '/' + (j + y) + '/' + step)?.mask);
+  function haloSample(x, y) {
+    const a = x < 0 ? -1 : x > 32 ? 1 : 0,
+      b = y < 0 ? -1 : y > 32 ? 1 : 0;
+    const neighbour = neighbours[4 + a + 3 * b];
+    return neighbour
+      ? neighbour[(y - 32 * b) * 33 + x - 32 * a]
+      : coastalShelf(shoreMarginAt(w, [x0 + x * step, y0 + y * step]), step);
+  }
+  for (let y = -halo; y <= 32 + halo; y++) {
+    const row = (y + halo) * stride + halo;
+    let gap = stride;
+    for (let x = -halo; x <= 32 + halo; x++) {
+      const dry = x >= 0 && y >= 0 && x <= 32 && y <= 32 ? mask[33 * y + x] : haloSample(x, y);
+      gap = dry ? 0 : gap + 1;
+      rows[row + x] = gap;
+    }
+    for (let x = 31 + halo; x >= -halo; x--) rows[row + x] = Math.min(rows[row + x], rows[row + x + 1] + 1);
+  }
+  const rings = contour(i, j, 32, step, (x, y) => {
+    const k = ((y - y0) / step + halo) * stride + (x - x0) / step + halo;
+    let min = halo ** 2;
+    for (let d = -halo; d <= halo; d++) min = Math.min(min, d * d + rows[k + d * stride] ** 2);
+    return Math.sqrt(min) - reach;
+  });
+  const out = [];
+  const rim = (a, b) =>
+    (a[0] === b[0] && (a[0] === x0 || a[0] === x0 + 32 * step)) ||
+    (a[1] === b[1] && (a[1] === y0 || a[1] === y0 + 32 * step));
+  // A small headland can be absent from the coarse water mesh. Check
+  // actual water under the chord as well, recursing only near land.
+  function wet(a, h, b, q) {
+    if (h >= 0 || q >= 0) return false;
+    const mid = lerp(a, b, 0.5),
+      m = shoreMarginAt(w, mid);
+    const height = Math.max(h, m, q);
+    if (height >= -0.009) return false;
+    if (height < -0.08 || dist2(a, b) < (height < -0.043 ? 4900 : height < -0.024 ? 2000 : 850) ** 2) return true;
+    return wet(a, h, mid, m) && wet(mid, m, b, q);
+  }
+  function trace(arc) {
+    if (arc.length < 2) return;
+    const ps = simplify(arc, step * 0.18);
+    let path = [],
+      height = shoreMarginAt(w, ps[0]);
+    function emit() {
+      if (path.length > 1)
+        out.push(
+          line(
+            'maritime/' + step + '/' + i + '/' + j + '/' + out.length,
+            path,
+            { boundary: 'administrative', admin_level: '2', maritime: 'yes' },
+            { surface: 'maritime' }
+          )
+        );
+      path = [];
+    }
+    for (let k = 1; k < ps.length; k++) {
+      const a = ps[k - 1],
+        b = ps[k];
+      const h = shoreMarginAt(w, b),
+        clear = wet(a, height, b, h);
+      height = h;
+      if (!clear) {
+        emit();
+        continue;
+      }
+      if (!path.length) path.push(a);
+      path.push(b);
+    }
+    emit();
+  }
+  for (const ring of rings) {
+    // Strip the artificial tile edges before simplifying, so both sheets
+    // keep the exact same intersection at each end of an offshore arc.
+    const cut = ring.findIndex((a, k) => rim(a, ring[(k + 1) % ring.length]));
+    const loop = ring.slice(cut + 1).concat(ring.slice(0, cut + 1));
+    loop.push(loop[0]);
+    let start = 0;
+    for (let k = 1; k < loop.length; k++)
+      if (rim(loop[k - 1], loop[k])) {
+        if (k > start + 1) trace(loop.slice(start, k));
+        start = k;
+      }
+    trace(loop.slice(start));
+  }
+  return out;
+}
+export function sheets(w, b, z, mode = null, atlas, maritime = false) {
   const step = shoreSpacing(z);
   // A view of an ocean can span a thousand simple polygons. Keep these
   // separate so that panning never expands the cache for detailed land cover.
@@ -446,6 +561,10 @@ export function sheets(w, b, z, mode = null, atlas) {
     for (const t of layers) {
       const id = t + x + '/' + y + '/' + step;
       let list = cache.get(id, () => fieldSheet(w, x, y, step, t));
+      if (maritime && list.mask && list.length) {
+        list.limits ??= maritimeLimit(w, list.mask, x, y, step);
+        for (const f of list.limits) if (hits(f.box, b)) out.push(f);
+      }
       if (atlas && list.length && t === 'sea') {
         const sites = occupied.get(x + '/' + y);
         if (sites) {

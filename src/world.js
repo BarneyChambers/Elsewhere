@@ -532,7 +532,7 @@ export class World {
       const seats = new Set(capitals.map(f => f.id));
       const cities = labels ? regionalCities(this, extent, z).filter(t => !seats.has(t.id)) : [];
       if (opts.display && labels) atlas = { sites: capitals.concat(cities), hidden: new Set() };
-      for (const f of sheets(this, b, z, opts.display ? 'display' : null, atlas)) append(f);
+      for (const f of sheets(this, b, z, opts.display ? 'display' : null, atlas, labels)) append(f);
       if (labels) for (const f of rivers(this, b, z)) append(f);
       for (const f of map) append(f);
       for (const t of cities) append(point(t.id, t.p, t.tags, { region: t.k, regional: true }));
@@ -583,7 +583,7 @@ export class World {
       for (const f of trunks) if (f.junctions) for (const exit of f.junctions) append(exit);
     if (opts.display && z < 8) atlas = { sites: towns, hidden: new Set() };
     if (!opts.poisOnly && !opts.roadsOnly)
-      for (const f of sheets(this, b, z, opts.display ? 'display' : null, atlas)) append(f);
+      for (const f of sheets(this, b, z, opts.display ? 'display' : null, atlas, z < 8)) append(f);
     if (!opts.roadsOnly && !opts.poisOnly && z <= 13) for (const f of politicalMap(this, b, z)) append(f);
     for (const f of waters) append(f);
     if (z >= 8 && !opts.poisOnly && !opts.roadsOnly) {

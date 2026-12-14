@@ -960,7 +960,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
   }
   if (layers.boundaries !== false && !layers.languages)
     for (const level of ['4', '2']) {
-      const list = boundaries.filter(f => f.tags.admin_level === level);
+      const list = boundaries.filter(f => f.tags.admin_level === level && !f.tags.maritime);
       if (level === '2') {
         stroke(list, z < 7 ? '#fffdfda6' : '#975e952b', z < 7 ? 2.3 : 4.2);
         stroke(
@@ -972,6 +972,12 @@ export function renderMap(ctx, features, camera, opts = {}) {
       } else stroke(list, '#896182ab', z < 9 ? 0.85 : 1.16, [5, 3]);
     }
   paint(sea, 'water');
+  if (layers.boundaries !== false && !layers.languages)
+    stroke(
+      boundaries.filter(f => f.tags.maritime),
+      '#735a85ac',
+      z < 5 ? 0.65 : z < 6 ? 0.85 : 1.05
+    );
   for (const f of marineAreas) {
     const t = f.tags;
     ctx.beginPath();
