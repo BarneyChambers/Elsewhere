@@ -659,6 +659,37 @@ function crossesWideRiver(way, wet) {
   );
 }
 
+// A cut normally stops at a large river. Where it is the sole approach
+// to a side street, allow one short bridge with clear approaches. The
+// topology pass will split the deck at the same distances for every crop.
+function localSpan(way, streets, parents, wet) {
+  if (way.tags.highway === 'footway') return false;
+  const streams = new Set(wet.query(pad(way.box, 82)).map(g => g.f));
+  const parts = splitBridges([way], [...streams], way.box, []);
+  if (
+    parts.length !== 3 ||
+    !parts[1].tags.bridge ||
+    length(parts[1].p) > 66 ||
+    length(parts[0].p) < 30 ||
+    length(parts[2].p) < 30
+  )
+    return false;
+  const deck = parts[1],
+    keepClear = pad(deck.box, 15);
+  let needed = false;
+  for (const street of streets) {
+    if (street === way || street.tags.highway === 'footway') continue;
+    if (
+      hits(street.box, keepClear) &&
+      [street.p[0], street.p.at(-1)].some(p => deck.p.some((q, i) => i && segDist2(p, deck.p[i - 1], q) < 15 ** 2))
+    )
+      return false;
+    const ends = parents.get(street);
+    if (ends && ends[0]?.id === way.id && !ends[1]) needed = true;
+  }
+  return needed;
+}
+
 function overviewCollectors(ways, parents, subdivision) {
   // Parents are emitted before their children. Reject unsupported descendants
   // first, then work back from each collector to retain just its dependencies.
@@ -757,13 +788,13 @@ function ward(w, t, district, model, subdivision, overview = false, parks = true
       return { plan, blocks, extra };
     }
     zone.streetNames = streetRegister(face.roads);
+    zone.parents = new Map();
     if (overview) {
       // Stop the same sequence of subdivision cuts before minor streets.
       // This retains the real collectors, parks and commercial centres in the
       // regional drawing without allocating every individual house parcel.
       zone.minimumCutArea = parks ? neighbourhoodParkArea : collectorCutArea;
       if (parks) zone.avenueCutArea = collectorCutArea;
-      zone.parents = new Map();
       if ((parks || strength < 0.973) && A >= zone.minimumCutArea)
         parcelate(zone, face, strength < 0.973 ? plan : null, blocks, id);
       for (const f of plan) {
@@ -804,8 +835,20 @@ function ward(w, t, district, model, subdivision, overview = false, parks = true
       if (hub && dist2(hub.p, b.c) < 232 ** 2 && b.kind === 'residential')
         b.kind = roll(b.s, 19) < 0.49 ? 'commercial' : 'retail';
     }
-    let streets = trimLocalStreets(plan, blocks, extra).filter(f => !crossesWideRiver(f, subdivision.wet));
-    if (bay && land(w, ...c) < 0.19) streets = dryCorridors(w, streets, 55, true);
+    const shore = bay && land(w, ...c) < 0.19;
+    const usable = (f, p) => {
+      const section = { ...f, p, box: bounds(p) };
+      if (crossesWideRiver(section, subdivision.wet)) return false;
+      if (subdivision.basins.length && lakesideStreets([section], subdivision.basins)[0] !== section) return false;
+      if (!shore) return true;
+      const parts = dryParts(w, p, 0.00065, 18, true);
+      return parts.length === 1 && parts[0][0] === p[0] && parts[0].at(-1) === p.at(-1);
+    };
+    const local = trimLocalStreets(plan, blocks, extra, zone.parents, usable);
+    let streets = local.filter(
+      f => !crossesWideRiver(f, subdivision.wet) || localSpan(f, local, zone.parents, subdivision.wet)
+    );
+    if (shore) streets = dryCorridors(w, streets, 55, true, 0.00065, true);
     return { plan: streets, blocks, extra };
   });
 }

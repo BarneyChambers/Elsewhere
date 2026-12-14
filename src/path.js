@@ -1,7 +1,7 @@
 import { key, dist, dist2, pad, bounds, nearest } from './math.js';
 import { nodeLines } from './topology.js';
 
-class Heap {
+export class Heap {
   constructor() {
     this.items = [];
   }

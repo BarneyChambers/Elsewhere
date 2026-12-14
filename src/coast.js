@@ -90,7 +90,28 @@ export function dryParts(w, ps, threshold = 0.0015, step = 72, preserve = false)
   complete();
   return out;
 }
-export function dryCorridors(w, fs, step = 86, preserve = false, threshold = 0.00065) {
+// On a developed frontage the setback can cut a dry street into two
+// disconnected pieces. Keep the original bend only when both verges and
+// the whole centreline fit on land, even at the narrowest part.
+function dryFrontage(w, ps) {
+  for (let i = 1; i < ps.length; i++) {
+    const a = ps[i - 1],
+      b = ps[i],
+      n = Math.max(1, Math.ceil(dist(a, b) / 4)),
+      v = normal(unit(sub(b, a)));
+    for (let j = 0; j <= n; j++) {
+      const q = lerp(a, b, j / n);
+      if (
+        shoreMarginAt(w, q) < 0.00033 ||
+        shoreMarginAt(w, add(q, v, 5)) <= 0 ||
+        shoreMarginAt(w, add(q, v, -5)) <= 0
+      )
+        return false;
+    }
+  }
+  return true;
+}
+export function dryCorridors(w, fs, step = 86, preserve = false, threshold = 0.00065, frontage = false) {
   const out = [];
   for (const f of fs) {
     if (f.kind !== 'line' || f.tags.man_made || f.tags.route) {
@@ -98,6 +119,10 @@ export function dryCorridors(w, fs, step = 86, preserve = false, threshold = 0.0
       continue;
     }
     const parts = dryParts(w, f.p, threshold, step, preserve);
+    if (frontage && parts.length > 1 && dryFrontage(w, f.p)) {
+      out.push(f);
+      continue;
+    }
     parts.forEach((p, i) => out.push({ ...f, p, box: bounds(p), id: f.id + (i ? '_shore' + i : '') }));
   }
   return out;

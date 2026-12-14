@@ -27,11 +27,30 @@ import {
   Grid
 } from './math.js';
 import { clearOfCorridors, corridorIndex } from './blocks.js';
+import { Heap } from './path.js';
 import { segments } from './topology.js';
 import { land } from './terrain.js';
 import { metroOverlap } from './growth.js';
 import { streetName } from './names.js';
 
+function positionOnCut(f, p) {
+  let nearest = Infinity,
+    d = 0,
+    at = 0;
+  for (let i = 1; i < f.p.length; i++) {
+    const a = f.p[i - 1],
+      b = f.p[i],
+      len = dist(a, b),
+      delta = segDist2(p, a, b);
+    if (delta < nearest) {
+      nearest = delta;
+      at = d + Math.max(0, Math.min(len, dot(sub(p, a), unit(sub(b, a)))));
+    }
+    d += len;
+  }
+  if (nearest > 0.05) return;
+  return { at, len: d };
+}
 // Each block records the street that bounds each of its edges. Retain only
 // lengths which serve a block or connect a side street to an occupied block.
 function occupiedSpans(plan, blocks) {
@@ -41,21 +60,9 @@ function occupiedSpans(plan, blocks) {
   function mark(f, p) {
     f = local.get(f.id);
     if (!f) return;
-    let nearest = Infinity,
-      d = 0,
-      at = 0;
-    for (let i = 1; i < f.p.length; i++) {
-      const a = f.p[i - 1],
-        b = f.p[i],
-        len = dist(a, b),
-        delta = segDist2(p, a, b);
-      if (delta < nearest) {
-        nearest = delta;
-        at = d + Math.max(0, Math.min(len, dot(sub(p, a), unit(sub(b, a)))));
-      }
-      d += len;
-    }
-    if (nearest > 0.05) return;
+    const pos = positionOnCut(f, p);
+    if (!pos) return;
+    const { at, len: d } = pos;
     let span = spans.get(f);
     if (!span) {
       span = { lo: at, hi: at, len: d };
@@ -84,14 +91,117 @@ function frontagePath(path, lo, hi) {
   ps.push(along(path, hi));
   return ps;
 }
-export function trimLocalStreets(plan, blocks, extra) {
-  const spans = occupiedSpans(plan, blocks);
-  // Emitted roads come from recursive cuts in a street face. A span wholly
-  // inside an empty patch must reach one parent street before it can be used.
-  const result = [];
-  for (const f of plan) {
+// Join the ends of the original cuts to their parent streets. Construction
+// costs only the metres removed by the frontage pass. A least-cost path to
+// a real boundary street restores just the access needed by each group.
+function retainAccess(parents, spans, usable) {
+  // Collapse streets that are already connected. Most developed wards
+  // need no new construction and never allocate a pathfinding graph.
+  const outside = {},
+    gaps = new Map();
+  function root(a) {
+    let x = a;
+    while (x.parent) x = x.parent;
+    if (a !== x) a.parent = x;
+    return x;
+  }
+  function mark(f, d, v) {
+    let marks = gaps.get(f);
+    if (!marks) {
+      marks = [];
+      gaps.set(f, marks);
+      const s = spans.get(f);
+      if (s) marks.push([s.lo, s], [s.hi, s]);
+    }
+    marks.push([d, v]);
+  }
+  for (const [f, ends] of parents) {
+    if (f.tags.highway === 'footway') continue;
     const span = spans.get(f);
-    if (!span) continue;
+    for (let j = 0; j < 2; j++) {
+      const parent = ends[j];
+      if (!parent || parent.tags.access === 'private') continue;
+      let junction = outside;
+      if (parents.has(parent)) {
+        const p = spans.get(parent);
+        junction = p;
+        if (!p || p.lo > 0 || p.hi < p.len) {
+          const pos = positionOnCut(parent, j ? f.p.at(-1) : f.p[0]);
+          if (!pos) continue;
+          if (!p || pos.at < p.lo - 0.01 || pos.at > p.hi + 0.01) {
+            junction = {};
+            mark(parent, pos.at, junction);
+          }
+        }
+      }
+      if (span && (j ? span.hi === span.len : !span.lo)) {
+        const a = root(span),
+          b = root(junction);
+        if (a !== b) {
+          if (a === outside) b.parent = a;
+          else a.parent = b;
+        }
+      } else mark(f, j ? (span?.len ?? length(f.p)) : 0, junction);
+    }
+  }
+  const destinations = new Set();
+  for (const [f, span] of spans) if (f.tags.highway !== 'footway') destinations.add(root(span));
+  destinations.delete(outside);
+  if (!destinations.size) return;
+  for (const [f, marks] of gaps) {
+    if (marks.length < 2) continue;
+    marks.sort((a, b) => a[0] - b[0]);
+    for (let i = 1; i < marks.length; i++) {
+      const [lo, a] = marks[i - 1],
+        [hi, b] = marks[i],
+        start = root(a),
+        end = root(b);
+      if (start === end) continue;
+      const edge = { f, lo, hi };
+      (start.next ??= []).push([end, edge]);
+      (end.next ??= []).push([start, edge]);
+    }
+  }
+  // Search outwards from each isolated group. Reaching any previously
+  // restored link is enough. Most searches end at the first junction.
+  outside.connected = true;
+  for (const start of destinations) {
+    if (start.connected) continue;
+    const best = new Map([[start, 0]]);
+    const queue = new Heap();
+    queue.put({ at: start, cost: 0 }, 0);
+    while (queue.items.length) {
+      const visit = queue.pop(),
+        { at, cost } = visit;
+      if (best.get(at) !== cost) continue;
+      if (at.connected) {
+        for (let step = visit; step.via; step = step.prev) {
+          const { f, lo, hi } = step.via;
+          step.prev.at.connected = true;
+          if (hi - lo <= 0.01) continue;
+          const span = spans.get(f) || { lo, hi, len: length(f.p) };
+          span.lo = Math.min(span.lo, lo);
+          span.hi = Math.max(span.hi, hi);
+          span.access = true;
+          spans.set(f, span);
+        }
+        break;
+      }
+      for (const [to, edge] of at.next || []) {
+        const next = cost + (edge.hi - edge.lo);
+        if (next >= (best.get(to) ?? Infinity)) continue;
+        if (edge.hi - edge.lo > 0.01 && !usable(edge.f, edge.lo, edge.hi)) continue;
+        best.set(to, next);
+        queue.put({ at: to, cost: next, prev: visit, via: edge }, next);
+      }
+    }
+  }
+}
+export function trimLocalStreets(plan, blocks, extra, parents, usable) {
+  const spans = occupiedSpans(plan, blocks);
+  if (!spans.size) return [];
+  let clipped = spans.size < plan.length;
+  for (const span of spans.values()) {
     let { lo, hi, len } = span;
     if (lo < 85) lo = 0;
     if (len - hi < 85) hi = len;
@@ -99,15 +209,30 @@ export function trimLocalStreets(plan, blocks, extra) {
       if (lo < len - hi) lo = 0;
       else hi = len;
     }
+    span.lo = lo;
+    span.hi = hi;
+    if (lo > 0 || hi < len) clipped = true;
+  }
+  if (clipped) retainAccess(parents, spans, (f, lo, hi) => usable(f, frontagePath(f.p, lo, hi)));
+  const result = [];
+  for (const f of plan) {
+    const span = spans.get(f);
+    if (!span) continue;
+    const { lo, hi, len } = span;
     if (lo === 0 && hi === len) {
-      result.push(f);
+      if (span.access && f.tags.oneway) {
+        const tags = { ...f.tags };
+        delete tags.oneway;
+        result.push({ ...f, tags });
+      } else result.push(f);
       continue;
     }
     const ps = frontagePath(f.p, lo, hi);
     const tags = { ...f.tags };
     if (tags.highway === 'tertiary') tags.highway = 'residential';
     result.push({ ...f, tags, p: ps, box: bounds(ps) });
-    if (tags.highway === 'residential' && roll(hash(f.id), 4) < 0.55)
+    delete tags.oneway;
+    if (!span.access && tags.highway === 'residential' && roll(hash(f.id), 4) < 0.55)
       extra.push(point(f.id + '/end', lo ? ps[0] : ps.at(-1), { highway: 'turning_circle' }, { detail: 15 }));
   }
   return result;
