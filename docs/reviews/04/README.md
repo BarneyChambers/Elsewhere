@@ -12,33 +12,44 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 `#seed=Survey-37c131d3&x=-22749144&y=-18732364&z=4.42`
 
-[Compare with East Asian coast, Korean Peninsula, Japan and Taiwan](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#3.83/32.16/126.8) · 4671.40 m/px
+[Compare with East Asian coast, Korean Peninsula, Japan and Taiwan](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#3.83/32.16/126.8) · 4671.40 m/px · [#53](https://github.com/BarneyChambers/Elsewhere/issues/53) · [#54](https://github.com/BarneyChambers/Elsewhere/issues/54)
 
 [![Generated 01-world](01-world.webp)](01-world.webp)
+
+- [#53](https://github.com/BarneyChambers/Elsewhere/issues/53) Keep occupied islands visible beneath their city dots
+- [#54](https://github.com/BarneyChambers/Elsewhere/issues/54) Fit country names to their own territory
 
 ## 02 · Highland
 
 `#seed=Survey-d0d10597&x=-1360934&y=3180816&z=9.11`
 
-[Compare with Darjeeling, Sikkim and the Himalayan foothills](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#8.59/27.245/88.393) · 180.97 m/px
+[Compare with Darjeeling, Sikkim and the Himalayan foothills](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#8.59/27.245/88.393) · 180.97 m/px · [#55](https://github.com/BarneyChambers/Elsewhere/issues/55) · [#60](https://github.com/BarneyChambers/Elsewhere/issues/60) · [#61](https://github.com/BarneyChambers/Elsewhere/issues/61)
 
 [![Generated 02-biome](02-biome.webp)](02-biome.webp)
+
+- [#55](https://github.com/BarneyChambers/Elsewhere/issues/55) Give rivers a downhill water surface
+- [#60](https://github.com/BarneyChambers/Elsewhere/issues/60) Generate protected landscapes with local names
+- [#61](https://github.com/BarneyChambers/Elsewhere/issues/61) Fit primary and secondary roads to mountain terrain
 
 ## 03 · Ortakaya
 
 `#seed=Survey-5b6d82f1&x=5590&y=-5210&z=11.33`
 
-[Compare with Ankara and the northern ring motorway](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#10.59/39.96/32.884) · 38.84 m/px
+[Compare with Ankara and the northern ring motorway](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#10.59/39.96/32.884) · 38.84 m/px · [#56](https://github.com/BarneyChambers/Elsewhere/issues/56)
 
 [![Generated 03-metro](03-metro.webp)](03-metro.webp)
+
+- [#56](https://github.com/BarneyChambers/Elsewhere/issues/56) Show the destination of D15 at rural zoom
 
 ## 04 · Гороград
 
 `#seed=Survey-b88cdd26&x=-15556952&y=-15294875&z=14.63`
 
-[Compare with Fields and woods west of Veliky Novgorod](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#13.34/58.562/31.024) · 3.94 m/px
+[Compare with Fields and woods west of Veliky Novgorod](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#13.34/58.562/31.024) · 3.94 m/px · [#62](https://github.com/BarneyChambers/Elsewhere/issues/62)
 
 [![Generated 04-village](04-village.webp)](04-village.webp)
+
+- [#62](https://github.com/BarneyChambers/Elsewhere/issues/62) Extend farm access into large field systems
 
 ## 05 · Yaylaorman
 
@@ -52,17 +63,23 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 `#seed=Survey-2e9b09eb&x=232372&y=-219385&z=13.74`
 
-[Compare with Malvan on the Konkan coast](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#13.33/16.061/73.463) · 7.31 m/px
+[Compare with Malvan on the Konkan coast](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#13.33/16.061/73.463) · 7.31 m/px · [#57](https://github.com/BarneyChambers/Elsewhere/issues/57) · [#58](https://github.com/BarneyChambers/Elsewhere/issues/58) · [#59](https://github.com/BarneyChambers/Elsewhere/issues/59)
 
 [![Generated 06-coast](06-coast.webp)](06-coast.webp)
+
+- [#57](https://github.com/BarneyChambers/Elsewhere/issues/57) Connect the coastal railway station to a public path
+- [#58](https://github.com/BarneyChambers/Elsewhere/issues/58) Start pier decks where footpaths meet the visible shore
+- [#59](https://github.com/BarneyChambers/Elsewhere/issues/59) Distinguish pedestrian and road crossings of railways
 
 ## 07 · Kvarnträsk
 
 `#seed=Survey-622b43f1&x=51307&y=777&z=13.57`
 
-[Compare with Arboga and the Arbogaån](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#12.24/59.395/15.836) · 8.22 m/px
+[Compare with Arboga and the Arbogaån](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#12.24/59.395/15.836) · 8.22 m/px · [#57](https://github.com/BarneyChambers/Elsewhere/issues/57)
 
 [![Generated 07-river](07-river.webp)](07-river.webp)
+
+- [#57](https://github.com/BarneyChambers/Elsewhere/issues/57) Connect the coastal railway station to a public path
 
 ## 08 · Planned avenues
 
@@ -76,14 +93,18 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 `#seed=Survey-47a1ee31&x=-550&y=-735&z=17.23`
 
-[Compare with Akasaka Palace, Tokyo](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.58/35.6793/139.7298) · 0.65 m/px
+[Compare with Akasaka Palace, Tokyo](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.58/35.6793/139.7298) · 0.65 m/px · [#63](https://github.com/BarneyChambers/Elsewhere/issues/63)
 
 [![Generated 09-landmark](09-landmark.webp)](09-landmark.webp)
+
+- [#63](https://github.com/BarneyChambers/Elsewhere/issues/63) Give formal residences a distinct garden entrance
 
 ## 10 · تل الشمس
 
 `#seed=Survey-3e84e718&x=-10363978&y=1490941&z=17.89`
 
-[Compare with Old fishing harbour, Sidon](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.27/33.5642/35.3695) · 0.41 m/px
+[Compare with Old fishing harbour, Sidon](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.27/33.5642/35.3695) · 0.41 m/px · [#58](https://github.com/BarneyChambers/Elsewhere/issues/58)
 
 [![Generated 10-street](10-street.webp)](10-street.webp)
+
+- [#58](https://github.com/BarneyChambers/Elsewhere/issues/58) Start pier decks where footpaths meet the visible shore

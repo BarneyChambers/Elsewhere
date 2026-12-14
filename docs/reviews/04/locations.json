@@ -42,7 +42,10 @@
         "mpp": 4659.283809277776,
         "nominalScaleOffsetPercent": -0.259
       },
-      "issues": []
+      "issues": [
+        53,
+        54
+      ]
     },
     {
       "slug": "02-biome",
@@ -80,7 +83,11 @@
         "mpp": 180.58669103929722,
         "nominalScaleOffsetPercent": -0.214
       },
-      "issues": []
+      "issues": [
+        55,
+        60,
+        61
+      ]
     },
     {
       "slug": "03-metro",
@@ -119,7 +126,9 @@
         "mpp": 38.92281962584824,
         "nominalScaleOffsetPercent": 0.201
       },
-      "issues": []
+      "issues": [
+        56
+      ]
     },
     {
       "slug": "04-village",
@@ -159,7 +168,9 @@
         "mpp": 3.937140256148468,
         "nominalScaleOffsetPercent": -0.173
       },
-      "issues": []
+      "issues": [
+        62
+      ]
     },
     {
       "slug": "05-town",
@@ -238,7 +249,11 @@
         "mpp": 7.3043688586145485,
         "nominalScaleOffsetPercent": -0.061
       },
-      "issues": []
+      "issues": [
+        57,
+        58,
+        59
+      ]
     },
     {
       "slug": "07-river",
@@ -276,7 +291,9 @@
         "mpp": 8.237848485649565,
         "nominalScaleOffsetPercent": 0.182
       },
-      "issues": []
+      "issues": [
+        57
+      ]
     },
     {
       "slug": "08-ward",
@@ -353,7 +370,9 @@
         "mpp": 0.6489927229542544,
         "nominalScaleOffsetPercent": -0.233
       },
-      "issues": []
+      "issues": [
+        63
+      ]
     },
     {
       "slug": "10-street",
@@ -393,7 +412,9 @@
         "mpp": 0.41266708635383537,
         "nominalScaleOffsetPercent": 0.237
       },
-      "issues": []
+      "issues": [
+        58
+      ]
     }
   ]
 }
