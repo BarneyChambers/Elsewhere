@@ -486,7 +486,7 @@ export class World {
       );
     }
     if (z < 6) {
-      for (const f of sheets(this, b, z, opts.display ? 'sea' : null)) append(f);
+      for (const f of sheets(this, b, z, opts.display ? 'display' : null)) append(f);
       if (!opts.poisOnly && !opts.roadsOnly) {
         const map = politicalMap(this, b, z);
         const capitals = new Set();
@@ -539,7 +539,7 @@ export class World {
     if (z >= 11 && !opts.roadsOnly)
       for (const f of trunks) if (f.junctions) for (const exit of f.junctions) append(exit);
     if (!opts.poisOnly && !opts.roadsOnly)
-      for (const f of sheets(this, b, z, opts.display && z < 9 ? 'sea' : null)) append(f);
+      for (const f of sheets(this, b, z, opts.display ? 'display' : null)) append(f);
     if (!opts.roadsOnly && !opts.poisOnly && z <= 13) for (const f of politicalMap(this, b, z)) append(f);
     for (const f of waters) append(f);
     if (z >= 8 && !opts.poisOnly && !opts.roadsOnly) for (const f of summits(this, b, z)) append(f);

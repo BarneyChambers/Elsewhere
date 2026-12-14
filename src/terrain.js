@@ -1,6 +1,6 @@
 import { naturalCovers, coverScores } from './habitat.js';
 import { climatePoint } from './relief.js';
-import { continentalField, pondSeed, shoreStep } from './geography.js';
+import { continentalField, pondSeed, shoreStep, shoreMarginAt } from './geography.js';
 import { roll, dist2, area, contains, gridHash, hits, inside, lerp, eachCell, polygon, simplify } from './math.js';
 
 const REGION = 178000;
@@ -35,32 +35,37 @@ export function regionAt(w, p) {
 export const land = continentalField;
 // Trace a signed scalar field on a fixed triangulation. The edge keys are local
 // grid indexes, so neighbouring sheets use exactly the same interpolated vertices.
-export function contour(ix, iy, N, step, value) {
+export function contour(ix, iy, N, step, value, refine) {
   const stride = N + 1,
-    v = [],
-    xy = [],
-    paths = new Map(),
-    edge = new Map();
+    v = new Float64Array(stride * stride);
+  let positive = 0,
+    cursor = 0;
   for (let j = 0; j <= N; j++)
     for (let i = 0; i <= N; i++) {
       const x = (ix * N + i) * step,
         y = (iy * N + j) * step;
-      v.push(value(x, y));
-      xy.push([x, y]);
+      const a = value(x, y);
+      v[cursor++] = a;
+      if (a >= 0) positive++;
     }
-  let all = true,
-    none = true;
-  for (const a of v) {
-    if (a >= 0) none = false;
-    else all = false;
-  }
-  if (none) return [];
-  if (all) return [[xy[0], xy[N], xy.at(-1), xy[stride * N]]];
+  if (!positive) return [];
+  // A uniform sheet needs only its four corners. Mixed cells materialise
+  // coordinates on the rim and at sign changes along triangle edges.
+  const xy = k => [(ix * N + (k % stride)) * step, (iy * N + Math.floor(k / stride)) * step];
+  if (positive === v.length) return [[xy(0), xy(N), xy(v.length - 1), xy(stride * N)]];
+  const paths = new Map(),
+    edge = new Map();
   const cut = (a, b) => {
     const lo = Math.min(a, b),
       hi = Math.max(a, b),
       id = (lo + 1) * v.length + hi;
-    if (!edge.has(id)) edge.set(id, lerp(xy[lo], xy[hi], v[lo] / (v[lo] - v[hi])));
+    if (!edge.has(id)) {
+      const p = xy(lo),
+        q = xy(hi);
+      const left = refine ? refine(p, v[lo]) : v[lo],
+        right = refine ? refine(q, v[hi]) : v[hi];
+      edge.set(id, lerp(p, q, left / (left - right)));
+    }
     return id;
   };
   const tri = (a, b, c) => {
@@ -104,7 +109,7 @@ export function contour(ix, iy, N, step, value) {
       ps = [];
     let t = start;
     do {
-      ps.push(xy[t] || edge.get(t));
+      ps.push(t < v.length ? xy(t) : edge.get(t));
       const next = paths.get(t);
       paths.delete(t);
       t = next;
@@ -128,7 +133,16 @@ function refinedWater(w, f) {
 function fieldSheet(w, x, y, step, type) {
   const id = type + '/' + step + '/' + x + '/' + y;
   if (type === 'sea') {
-    const rings = contour(x, y, 32, step, (a, b) => -land(w, a, b));
+    // Sign checks are sufficient inside a uniform cell. Restore exact
+    // values on crossing edges so the interpolated coast is unchanged.
+    const rings = contour(
+      x,
+      y,
+      32,
+      step,
+      (a, b) => -shoreMarginAt(w, [a, b]),
+      (p, margin) => (Math.abs(margin) > 0.085 ? -land(w, ...p) : margin)
+    );
     const sea = contourAreas(rings, id, step * 0.015, { natural: 'water', water: 'sea' }, 'sea');
     return step === shoreStep ? sea.flatMap(f => refinedWater(w, f)) : sea;
   }
@@ -203,7 +217,7 @@ export function contourAreas(rings, id, tolerance, tags, surface, minArea = 0) {
   }
   return out;
 }
-export function sheets(w, b, z, only = null) {
+export function sheets(w, b, z, mode = null) {
   let step =
     z >= 14
       ? shoreStep
@@ -224,11 +238,15 @@ export function sheets(w, b, z, only = null) {
                     : 20000;
   // A view of an ocean can span a thousand simple polygons. Keep these
   // separate so that panning never expands the cache for detailed land cover.
+  const display = mode === 'display',
+    only = display ? (z < 9 ? 'sea' : null) : mode;
   const cache = only === 'sea' && z < 8 ? w.atlasSheets : w.sheets;
   const out = [];
   const ponds = new Set();
-  eachCell(b, step * 32, (x, y) => {
-    for (const t of only ? [only] : ['sea', 'cover']) {
+  const size = step * 32,
+    layers = only ? [only] : ['sea', 'cover'];
+  eachCell(b, size, (x, y) => {
+    for (const t of layers) {
       const list = cache.get(t + x + '/' + y + '/' + step, () => fieldSheet(w, x, y, step, t));
       for (const f of list)
         if (hits(f.box, b)) {
@@ -238,6 +256,12 @@ export function sheets(w, b, z, only = null) {
           }
           out.push(f);
         }
+      // Opaque water hides the land layer. Keep any partial shore,
+      // including a sheet with even one small island or exposed bank.
+      if (display && !only && t === 'sea' && list.length === 1) {
+        const f = list[0];
+        if (f.surface === 'sea' && f.p.length === 4 && !f.holes?.length && area(f.p) === size * size) break;
+      }
     }
   });
   return out;

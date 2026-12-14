@@ -12,6 +12,7 @@ const w = new World(seed, { cacheScale: 0.82 }),
 const scenes = [
   ['overview', [8832886, -1924215], 4],
   ['ocean', views[5].p, 4.94],
+  ['offshore', w.earth.ocean.p, 9.1],
   ['peninsula', views[4].p, 6.02],
   ['region', start, 8.3],
   ['metropolis', start, 10.88],

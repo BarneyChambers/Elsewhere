@@ -47,6 +47,38 @@ node tools/browser-benchmark.cjs "" 1280 820 Survey-b44b0f74 8.07 1339889 745701
 node tools/browser-benchmark.cjs "" 3434 1279 barney 4 1005340 -444561
 ```
 
+## Coastlines and submerged land
+
+For each terrain tile the engine tests the sign of the land field. In places far from the coast it can stop evaluating noise once the remaining terms are too small to reach any road or water threshold. It restores exact values at shoreline crossings. Recording signs while sampling also removes a second scan and the array of coordinates for points that never reach a contour.
+
+In the viewer, a full, opaque rectangle of sea can skip the vegetation layer below it. An island, hole, pond or partial tile keeps that layer. Game queries and exports still receive the complete terrain. The [coast tests](../tests/visible-coast.test.js) cover camera order, a small island in the `barney` world and interpolation at mixed shorelines.
+
+A comparison against `ddf00bb` kept 40,024 terrain features identical in 504 windows over 36 seeds and 14 zoom levels. The viewer omitted 10,898 submerged shapes across 147 of those windows. Of ten paired 1,280 × 820 screenshots, eight matched pixel for pixel. The other two differed by at most one channel value in 616 pixels combined.
+
+These Chrome timings isolate the coastline changes on that baseline. Both variants used five fresh file loads and ten 140-pixel pans per camera, in alternating order. Values are medians in milliseconds. The first view includes page startup. Each pan measures from the map request through the second animation frame following the worker response.
+
+| Camera | Zoom | First view before | First view after | Pan before | Pan after |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Open ocean | 9.10 | 823 | 744 | 71 | 49 |
+| Outer harbour | 11.36 | 881 | 846 | 39 | 39 |
+| Built-up bay | 10.15 | 1,906 | 1,659 | 552 | 486 |
+| Mountain coast | 7.55 | 538 | 516 | 49 | 39 |
+| Remote region | 5.05 | 762 | 777 | 61 | 61 |
+| World view | 4.00 | 881 | 890 | 90 | 86 |
+
+There was no consistent gain in the two widest views. A separate Node benchmark timed just the terrain tiles, using eleven runs per case. Its medians fell from 91 to 10 ms for open ocean and from 183 to 129 ms for the mountain coast. Those figures exclude the other layers, drawing and transfers.
+
+Revisit the Chrome cameras in a current build with the commands below. The browser tool also records a third pan. Use the first two to repeat the comparison.
+
+```sh
+node tools/browser-benchmark.cjs "" 1280 820 Survey-6b2d9feb 9.10 -2236544 -554630
+node tools/browser-benchmark.cjs "" 1280 820 Survey-6b2d9feb 11.36 -21445557 4040572
+node tools/browser-benchmark.cjs "" 1280 820 Survey-6b2d9feb 10.15 -169233 216834
+node tools/browser-benchmark.cjs "" 1280 820 Survey-6b2d9feb 7.55 1734354 957363
+node tools/browser-benchmark.cjs "" 1280 820 Survey-6b2d9feb 5.05 -16210438 8071349
+node tools/browser-benchmark.cjs "" 1280 820 barney 4 1005340 -444561
+```
+
 ## A dense bay in version 1.2
 
 These are development-machine observations on Node 24.22.3. The baseline is commit `22b110e`. There were 106,107 features in the padded bay window at zoom 14.25 in both runs. The measurements cover three cold runs with the seed and size above.

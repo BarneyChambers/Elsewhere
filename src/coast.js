@@ -28,7 +28,7 @@ import {
   smooth,
   simplify
 } from './math.js';
-import { coastRay } from './geography.js';
+import { coastRay, shoreMarginAt } from './geography.js';
 import { coastAlignment } from './alignment.js';
 import { avenueNumbering } from './addresses.js';
 import { segments } from './topology.js';
@@ -58,8 +58,9 @@ export function dryParts(w, ps, threshold = 0.0015, step = 72, preserve = false)
     if (current.length >= 2) out.push(preserve ? current : simplify(current, 1.15));
     current = [];
   };
+  const sample = Math.abs(threshold) <= 0.085 ? shoreMarginAt : (world, p) => land(world, ...p);
   let last = ps[0],
-    wet = land(w, ...last) <= threshold;
+    wet = sample(w, last) <= threshold;
   if (!wet) current.push(last);
   for (let i = 1; i < ps.length; i++) {
     const a = ps[i - 1],
@@ -67,13 +68,13 @@ export function dryParts(w, ps, threshold = 0.0015, step = 72, preserve = false)
       n = Math.ceil(dist(a, q) / step);
     for (let k = 1; k <= n; k++) {
       const p = k === n ? q : lerp(a, q, k / n);
-      const adjacent = land(w, ...p) <= threshold;
+      const adjacent = sample(w, p) <= threshold;
       if (adjacent !== wet) {
         let l = last,
           r = p;
         for (let j = 0; j < 12; j++) {
           const mid = lerp(l, r, 0.5);
-          if (land(w, ...mid) <= threshold === wet) l = mid;
+          if (sample(w, mid) <= threshold === wet) l = mid;
           else r = mid;
         }
         current.push(wet ? r : l);

@@ -60,7 +60,7 @@ const easing = t => {
   t = clamp(t);
   return t * t * (3 - 2 * t);
 };
-function promontory(w, x, y) {
+function promontory(w, x, y, thresholdOnly = false) {
   const a = w.earth.head,
     [u, v] = a.local(x, y);
   const offset = v - u * a.slope;
@@ -69,22 +69,26 @@ function promontory(w, x, y) {
     0.6 * Math.max(0, -u - 8900) +
     520 * noise(w.s + 931, u / 4320, v / 4130) +
     164 * noise(w.s + 938, u / 1320, v / 1580);
-  return (1 - Math.sqrt((Math.max(0, u) / a.w) ** 2 + (offset / side) ** 2)) * a.h + ninety(w.s + 304, x, y);
+  const distance = (1 - Math.sqrt((Math.max(0, u) / a.w) ** 2 + (offset / side) ** 2)) * a.h;
+  // The last three octaves move this coast by at most 165 metres.
+  if (thresholdOnly && Math.abs(distance) > 854) return distance;
+  return distance + ninety(w.s + 304, x, y);
 }
 function ninety(s, x, y) {
   return (
     noise(s, x / 612, y / 612) * 101 + noise(s + 2, x / 206, y / 206) * 47 + noise(s + 8, x / 70, y / 70) * 17
   );
 }
-function bayDistance(w, x, y) {
+function bayDistance(w, x, y, thresholdOnly = false) {
   const a = w.earth.bay,
     [u, v] = a.local(x, y),
     d = Math.min(1.6, Math.abs(u) / a.width);
+  const distance = 2200 + a.skew * u + a.depth * d ** 1.75 - v;
+  // The remaining terms can shift the shore by 2,464 m. Retain another
+  // 2,890 m either side for the largest road tolerance.
+  if (thresholdOnly && Math.abs(distance) > 5355) return distance;
   return (
-    2200 +
-    a.skew * u +
-    a.depth * d ** 1.75 -
-    v +
+    distance +
     1620 * noise(w.s + 991, u / 8410, v / 8410) +
     477 * noise(w.s + 992, u / 2680, v / 2680) +
     202 * noise(w.s + 993, u / 970, v / 970) +
@@ -118,8 +122,8 @@ function continentalSample(w, x, y, thresholdOnly) {
   // At the coast a continuous signed distance controls the settlement as well as the shore.
   const dh = (x - e.head.p[0]) ** 2 + (y - e.head.p[1]) ** 2,
     db = (x - e.bay.p[0]) ** 2 + (y - e.bay.p[1]) ** 2;
-  if (dh < 14700 ** 2) return promontory(w, x, y) / 8100;
-  if (db < 46200 ** 2) return bayDistance(w, x, y) / 34000;
+  if (dh < 14700 ** 2) return promontory(w, x, y, thresholdOnly) / 8100;
+  if (db < 46200 ** 2) return bayDistance(w, x, y, thresholdOnly) / 34000;
   // The protected starting plain grades into the same fractured shore as
   // the rest of the continent. A smooth radial maximum produces round coasts.
   let ridge = 0;
@@ -183,16 +187,17 @@ function continentalSample(w, x, y, thresholdOnly) {
       (1 - easing((cy - c.len - 392000) / 475000));
     m = mix(m, clamp(height / 117000, -0.99, 0.92), mask);
   }
+  // Outside local blends, the remaining octaves can only move a sample
+  // by 0.589, 0.242 and 0.069 at these successive cutoffs. Leave 0.085
+  // for every threshold used by roads and shoreline checks.
+  const bounded = thresholdOnly && channel >= 703000 && ridge <= 0 && dh >= 85200 ** 2 && db >= 177000 ** 2;
+  if (bounded && Math.abs(m) > 0.675) return m;
   const coarse =
     0.204 * noise(s + 3, x / 302000 + 3.1, y / 302000 + 2.3) +
     0.143 * noise(s + 6, (x - y * 0.35) / 116000, (y + x * 0.35) / 116000);
+  if (bounded && Math.abs(m + coarse) > 0.328) return m + coarse;
   const broadShore = 0.102 * noise(s + 13, x / 41500, y / 41500) + 0.071 * noise(s + 16, x / 14200, y / 14200);
-  // The remaining four octaves can move the result by at most 0.069.
-  // Keep the complete evaluation inside each local or ocean blend.
-  if (thresholdOnly && channel >= 703000 && ridge <= 0 && dh >= 85200 ** 2 && db >= 177000 ** 2) {
-    const rough = m + coarse + broadShore;
-    if (Math.abs(rough) > 0.155) return rough;
-  }
+  if (bounded && Math.abs(m + coarse + broadShore) > 0.155) return m + coarse + broadShore;
   const shoreDetail =
     broadShore +
     0.037 * noise(s + 18, x / 4150, y / 4150) +
