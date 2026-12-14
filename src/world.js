@@ -591,7 +591,8 @@ export class World {
       for (const t of towns)
         if (t.metro) {
           const layout = metroLayout(this, t);
-          for (const f of layout.network) if (hits(surroundings, f.box)) trunks.push(f);
+          // A shared bay approach is already emitted with the town anchors.
+          for (const f of layout.network) if (!f.sharedAvenue && hits(surroundings, f.box)) trunks.push(f);
           if (passageBox) for (const f of layout.stops) if (inside(f.p[0], passageBox)) passages.push(f);
           if (stationBox)
             for (const f of layout.stops)

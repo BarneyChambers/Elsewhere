@@ -49,7 +49,7 @@ import { rivers, riverEdge } from './drainage.js';
 import { bankStreetExtent } from './detail.js';
 import { dryParts, dryCorridors, trimShore, waterfront, coastalArteries, dryBeaches } from './coast.js';
 import { metroGround, fringeValue, buildingDemand, settlementCover } from './growth.js';
-import { transport, anchors, findSites } from './network.js';
+import { transport, anchors, findSites, avenueApproaches } from './network.js';
 import { segments, faces, splitBridges, lakesideStreets } from './topology.js';
 import { parcelate, districtPlan, collectorCutArea, landmarkCutArea, neighbourhoodParkArea } from './city.js';
 
@@ -196,6 +196,102 @@ function alignRiverLinks(w, links) {
   return survey.size ? survey : null;
 }
 
+function clearBayFork(path, link, obstacles, resume) {
+  // A coastal artery can already be tied into the old alignment. Moving
+  // that cut would strand the end of the artery in a new block.
+  for (let i = 1; i <= resume; i++) {
+    const a = link.p[i - 1],
+      b = link.p[i];
+    for (const g of obstacles.query(pad(bounds([a, b]), 1))) {
+      if (g.f === link) continue;
+      for (const p of [g.f.p[0], g.f.p.at(-1)])
+        if (dist2(p, link.p[0]) > 1 && dist2(p, path.at(-1)) > 1 && segDist2(p, a, b) < 0.01) return false;
+    }
+  }
+  for (let i = 1; i < path.length; i++) {
+    const a = path[i - 1],
+      b = path[i];
+    for (const g of obstacles.query(pad(bounds([a, b]), 28))) {
+      if (g.f === link) continue;
+      if (i === 1 && segDist2(a, g.a, g.b) < 28 ** 2) return false;
+      const cut = intersection(a, b, g.a, g.b);
+      if (!cut || dist2(cut.p, path.at(-1)) < 0.01) continue;
+      if (g.f.tags?.railway || Math.abs(dot(unit(sub(a, b)), unit(sub(g.a, g.b)))) > 0.95) return false;
+    }
+  }
+  return true;
+}
+
+// Where a district road would run down the inner avenue, let both
+// movements share the avenue first. Branch before the regional roads
+// meet its ends and keep the outer approach and its hub unchanged.
+function bayJunctions(w, t, network, survey) {
+  const centre = t.p,
+    links = network.filter(f => f.id.includes('/connector/') && dist2(f.p[0], centre) < 0.01);
+  let avenue, obstacles;
+  for (const end of [t.rim[0], t.rim.at(-1)]) {
+    const u = unit(sub(end, centre)),
+      v = normal(u),
+      span = dist(end, centre);
+    const link = links.find(f => segDist2(along(f.p, 75), centre, end) < 12 ** 2 && length(f.p) > span);
+    if (!link) continue;
+    const limit = centerBox(centre, 2650);
+    obstacles ??= segments(
+      network.filter(f => !f.tags.tunnel && hits(f.box, limit)).concat(avenueApproaches(w, t)),
+      280,
+      limit
+    ).grid;
+    const channels = rivers(w, limit, 14),
+      water = channels.filter(g => g.tags.waterway);
+    // Try an earlier or later turning if a rail crossing, bridge or
+    // neighbouring junction occupies the preferred site. The last
+    // alignment also rejoins sooner to preserve an existing rail crossing.
+    for (const [fraction, reach] of [
+      [0.4, 1.12],
+      [0.27, 1.12],
+      [0.55, 1.12],
+      [0.26, 0.82]
+    ]) {
+      const resume = link.p.findIndex(p => dot(sub(p, centre), u) > span * reach);
+      if (resume < 1) continue;
+      const target = link.p[resume],
+        lateral = dot(sub(target, centre), v),
+        sign = lateral < 0 ? -1 : 1;
+      const fork = lerp(centre, end, fraction);
+      if (water.some(g => g.p.some((p, i) => i && segDist2(fork, g.p[i - 1], p) < (g.widths[i] / 2 + 41) ** 2)))
+        continue;
+      const shoulder = add(add(fork, u, span * 0.18), v, sign * span * 0.14);
+      const elbow = add(
+        lerp(centre, end, Math.min(0.88, reach * 0.8)),
+        v,
+        sign * Math.max(span * 0.16, Math.abs(lateral) * 0.62)
+      );
+      const approach = simplify(smooth([fork, shoulder, elbow, target], 2), 3);
+      if (!clearBayFork(approach, link, obstacles, resume)) continue;
+      const clear = dryParts(w, approach, 0.0015, 22, true);
+      if (clear.length !== 1 || clear[0][0] !== fork || clear[0].at(-1) !== target) continue;
+      const path = approach.concat(link.p.slice(resume + 1));
+      const joined = line(link.id, path, link.tags);
+      if (
+        channels.some(
+          g => g.surface === 'basin' && approach.some((p, i) => i && overlaps([approach[i - 1], p], g.p))
+        )
+      )
+        continue;
+      if (splitBridges([joined], water, joined.box).some(f => f.tags.bridge && length(f.p) > 160)) continue;
+      avenue ??= anchors(w, t).find(f => f.kind === 'line');
+      survey ??= new Map();
+      if (!survey.has(link.id)) survey.set(link.id, { ...link });
+      link.p = path;
+      link.box = joined.box;
+      break;
+    }
+  }
+  // Keep the same journey available to cityNetwork and the detailed map.
+  if (avenue) network.push({ ...avenue, sharedAvenue: true });
+  return survey;
+}
+
 // Retain each terminal station as a vertex. A short overrun follows the
 // original alignment and cannot overshoot a clipped coastline.
 function subwayExtent(ps, indices, seed) {
@@ -212,7 +308,9 @@ function railTermini(w, t, network, stops, boundary) {
   const stations = new Set(stops.map(f => f.p[0]));
   const tracks = network.filter(f => f.tags.railway === 'rail');
   const cuts = [];
-  const cityLines = [...network, ...anchors(w, t).filter(f => f.kind === 'line')];
+  const cityLines = network.some(f => f.sharedAvenue)
+    ? network
+    : [...network, ...anchors(w, t).filter(f => f.kind === 'line')];
   for (const rail of tracks) {
     const ps = rail.p;
     // A detached spur with a lone station may depend on both tails.
@@ -522,7 +620,7 @@ export function metroLayout(w, t, roadsOnly = false) {
       connections[a.i] += main ? 2 : 1;
       connections[b.i] += main ? 2 : 1;
     }
-    const survey = alignRiverLinks(w, roads);
+    let survey = alignRiverLinks(w, roads);
     // Rank station districts on the full urban network. A centre survives a
     // pan even if a stronger, nearby district has moved outside the viewport.
     const centres = hubs.filter(h => h.level < 2);
@@ -656,7 +754,10 @@ export function metroLayout(w, t, roadsOnly = false) {
     const water = waterfront(w, t);
     for (const f of water)
       if (f.kind === 'line' && f.tags.highway && f.tags.highway !== 'footway' && !f.quay) network.push(f);
-    if (bay) network = coastalArteries(w, t, network);
+    if (bay) {
+      network = coastalArteries(w, t, network);
+      survey = bayJunctions(w, t, network, survey);
+    }
     return { ground, hubs, stops, districts, network, water, hubIndex, nearby, survey };
   });
   // Expressways ask for the approaches while their own geometry is being
@@ -730,7 +831,7 @@ function metroSubdivision(w, t, model) {
           banks.push(...(bay ? dryCorridors(w, roads, 92) : roads));
         }
     const primary = [
-      ...model.network.filter(f => f.tags.tunnel !== 'yes'),
+      ...model.network.filter(f => !f.sharedAvenue && f.tags.tunnel !== 'yes'),
       ...external,
       ...anchors(w, t).filter(f => f.kind === 'line'),
       ...banks

@@ -468,6 +468,26 @@ function approachAnchor(w, town, other) {
   const p = nearRing(town, other.p);
   return town.coast && land(w, ...p) < 0.002 ? town.p : p;
 }
+function surfaceRoute(w, x, y, s, tier) {
+  return curveRoad(approachAnchor(w, x, y), approachAnchor(w, y, x), s, tier === 0 ? 0.76 : 1, false);
+}
+
+// Inspect the approaches before motorway ramps ask for the finished
+// district network. Calling transport here would start the same plan twice.
+export function avenueApproaches(w, town) {
+  const paths = [],
+    box = bounds(town.rim);
+  for (let tier = 0; tier <= 2; tier++) {
+    for (const { x, y, s, id, ruralLink } of edgesNear(w, box, tier)) {
+      if (x.id !== town.id && y.id !== town.id) continue;
+      if (!tier && !ruralLink && roll(s, 1) < 0.49) continue;
+      const p = alignRoad(w, surfaceRoute(w, x, y, s, tier), s, tier, false);
+      if (p) paths.push({ id, p });
+    }
+  }
+  return paths;
+}
+
 // Compare against fixed regional highways and the original survey lines
 // for minor roads. Request order cannot decide who gets the hillside.
 function clearAscent(w, id, before, after) {
@@ -486,7 +506,7 @@ function clearAscent(w, id, before, after) {
     const paths = transport(w, box, 1);
     for (const edge of edgesNear(w, box, 2)) {
       const { x, y } = edge;
-      const raw = curveRoad(approachAnchor(w, x, y), approachAnchor(w, y, x), edge.s, 1, false);
+      const raw = surfaceRoute(w, x, y, edge.s, 2);
       const p = alignRoad(w, raw, edge.s, 2, false);
       if (p && hits(box, bounds(p))) paths.push({ id: edge.id, p });
     }
@@ -543,9 +563,7 @@ function routePair(w, { id, x, y, s, ruralLink = false }, t, includeRail) {
           : 'unclassified';
   const first = isFast ? expressPlan(w, x) : null,
     last = isFast ? expressPlan(w, y) : null;
-  const initial = isFast
-    ? through(x, y, s, false, first, last)
-    : curveRoad(approachAnchor(w, x, y), approachAnchor(w, y, x), s, t === 0 ? 0.76 : 1, false);
+  const initial = isFast ? through(x, y, s, false, first, last) : surfaceRoute(w, x, y, s, t);
   // An approach through a settlement also divides its blocks. Keep it
   // intact while choosing a mountain pass beyond the last houses.
   const leadIn = (place, other, express, p) =>
