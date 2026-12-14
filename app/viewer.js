@@ -312,7 +312,7 @@ function refreshPlaces(){
       atlas.onclick=()=>{
         layers.languages=!layers.languages;
         $('toggles').querySelector('input[name="languages"]').checked=layers.languages;
-        if(layers.languages)jumpTo(state.x,state.y,6.86);
+        if(layers.languages)jumpTo(state.x,state.y,4.85);
         else {refreshLayers();refreshPlaces()}
       };list.append(atlas);
     }

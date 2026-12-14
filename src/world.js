@@ -68,7 +68,7 @@ export class World {
     const pitch=pitches[0];
     // Search a bounded number of regional anchors and prove every jump by
     // locating an actual generated city in the requested language.
-    for(let r=1;r<=25&&!done();r++){
+    for(let r=0;r<=56&&!done();r++){
       for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){
         if(Math.max(Math.abs(i),Math.abs(j))!==r)continue;
         const cell=languageCell(this,i,j),code=languages[cell.l].code;

@@ -181,8 +181,9 @@ export function renderMap(ctx,features,camera,opts={}) {
     for(const a of regions){
       ctx.beginPath();trace(a.p,true);
       ctx.fillStyle=a.color;ctx.globalAlpha=z>=11?.07:.27;ctx.fill();
-      ctx.strokeStyle=a.color;ctx.globalAlpha=.75;ctx.lineWidth=z>=7?1.4:.65;ctx.stroke();
-      if(z>=5.65&&z<=10&&inside(a.anchor,keep)&&!opts.world.terrainAt(...a.anchor).ocean){
+      ctx.globalAlpha=.87;stroke(a.edges,'#6b5d78',z>=7?1.7:.83,[5,3]);
+      if(z<=10&&inside(a.anchor,keep)&&!opts.world.terrainAt(...a.anchor).ocean&&
+        !regionalLabels.some(f=>f.tags.name===a.lang.name&&dist(a.anchor,f.p[0])*px<335)){
         regionalLabels.push({p:[a.anchor],tags:{name:a.lang.name,place:'language'}});
       }
     }
@@ -310,7 +311,7 @@ function drawLabels(ctx,{places,roads,rivers,pois,labels,addresses,project,px,z,
   for(const f of places){
     const {place:k,name,capital}=f.tags,[x,y]=project(f.p[0]);
     const [min,max,size,weight]=({
-      language:[5.65,10.1,z<7?12:15,700],sea:[4,9,16,450],state:[4,9,12,500],city:[capital?4:6,17,Number(f.tags.population)>5000000?(z>=10?20:16):z<8?12:z<11?14:16,capital?650:550],
+      language:[4,10.1,z<7?14:16,700],sea:[4,9,16,450],state:[4,9,12,500],city:[capital?4:6,17,Number(f.tags.population)>5000000?(z>=10?20:16):z<8?12:z<11?14:16,capital?650:550],
       town:[8,17,z<10?11:14,500],suburb:[12,17,z<14?12:15,400],
       village:[10,18,z<12?10:z<14?12:14,450],neighbourhood:[15,19,12,400],hamlet:[12,17,z<14?10:12,400]
     })[k];

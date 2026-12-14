@@ -12,53 +12,72 @@ export const languages=[
   ['tr','Turkish','Türkçe'],['it','Italian','Italiano']
 ].map(([code,name,native],index)=>({code,name,native,index}));
 export const languageList=languages.filter(l=>l.index!==5);
-export const LANGUAGE_SCALE=268000;
-function longitudeWarp(s,y){
-  return noise(s+961,y/132000,2)*28500+noise(s+962,y/28600,7)*6630+noise(s+963,y/6400,4)*1370;
+// This is a neighbourhood graph for a fictional world with a limited set of
+// languages. Adjacent entries are geographic analogues, not language families.
+// Multiple adjacent cells grow together. Reflecting the graph beyond its edges
+// keeps distant packs from colliding at an arbitrary world seam.
+export const LANGUAGE_SCALE=1040000;
+const languageGeography=[
+  'en en en sv sv sv ru ru ru ru ru ru ru ru',
+  'en en en sv sv ru ru ru ru ru ru ru ru ja',
+  'en en fr de de ru ru ru ru zh zh zh ja ja',
+  'en fr fr de de tr tr tr zh zh zh zh ja ja',
+  'pt es fr it it tr tr ur ur hi zh zh zh ja',
+  'pt es es it it ar ar ur ur hi bn zh zh id',
+  'pt pt es it it ar ar ar ur hi bn bn id id',
+  'pt pt es es it ar ar ar ur hi hi id id id'
+].map(row=>row.split(' ').map(code=>languages.find(t=>t.code===code).index));
+const origins=[[2,3],[4,2],[1,1],[1,5],[4,1],null,[13,3],[10,3],[9,6],[6,6],[10,5],[0,5],[12,7],[8,5],[6,1],[6,3],[3,4]];
+function fold(i,n){
+  const k=((i%(n*2))+n*2)%(n*2);
+  return k<n?k:2*n-1-k;
 }
-function latitudeWarp(s,x){
-  return noise(s+968,1,x/140000)*24600+noise(s+969,4,x/34500)*7220+noise(s+970,8,x/7630)*1560;
+function languageFrame(w){
+  if(w._languageFrame)return w._languageFrame;
+  const s=w.s,home=languageList[Math.floor(roll(gridHash(s+47,0,0),2)*languageList.length)].index;
+  const angle=(roll(s,524)-.5)*2.68,cs=Math.cos(angle),sn=Math.sin(angle);
+  const sx=roll(s,517)<.5?-1:1,sy=roll(s,520)<.5?-1:1;
+  // Two reversible shears bend borders at several scales. The inverse is also
+  // used when drawing the overlay, so household names and map colours agree.
+  function bend(h,t){
+    return 214000*noise(h,t/1530000,3)+92700*noise(h+1,t/462000,1)
+      +26000*noise(h+2,t/125000,5)+7100*noise(h+3,t/33600,7)+1460*noise(h+4,t/7370,4);
+  }
+  const ox=bend(s+960,0),oy=bend(s+970,0);
+  function rotate([x,y]){return [(x*cs+y*sn)*sx,(y*cs-x*sn)*sy]}
+  function warp(p){
+    let [x,y]=rotate(p);
+    x+=bend(s+960,y)-ox;
+    return [x,y+bend(s+970,x)-oy];
+  }
+  function unwarp([x,y]){
+    y-=bend(s+970,x)-oy;x-=bend(s+960,y)-ox;
+    return [cs*x*sx-sn*y*sy,sn*x*sx+cs*y*sy];
+  }
+  return w._languageFrame={origin:origins[home],rotate,warp,unwarp};
 }
-function warp(s,[x,y]){
-  x+=longitudeWarp(s,y);
-  return [x,y+latitudeWarp(s,x)];
+function province(w,i,j){
+  const [ix,iy]=languageFrame(w).origin;
+  const row=languageGeography[fold(j+iy,languageGeography.length)];
+  return row[fold(i+ix,row.length)];
 }
-function unwarp(s,[x,y]){
-  y-=latitudeWarp(s,x);
-  return [x-longitudeWarp(s,y),y];
-}
-function pinned(w){
-  if(w._languagePins)return w._languagePins;
-  const e=w.earth,dict=new Map();
-  const pin=(pos,l,i,j)=>{
-    const p=warp(w.s,pos);
-    const x=i??Math.round(p[0]/LANGUAGE_SCALE),y=j??Math.round(p[1]/LANGUAGE_SCALE);
-    dict.set(x+'/'+y,{p,l});
-  };
-  pin(e.head.p,2);
-  pin(e.bay.p,6);
-  const lang=languageList[Math.floor(roll(gridHash(w.s+47,0,0),2)*languageList.length)].index;
-  pin([0,0],lang,0,0);
-  return w._languagePins=dict;
+function provinceCentre(s,i,j){
+  if(!i&&!j)return [0,0];
+  const h=gridHash(s+47,i,j);
+  return [(i+.633*(roll(h,3)-.5))*LANGUAGE_SCALE,(j+.633*(roll(h,4)-.5))*LANGUAGE_SCALE];
 }
 export function languageCell(w,i,j){
-  const id=i+'/'+j,manual=pinned(w).get(id);
-  const s=gridHash(w.s+47,i,j);
-  const l=manual?.l??languageList[Math.floor(roll(s,2)*languageList.length)].index;
-  const p=manual?.p||[(i+.69*(roll(s,3)-.5))*LANGUAGE_SCALE,(j+.69*(roll(s,4)-.5))*LANGUAGE_SCALE];
-  return {id,l,p,s,anchor:unwarp(w.s,p)};
+  const p=provinceCentre(w.s,i,j);
+  return {id:i+'/'+j,l:province(w,i,j),p,anchor:languageFrame(w).unwarp(p)};
 }
 export function languageAt(w,p){
-  const a=warp(w.s,p),ix=Math.round(a[0]/LANGUAGE_SCALE),iy=Math.round(a[1]/LANGUAGE_SCALE);
+  const a=languageFrame(w).warp(p),ix=Math.round(a[0]/LANGUAGE_SCALE),iy=Math.round(a[1]/LANGUAGE_SCALE);
   let d=Infinity,value;
-  const pins=pinned(w);
-  for(let i=ix-2;i<=ix+2;i++)for(let j=iy-2;j<=iy+2;j++){
-    const id=i+'/'+j,manual=pins.get(id),s=gridHash(w.s+47,i,j);
-    const q=manual?.p||[(i+.69*(roll(s,3)-.5))*LANGUAGE_SCALE,(j+.69*(roll(s,4)-.5))*LANGUAGE_SCALE];
-    const score=dist2(a,q);
-    if(score<d){
-      d=score;value=manual?.l??languageList[Math.floor(roll(s,2)*languageList.length)].index;
-    }
+  // The closest lattice point is at most sqrt(2)*.817 cells away. A site two
+  // indices away is at least 1.183 cells away, even after the largest jitter.
+  for(let i=ix-1;i<=ix+1;i++)for(let j=iy-1;j<=iy+1;j++){
+    const score=dist2(a,provinceCentre(w.s,i,j));
+    if(score<d){d=score;value=province(w,i,j)}
   }
   return value;
 }
@@ -70,13 +89,17 @@ const palettes=['#7b5ca2','#cf7f2b','#1f977d','#ac5650','#2688b7','#1f977d','#c4
 // For the optional thematic layer, clip a local Voronoi diagram in warped
 // coordinates, then apply the exact inverse transformation to the edges.
 export function languageRegions(w,b,z=7){
-  const out=[],L=LANGUAGE_SCALE;
-  eachCell(pad(b,L*1.77),L,(i,j)=>{
+  const out=[],L=LANGUAGE_SCALE,{rotate,unwarp}=languageFrame(w);
+  const frame=bounds([[b[0],b[1]],[b[2],b[1]],[b[0],b[3]],[b[2],b[3]]].map(rotate));
+  const close=pad(frame,690000);
+  eachCell(pad(close,L*1.52),L,(i,j)=>{
     const owner=languageCell(w,i,j),{p,l}=owner;
     let ring=[[-2,-2],[2,-2],[2,2],[-2,2]].map(t=>add(p,t,L));
+    const neighbours=[];
     for(let u=-2;u<=2;u++)for(let v=-2;v<=2;v++)if(u||v){
-      const other=languageCell(w,i+u,j+v);
-      const axis=sub(other.p,p),mid=lerp(other.p,p,.5),cut=[];
+      const q=provinceCentre(w.s,i+u,j+v);
+      const axis=sub(q,p),mid=lerp(q,p,.5),cut=[];
+      neighbours.push({p:q,l:province(w,i+u,j+v)});
       for(let e=0;e<ring.length;e++){
         const a=ring[e],q=ring[(e+1)%ring.length],x=dot(sub(a,mid),axis),y=dot(sub(q,mid),axis);
         if(x<=0)cut.push(a);
@@ -84,14 +107,28 @@ export function languageRegions(w,b,z=7){
       }
       ring=cut;
     }
-    if(!ring.length||!hits(pad(bounds(ring),39500),b))return;
-    const ps=[];
+    if(!ring.length||!hits(bounds(ring),close))return;
+    const ps=[],edges=[];
     for(let k=0;k<ring.length;k++){
-      const a=ring[k],q=ring[(k+1)%ring.length],n=Math.ceil(Math.sqrt(dist2(a,q))/(z<6?12600:z<9?5100:1920));
-      for(let m=0;m<n;m++)ps.push(unwarp(w.s,lerp(a,q,m/n)));
+      const a=ring[k],q=ring[(k+1)%ring.length],mid=lerp(a,q,.5);
+      let d=Infinity,other;
+      for(const t of neighbours){
+        const r=dist2(mid,t.p);
+        if(r<d){other=t;d=r}
+      }
+      const boundary=other.l!==l,edge=[];
+      const visible=hits(bounds([a,q]),close);
+      const step=z<5?9600:z<7?5400:z<9?2800:z<12?1600:640;
+      const n=Math.max(1,Math.ceil(Math.sqrt(dist2(a,q))/(visible?step:80000)));
+      for(let m=0;m<n;m++){
+        const vertex=unwarp(lerp(a,q,m/n));
+        ps.push(vertex);
+        if(boundary)edge.push(vertex);
+      }
+      if(boundary){edge.push(unwarp(q));edges.push({p:edge,other:languages[other.l].code})}
     }
-    const info=languages[l];
-    out.push(polygon('language/'+owner.id,ps,{},{surface:'language',lang:info,color:palettes[l],anchor:owner.anchor}));
+    if(!hits(bounds(ps),b))return;
+    out.push(polygon('language/'+owner.id,ps,{},{surface:'language',lang:languages[l],color:palettes[l],anchor:owner.anchor,edges}));
   });
   return out;
 }
