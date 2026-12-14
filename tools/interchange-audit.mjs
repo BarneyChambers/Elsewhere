@@ -1,6 +1,8 @@
 // Check the local driving graph around every generated metropolitan exit.
 // Run with "node tools/interchange-audit.mjs 60" for 65 reproducible seeds.
-import { World, roadGraph, pathfind } from '../src/index.js';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { World, roadGraph, pathfind, extract, toOSM } from '../src/index.js';
 import { transport } from '../src/network.js';
 import { dot, sub, unit, dist, centerBox, key, lerp, segDist2 } from '../src/math.js';
 
@@ -35,9 +37,12 @@ function turns(graph, links, ids) {
 }
 
 const args = process.argv.slice(2);
+const output = args.at(-1)?.startsWith('--osm=') ? args.pop().slice(6) : '';
+if (output) mkdirSync(output, { recursive: true });
 const checkTurns = args.at(-1) === '--turns';
 if (checkTurns) args.pop();
-if (args.length > 1) throw Error('Use node tools/interchange-audit.mjs [EXTRA_SEEDS] [--turns]');
+if (args.length > 1)
+  throw Error('Use node tools/interchange-audit.mjs [EXTRA_SEEDS] [--turns] [--osm=NEW_FOLDER]');
 const extra = Number(args[0] || 5);
 if (!Number.isInteger(extra) || extra < 0) throw Error('Expected a non-negative seed count');
 const seeds = ['Halcyon', 'barney', 'Mara', 'Orion', 'Oak', ...Array.from({ length: extra }, (_, i) => 'mx-' + i)];
@@ -64,6 +69,17 @@ for (const seed of seeds) {
         const [a, b] = f.junctions.slice(j, j + 2).map(q => q.p[0]);
         const box = centerBox(lerp(a, b, 0.5), 650);
         const fs = w.query(box, 13, { roadsOnly: true }).filter(f => f.kind === 'line');
+        if (output) {
+          // Check the XML as a separate consumer. Include partial slip
+          // roads and narrow cuts on each side of an actual junction.
+          const save = (part, frame, zoom) => {
+            const xml = toOSM(extract(w, frame, { zoom }));
+            writeFileSync(join(output, totals.exits + '-' + part + '.osm'), xml, { flag: 'wx' });
+          };
+          save('full', box, 13);
+          save('west', centerBox([a[0] - 28, a[1]], 40), 15);
+          save('east', centerBox([a[0] + 28, a[1]], 40), 15);
+        }
         const graph = roadGraph(fs);
         const nodes = new Map(graph.nodes.map(q => [key(q.p, 100), q]));
         const stem = f.junctions[j].id.split('/junction')[0] + '/link';
