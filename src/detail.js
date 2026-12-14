@@ -571,6 +571,59 @@ function clearCorner(a, b, corridors) {
   return reserved && !blocked;
 }
 const fixtureShifts = [0, -4, 4, -8, 8];
+function pavementDistrict(f, towns) {
+  return towns.find(t => hits(f.box, pad([t.p[0], t.p[1], t.p[0], t.p[1]], t.metro ? 28000 : t.r * 1.1)));
+}
+function pavedSegment(towns, a, b) {
+  return towns.some(t => t.t < 2 && dist2(t.p, lerp(a, b, 0.5)) < (t.metro ? 25400 : 0.9 * t.r) ** 2);
+}
+function pavementKind(k, side) {
+  if (roll(k, 73 + side) >= 0.77) return null;
+  return side > 0 && roll(k, 71) < 0.22 ? 'cycleway' : 'footway';
+}
+function pavementTags(kind) {
+  return kind === 'cycleway'
+    ? { highway: 'cycleway', surface: 'asphalt', oneway: 'no' }
+    : { highway: 'footway', footway: 'sidewalk', surface: 'paving_stones' };
+}
+// splitBridges emits the approaches and their shared deck in travel order.
+// Derive each kerb directly from its approach, even outside the requested crop.
+function deckPavements(w, deck, before, after, towns, out) {
+  if (
+    !deck.source ||
+    before?.source !== deck.source ||
+    after?.source !== deck.source ||
+    rank[deck.tags.highway] < 2 ||
+    deck.tags.tunnel ||
+    deck.tags.foot === 'no' ||
+    (deck.tags.access && !['yes', 'public', 'permissive'].includes(deck.tags.access)) ||
+    before.tags.bridge ||
+    after.tags.bridge ||
+    !(pavementDistrict(before, towns)?.t < 2 && pavementDistrict(after, towns)?.t < 2)
+  )
+    return;
+  const a = hash(before.id, w.s),
+    b = hash(after.id, w.s);
+  for (const side of [-1, 1]) {
+    const kind = pavementKind(a, side);
+    if (!kind || kind !== pavementKind(b, side) || (kind === 'cycleway' && deck.tags.bicycle === 'no')) continue;
+    const d = (rightOfWay(deck) - 1.45) * side,
+      from = offset(before.p.slice(-3), d),
+      to = offset(after.p.slice(0, 3), d);
+    if (!pavedSegment(towns, from.at(-2), from.at(-1)) || !pavedSegment(towns, to[0], to[1])) continue;
+    const ps = offset(deck.p, d);
+    ps[0] = from.at(-1);
+    ps[ps.length - 1] = to[0];
+    out.push(
+      line(
+        deck.id + '/pavement' + side,
+        ps,
+        { ...pavementTags(kind), bridge: deck.tags.bridge, layer: deck.tags.layer },
+        { detail: 16 }
+      )
+    );
+  }
+}
 export function streetDetails(w, roads, towns, box, z, fixtures, corridors = fixtures?.corridors) {
   const out = [],
     verges = [],
@@ -591,35 +644,36 @@ export function streetDetails(w, roads, towns, box, z, fixtures, corridors = fix
     tips.push({ f, path, p, node });
     corners.set(k, tips);
   }
-  for (const f of roads) {
+  for (let index = 0; index < roads.length; index++) {
+    const f = roads[index];
     const h = f.tags.highway;
-    if (!rank[h] || f.tags.bridge || !hits(pad(f.box, fixtures ? 30 : 16), box)) continue;
+    if (!rank[h] || !hits(pad(f.box, fixtures ? 30 : 16), box)) continue;
+    if (f.tags.bridge) {
+      if (z >= 16) deckPavements(w, f, roads[index - 1], roads[index + 1], towns, out);
+      continue;
+    }
     const k = hash(f.id, w.s),
       major = rank[h] >= 2;
-    const town = towns.find(t => hits(f.box, pad([t.p[0], t.p[1], t.p[0], t.p[1]], t.metro ? 28000 : t.r * 1.1)));
+    const town = pavementDistrict(f, towns);
     if (!town) continue;
     const walkable = major && !f.tags.tunnel && f.tags.access !== 'private' && f.tags.foot !== 'no';
     const sidewalks = walkable && town.t < 2 ? [] : null;
     if (z >= 16 && sidewalks) {
       // Explicit pavements on urban stretches only. Avoid fragments approaching
       // the water, and don't create lanes on the motorway itself.
-      for (const side of [-1, 1])
-        if (roll(k, 73 + side) < 0.77) {
-          const cycle = side > 0 && roll(k, 71) < 0.22;
+      for (const side of [-1, 1]) {
+        const kind = pavementKind(k, side);
+        if (kind) {
+          const cycle = kind === 'cycleway';
           const d = (rightOfWay(f) - 1.45) * side,
             ps = offset(f.p, d);
           let path = [],
             start = 0;
           const finish = () => {
             if (path.length > 1) {
-              const pavement = line(
-                f.id + '/pavement' + side + '/' + start,
-                path,
-                cycle
-                  ? { highway: 'cycleway', surface: 'asphalt', oneway: 'no' }
-                  : { highway: 'footway', footway: 'sidewalk', surface: 'paving_stones' },
-                { detail: 16 }
-              );
+              const pavement = line(f.id + '/pavement' + side + '/' + start, path, pavementTags(kind), {
+                detail: 16
+              });
               out.push(pavement);
               if (start === 1) corner(f, pavement, f.p[0], path[0]);
               if (start + path.length === ps.length + 1) corner(f, pavement, f.p.at(-1), path.at(-1));
@@ -629,7 +683,7 @@ export function streetDetails(w, roads, towns, box, z, fixtures, corridors = fix
           for (let j = 1; j < ps.length; j++) {
             const a = ps[j - 1],
               b = ps[j];
-            if (towns.some(t => t.t < 2 && dist2(t.p, lerp(a, b, 0.5)) < (t.metro ? 25400 : 0.9 * t.r) ** 2)) {
+            if (pavedSegment(towns, a, b)) {
               if (!cycle && z >= 17) (sidewalks[j] ??= []).push([a, b]);
               if (!path.length) {
                 start = j;
@@ -640,6 +694,7 @@ export function streetDetails(w, roads, towns, box, z, fixtures, corridors = fix
           }
           finish();
         }
+      }
     }
     for (let i = 1; i < f.p.length; i++) {
       const a = f.p[i - 1],

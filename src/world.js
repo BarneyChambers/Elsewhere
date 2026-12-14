@@ -883,7 +883,14 @@ export class World {
     if (z >= 12) {
       if (detailed) {
         ways = ways.filter(f => hits(f.box, visible));
-        cut = cut.filter(f => hits(f.box, visible));
+        // Keep both kerbs of a long bridge available to a crop entirely
+        // inside its deck. Only the visible sections reach the output.
+        const adjoiningDeck = (f, g) => g?.tags.bridge && g.source === f.source && hits(g.box, visible);
+        cut = cut.filter(
+          (f, i) =>
+            hits(f.box, visible) ||
+            (f.source && (z >= 16 || walkAccess) && (adjoiningDeck(f, cut[i - 1]) || adjoiningDeck(f, cut[i + 1])))
+        );
       }
       for (const station of subways) append(subwayEntrance(this, station, cut, corridors, plans));
       if (z >= 14)
