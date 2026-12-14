@@ -44,7 +44,7 @@ export function roadGraph(features, { mode = 'drive', noded = false } = {}) {
       f.tags.highway &&
       (walk
         ? !['motorway', 'motorway_link'].includes(f.tags.highway)
-        : !['cycleway', 'path', 'footway', 'track'].includes(f.tags.highway)) &&
+        : !['cycleway', 'path', 'footway', 'steps', 'track'].includes(f.tags.highway)) &&
       f.tags.access !== 'private'
   );
   const ways = noded ? usable : nodeLines(usable).lines;

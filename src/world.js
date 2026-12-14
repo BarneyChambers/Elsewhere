@@ -32,7 +32,15 @@ import { planTown } from './city.js';
 import { corridorIndex, reserveCorridors, develop, zone } from './blocks.js';
 import { countryside, mayReachFarm } from './country.js';
 import { splitBridges, lakesideStreets } from './topology.js';
-import { streetDetails, busPlatforms, entranceRadius, subwayEntrance, riverWalks } from './detail.js';
+import {
+  streetDetails,
+  busPlatforms,
+  entranceRadius,
+  subwayEntrance,
+  riverWalks,
+  stationPassage,
+  passageRadius
+} from './detail.js';
 import { profiles, placeName } from './names.js';
 
 // Split long corridors on fixed world vertices before detecting spans. A bridge
@@ -523,6 +531,8 @@ export class World {
       trunks = transport(this, surroundings, tier, !opts.display || z >= 8);
     const stationBox = z >= 17 && !opts.poisOnly && !opts.roadsOnly ? pad(b, entranceRadius) : null;
     const subways = [];
+    const passages = [],
+      passageBox = (z >= 14 || opts.walkAccess) && !opts.poisOnly ? pad(b, passageRadius) : null;
     basins = waters.filter(f => f.surface === 'basin' && hits(f.box, surroundings));
     const detailedSea = z >= 14 ? sheets(this, pad(b, 680), 14, 'sea') : [];
     const ponds = detailedSea.filter(f => f.surface === 'basin');
@@ -537,6 +547,7 @@ export class World {
         if (t.metro) {
           const layout = metroLayout(this, t);
           for (const f of layout.network) if (hits(surroundings, f.box)) trunks.push(f);
+          if (passageBox) for (const f of layout.stops) if (inside(f.p[0], passageBox)) passages.push(f);
           if (stationBox)
             for (const f of layout.stops)
               if (f.tags.station === 'subway' && inside(f.p[0], stationBox)) subways.push(f);
@@ -618,6 +629,15 @@ export class World {
     // A lamp can move up to 8 m on either side of its first candidate.
     // Include access paths in neighbouring plots before choosing a side.
     const fixtures = z >= 18 && !opts.roadsOnly && !opts.poisOnly ? { box: pad(b, 20), paths: [] } : null;
+    const mainlines = passages.length
+      ? local.filter(f => f.tags.railway === 'rail' && f.tags.usage === 'main')
+      : [];
+    if (mainlines.length)
+      for (const stop of passages) {
+        const walks = stationPassage(this, stop, local, waters, plans, mainlines);
+        if (fixtures) fixtures.paths.push(...walks);
+        for (const f of walks) append(f);
+      }
     let corridors;
     if (z >= 10 && (!opts.roadsOnly || access)) {
       // Check only the trip ends for farm access. Use the same full

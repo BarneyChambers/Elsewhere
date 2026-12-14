@@ -27,6 +27,7 @@ import {
   line
 } from './math.js';
 import { corridorIndex, develop, rightOfWay } from './blocks.js';
+import { land } from './terrain.js';
 const rank = {
   trunk: 5,
   primary: 4,
@@ -309,6 +310,156 @@ export function riverWalks(roads, corridors, box) {
   }
   return out;
 }
+// A shallow pedestrian underpass can serve paired street ends beside a
+// station. Keep both flights outside the running lines. Deliberately limit
+// the search to one station catchment within the street query's 210 m halo.
+export const passageRadius = 76;
+export function stationPassage(w, station, roads, water, plans, mainlines) {
+  const c = station.p[0],
+    zone = centerBox(c, 128);
+  const tracks = [];
+  for (const f of mainlines) {
+    if (f.tags.tunnel || f.tags.bridge || !hits(f.box, zone)) continue;
+    for (let j = 1; j < f.p.length; j++) {
+      if (f.works?.[j]) continue;
+      const a = f.p[j - 1],
+        b = f.p[j];
+      if (segDist2(c, a, b) < 128 ** 2) tracks.push({ f, a, b });
+    }
+  }
+  if (!tracks.some(t => segDist2(c, t.a, t.b) < 60 ** 2)) return [];
+  const streets = roads.filter(
+    f =>
+      hits(f.box, zone) &&
+      (rank[f.tags.highway] || ['footway', 'path', 'pedestrian'].includes(f.tags.highway)) &&
+      (!f.tags.access || ['yes', 'public', 'permissive'].includes(f.tags.access)) &&
+      f.tags.foot !== 'no'
+  );
+  let density = 0;
+  const ends = [];
+  for (const f of streets) {
+    let close = false;
+    for (let i = 1; i < f.p.length; i++) {
+      const a = f.p[i - 1],
+        b = f.p[i];
+      if (segDist2(c, a, b) > 128 ** 2) continue;
+      close = true;
+      for (const track of tracks) {
+        const q = intersection(a, b, track.a, track.b);
+        if (q && dist2(c, q.p) < 128 ** 2) return [];
+      }
+    }
+    if (!close || !f.layout || rank[f.tags.highway] !== 1 || f.tags.bridge || f.tags.tunnel) continue;
+    density++;
+    for (const p of [f.p[0], f.p.at(-1)]) if (dist2(c, p) < passageRadius ** 2) ends.push({ p, f });
+  }
+  if (density < 6 || ends.length < 2) return [];
+  const choices = [];
+  for (const track of tracks)
+    for (let i = 1; i < ends.length; i++)
+      for (let j = 0; j < i; j++) {
+        const left = ends[j],
+          right = ends[i],
+          a = left.p,
+          b = right.p;
+        if (left.f === right.f || dist2(a, b) > 58 ** 2) continue;
+        const hit = intersection(a, b, track.a, track.b);
+        if (!hit || Math.min(dist(hit.p, a), dist(hit.p, b)) < 14) continue;
+        // Keep the tunnel nearly perpendicular to a single surface line.
+        const cross = unit(sub(b, a)),
+          normalToRail = normal(unit(sub(track.b, track.a)));
+        if (Math.abs(cross[0] * normalToRail[0] + cross[1] * normalToRail[1]) < 0.91) continue;
+        choices.push({ a, b, track, hit, from: left.f, to: right.f, cost: dist(a, b) + dist(c, hit.p) * 0.25 });
+      }
+  if (!choices.length) return [];
+  const vicinity = pad(zone, 85);
+  const constraints = roads
+    .filter(f => !f.tags.tunnel && hits(f.box, vicinity))
+    .concat(water.filter(f => hits(f.box, vicinity) && (f.surface === 'basin' || f.tags.waterway)));
+  const index = corridorIndex(constraints, vicinity);
+  for (const { a, b, track, hit, from, to } of choices.sort((a, b) => a.cost - b.cost)) {
+    const u = unit(sub(b, a)),
+      n = normal(u),
+      at = d => add(hit.p, u, d);
+    // Run each stair beside the track, leaving room for the turning circle
+    // and a landing outside the approach road.
+    for (const side of [-1, 1]) {
+      const lo = at(-Math.min(8, dist(a, hit.p) - 8.6)),
+        hi = at(Math.min(8, dist(b, hit.p) - 8.6));
+      const foot = add(lo, n, side * 5.6),
+        far = add(hi, n, side * 5.6);
+      if (!intersection(foot, far, track.a, track.b)) continue;
+      if ([lo, hi, foot, far].some(p => segDist2(p, track.a, track.b) < 5.3 ** 2)) continue;
+      const ps = [a, lo, foot, far, hi, b],
+        box = pad(bounds(ps), 2);
+      if (ps.some(p => land(w, ...p) < 0.02)) continue;
+      const spans = ps.slice(1).map((v, i) => [ps[i], v]);
+      if (
+        index.test(box, g => {
+          if (g.area) return spans.some(span => ringsIntersect(g.area, span));
+          if ((g.f === track.f && g.a === track.a && g.b === track.b) || g.f === from || g.f === to) return false;
+          if (!g.f && (dist2(a, g.a) < 0.01 || dist2(b, g.a) < 0.01)) return false;
+          return spans.some(
+            ([p, q]) =>
+              intersection(p, q, g.a, g.b) ||
+              Math.min(segDist2(g.a, p, q), segDist2(g.b, p, q), segDist2(p, g.a, g.b), segDist2(q, g.a, g.b)) <
+                (g.w + 1.5) ** 2
+          );
+        })
+      )
+        continue;
+      // Check the existing lots before selecting the corridor. A new link
+      // cannot displace a building, garden wall or driveway.
+      const strips = spans.map(([p, q]) => {
+        const n = normal(unit(sub(p, q)));
+        return [add(p, n, 1.8), add(q, n, 1.8), add(q, n, -1.8), add(p, n, -1.8)];
+      });
+      const blocked = plans.some(([town, plan]) =>
+        plan.blocks.some(block => {
+          if (!hits(block.box, box)) return false;
+          if (block.kind === 'landmark') return true;
+          return develop(block, town, index).some(
+            f =>
+              hits(f.box, box) &&
+              strips.some(
+                strip =>
+                  ((f.tags.building || f.tags.barrier || f.tags.highway) && ringsIntersect(f.p, strip)) ||
+                  (f.tags.natural === 'tree' && contains(f.p[0], strip))
+              )
+          );
+        })
+      );
+      if (blocked) continue;
+      const id = station.id + '/underpass/',
+        tags = {
+          highway: 'footway',
+          surface: 'paving_stones',
+          access: 'yes',
+          foot: 'yes',
+          motor_vehicle: 'no',
+          bicycle: 'no'
+        };
+      const step = {
+        ...tags,
+        highway: 'steps',
+        step_count: '20',
+        handrail: 'yes',
+        wheelchair: 'no',
+        ramp: 'no',
+        surface: 'concrete'
+      };
+      return [
+        line(id + 'approach0', spans[0], tags),
+        line(id + 'down', spans[1], { ...step, incline: 'down' }),
+        line(id + 'tunnel', spans[2], { ...tags, tunnel: 'yes', layer: '-1', lit: 'yes', wheelchair: 'no' }),
+        line(id + 'up', spans[3], { ...step, incline: 'up' }),
+        line(id + 'approach1', spans[4], tags)
+      ];
+    }
+  }
+  return [];
+}
+
 // A corner only continues two matching surface paths at one street node.
 // Requiring a shared setback strip keeps the whole link in ground already
 // reserved from buildings, without having to generate every adjoining lot.

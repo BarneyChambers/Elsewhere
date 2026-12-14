@@ -830,6 +830,14 @@ export function renderMap(ctx, features, camera, opts = {}) {
     stroke(roads.regional, C['primary-low-zoom'], mix(0.44, 0.82, z - 7));
   if (layers.roads !== false)
     for (const level of ['g', 'b']) {
+      const steps = roads[level + 'steps'];
+      if (steps) {
+        const width = clamp(2.4 * px, 1.5, 19);
+        stroke(steps, '#fff9', width + 1.5);
+        ctx.lineCap = 'butt';
+        stroke(steps, '#c46f66', width, [1.2, 1.1]);
+        ctx.lineCap = 'round';
+      }
       for (const type of ['track', 'path', 'footway', 'cycleway']) {
         const all = roads[level + type];
         if (!all) continue;
