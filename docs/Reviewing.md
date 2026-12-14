@@ -47,12 +47,15 @@ After the fix, repeat the same camera. Test an adjacent area, one zoom on either
 
 Each numbered folder in [reviews](reviews/) has a `locations.json` manifest, a Markdown report and ten original WebP screenshots. Add the follow-up images with the same filename suffixed by `-after` and record the follow-up revision. An optional [closeups.json](reviews/03/closeups.json) records individual diagnostic cameras and the source revision for their first images. To add a comparison, render the same 1280 × 820 camera, save the new WebP with the `-after` suffix and enter the new revision in that view's `revision` field.
 
-Rebuild the local catalogue and run the optional offline browser check.
+When an extra check uses a different baseline, set `original` on the individual view. It overrides the default revision for that round. For example, [the field walk](reviews/04/field-walk-after.webp) checks access while the camera stays fixed. The path planner test reproduces it by switching between walking and driving with the same endpoints.
+
+Rebuild the local catalogue and run the optional offline browser checks.
 
 ```sh
 node tools/build-reviews.mjs
 node tools/build-reviews.mjs --check
 node tests/reviews.cjs
+node tests/routes.cjs
 ```
 
 These tools only inspect and render local files. They never contact GitHub or collect third-party tiles.

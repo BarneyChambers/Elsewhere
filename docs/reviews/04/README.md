@@ -20,8 +20,8 @@ The follow-up uses commit `33ddb5f2` and viewer checksum `d77da3252897`. Each pa
 | --- | --- |
 | [![Reviewed 01-world](01-world.webp)](01-world.webp) | [![Follow-up 01-world](01-world-after.webp)](01-world-after.webp) |
 
-- [#53](https://github.com/BarneyChambers/Elsewhere/issues/53) Keep occupied islands visible beneath their city dots
-- [#54](https://github.com/BarneyChambers/Elsewhere/issues/54) Fit country names to their own territory
+- [#53](https://github.com/BarneyChambers/Elsewhere/issues/53) Keep occupied islands visible beneath their city dots — The atlas samples small occupied islands locally. All 107 original city dots remain selectable, with none drawn on water compared with 20 before. The original 49 dots in view 01 include 高里 and Малинополь.
+- [#54](https://github.com/BarneyChambers/Elsewhere/issues/54) Fit country names to their own territory — All 102 country-name centres in four atlas scenes fall on visible land in the right nation. All 108 displayed city dots are also on land. Ayhisar keeps its capital dot until there is room for both names.
 
 ## 02 · Highland
 
@@ -34,7 +34,7 @@ The follow-up uses commit `33ddb5f2` and viewer checksum `d77da3252897`. Each pa
 | [![Reviewed 02-biome](02-biome.webp)](02-biome.webp) | [![Follow-up 02-biome](02-biome-after.webp)](02-biome-after.webp) |
 
 - [#55](https://github.com/BarneyChambers/Elsewhere/issues/55) Give rivers a downhill water surface — All 77 complete mountain sections now flow downhill, including মাধবখালী at 2,622 to 2,619 m. Checked 8,510 reaches across 40 more seeds with zero uphill profiles or mismatched junction levels. Select a river and drag the chart to follow it on the map.
-- [#60](https://github.com/BarneyChambers/Elsewhere/issues/60) Generate protected landscapes with local names
+- [#60](https://github.com/BarneyChambers/Elsewhere/issues/60) Generate protected landscapes with local names — Four national parks span 63–198 km² in the surveyed highlands. Each carries a Bengali name and a boundary that follows the terrain. None covers a town or city. The woodland control also kept its tags through a clipped export.
 - [#61](https://github.com/BarneyChambers/Elsewhere/issues/61) Fit primary and secondary roads to mountain terrain
 
 ## 03 · Ortakaya
@@ -53,13 +53,15 @@ The follow-up uses commit `33ddb5f2` and viewer checksum `d77da3252897`. Each pa
 
 `#seed=Survey-b88cdd26&x=-15556952&y=-15294875&z=14.63`
 
-[Compare with Fields and woods west of Veliky Novgorod](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#13.34/58.562/31.024) · 3.94 m/px · [#62](https://github.com/BarneyChambers/Elsewhere/issues/62)
+[Compare with Fields and woods west of Veliky Novgorod](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#13.34/58.562/31.024) · 3.94 m/px · [#62](https://github.com/BarneyChambers/Elsewhere/issues/62) · [#76](https://github.com/BarneyChambers/Elsewhere/issues/76) · [#78](https://github.com/BarneyChambers/Elsewhere/issues/78)
 
 | Reviewed | Follow-up |
 | --- | --- |
 | [![Reviewed 04-village](04-village.webp)](04-village.webp) | [![Follow-up 04-village](04-village-after.webp)](04-village-after.webp) |
 
 - [#62](https://github.com/BarneyChambers/Elsewhere/issues/62) Extend farm access into large field systems — Cultivated field edges guide a through track and a short spur. Of 226 field centres, 72 are more than 1 km from a track, down from 148. The spur shares its junction with the original track.
+- [#76](https://github.com/BarneyChambers/Elsewhere/issues/76) Follow field tracks in the walking planner — The walking planner reached all 47 track tips in the eight-area check and matched the detailed graph at each one. A spur includes its parent connection. Driving reached none of the restricted tracks.
+- [#78](https://github.com/BarneyChambers/Elsewhere/issues/78) Switch between walking and driving — The same field spur gives a 1.69 km, 21 minute walk on desktop, two portrait phones and a landscape phone. Switching to Drive rejects the track. Switching back restores the walk without moving the pins.
 
 ## 05 · Yaylaorman
 
@@ -131,3 +133,14 @@ The follow-up uses commit `33ddb5f2` and viewer checksum `d77da3252897`. Each pa
 | [![Reviewed 10-street](10-street.webp)](10-street.webp) | [![Follow-up 10-street](10-street-after.webp)](10-street-after.webp) |
 
 - [#58](https://github.com/BarneyChambers/Elsewhere/issues/58) Start pier decks where footpaths meet the visible shore — Five landings gained 0.37 to 2.98 m of deck. Each of the ten approaches now joins its pier on dry ground and retains its previous distance to the ferry within 2 cm.
+
+## Two details to explore
+
+| Feature | Earlier map | Follow-up |
+| --- | --- | --- |
+| A foot trip through the fields | [![Field tracks with no route](field-walk.webp)](field-walk.webp) | [![An estimated 21 minute walk to the end of a spur](field-walk-after.webp)](field-walk-after.webp) |
+| A Bengali national park | [![Highland woods and streams](national-park.webp)](national-park.webp) | [![The green dashed boundary follows the slopes](national-park-after.webp)](national-park-after.webp) |
+
+**Try the walk** at `#seed=Survey-b88cdd26&x=-15557180&y=-15295000&z=15.73`. Press **D**, choose **Walk**, then pick the junction on Р-29 and the spur to the south. The dotted line follows the edge of the fields. Switch to **Drive** to see how the same endpoints work for a car. The example uses builds `2632ccd9` and `7f9ee289`. Compare [the cultivated plots near Veliky Novgorod](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.44/58.55645/31.06037).
+
+**Inspect the park** at `#seed=Survey-d0d10597&x=-1420152.14&y=3185010.1&z=11.59`. Select the green name to inspect its protection class. A small village remains inside. The boundary follows the contours of the ridge. These images use builds `4f857476` and `ec85e0ea`.

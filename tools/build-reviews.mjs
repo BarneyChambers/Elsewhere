@@ -59,7 +59,7 @@ for (const id of readdirSync(root)
   const closeFile = join(folder, 'closeups.json');
   if (existsSync(closeFile)) {
     const { original, views } = JSON.parse(readFileSync(closeFile, 'utf8'));
-    for (const { issue, file, name, seed, x, y, z, match, url, revision } of views) {
+    for (const { issue, file, name, seed, x, y, z, match, url, original: baseline, revision } of views) {
       const address = new URL(url);
       const [zoom, lat, lon] = address.hash.slice(1).split('/').map(Number);
       if (
@@ -86,7 +86,7 @@ for (const id of readdirSync(root)
         name,
         seed,
         z,
-        original,
+        original: baseline ?? original,
         revision,
         camera: '#seed=' + encodeURIComponent(seed) + '&x=' + x + '&y=' + y + '&z=' + z,
         match,

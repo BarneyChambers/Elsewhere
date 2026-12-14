@@ -36,7 +36,7 @@ The follow-up uses commit `c1cf5306` and viewer checksum `f38769321712`. Each pa
 
 `#seed=Survey-951a746e&x=-52142&y=316848&z=10.53`
 
-[Compare with Odesa and the northwestern Black Sea](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#9.64/46.51/30.71) · 67.63 m/px · [#45](https://github.com/BarneyChambers/Elsewhere/issues/45) · [#49](https://github.com/BarneyChambers/Elsewhere/issues/49) · [#50](https://github.com/BarneyChambers/Elsewhere/issues/50) · [#51](https://github.com/BarneyChambers/Elsewhere/issues/51) · [#64](https://github.com/BarneyChambers/Elsewhere/issues/64)
+[Compare with Odesa and the northwestern Black Sea](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#9.64/46.51/30.71) · 67.63 m/px · [#45](https://github.com/BarneyChambers/Elsewhere/issues/45) · [#49](https://github.com/BarneyChambers/Elsewhere/issues/49) · [#50](https://github.com/BarneyChambers/Elsewhere/issues/50) · [#51](https://github.com/BarneyChambers/Elsewhere/issues/51) · [#64](https://github.com/BarneyChambers/Elsewhere/issues/64) · [#77](https://github.com/BarneyChambers/Elsewhere/issues/77)
 
 | Reviewed | Follow-up |
 | --- | --- |
@@ -47,6 +47,7 @@ The follow-up uses commit `c1cf5306` and viewer checksum `f38769321712`. Each pa
 - [#50](https://github.com/BarneyChambers/Elsewhere/issues/50) Keep independent subway tunnels separate in OSM exports — The 492 false subway junctions found across 48 cities are gone. Adjacent extracts now keep T2 and T3 separate even at coincident crop edges, while same-service tracks, explicit switches, stations and surface intersections still connect.
 - [#51](https://github.com/BarneyChambers/Elsewhere/issues/51) Resolve overlapping approaches to the same village — All 13 near-parallel pairs now share a road into town. No pair of the 84 remaining shared endpoints ran within 10 m after the first 100 m. Р-60 joins Р-41 roughly 1.34 km before Озероречье, with a three-way junction and a drivable path.
 - [#64](https://github.com/BarneyChambers/Elsewhere/issues/64) Reserve rail ends when a district is divided into streets — In the original 168 bay windows the 484 local track crossings dropped to 46, with none below 15°. Both closely spaced pairs are gone. Across 48 cities all 150 sampled drives still work and the 133 new buffer stops share a terminal rail node in the export.
+- [#77](https://github.com/BarneyChambers/Elsewhere/issues/77) Connect residential groups at the metropolitan fringe — All 40 original streets in eleven isolated groups now have two-way access. The ten streets beside N-20 share a 102 m route from the surveyed corner. The dry waterfront stretch is continuous and the river example has a 35.9 m bridge.
 
 ## 04 · Vila das Palmeiras
 
@@ -219,3 +220,16 @@ The same [town](rail-overview-after.webp) and [junction](rail-inset-after.webp) 
 `node tools/pedestrian-audit.mjs 3` checks five 1.56 km squares with a 90 m margin. It found 47 crossing points and 26 with two existing public pavements. With a 30 cm snapping tolerance, 24 of those walks exceeded three times the direct distance. Eight exceeded 100 m. A route can vary with the size of the graph.
 
 `node tools/metro-audit.mjs 24` checks a bay city and an inland city in each of 24 seeds. Use `--detail` after `24` for the individual coordinates. The initial sample had 26 coastal artery splits, 16 subway sections with fewer than two stations and 13 approaches where roads remained within 10 m for at least 100 m. Review each case in context. For example, short sidings and closely spaced parallel carriageways can both be legitimate.
+
+### Can residents leave the neighbourhood?
+
+| Check | Before · `2632ccd9` | After · `7f9ee289` |
+| --- | --- | --- |
+| The link to N-20 | [![A group of ten disconnected streets](fringe-group.webp)](fringe-group.webp) | [![A new side street connects the houses to N-20](fringe-group-after.webp)](fringe-group-after.webp) |
+| The waterfront bend | [![An isolated turning head on the shore](strand-lane.webp)](strand-lane.webp) | [![The street follows a strip of dry land](strand-lane-after.webp)](strand-lane-after.webp) |
+
+The first example is in `tidal-5` at `x=4089.49&y=344487.22&z=16.39`. Compare the [wooded hillside beside Oviedo](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.58/43.377/-5.864). Keeping one section of the original street plan lets a driver or a pedestrian reach N-20 in 102 m from the selected corner. All ten streets in this group remain.
+
+The second example is in the original bay city at `#seed=Survey-951a746e&x=-57907.99&y=329155.07&z=17.92`. Compare [the waterfront at Odesa](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.03/46.4367/30.77). The old shoreline setback removed 80 m of a dry street. The [regression checks](../../../tests/fringe-access.test.js) sample both verges and keep a genuine inlet open.
+
+At 276 original rail endpoints across 48 cities, we looked for public streets within 480 m that could reach neither a road outside the ward network nor the edge of the 3.2 km survey square. The number fell from 27 of 7,741 to zero of 7,739. Larger windows around the affected sites found eleven groups containing forty streets. We confirmed a route in each direction from every street midpoint. These counts cover the surveyed windows.
