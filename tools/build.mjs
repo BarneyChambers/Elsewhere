@@ -48,7 +48,18 @@ const core = [
   .join('\n');
 const engine = vendor + '\n;\n' + core;
 const render = code('src/style.js') + '\nconst C=colors;\n' + code('src/render.js');
-const worker = engine + '\n' + read('app/worker.js');
+const workerApp = read('app/worker.js');
+const viewerApp = read('app/architecture.js') + '\n' + read('app/viewer.js');
+const worker = engine + '\n' + workerApp;
+// Concatenated scripts allow two function declarations to silently replace
+// one another. Compile each application in a strict block before shipping,
+// where duplicate top-level functions are a syntax error. The vendor scripts
+// have their own wrappers and the original runtime bundle remains unchanged.
+for (const [filename, source] of [
+  ['viewer', render + '\n' + viewerApp],
+  ['worker', workerApp]
+])
+  new Script('"use strict"; {\n' + core + '\n' + source + '\n}', { filename: filename + '-declarations.js' });
 const api = Object.keys(publicAPI).join(',');
 const bundle =
   '(()=>{\n' +
@@ -61,9 +72,7 @@ const bundle =
   'const workerSource=' +
   JSON.stringify(worker) +
   ';\n' +
-  read('app/architecture.js') +
-  '\n' +
-  read('app/viewer.js') +
+  viewerApp +
   '\n})();';
 new Script(bundle);
 new Script(worker);
