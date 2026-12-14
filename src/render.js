@@ -7,6 +7,7 @@ import {
   centroid,
   dist,
   clamp,
+  mix,
   lerp,
   length,
   along,
@@ -225,9 +226,7 @@ function roadPaint(cls, z, deck) {
     ? C[cls + (low ? '-low-zoom' : '-fill')]
     : cls === 'living_street'
       ? C['living-street-fill']
-      : low
-        ? '#fff'
-        : '#fff';
+      : '#fff';
   let stroke = deck
     ? '#424040'
     : important
@@ -236,7 +235,12 @@ function roadPaint(cls, z, deck) {
         ? '#8f8f8f'
         : '#b9b9b9';
   if (low && important && z >= 9) edge = 0.2;
-  if (low && !important) color = '#b6b6b6';
+  if (low && cls === 'tertiary' && z >= 11) {
+    // Ease collectors into the street-scale stroke. The narrower grey
+    // connections stay visible beneath this white network.
+    w = mix(whole * 2 ** 0.58, atZoom(data.line_width, 12), z - 11);
+    edge = mix(0.08, atZoom(data[deck ? 'bridge_casing_width' : 'casing_width'], 12), z - 11);
+  } else if (low && !important) color = '#b6b6b6';
   if (z < 13 && z >= 12 && ['residential', 'unclassified'].includes(cls)) {
     color = '#aaa';
     edge = 0;

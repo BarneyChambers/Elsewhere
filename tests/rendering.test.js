@@ -8,6 +8,7 @@ import { metersPerPixel } from '../src/world.js';
 // drawing operations exercised by these small, isolated scenes.
 function record(features, layers = {}, zoom = 17) {
   const paths = [],
+    strokes = [],
     rotations = [],
     names = [];
   let rings = 0,
@@ -25,7 +26,9 @@ function record(features, layers = {}, zoom = 17) {
     },
     moveTo: empty,
     lineTo: empty,
-    stroke: empty,
+    stroke() {
+      strokes.push({ color: this.strokeStyle, width: this.lineWidth });
+    },
     fill(rule) {
       if (rings) paths.push({ rule, rings });
     },
@@ -44,8 +47,40 @@ function record(features, layers = {}, zoom = 17) {
     }
   };
   renderMap(context, features, { x: 0, y: 0, z: zoom, w: 1024, h: 512 }, { layers });
-  return { paths, rotations, names };
+  return { paths, strokes, rotations, names };
 }
+
+test('white collectors grow continuously into street-scale roads above thinner overview links', () => {
+  const support = line(
+    'connector',
+    [
+      [-250, -200],
+      [-250, 250]
+    ],
+    { highway: 'residential' },
+    { overviewLink: true }
+  );
+  for (const bridge of [false, true]) {
+    const street = line(
+      'collector',
+      [
+        [-250, 0],
+        [450, 0]
+      ],
+      { highway: 'tertiary', ...(bridge ? { bridge: 'yes' } : {}) }
+    );
+    const widths = [11, 11.5, 11.73, 11.999, 12].map(z => record([street], {}, z).strokes.at(-1).width);
+    for (let i = 1; i < widths.length; i++) assert.ok(widths[i] > widths[i - 1]);
+    assert.ok(widths[4] - widths[3] < 0.01);
+    const scene = [street, support];
+    const { strokes } = record(scene, {}, 11.73);
+    assert.equal(strokes.at(-1).color, '#fff');
+    assert.equal(strokes[0].color, '#b5b4b3');
+    assert.ok(strokes.at(-1).width > 2 * strokes[0].width);
+    assert.equal(record(scene, { roads: false }, 11.73).strokes.length, 0);
+    assert.deepEqual(record(scene, { labels: false }, 11.73).strokes, strokes);
+  }
+});
 
 test('sea sheets share a single fill while preserving interior island rings', () => {
   const water = { natural: 'water', water: 'sea' };
