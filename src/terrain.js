@@ -291,8 +291,8 @@ function sheetWaterBody(w, f, step) {
   // A sliver clipped exactly at a tile edge can have only boundary samples.
   return coastalBody(w, ...f.p[0]);
 }
-// A small coast margin accounts for shoals between coarse atlas samples.
-const coastalShelf = (value, step) => value > -step / 750000;
+// A shoal can offset a nearby shore but cannot create an island of its own.
+const coastalShelf = (v, step) => (v > 0 ? 2 : v > -step / 750000 ? 1 : 0);
 function fieldSheet(w, x, y, step, type, occupied) {
   const id = type + '/' + step + '/' + x + '/' + y;
   if (type === 'sea') {
@@ -307,7 +307,7 @@ function fieldSheet(w, x, y, step, type, occupied) {
       step,
       (a, b) => {
         const m = shoreMarginAt(w, [a, b]);
-        if (mask) mask[index++] = +coastalShelf(m, step);
+        if (mask) mask[index++] = coastalShelf(m, step);
         return -m;
       },
       (p, margin) => (Math.abs(margin) > 0.085 ? -land(w, ...p) : margin),
@@ -458,7 +458,8 @@ export function seaMask(w, z) {
 // halo lets either sheet trace its half of a bay or island independently.
 // The distance is to land, so adjoining islands share an outer limit and
 // small inland water bodies cannot contain one.
-function maritimeLimit(w, mask, i, j, step) {
+function maritimeLimit(w, sea, i, j, step) {
+  const mask = sea.mask;
   const reach = 22224 / step + 0.35,
     halo = Math.ceil(reach) + 1,
     stride = 33 + 2 * halo,
@@ -480,11 +481,17 @@ function maritimeLimit(w, mask, i, j, step) {
       ? neighbour[(y - 32 * b) * 33 + x - 32 * a]
       : coastalShelf(shoreMarginAt(w, [x0 + x * step, y0 + y * step]), step);
   }
+  const sample = (x, y) => (x >= 0 && y >= 0 && x <= 32 && y <= 32 ? mask[33 * y + x] : haloSample(x, y));
+  function adjacentLand(x, y) {
+    for (let v = y - 1; v <= y + 1; v++) for (let u = x - 1; u <= x + 1; u++) if (sample(u, v) === 2) return true;
+    return false;
+  }
   for (let y = -halo; y <= 32 + halo; y++) {
     const row = (y + halo) * stride + halo;
     let gap = stride;
     for (let x = -halo; x <= 32 + halo; x++) {
-      const dry = x >= 0 && y >= 0 && x <= 32 && y <= 32 ? mask[33 * y + x] : haloSample(x, y);
+      const value = sample(x, y);
+      const dry = value === 2 || (value === 1 && adjacentLand(x, y));
       gap = dry ? 0 : gap + 1;
       rows[row + x] = gap;
     }
@@ -511,13 +518,31 @@ function maritimeLimit(w, mask, i, j, step) {
     if (height < -0.08 || dist2(a, b) < (height < -0.043 ? 4900 : height < -0.024 ? 2000 : 850) ** 2) return true;
     return wet(a, h, mid, m) && wet(mid, m, b, q);
   }
+  // Closed contours can also enclose isolated pockets of open water
+  // between overlapping limits. Require a dry mesh vertex in the visible
+  // island, including holes of the sheet's water polygons. A line cut by
+  // the sheet rim may be supported entirely by the neighbouring sheet.
+  function enclosesIsland(ps) {
+    const [l, t, r, b] = bounds(ps);
+    for (let y = Math.ceil((t - y0) / step); y <= (b - y0) / step; y++)
+      for (let x = Math.ceil((l - x0) / step); x <= (r - x0) / step; x++) {
+        if (mask[33 * y + x] !== 2) continue;
+        const p = [x0 + x * step, y0 + y * step];
+        if (
+          contains(p, ps) &&
+          !sea.some(f => inside(p, f.box) && contains(p, f.p) && !f.holes?.some(h => contains(p, h)))
+        )
+          return true;
+      }
+    return false;
+  }
   function trace(arc) {
     if (arc.length < 2) return;
     const ps = simplify(arc, step * 0.18);
     let path = [],
       height = shoreMarginAt(w, ps[0]);
     function emit() {
-      if (path.length > 1)
+      if (path.length > 1 && (dist2(path[0], path.at(-1)) > 1 || enclosesIsland(path)))
         out.push(
           line(
             'maritime/' + step + '/' + i + '/' + j + '/' + out.length,
@@ -582,7 +607,7 @@ export function sheets(w, b, z, mode = null, atlas, maritime = false) {
       const id = t + x + '/' + y + '/' + step;
       let list = cache.get(id, () => fieldSheet(w, x, y, step, t));
       if (maritime && list.mask && list.length) {
-        list.limits ??= maritimeLimit(w, list.mask, x, y, step);
+        list.limits ??= maritimeLimit(w, list, x, y, step);
         for (const f of list.limits) if (hits(f.box, b)) out.push(f);
       }
       if (atlas && list.length && t === 'sea') {
