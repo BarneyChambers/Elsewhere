@@ -8,13 +8,17 @@ Use the camera fragment after the filename in the address bar of the offline vie
 
 All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://openmaptiles.org/) references use data by [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and are hosted by the project.
 
+The follow-up uses commit `306ebbb4` and viewer checksum `2dc39ca03379`. Each pair uses the same seed, zoom and camera.
+
 ## 01 · Open water
 
 `#seed=Survey-d8bd7b82&x=-7080895&y=-19607252&z=5.55`
 
 [Compare with Gulf of Alaska and the coastal ranges of British Columbia](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#4.26/58.4/-135) · 2134.44 m/px · [#85](https://github.com/BarneyChambers/Elsewhere/issues/85)
 
-[![Generated 01-world](01-world.webp)](01-world.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 01-world](01-world.webp)](01-world.webp) | [![Follow-up 01-world](01-world-after.webp)](01-world-after.webp) |
 
 - [#85](https://github.com/BarneyChambers/Elsewhere/issues/85) Keep the longest rivers visible on the continental map
 
@@ -24,7 +28,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Syros and the Cyclades island towns](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#7.77/37.412/24.935) · 283.98 m/px · [#80](https://github.com/BarneyChambers/Elsewhere/issues/80)
 
-[![Generated 02-capital](02-capital.webp)](02-capital.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 02-capital](02-capital.webp)](02-capital.webp) | [![Follow-up 02-capital](02-capital-after.webp)](02-capital-after.webp) |
 
 - [#80](https://github.com/BarneyChambers/Elsewhere/issues/80) Connect existing terminals on inhabited islands
 
@@ -34,7 +40,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Dhaka metro, river and airport](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#10.42/23.788/90.4) · 52.33 m/px · [#86](https://github.com/BarneyChambers/Elsewhere/issues/86)
 
-[![Generated 03-metro](03-metro.webp)](03-metro.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 03-metro](03-metro.webp)](03-metro.webp) | [![Follow-up 03-metro](03-metro-after.webp)](03-metro-after.webp) |
 
 - [#86](https://github.com/BarneyChambers/Elsewhere/issues/86) Give the E54 and E79 motorway fork curved ramps
 
@@ -44,7 +52,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Shandong coastal villages near Rongcheng](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#11.97/37.26/122.47) · 15.56 m/px · [#87](https://github.com/BarneyChambers/Elsewhere/issues/87)
 
-[![Generated 04-village](04-village.webp)](04-village.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 04-village](04-village.webp)](04-village.webp) | [![Follow-up 04-village](04-village-after.webp)](04-village-after.webp) |
 
 - [#87](https://github.com/BarneyChambers/Elsewhere/issues/87) Distinguish enclosed lakes from open sea across tiles
 
@@ -54,7 +64,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with North edge of Aylsham, Norfolk](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#13.79/52.8011/1.2526) · 3.34 m/px · [#88](https://github.com/BarneyChambers/Elsewhere/issues/88)
 
-[![Generated 05-town](05-town.webp)](05-town.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 05-town](05-town.webp)](05-town.webp) | [![Follow-up 05-town](05-town-after.webp)](05-town-after.webp) |
 
 - [#88](https://github.com/BarneyChambers/Elsewhere/issues/88) Match the street network to the settled edge of Woodcombe
 
@@ -64,7 +76,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Whitstable working harbour and railway](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#13.09/51.3585/1.0313) · 5.62 m/px · [#83](https://github.com/BarneyChambers/Elsewhere/issues/83) · [#89](https://github.com/BarneyChambers/Elsewhere/issues/89)
 
-[![Generated 06-coast](06-coast.webp)](06-coast.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 06-coast](06-coast.webp)](06-coast.webp) | [![Follow-up 06-coast](06-coast-after.webp)](06-coast-after.webp) |
 
 - [#83](https://github.com/BarneyChambers/Elsewhere/issues/83) Trim dry beaches around buildings and water
 - [#89](https://github.com/BarneyChambers/Elsewhere/issues/89) Give suitable shallow shores a tidal foreshore
@@ -75,7 +89,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Moscow, Sokol station and surrounding avenues](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.1/55.8051/37.5153) · 1.26 m/px · [#81](https://github.com/BarneyChambers/Elsewhere/issues/81)
 
-[![Generated 07-station](07-station.webp)](07-station.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 07-station](07-station.webp)](07-station.webp) | [![Follow-up 07-station](07-station-after.webp)](07-station-after.webp) |
 
 - [#81](https://github.com/BarneyChambers/Elsewhere/issues/81) Add walks and planting to large urban parks
 
@@ -85,7 +101,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Guangzhou, Liwan old quarter near the Chen Clan Academy](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.93/23.1248/113.245) · 1.16 m/px · [#82](https://github.com/BarneyChambers/Elsewhere/issues/82)
 
-[![Generated 08-ward](08-ward.webp)](08-ward.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 08-ward](08-ward.webp)](08-ward.webp) | [![Follow-up 08-ward](08-ward-after.webp)](08-ward-after.webp) |
 
 - [#82](https://github.com/BarneyChambers/Elsewhere/issues/82) Create a public walk across long rail barriers
 
@@ -95,7 +113,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Saint Petersburg, retail lanes by the Moika and Volynsky Lane](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.06/59.93864/30.32148) · 0.29 m/px · [#83](https://github.com/BarneyChambers/Elsewhere/issues/83)
 
-[![Generated 09-shopping](09-shopping.webp)](09-shopping.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 09-shopping](09-shopping.webp)](09-shopping.webp) | [![Follow-up 09-shopping](09-shopping-after.webp)](09-shopping-after.webp) |
 
 - [#83](https://github.com/BarneyChambers/Elsewhere/issues/83) Trim dry beaches around buildings and water
 
@@ -105,6 +125,8 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Helsingborg town centre by Stortorget](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.73/56.04716/12.6956) · 0.20 m/px · [#84](https://github.com/BarneyChambers/Elsewhere/issues/84)
 
-[![Generated 10-street](10-street.webp)](10-street.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 10-street](10-street.webp)](10-street.webp) | [![Follow-up 10-street](10-street-after.webp)](10-street-after.webp) |
 
 - [#84](https://github.com/BarneyChambers/Elsewhere/issues/84) Separate converging roads and pavements in Järnsta
