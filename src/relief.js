@@ -163,10 +163,9 @@ function groundHeight(w, x, y, a, step = 0) {
 }
 // Skip sub-78 m surface texture when choosing passes. A broad pass ignores
 // channels. Near the coast both passes use the same shore taper as the map.
-export function passHeight(w, p, detail = true, coast = false) {
+export function passHeight(w, p, detail = true, coast = false, height = climatePoint(w, p[0], p[1], null)) {
   const x = p[0],
-    y = p[1],
-    height = climatePoint(w, x, y, null);
+    y = p[1];
   const relief =
     detail && height > 735
       ? channelRelief(w, x * 0.857 + y * 0.515, y * 0.857 - x * 0.515, clamp((height - 735) / 1480), 0)

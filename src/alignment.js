@@ -136,21 +136,53 @@ function lead(points, direction, reserve) {
 // distance along that axis prevents a pass from folding back over itself.
 // A coarse path chooses a valley. A second, narrower strip resolves individual
 // spurs on either side of it before rounding curves back onto the approach.
-function passOffsets(w, start, end, v, n, guide, initial, final, coast) {
+function passOffsets(w, start, end, v, n, guide, initial, final, coast, arterial) {
   const step = dist(start, end) / n,
-    inc = step * (guide ? 0.367 : 0.38);
-  const slots = guide ? 5 : Math.min(12, Math.floor(n * 0.44));
-  let prev = [{ cost: 0, h: passHeight(w, start, !!guide, coast), off: 0, k: 0, bend: initial }];
+    inc = step * (guide ? (arterial ? 0.41 : 0.367) : 0.38);
+  const slots = guide ? (arterial ? 4 : 5) : Math.min(arterial ? 8 : 12, Math.floor(n * 0.44));
+  // Regional roads can follow tighter bends than motorway approaches.
+  const maxTurn = arterial ? 1.26 : 0.98,
+    gradeCost = arterial ? 160 : 128,
+    bendCost = arterial ? 0.8 : 1.5;
+  const firstHeight = climatePoint(w, start[0], start[1], null),
+    checkBroad = arterial && !!guide;
+  let prev = [
+    {
+      cost: 0,
+      h: passHeight(w, start, !!guide, coast, firstHeight),
+      raw: firstHeight,
+      off: 0,
+      k: 0,
+      bend: initial,
+      parent: null
+    }
+  ];
   for (let i = 1; i <= n; i++) {
     const mid = lerp(start, end, i / n);
     const base = guide ? guide[i] : 0,
       spread = Math.min(slots, 2 * i, 2 * (n - i)),
       row = [];
-    let low = 0;
+    // Interpolate only the slow regional field between probes. The fine
+    // strip still evaluates gullies at each slot, and the rounded candidate
+    // is checked a second time against the full terrain before acceptance.
+    const stride = guide ? spread || 1 : 2;
+    let low = 0,
+      left,
+      right;
     for (let k = -spread; k <= spread; k++) {
       const off = base + inc * k;
       const p = add(mid, v, off);
-      const h = passHeight(w, p, !!guide, coast);
+      let raw;
+      if (arterial) {
+        const at = (k + spread) % stride;
+        if (!at) {
+          left = right ?? climatePoint(w, p[0], p[1], null);
+          const next = base + inc * (k + stride);
+          right = k === spread ? left : climatePoint(w, mid[0] + v[0] * next, mid[1] + v[1] * next, null);
+        }
+        raw = left + ((right - left) * at) / stride;
+      } else raw = climatePoint(w, p[0], p[1], null);
+      const h = guide || coast ? passHeight(w, p, !!guide, coast, raw) : raw;
       if (h < 0) continue;
       let best = Infinity,
         parent,
@@ -160,15 +192,17 @@ function passOffsets(w, start, end, v, n, guide, initial, final, coast) {
         const q = prev[index];
         if (q.k > k + 2) break;
         const turn = (off - q.off) / step;
-        if (Math.abs(turn) > 0.98) continue;
+        if (Math.abs(turn) > maxTurn) continue;
         const d = step * Math.sqrt(1 + turn * turn);
         const dh = Math.abs(q.h - h);
         const excess = Math.max(0, dh / d - 0.046);
+        // A nearby gully can hide a sustained climb up the hillside.
+        const hillside = checkBroad ? Math.max(0, Math.abs(q.raw - raw) / d - 0.062) : 0;
         const cost =
           q.cost +
-          d * (1 + 128 * excess * excess) +
+          d * (1 + gradeCost * excess * excess + 300 * hillside * hillside) +
           dh * 1.85 +
-          step * ((turn - q.bend) ** 2 + (i === n ? (final - turn) ** 2 : 0)) * 1.5;
+          step * ((turn - q.bend) ** 2 + (i === n ? (final - turn) ** 2 : 0)) * bendCost;
         if (cost >= best) continue;
         best = cost;
         parent = q;
@@ -176,7 +210,7 @@ function passOffsets(w, start, end, v, n, guide, initial, final, coast) {
       }
       if (!parent) continue;
       const penalty = step * (Math.max(0, h - 500) * 0.00024 + Math.abs(k) * 0.002);
-      row.push({ cost: best + penalty, h, off, k, bend, parent });
+      row.push({ cost: best + penalty, h, raw, off, k, bend, parent });
     }
     if (!row.length) return;
     prev = row;
@@ -215,11 +249,12 @@ function surfaceCost(w, ps, coast) {
   return { cost: cost + peak ** 2 * 31000, peak };
 }
 
-function alignMotorway(w, points, first, last, margin) {
+function alignPass(w, points, first, last, margin, arterial = false) {
   const begin = points[0],
     finish = points.at(-1),
     direction = unit(sub(finish, begin));
-  if (dist(begin, finish) < 6500) return points;
+  const minimum = arterial ? 3900 : 6500;
+  if (dist(begin, finish) < minimum) return points;
   let alpine = false;
   for (let i = 1; i < points.length; i += 5)
     if (climatePoint(w, ...points[i], null) > 881) {
@@ -239,7 +274,7 @@ function alignMotorway(w, points, first, last, margin) {
     d = dist(start, end),
     u = unit(sub(end, start)),
     v = normal(u);
-  if (d < 6000 || dot(a.t, u) < 0.55 || dot(b.t, u) > -0.55) return points;
+  if (d < minimum - 500 || dot(a.t, u) < 0.55 || dot(b.t, u) > -0.55) return points;
   const initial = dot(a.t, v) / dot(a.t, u),
     final = dot(b.t, v) / dot(b.t, u);
   const coast = margin < 0.085;
@@ -247,7 +282,7 @@ function alignMotorway(w, points, first, last, margin) {
   if (baseline.cost < d * 1.29) return points;
   function candidate(scale) {
     const n = Math.ceil(d / scale);
-    const broad = passOffsets(w, start, end, v, n, null, initial, final, coast);
+    const broad = passOffsets(w, start, end, v, n, null, initial, final, coast, arterial);
     if (!broad) return;
     const guide = [0];
     for (let i = 1; i < n * 3; i++) {
@@ -258,7 +293,7 @@ function alignMotorway(w, points, first, last, margin) {
       guide.push(i % 3 ? base : 0.25 * (broad[k - 1] + 2 * base + broad[k + 1]));
     }
     guide.push(0);
-    const fine = passOffsets(w, start, end, v, n * 3, guide, initial, final, coast);
+    const fine = passOffsets(w, start, end, v, n * 3, guide, initial, final, coast, arterial);
     if (!fine) return;
     const step = d / (fine.length - 1),
       path = [start, add(start, a.t, step * 0.8)];
@@ -277,8 +312,8 @@ function alignMotorway(w, points, first, last, margin) {
     const score = surfaceCost(w, alternative, coast || report.shoreMargin < 0.046);
     return { ...score, points: alternative };
   }
-  let best = candidate(690);
-  if (baseline.peak > 0.46 && (!best || best.peak > 0.44 || best.cost > baseline.cost * 0.85)) {
+  let best = candidate(arterial ? 640 : 690);
+  if (!arterial && baseline.peak > 0.46 && (!best || best.peak > 0.44 || best.cost > baseline.cost * 0.85)) {
     const option = candidate(855);
     if (option && (!best || option.cost < best.cost)) best = option;
   }
@@ -292,11 +327,15 @@ export function alignRoad(w, points, seed, t, fast, first = false, last = false)
   // Avoid the strip search entirely on ordinary lowland roads.
   const rugged =
     !fast && d > 920 && [0, 0.36, 0.68, 1].some(u => climatePoint(w, ...lerp(start, end, u), null) > 826);
-  const report = assessLine(w, points, rugged);
-  if (fast) return report ? alignMotorway(w, points, first, last, report.shoreMargin) : null;
+  const arterial = rugged && t < 2 && d > 3900;
+  const report = assessLine(w, points, rugged && !arterial);
+  if (fast) return report ? alignPass(w, points, first, last, report.shoreMargin) : null;
+  if (arterial && report) return alignPass(w, points, false, false, report.shoreMargin, true);
   if (report && (!rugged || report.bad < 12 + report.reach * 0.004)) return points;
   if (d < 370 || (d > 46000 && !report)) return report ? points : null;
   const alternative = planStrip(w, start, end, seed, t, !report);
+  if (arterial && alternative)
+    return alignPass(w, alternative.points, false, false, alternative.report.shoreMargin, true);
   if (
     alternative &&
     (!report || alternative.report.bad + alternative.report.reach * 0.014 < report.bad + report.reach * 0.014)
