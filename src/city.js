@@ -423,6 +423,17 @@ function emitStreet(town, choice, plan, base, type, seedKey, endStreet, latticeK
     const u = dir(town.rotation + (latticeKey[0] === 'h' ? Math.PI / 2 : 0));
     f.numbering = { origin: town.lattice.anchor, u };
     delete f.tags.oneway;
+  } else if (f.tags.name) {
+    // A new side street has its own numbering origin. If a parent already
+    // has this name, try another local name before either frontage is built.
+    // Continuous grid lines above retain one shared name across all cuts.
+    for (let n = 1; n <= 12 && (f.tags.name === sideA.tags.name || f.tags.name === sideB.tags.name); n++) {
+      f.tags.name = streetName(
+        town.l,
+        hash(seedKey + '/name/' + n, town.s),
+        type === 'tertiary' || type === 'secondary'
+      );
+    }
   }
   if (walk) {
     delete f.tags.oneway;
