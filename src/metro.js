@@ -184,7 +184,8 @@ export function metroLayout(w, t) {
         surface: 'asphalt',
         maxspeed: main ? '50' : '40'
       };
-      if (main && roll(s, 5) < 0.43) tags.ref = pr.road + (10 + Math.floor(roll(s, 6) * 890));
+      // Each link joins just two nearby hubs. Route numbers belong to the
+      // through corridors below, where they can persist across intersections.
       roads.push(line(id + '/connector/' + eid, p, tags, { tier: main ? 1 : 2 }));
     }
     for (const h of hubs.slice(1)) {
