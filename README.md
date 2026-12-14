@@ -107,6 +107,8 @@ Follow development of Elsewhere V2 in the [technical assessment](docs/V2-assessm
 
 [Read the generation guide](docs/OSM-and-generation.md) for the stages, zoom levels, source files and limitations. The [Carto inventory](docs/carto-layers.csv) indexes the upstream style layer by layer.
 
+[See how Fairport meets the fields](docs/Fairport.md) with matching street views and routing checks across 166 towns.
+
 ## Use it in a game
 
 ```js
@@ -130,6 +132,7 @@ console.log(chunk.id, buildings.length);
 ```
 
 - **World space** uses metres. X increases eastward and Y increases southward. The origin is the starting city.
+- **Plots** link buildings to frontages, entrances, occupants and shared holdings. [Query property boundaries](docs/V2-parcels.md) with `world.parcelsIn(bounds)`.
 - **Rivers** have a direction, a downstream ID and a water level. `world.riverProfile(id)` supplies coordinates, metres along the channel, surface elevation and width. `world.watercourseAt(x, y)` measures distance from the bank.
 - **Countries** have a stable ID, a label position and one capital chosen from actual cities. `world.countryAt(x, y)` returns `null` at sea or in a region with no eligible city. `world.countriesIn(bounds)` returns regions with a label or a capital in the window.
 - **Streaming** uses integer chunk indices, including negative ones. Features crossing a boundary can appear in both chunks. Deduplicate by feature ID.

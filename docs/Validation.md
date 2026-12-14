@@ -1,5 +1,7 @@
 # How we test a fictional world
 
+[Street ends and reachability](Fairport.md) · [Frontage plots and access](V2-parcels.md) · [Bridge approaches](Bridge-approaches.md)
+
 [Generator and OSM conventions](OSM-and-generation.md) · [Visual comparisons](reviews/) · [Performance](Performance.md) · [Mapnik rendering](../carto/)
 
 Three checks answer different questions. A route test asks whether a person can reach a building. A data check asks whether mapping tools can read the result. A visual comparison asks whether the important features still make sense when the camera moves away.
