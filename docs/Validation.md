@@ -71,6 +71,7 @@ node tools/build.mjs
 node tests/browser.cjs qa
 node tests/viewport.cjs
 node tests/countries.cjs qa
+node tests/tours.cjs
 ```
 
 The smoke tests open the local HTML, inspect features, search, plan a route, trigger downloads, exercise layer changes and jump between zooms. The country test uses desktop and phone viewports. It checks that clicking the displaced country label works, searches for a capital by name and visits the actual city.

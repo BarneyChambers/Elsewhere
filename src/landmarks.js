@@ -24,7 +24,7 @@ import {
   TAU,
   unit
 } from './math.js';
-import { languages } from './languages.js';
+import { languages, placePhrase } from './languages.js';
 import { placeName } from './names.js';
 import { land, sheets } from './terrain.js';
 
@@ -32,23 +32,23 @@ import { land, sheets } from './terrain.js';
 // their own. The street frontage and plot are chosen by the settlement plan.
 export const landmarkKinds = ['palace', 'observation_tower', 'residence', 'museum', 'opera_house', 'monument'];
 const landmarkWords = [
-  'Palais de %|Tour %|Résidence de %|Musée de %|Opéra de %|Monument de %',
-  'Schloss %|Aussichtsturm %|Residenz %|Museum %|Opernhaus %|Denkmal %',
-  '% Palace|% Tower|% House|% Museum|% Opera House|% Memorial',
-  'Palacio de %|Torre de %|Residencia de %|Museo de %|Ópera de %|Monumento de %',
-  '% slott|% utsiktstorn|Residenset %|% museum|% opera|% minnesmärke',
-  '% Palace|% Tower|% House|% Museum|% Opera House|% Memorial',
-  '%宮殿|%展望塔|%公邸|%博物館|%歌劇場|%記念碑',
-  '%宫|%观光塔|%官邸|%博物馆|%歌剧院|%纪念碑',
-  '% महल|% मीनार|% भवन|% संग्रहालय|% नाट्यशाला|% स्मारक',
-  'قصر %|برج %|دار %|متحف %|دار أوبرا %|نصب % التذكاري',
-  '% প্রাসাদ|% মিনার|% ভবন|% জাদুঘর|% অপেরা|% স্মৃতিস্তম্ভ',
-  'Palácio de %|Torre de %|Residência de %|Museu de %|Ópera de %|Monumento de %',
-  'Istana %|Menara %|Wisma %|Museum %|Gedung Opera %|Monumen %',
-  'محل %|برج %|ایوان %|عجائب گھر %|اوپیرا ہاؤس %|یادگار %',
-  'Дворец «%»|Башня «%»|Резиденция «%»|Музей «%»|Оперный театр «%»|Мемориал «%»',
-  '% Sarayı|% Kulesi|% Köşkü|% Müzesi|% Operası|% Anıtı',
-  'Palazzo di %|Torre di %|Residenza di %|Museo di %|Teatro di %|Monumento di %'
+  'Palais de @|Tour @|Résidence de @|Musée de @|Opéra de @|Monument de @',
+  'Schloss @|Aussichtsturm @|Residenz @|Museum @|Opernhaus @|Denkmal @',
+  '@ Palace|@ Tower|@ House|@ Museum|@ Opera House|@ Memorial',
+  'Palacio de @|Torre de @|Residencia de @|Museo de @|Ópera de @|Monumento de @',
+  '@ slott|@ utsiktstorn|Residenset @|@ museum|@ opera|@ minnesmärke',
+  '@ Palace|@ Tower|@ House|@ Museum|@ Opera House|@ Memorial',
+  '@宮殿|@展望塔|@公邸|@博物館|@歌劇場|@記念碑',
+  '@宫|@观光塔|@官邸|@博物馆|@歌剧院|@纪念碑',
+  '@ महल|@ मीनार|@ भवन|@ संग्रहालय|@ नाट्यशाला|@ स्मारक',
+  'قصر @|برج @|دار @|متحف @|دار أوبرا @|نصب @ التذكاري',
+  '@ প্রাসাদ|@ মিনার|@ ভবন|@ জাদুঘর|@ অপেরা|@ স্মৃতিস্তম্ভ',
+  'Palácio de @|Torre de @|Residência de @|Museu de @|Ópera de @|Monumento de @',
+  'Istana @|Menara @|Wisma @|Museum @|Gedung Opera @|Monumen @',
+  'محل @|برج @|ایوان @|عجائب گھر @|اوپیرا ہاؤس @|یادگار @',
+  'Дворец «@»|Башня «@»|Резиденция «@»|Музей «@»|Оперный театр «@»|Мемориал «@»',
+  '@ Sarayı|@ Kulesi|@ Köşkü|@ Müzesi|@ Operası|@ Anıtı',
+  'Palazzo di @|Torre di @|Residenza di @|Museo di @|Teatro di @|Monumento di @'
 ].map(row => row.split('|'));
 
 export function landmarkProgramme(t, homeSeed) {
@@ -255,7 +255,7 @@ function drawEstate(t, plot, kind) {
     r = random(seed),
     index = landmarkKinds.indexOf(kind);
   const stem = kind === 'residence' || kind === 'museum' ? t.name : placeName(t.l, seed);
-  const name = landmarkWords[t.l][index].replace('%', stem);
+  const name = placePhrase(t.l, landmarkWords[t.l][index], stem);
   const scale = Math.min(plot.radius, kind === 'palace' ? 153 : kind === 'observation_tower' ? 122 : 138) / 100;
   const at = ([x, y]) => add(add(c, u, x * scale), v, y * scale);
   const props = { name, ['name:' + languages[t.l].code]: name };

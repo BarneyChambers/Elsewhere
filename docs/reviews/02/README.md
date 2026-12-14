@@ -96,7 +96,7 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 [![Generated 09-landmark](09-landmark.webp)](09-landmark.webp)
 
 - [#20](https://github.com/BarneyChambers/Elsewhere/issues/20) Place bus platforms beside the road and outside buildings
-- [#27](https://github.com/BarneyChambers/Elsewhere/issues/27) Elide French de before vowel-initial place names
+- [#27](https://github.com/BarneyChambers/Elsewhere/issues/27) Elide French de before vowel-initial place names — The map and exports now use Palais d’Aumy and Parc d’Avonteuil. Filtered landmark searches work with straight or curly apostrophes on desktop and mobile.
 
 ## 10 · Новск
 

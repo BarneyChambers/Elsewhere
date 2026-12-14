@@ -473,8 +473,14 @@ for (const [k, v] of Object.entries(coastalNouns)) {
     ['railway', 'beach', 'light', 'marina', 'harbour', 'pier', 'airport'].map((type, i) => [type, names[i]])
   );
 }
+// Elide the French preposition before a vowel-initial name. The only
+// French root starting with H in this word list is Haut (aspirated h).
+export function placePhrase(l, pattern, name) {
+  if (l === 0 && /^[aàâäeéèêëiîïoôöuùûüyÿœæ]/iu.test(name)) pattern = pattern.replace(/\bde @$/, 'd’@');
+  return pattern.replace('@', name);
+}
 export function labelled(l, type, name) {
-  return (lexicons[l]?.places[type] || coastalNouns[l]?.[type] || '@').replace('@', name);
+  return placePhrase(l, lexicons[l]?.places[type] || coastalNouns[l]?.[type] || '@', name);
 }
 export function languageRoads(l, legacy) {
   return lexicons[l] || legacy[l];

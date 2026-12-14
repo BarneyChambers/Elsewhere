@@ -65,6 +65,7 @@ export function searchText(value) {
     .trim()
     .toLowerCase()
     .normalize('NFKD')
+    .replace(/[’‘ʼ]/g, "'")
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[-_\s]+/g, ' ');
 }

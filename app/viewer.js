@@ -696,7 +696,18 @@ function nameOf(f) {
 function refreshPlaces() {
   const q = searchText($('search').value),
     list = $('place-list');
-  const mode = placeMode === 'explore' && q && categoryOf(q) ? 'nearby' : placeMode;
+  const inTour = placeMode === 'explore' && (landmarkRows !== null || districtRows !== null);
+  const mode = placeMode === 'explore' && !inTour && q && categoryOf(q) ? 'nearby' : placeMode;
+  $('search').placeholder = inTour
+    ? landmarkRows !== null
+      ? 'Landmark, city or type'
+      : 'Neighbourhood or street style'
+    : {
+        countries: 'Country, capital or language',
+        languages: 'Language or region',
+        biomes: 'Landscape',
+        nearby: 'Name or shop type'
+      }[mode] || 'Town, street or shop type';
   for (const el of all('[data-mode]')) el.setAttribute('aria-pressed', String(el.dataset.mode === mode));
   $('nearby-options').hidden = mode !== 'nearby';
   $('jump').hidden = mode !== 'explore';
@@ -706,10 +717,6 @@ function refreshPlaces() {
   }
   clearNearby();
   list.replaceChildren();
-  const near = lookupWorld
-    .placesIn(centerBox([state.x, state.y], 45000))
-    .sort((a, b) => dist2(a.p, [state.x, state.y]) - dist2(b.p, [state.x, state.y]));
-  const saved = lookupWorld.destinations();
   const items = new Set();
   function row(name, subtitle, p, z, ico, site) {
     const key = site?.id || name;
@@ -822,12 +829,13 @@ function refreshPlaces() {
     if (!items.size) list.append(el('p', null, 'No matching region in this seed.'));
     return;
   }
-  if (!q) {
+  if (!q || inTour) {
     if (landmarkRows !== null) {
       const back = el('button', 'small wide', 'Back to all places');
       back.onclick = () => {
         landmarkId++;
         landmarkRows = null;
+        $('search').value = '';
         refreshPlaces();
       };
       list.append(back);
@@ -835,12 +843,13 @@ function refreshPlaces() {
         list.append(el('p', null, 'Finding landmarks in this world…'));
         return;
       }
-      if (!landmarkRows.length) list.append(el('p', null, 'No landmarks found.'));
       const byCity = new Map();
       for (const a of landmarkRows) {
+        if (q && !searchText([a.name, a.city, categoryLabel(a.type)].join(' ')).includes(q)) continue;
         if (!byCity.has(a.cityId)) byCity.set(a.cityId, []);
         byCity.get(a.cityId).push(a);
       }
+      if (!byCity.size) list.append(el('p', null, q ? 'No matching landmarks.' : 'No landmarks found.'));
       for (const group of byCity.values()) {
         const head = el('div', 'eyebrow', group[0].city);
         head.dir = 'auto';
@@ -867,8 +876,10 @@ function refreshPlaces() {
     tour.id = 'district-tour';
     tour.disabled = loading;
     tour.onclick = () => {
-      if (open) districtRows = null;
-      else {
+      if (open) {
+        districtRows = null;
+        $('search').value = '';
+      } else {
         districtRows = 'loading';
         worker.postMessage({ cmd: 'districts', seed: state.seed, id: ++districtId, origin: [state.x, state.y] });
       }
@@ -904,8 +915,12 @@ function refreshPlaces() {
     if (open) {
       if (loading) return;
       list.append(el('div', 'eyebrow', districtRows[0]?.city || 'This city'));
-      for (const a of districtRows) row(a.name, a.description, a.p, a.z, a.layout === 'garden' ? 'tree' : 'road');
-      if (!districtRows.length) list.append(el('p', null, 'No districts found in this city.'));
+      for (const a of districtRows) {
+        if (q && !searchText([a.name, a.description, a.layout].join(' ')).includes(q)) continue;
+        row(a.name, a.description, a.p, a.z, a.layout === 'garden' ? 'tree' : 'road');
+      }
+      if (!items.size)
+        list.append(el('p', null, q ? 'No matching neighbourhoods.' : 'No districts found in this city.'));
       return;
     }
     list.append(el('div', 'eyebrow', 'Explore this seed'));
@@ -916,7 +931,7 @@ function refreshPlaces() {
   if (q)
     for (const a of lookupWorld.languageDestinations())
       if (searchText(a.region).includes(q)) row(a.name, a.region, a.p, a.z, 'town');
-  for (const a of saved)
+  for (const a of lookupWorld.destinations())
     if (!q || searchText(a.name).includes(q) || searchText(a.region).includes(q))
       row(
         a.name,
@@ -948,6 +963,9 @@ function refreshPlaces() {
         );
       }
   }
+  const near = lookupWorld
+    .placesIn(centerBox([state.x, state.y], 45000))
+    .sort((a, b) => dist2(a.p, [state.x, state.y]) - dist2(b.p, [state.x, state.y]));
   const maxRows = items.size + 8;
   for (const a of near) {
     if (items.size >= maxRows) break;
@@ -971,7 +989,8 @@ function refreshPlaces() {
 }
 function visitLandmark(a, back) {
   const origin = [state.x, state.y, state.z],
-    saved = landmarkRows;
+    saved = landmarkRows,
+    savedQuery = $('search').value;
   const w = map.clientWidth,
     h = map.clientHeight,
     compact = w <= 710;
@@ -989,6 +1008,7 @@ function visitLandmark(a, back) {
         jumpTo(...origin);
         panel('places');
         landmarkRows = saved;
+        $('search').value = savedQuery;
         refreshPlaces();
       })
   );
@@ -1446,6 +1466,9 @@ $('language').onclick = () => {
 };
 for (const button of all('[data-mode]'))
   button.onclick = () => {
+    landmarkRows = districtRows = null;
+    landmarkId++;
+    districtId++;
     placeMode = button.dataset.mode;
     $('search').value = '';
     refreshPlaces();
@@ -1475,7 +1498,7 @@ for (const [type, label] of [
 $('radius').onchange = refreshPlaces;
 $('search').oninput = refreshPlaces;
 $('search').onkeydown = e => {
-  if (e.key === 'Enter') $('place-list').querySelector('button')?.click();
+  if (e.key === 'Enter' && !e.isComposing) $('place-list').querySelector('button.place')?.click();
 };
 $('jump').onsubmit = e => {
   e.preventDefault();

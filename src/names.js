@@ -1,4 +1,4 @@
-import { localPlace, localStreet, localFacility } from './languages.js';
+import { localPlace, localStreet, localFacility, placePhrase } from './languages.js';
 import { pick, roll, hashInt } from './math.js';
 
 // A profile affects geometry and land cover as well as names. Synthetic combinations
@@ -216,14 +216,14 @@ export function streetName(k, s, major = false, dest = '') {
   switch (k) {
     case 0:
       return useDest
-        ? 'Route de ' + dest
+        ? placePhrase(k, 'Route de @', dest)
         : pick(
             major
               ? ['Avenue ', 'Boulevard ', 'Avenue ']
               : ['Rue ', 'Rue ', 'Rue ', 'Rue ', 'Allée ', 'Rue ', 'Chemin '],
             s,
             1
-          ) + (alt ? 'de ' + stem : base);
+          ) + (alt ? placePhrase(k, 'de @', stem) : base);
     case 1:
       return useDest
         ? dest + 'er Straße'
@@ -292,8 +292,8 @@ export function facilityName(k, s, type, town) {
   const p = profiles[k],
     name = placeName(k, hashInt(s)),
     english = k === 2 || k === 5;
-  if (type === 'station') return english ? town + ' Station' : p.station + town;
-  if (type === 'park') return english ? name + ' Park' : p.park + name;
+  if (type === 'station') return english ? town + ' Station' : placePhrase(k, p.station + '@', town);
+  if (type === 'park') return english ? name + ' Park' : placePhrase(k, p.park + '@', name);
   if (type === 'school') return english ? name + ' School' : p.school + name;
   if (type === 'hospital') return english ? name + ' Hospital' : p.hospital + name;
   if (type === 'church')

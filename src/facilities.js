@@ -26,7 +26,7 @@ import {
   Grid
 } from './math.js';
 import { placeName, streetName } from './names.js';
-import { labelled, languages } from './languages.js';
+import { labelled, languages, placePhrase } from './languages.js';
 import { coastBelt, coastalPlaces } from './coast.js';
 import { metroLayout } from './metro.js';
 import { roadSettlements } from './fringe.js';
@@ -257,7 +257,7 @@ function buildCampus(t, plan, biome) {
   const local = ps => ps.map(([x, y]) => relative(x, y));
   const name = airport
     ? labelled(t.l, 'airport', t.name)
-    : restrictedNames[t.l].replace('@', placeName(t.l, hash(id, t.s)));
+    : placePhrase(t.l, restrictedNames[t.l], placeName(t.l, hash(id, t.s)));
   const tags = airport
     ? { aeroway: 'aerodrome', 'aerodrome:type': t.metro ? 'international' : 'regional', name }
     : { landuse: 'military', access: 'private', name };
