@@ -7,7 +7,8 @@
   <a href="#a-tour-of-the-world"><b>Gallery</b></a> &nbsp; · &nbsp;
   <a href="#how-the-layers-fit-together"><b>How it works</b></a> &nbsp; · &nbsp;
   <a href="#use-it-in-a-game"><b>Game API</b></a> &nbsp; · &nbsp;
-  <a href="#export-a-district"><b>Exports</b></a>
+  <a href="#export-a-district"><b>Exports</b></a> &nbsp; · &nbsp;
+  <a href="docs/Readiness.md"><b>Release plan</b></a>
 </p>
 
 **Type a seed and explore a fictional world down to the corner café.** Follow a river across a city, take the railway out to the coast, or zoom out until the entire region fits on screen. Elsewhere generates the places you visit as you move, using the same JavaScript engine for the map, search results and game data.
@@ -149,6 +150,8 @@ node tools/export.mjs exports Halcyon 0 -165 3200 2600
 To inspect the changes offline, open [docs/reviews/index.html](docs/reviews/index.html) in your local copy. Press **/** to find an issue, place, seed or topic across all reviews. Try `#46` for a close-up of a coastal pond. Drag the divider to compare matching views. **Explore this view** reopens the exact camera in your current build. To reproduce an inspection, run `node tools/review.mjs 2` for the camera list or add a new output folder to [render all ten screenshots](docs/Reviewing.md).
 
 [Map checks](docs/reviews/checks.html) revisits previous fixes, compares four neighbouring game chunks with one continuous map and tests a closer zoom. Open the page from a local checkout to explore flagged examples. The [119 fixed sites](tools/control-sites.json) use the same coordinates in each survey. A second sample looks for the same issues in new places.
+
+**For a game release**, [check the production plan](docs/Readiness.md) and run `node tools/readiness.mjs`. It tracks the evidence for saved worlds, reachable destinations, regional variety, frame times and data compatibility.
 
 The [realism audit and roadmap](docs/Realism.md) compares all 16 OpenMapTiles layer families, with examples of missing details and nine areas to improve. [See the measured tag inventory](docs/feature-inventory.json).
 
