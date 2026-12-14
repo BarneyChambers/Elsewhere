@@ -719,11 +719,11 @@ export class World {
             if (!access) append(zone(block, t));
             if (z >= 14 || access) {
               if (opts.compact && !access) {
-                const cached = this.displayBlocks.read(block, t, corridors);
+                const cached = this.displayBlocks.read(block, t, corridors, this);
                 if (cached.data.length) opts.compact.push(cached);
                 for (const f of cached.rest) append(f);
               } else {
-                const fs = this.blocks.get(block.id, () => develop(block, t, corridors));
+                const fs = this.blocks.get(block.id, () => develop(block, t, corridors, 19, this));
                 for (const f of fs) {
                   if (!access || f.tags.service === 'parking_aisle') append(f);
                   else if (

@@ -1003,7 +1003,7 @@ export function dryBeaches(w, shore, ways, blocks, town) {
           water = sheets(w, near, 14, 'sea');
         const obstacles = ways.filter(g => g.kind === 'line' && hits(g.box, near));
         const grid = corridorIndex([...obstacles, ...water], near, 92, p => land(w, ...p) > 0);
-        occupied.set(b, develop(b, town, grid, 17));
+        occupied.set(b, develop(b, town, grid, 17, w));
       }
       const features = occupied.get(b);
       clips.push(...shoreCuts(box, features));

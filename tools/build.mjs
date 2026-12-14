@@ -38,6 +38,7 @@ const core = [
   'city',
   'addresses',
   'commerce',
+  'architecture',
   'blocks',
   'display',
   'country',

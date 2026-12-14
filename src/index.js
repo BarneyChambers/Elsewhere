@@ -2,6 +2,7 @@ export { World, createWorld, VERSION, metersPerPixel, chunkSize } from './world.
 export { extract, clipFeatures, toOSM, toGeoJSON, projection, ANCHOR } from './export.js';
 export { roadGraph, pathfind, route } from './path.js';
 export { renderMap, loadSymbols } from './render.js';
+export { architectureAt } from './architecture.js';
 export { landmarkKinds } from './landmarks.js';
 export { profiles } from './names.js';
 export { nearby, categoryOf, regionalCategory, categoryLabel, searchText } from './search.js';

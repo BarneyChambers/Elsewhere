@@ -122,7 +122,7 @@ function clearStationApproach(w, p, plans, corridors) {
   for (const [town, plan] of plans)
     for (const b of plan.blocks) {
       if (b.kind === 'landmark' || !hits(b.box, box)) continue;
-      const fs = w.blocks.get(b.id, () => develop(b, town, corridors));
+      const fs = w.blocks.get(b.id, () => develop(b, town, corridors, 19, w));
       for (const f of fs) {
         if (!hits(f.box, box)) continue;
         if (f.tags.building && contains(p, f.p)) return false;
@@ -434,7 +434,7 @@ export function stationPassage(w, station, roads, water, plans, mainlines) {
         plan.blocks.some(block => {
           if (!hits(block.box, box)) return false;
           if (block.kind === 'landmark') return true;
-          return develop(block, town, index).some(
+          return develop(block, town, index, 19, w).some(
             f =>
               hits(f.box, box) &&
               strips.some(

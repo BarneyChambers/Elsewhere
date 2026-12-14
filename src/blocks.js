@@ -1,3 +1,4 @@
+import { regionalHouse, regionalPlans, residentialMaterials } from './architecture.js';
 import { frontageAddress } from './addresses.js';
 import { insetRing } from './geometry.js';
 import { marketPlan, tenant } from './commerce.js';
@@ -606,7 +607,7 @@ function villageHome(tags, town, block, seed, width, main, terraced) {
 
 // Place frontages along the actual edges of the block. Corner lots compete
 // for area by deterministic priority and are tested against the whole block.
-export function develop(b, town, corridors, detail = 19) {
+export function develop(b, town, corridors, detail = 19, world) {
   const out = [],
     { id, kind, ps, s, density, A, c } = b;
   if (kind === 'open') return [];
@@ -628,6 +629,7 @@ export function develop(b, town, corridors, detail = 19) {
     historic = b.layout === 'historic';
   const fronts =
     urban && dense && kind === 'residential' && A >= 13500 && !garden && !b.roadOffset ? ps.map(() => []) : null;
+  const local = kind === 'residential' ? regionalPlans(world, town, b) : null;
   const terraced =
     fringe < 0.47 &&
     !industry &&
@@ -766,6 +768,7 @@ export function develop(b, town, corridors, detail = 19) {
       };
       if (terraced && building === 'house') tags.house = 'terraced';
       if (town.t === 2 && kind === 'residential') villageHome(tags, town, b, seed, w, main, terraced);
+      if (local) residentialMaterials(tags, local, seed, style === 'rect' && w / h > 0.77 && w / h < 1.3);
       if (road.tags.name) {
         tags['addr:street'] = road.tags.name;
         const frontage = road.numbering?.path || road.from ? roadPt : origin;
@@ -777,7 +780,8 @@ export function develop(b, town, corridors, detail = 19) {
       if (style === 'rect' && w > 25 && h > 26 && !industry && lr() < 0.6) {
         holes = [rectangle(add(origin, v, h * 0.5), u, w * 0.38, h * 0.43).reverse()];
       }
-      out.push(polygon(fid, shape, tags, holes ? { holes } : undefined));
+      const outline = holes ? shape : regionalHouse(local, seed, origin, u, v, w, h, terraced, shape);
+      out.push(polygon(fid, outline, tags, holes ? { holes } : undefined));
       taken.add(box, { box, test });
       if (fronts) fronts[k].push({ p: roadPt, origin, w });
       let customer = false;

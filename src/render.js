@@ -96,6 +96,14 @@ const palette = {
   building: [C['building-fill'], '#b9a99c'],
   landmark: ['#c9bdb1', '#a99888']
 };
+// At street scale let neighbouring roofs share muted local materials. Zooms
+// 14–15 share one compact fill, so large towns still read as a single mass.
+const roofColors = {
+  slate: '#c5c8cd',
+  metal: '#c9d0cf',
+  roof_tiles: '#dfc4b4',
+  concrete: '#d8d3cb'
+};
 const order = [
   'sand',
   'bare_rock',
@@ -641,6 +649,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
       }
       ctx.beginPath();
     }
+    const roofDetail = z >= 17 && cls === 'building';
     let count = 0;
     ctx.beginPath();
     if (list === sea) {
@@ -656,6 +665,14 @@ export function renderMap(ctx, features, camera, opts = {}) {
     }
     for (const f of list) {
       if (covered(f.box)) continue;
+      if (roofDetail) {
+        const tint = roofColors[f.tags['roof:material']] || palette.building[0];
+        if (color !== tint) {
+          if (count) flush();
+          count = 0;
+          color = tint;
+        }
+      }
       if (f.holes?.length) {
         if (count) flush();
         count = 0;

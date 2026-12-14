@@ -7,7 +7,7 @@ import { develop } from './blocks.js';
 // all use one paint style, and only a click or a search needs their tags.
 // Keep a compact copy of each block and transfer fresh viewport buffers.
 // Float64 coordinates preserve the original geometry even far from the origin.
-const ATTRS = 9;
+const ATTRS = 11;
 const lotKeys = new Set([
   'building',
   'building:levels',
@@ -15,14 +15,16 @@ const lotKeys = new Set([
   'house',
   'addr:city',
   'addr:street',
-  'addr:housenumber'
+  'addr:housenumber',
+  'building:material',
+  'roof:material'
 ]);
-function compactBlock(block, town, corridors) {
+function compactBlock(block, town, corridors, w) {
   const rest = [],
     values = [],
     attributes = [];
   const stem = block.id + '/lot';
-  for (const f of develop(block, town, corridors, 15)) {
+  for (const f of develop(block, town, corridors, 15, w)) {
     const t = f.tags;
     if (!t.building || !f.id.startsWith(stem) || f.holes || Object.keys(t).some(k => !lotKeys.has(k))) {
       rest.push(f);
@@ -40,7 +42,9 @@ function compactBlock(block, town, corridors) {
       t.house,
       t['addr:city'],
       t['addr:street'],
-      t['addr:housenumber']
+      t['addr:housenumber'],
+      t['building:material'],
+      t['roof:material']
     );
   }
   const data = new Float64Array(values);
@@ -59,11 +63,11 @@ export class DisplayCache extends LRU {
     super.clear();
     this.bytes = 0;
   }
-  read(block, town, corridors) {
+  read(block, town, corridors, w) {
     let value = this.map.get(block.id);
     if (value) this.map.delete(block.id);
     else {
-      value = compactBlock(block, town, corridors);
+      value = compactBlock(block, town, corridors, w);
       this.bytes += value.weight;
     }
     this.map.set(block.id, value);
@@ -119,6 +123,8 @@ function restoreBuilding(batch, i, k) {
     ps = [];
   for (let j = i + 5; j < i + d[i]; j += 2) ps.push([d[j], d[j + 1]]);
   const tags = { building: field(2), 'building:levels': field(3), 'roof:shape': field(4) };
+  if (field(9)) tags['building:material'] = field(9);
+  if (field(10)) tags['roof:material'] = field(10);
   if (field(5)) tags.house = field(5);
   if (field(7)) {
     tags['addr:street'] = field(7);
