@@ -942,7 +942,8 @@ export function renderMap(ctx, features, camera, opts = {}) {
       ctx.beginPath();
       trace(f.p, true);
       ctx.fillStyle = t.natural === 'beach' ? '#fff1ba' : t.leisure === 'marina' ? '#99cbdc' : '#e2dfd7';
-      ctx.fill();
+      if (f.holes) for (const hole of f.holes) trace(hole, true);
+      ctx.fill('evenodd');
       if (t.leisure === 'marina') {
         ctx.strokeStyle = '#688cbe';
         ctx.lineWidth = 1;
@@ -950,7 +951,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
         ctx.stroke();
         ctx.setLineDash([]);
       }
-      if (t.name) labels.push(f);
+      if (t.name && !f.id.includes('/piece')) labels.push(f);
     } else if (f.kind === 'line') {
       const br = t.man_made === 'breakwater';
       stroke([f], br ? '#939590' : '#756b61', clamp(px * (br ? 10 : 6), 1.6, 28));

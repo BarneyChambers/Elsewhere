@@ -46,7 +46,7 @@ import { profiles, placeName, streetName, facilityName, distinctName, streetRegi
 import { land } from './terrain.js';
 import { rivers, riverEdge } from './drainage.js';
 import { bankStreetExtent } from './detail.js';
-import { dryParts, dryCorridors, trimShore, waterfront, coastalArteries } from './coast.js';
+import { dryParts, dryCorridors, trimShore, waterfront, coastalArteries, dryBeaches } from './coast.js';
 import { metroGround, fringeValue, buildingDemand, settlementCover } from './growth.js';
 import { transport, anchors, findSites } from './network.js';
 import { segments, faces, splitBridges, lakesideStreets } from './topology.js';
@@ -853,7 +853,16 @@ function ward(w, t, district, model, subdivision, overview = false, parks = true
     return { plan: streets, blocks, extra };
   });
 }
-export function populateMetro(w, t, b, z, streets, plans, append, { junctionRoads, walkAccess } = {}) {
+export function populateMetro(
+  w,
+  t,
+  b,
+  z,
+  streets,
+  plans,
+  append,
+  { junctionRoads, walkAccess, roadsOnly, poisOnly } = {}
+) {
   if (z < 8) {
     if (hits(centerBox(t.p, 36000), b))
       for (const f of settlementCover(w, t, metroGround(w, t), null, z)) append(f);
@@ -873,6 +882,7 @@ export function populateMetro(w, t, b, z, streets, plans, append, { junctionRoad
     for (const f of m.stops) append(f);
     if (z >= 15) for (const f of m.buffers) append(f);
     for (const f of m.water) {
+      if (f.tags.natural === 'beach') continue;
       if (!f.tags.highway) append(f);
       else if ((f.tags.highway === 'footway' || f.quay) && hits(f.box, around)) streets.push(f);
     }
@@ -880,6 +890,24 @@ export function populateMetro(w, t, b, z, streets, plans, append, { junctionRoad
   if (z < 10) return;
   const subdivision = metroSubdivision(w, t, m),
     near = z >= 14 || walkAccess ? bankStreetExtent(subdivision.banks, b) : pad(b, 210);
+  if (z >= 12 && !roadsOnly && !poisOnly)
+    for (const f of m.water) {
+      if (f.tags.natural !== 'beach' || !hits(f.box, b)) continue;
+      const beaches = (m.beaches ??= new Map());
+      if (!beaches.has(f.id)) {
+        const ways = [...m.network, ...m.water, ...subdivision.banks],
+          blocks = [];
+        const strip = pad(f.box, 40);
+        for (const district of subdivision.parcels)
+          if (hits(strip, district.box)) {
+            const part = ward(w, t, district, m, subdivision);
+            ways.push(...part.plan);
+            blocks.push(...part.blocks);
+          }
+        beaches.set(f.id, dryBeaches(w, [f], ways, blocks, t));
+      }
+      for (const piece of beaches.get(f.id)) append(piece);
+    }
   if (z >= 11)
     for (const site of subdivision.landmarks)
       if (hits(around, site.box))

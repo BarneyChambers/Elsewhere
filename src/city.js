@@ -31,7 +31,7 @@ import {
   smooth
 } from './math.js';
 import { reserveLandmarks, landmarkProgramme } from './landmarks.js';
-import { dryCorridors, coastalStreets, waterfront, coastBelt } from './coast.js';
+import { dryCorridors, coastalStreets, waterfront, coastBelt, dryBeaches } from './coast.js';
 import { roadGraph } from './path.js';
 import { land, sheets } from './terrain.js';
 import { profiles, streetName, facilityName, distinctName, gridStreetName, streetRegister } from './names.js';
@@ -984,5 +984,13 @@ export function planTown(w, town, transport, waters) {
       extra.push(platform);
     }
   }
+  if (shore)
+    roads.shore = dryBeaches(
+      w,
+      roads.shore,
+      [...roads.plan, ...approaches, ...roads.shore, ...hydro],
+      blocks,
+      town
+    );
   return { ...roads, blocks, extra, landmarks };
 }

@@ -22,6 +22,7 @@ import {
   pad,
   bounds,
   rectangle,
+  ringsIntersect,
   polygon,
   line,
   point,
@@ -33,7 +34,7 @@ import { coastAlignment } from './alignment.js';
 import { avenueNumbering } from './addresses.js';
 import { segments } from './topology.js';
 import { roadGraph } from './path.js';
-import { rightOfWay } from './blocks.js';
+import { rightOfWay, corridorIndex, develop } from './blocks.js';
 import { placeName, streetName, distinctName } from './names.js';
 import { ringExterior, booleanRings, insetRing } from './geometry.js';
 import { sheets, land } from './terrain.js';
@@ -781,6 +782,69 @@ export function passengerFerries(w, sites, box) {
       if (f && hits(f.box, box)) out.push(f);
     }
   return out;
+}
+// Cut against the planning unit, not the current view. A beach can bend
+// around a road or a pier landing without covering its dry approach.
+function shoreCuts(box, ways) {
+  const clips = [];
+  for (const f of ways) {
+    if (!hits(box, f.box) || f.tags.tunnel) continue;
+    if (f.kind === 'area') {
+      if (f.tags.leisure === 'marina' || f.quay) clips.push(ringExterior(f));
+      continue;
+    }
+    if (f.kind !== 'line' || !(f.tags.highway || f.tags.railway || f.tags.man_made)) continue;
+    const r = f.tags.man_made === 'breakwater' ? 6 : rightOfWay(f);
+    for (let i = 1; i < f.p.length; i++) {
+      const a = f.p[i - 1],
+        b = f.p[i];
+      if (!hits(box, bounds([a, b])) || dist(a, b) < 0.02) continue;
+      clips.push([rectangle(lerp(a, b, 0.5), unit(sub(b, a)), dist(a, b) + 2 * r, 2 * r)]);
+    }
+  }
+  return clips;
+}
+function shorePieces(f, pieces) {
+  return pieces
+    .filter(([p]) => Math.abs(area(p)) > Math.max(75, length(p) * 0.7))
+    .sort(([a], [b]) => Math.abs(area(b)) - Math.abs(area(a)))
+    .map(([p, ...holes], i) => polygon(f.id + (i ? '/piece' + i : ''), p, f.tags, holes.length ? { holes } : {}));
+}
+export function dryBeaches(w, shore, ways, blocks, town) {
+  const occupied = new Map();
+  return shore.flatMap(f => {
+    if (f.tags.natural !== 'beach') return [f];
+    const box = pad(f.box, 18),
+      clips = shoreCuts(box, ways);
+    for (const b of blocks) {
+      if (b.kind === 'open' || b.kind === 'meadow' || !hits(box, b.box) || !ringsIntersect(f.p, b.ps)) continue;
+      if (!['commercial', 'industrial', 'residential', 'retail'].includes(b.kind)) {
+        clips.push([b.ps]);
+        continue;
+      }
+      // A zoned block often extends all the way to the shore. Keep the
+      // undeveloped part by reserving the actual frontage and accesses.
+      if (!occupied.has(b)) {
+        const near = pad(b.box, 65),
+          water = sheets(w, near, 14, 'sea');
+        const obstacles = ways.filter(g => g.kind === 'line' && hits(g.box, near));
+        const grid = corridorIndex([...obstacles, ...water], near, 92, p => land(w, ...p) > 0);
+        occupied.set(b, develop(b, town, grid, 17));
+      }
+      const features = occupied.get(b);
+      clips.push(...shoreCuts(box, features));
+      for (const g of features) if (g.kind === 'area' && hits(g.box, box)) clips.push([g.p]);
+    }
+    for (const g of sheets(w, box, 14, 'sea')) clips.push(ringExterior(g));
+    return shorePieces(
+      f,
+      booleanRings(
+        ringExterior(f),
+        clips.filter(([outer]) => ringsIntersect(f.p, outer)),
+        'subtract'
+      )
+    );
+  });
 }
 export function waterfront(w, t) {
   if (!t.coast) return [];
