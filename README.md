@@ -96,6 +96,8 @@ The search runs against the generated world, including streets beyond the screen
 
 ## How the layers fit together
 
+Follow development of Elsewhere V2 in the [technical assessment](docs/V2-assessment.md) and [design decisions](docs/V2-design.md). The [measured release checks](docs/Readiness.md) track what has been verified.
+
 ![An exploded illustration showing terrain, settlement networks, street blocks and gameplay features](docs/images/layers.svg)
 
 1. **Start with the land.** A seed controls continuous fields for coastlines, relief, moisture and temperature. The engine samples them wherever the player looks. At a distance, country names and capitals help you find your bearings. Their borders follow a separate layer of geography.
