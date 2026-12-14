@@ -1,0 +1,89 @@
+# Map review 06
+
+[All reviews](../) · [Issue tracker](https://github.com/BarneyChambers/Elsewhere/issues)
+
+Captured on 2026-12-14 at 08:45 UTC using a 1280 × 820 browser window. A repeatable random draw selects a different location at each of ten scales or settings. The review uses the same seed and camera for follow-up images.
+
+Use the camera fragment after the filename in the address bar of the offline viewer. Coordinates are game metres and the last value is zoom. The OpenMapTiles links give the approximate equivalent ground scale at the chosen latitude. Compare land use, connectivity and which details are legible at that scale. The fictional and real areas have different histories and local conditions.
+
+All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://openmaptiles.org/) references use data by [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and are hosted by the project.
+
+## 01 · Open water
+
+`#seed=Survey-d8bd7b82&x=-7080895&y=-19607252&z=5.55`
+
+[Compare with Gulf of Alaska and the coastal ranges of British Columbia](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#4.26/58.4/-135) · 2134.44 m/px
+
+[![Generated 01-world](01-world.webp)](01-world.webp)
+
+## 02 · Pınarçeşme
+
+`#seed=Survey-0b50e64b&x=-671299&y=18771861&z=8.46`
+
+[Compare with Syros and the Cyclades island towns](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#7.77/37.412/24.935) · 283.98 m/px
+
+[![Generated 02-capital](02-capital.webp)](02-capital.webp)
+
+## 03 · গোপালগ্রাম
+
+`#seed=Survey-b17ea58a&x=5270&y=-9856&z=10.9`
+
+[Compare with Dhaka metro, river and airport](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#10.42/23.788/90.4) · 52.33 m/px
+
+[![Generated 03-metro](03-metro.webp)](03-metro.webp)
+
+## 04 · 兴谷
+
+`#seed=Survey-54a97865&x=7368236&y=6697348&z=12.65`
+
+[Compare with Shandong coastal villages near Rongcheng](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#11.97/37.26/122.47) · 15.56 m/px
+
+[![Generated 04-village](04-village.webp)](04-village.webp)
+
+## 05 · Woodcombe
+
+`#seed=Survey-937080c0&x=15182669&y=849926&z=14.87`
+
+[Compare with North edge of Aylsham, Norfolk](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#13.79/52.8011/1.2526) · 3.34 m/px
+
+[![Generated 05-town](05-town.webp)](05-town.webp)
+
+## 06 · শ্রীতলা
+
+`#seed=Survey-b9ff7355&x=345637&y=-3683&z=14.12`
+
+[Compare with Whitstable working harbour and railway](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#13.09/51.3585/1.0313) · 5.62 m/px
+
+[![Generated 06-coast](06-coast.webp)](06-coast.webp)
+
+## 07 · Павловка
+
+`#seed=Survey-a80c7767&x=6685&y=-2127&z=16.28`
+
+[Compare with Moscow, Sokol station and surrounding avenues](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.1/55.8051/37.5153) · 1.26 m/px
+
+[![Generated 07-station](07-station.webp)](07-station.webp)
+
+## 08 · Old quarter
+
+`#seed=Survey-1b9df058&x=1419&y=-1297&z=16.4`
+
+[Compare with Guangzhou, Liwan old quarter near the Chen Clan Academy](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.93/23.1248/113.245) · 1.16 m/px
+
+[![Generated 08-ward](08-ward.webp)](08-ward.webp)
+
+## 09 · Кофейня «Лесновск»
+
+`#seed=Survey-4c6ed165&x=13210248&y=7304909&z=18.41`
+
+[Compare with Saint Petersburg, retail lanes by the Moika and Volynsky Lane](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.06/59.93864/30.32148) · 0.29 m/px
+
+[![Generated 09-shopping](09-shopping.webp)](09-shopping.webp)
+
+## 10 · Järnsta
+
+`#seed=Survey-3ff47f1c&x=8927960&y=-10801379&z=18.92`
+
+[Compare with Helsingborg town centre by Stortorget](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.73/56.04716/12.6956) · 0.20 m/px
+
+[![Generated 10-street](10-street.webp)](10-street.webp)
