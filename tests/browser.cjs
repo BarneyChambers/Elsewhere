@@ -41,6 +41,17 @@ const {pathToFileURL}=require('node:url');
       await wait(120);
       assert.equal(await page.locator('#place-list .place').count(),5);
     };
+    await go('Landmarks');await page.locator('.landmark-entry').first().waitFor();
+    assert.ok(await page.locator('.landmark-entry').count()>=6);
+    await page.locator('[data-kind=palace]').first().click();await wait(460);await loaded();
+    assert.match(await text('picked'),/Palace/);
+    assert.match(await text('architectural-facts'),/Footprint/);
+    assert.equal(await page.locator('#elevation').isVisible(),true);
+    await snap('palace');await page.locator('#tag-group summary').click();assert.match(await text('tags'),/castle_type/);
+    await go('Back to results');
+    await page.locator('[data-kind=observation_tower]').first().click();await wait(660);await loaded();
+    assert.match(await text('kind'),/Observation tower/);
+    await snap('tower');await go('Back to results');await go('Back to all places');
     await tour();await snap('tour');
     await page.getByText('Garden suburb',{exact:true}).click();await wait(550);await loaded();await snap('garden');
     assert.equal(await text('zoom'),'Z 16.0');
@@ -48,11 +59,11 @@ const {pathToFileURL}=require('node:url');
     await go('Languages');assert.equal(await page.locator('.place').count(),16);
     await go('Biomes');assert.ok(await page.locator('.place').count()>=13);
     await go('Explore');
-    for(const term of ['cafes','restaurants','pharmacy','airports','military areas','bakery']){
+    for(const term of ['cafes','restaurants','pharmacy','airports','military areas','landmarks','palace','bakery']){
       await search(term);
       await page.locator('.nearby-entry').first().waitFor();
       const scope=await page.locator('#radius').getAttribute('data-scope');
-      assert.equal(scope,['airports','military areas'].includes(term)?'regional':'local');
+      assert.equal(scope,['airports','military areas','landmarks','palace'].includes(term)?'regional':'local');
     }
     await page.locator('.nearby-entry').first().click();
     assert.match(await text('tags'),/bakery/);

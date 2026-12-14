@@ -118,7 +118,14 @@
   <section id="inspect" class="panel" hidden>
     <div class="heading"><h2 id="picked">Feature</h2><button class="close icon" aria-label="Close feature" data-icon="x"></button></div>
     <div id="kind"></div>
-    <dl id="tags"></dl>
+    <section id="illustration" hidden>
+      <canvas id="elevation" role="img" aria-label="Architectural sketch of this landmark"></canvas>
+      <div id="architectural-facts"></div>
+    </section>
+    <details id="tag-group" open>
+      <summary>Map tags</summary>
+      <dl id="tags"></dl>
+    </details>
     <button id="return-results" class="wide small" hidden>Back to results</button>
     <button id="centre" class="wide small">Centre on feature</button>
   </section>

@@ -1,3 +1,4 @@
+import {landmarkProgramme} from './landmarks.js';
 import {facilitiesIn,facilitiesFor,facilityReservations} from './facilities.js';
 import {languageAt,languageCell,languages,languageList,languageRegions} from './languages.js';
 import {hash,roll,LRU,dist,dist2,bounds,lerp,inside,hits,pad,centerBox,point,clamp,add,sub,normal,unit,key,contains,overlaps} from './math.js';
@@ -5,7 +6,7 @@ import {habitatAt} from './habitat.js';
 import {terrainAt,terrainRaster,biomeDestinations,summits} from './relief.js';
 import {nearby} from './search.js';
 import {coastalPlaces,coastBelt,waterfront} from './coast.js';
-import {populateMetro,metroLayout,cityExamples} from './metro.js';
+import {populateMetro,metroLayout,cityExamples,metroLandmarks} from './metro.js';
 import {makeGeography} from './geography.js';
 import {sheets,borders,regionAt,land} from './terrain.js';
 import {makeBasin,rivers} from './drainage.js';
@@ -99,6 +100,38 @@ export class World {
     return rivers(this,b,clamp(Math.floor(z),6,20));
   }
   nearby(origin,query,options){return nearby(this,origin,query,options)}
+  // Regional searches never need to build every town within the radius.
+  // Generate a detailed plan only for the rare settlements eligible for a site.
+  townPlan(t,roads,water){
+    return this.towns.get(t.id,()=>{
+      if(landmarkProgramme(t).length){
+        const full=pad(footprint(this,t).box,600);
+        return planTown(this,t,transport(this,full,2),rivers(this,full,14));
+      }
+      return planTown(this,t,roads,water);
+    });
+  }
+  landmarkSites(t){
+    if(t.metro)return metroLandmarks(this,t);
+    return landmarkProgramme(t).length?this.townPlan(t).landmarks:[];
+  }
+  landmarksIn(b){
+    if(!Array.isArray(b)||b.length!==4||!b.every(Number.isFinite)||b[0]>b[2]||b[1]>b[3]||
+      Math.max(b[2]-b[0],b[3]-b[1])>550000||b.some(x=>Math.abs(x)>2**40))throw new RangeError('Invalid landmark window');
+    return findSites(this,pad(b,11000),0).flatMap(t=>this.landmarkSites(t)).filter(s=>inside(s.p,b));
+  }
+  landmarks(x=0,y=0){
+    if(!Number.isFinite(x)||!Number.isFinite(y)||Math.max(Math.abs(x),Math.abs(y))>2**40)throw new TypeError('Expected world coordinates');
+    const p=[x,y],sites=this.landmarksIn(centerBox(p,55000));
+    const ids=new Set(sites.map(s=>s.id));
+    for(const t of [this.home,...coastalPlaces(this).filter(t=>t.metro)]){
+      if(sites.some(s=>s.cityId===t.id&&inside(t.p,centerBox(p,44000))))continue;
+      for(const s of this.landmarkSites(t))if(!ids.has(s.id))sites.push(s);
+    }
+    return sites.map(({id,name,type,city,cityId,feature,p:focus,centre,front,road,box,span,z})=>
+      ({id,name,type,city,cityId,feature,p:focus,centre,front,road,box,span,z,distance:dist(focus,p)}))
+      .sort((a,b)=>a.distance-b.distance||a.id.localeCompare(b.id,'en'));
+  }
   facilitiesIn(b){return facilitiesIn(this,b)}
   startingFacilities(){return facilitiesFor(this,this.home)}
   cityNetwork(town=this.home){return town.metro?metroLayout(this,town).network:[]}
@@ -158,9 +191,9 @@ export class World {
           (f.kind==='point'?contains(f.p[0],lake.p):overlaps(f.p,lake.p)))return;
       }
       if(opts.roadsOnly&&!t.highway)return;
-      if(opts.poisOnly&&!(t.amenity||t.shop||t.tourism||t.railway==='station'||t.leisure==='park'||t.aeroway==='aerodrome'||t.landuse==='military'))return;
+      if(opts.poisOnly&&!(f.landmark||t.amenity||t.shop||t.tourism||t.railway==='station'||t.leisure==='park'||t.aeroway==='aerodrome'||t.landuse==='military'))return;
       if(opts.display){
-        if(z<15&&f.kind==='point'&&t.highway!=='motorway_junction'&&!t.place&&!t.railway&&!t.man_made&&t.natural!=='peak'&&t.highway!=='turning_circle')return;
+        if(z<15&&f.kind==='point'&&!f.landmark&&t.highway!=='motorway_junction'&&!t.place&&!t.railway&&!t.man_made&&t.natural!=='peak'&&t.highway!=='turning_circle')return;
         if(z<16&&t.shop)return;
         if(z<8&&f.kind==='line'&&(t.railway||['tertiary','residential'].includes(t.highway)))return;
       }
@@ -215,7 +248,7 @@ export class World {
         if(f.kind==='line')streets.push(f);else append(f);
       }
       if(z>=12&&hits(pad(fp.box,250),b)){
-        const town=this.towns.get(t.id,()=>planTown(this,t,trunks,waters));
+        const town=this.townPlan(t,trunks,waters);
         for(const f of town.plan)streets.push(f);
         for(const f of town.extra)append(f);
         plans.push([t,town]);
@@ -231,7 +264,7 @@ export class World {
       const corridors=corridorIndex(constraints,corridorBox,z<12?590:92);
       if(!opts.poisOnly)for(const f of countryside(this,b,z,towns,local,corridors,facilityReservations(sites)))append(f);
       for(const [t,town] of plans){
-        for(const block of town.blocks)if(hits(block.box,b)){
+        for(const block of town.blocks)if(block.kind!=='landmark'&&hits(block.box,b)){
           append(zone(block,t));
           if(z>=14){
             const fs=this.blocks.get(block.id,()=>develop(block,t,corridors));

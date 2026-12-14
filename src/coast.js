@@ -19,10 +19,10 @@ export function trimShore(w,ps,center){
 }
 // Clip curved lines to a sampled shore. A small setback keeps ordinary streets
 // off the high-water line. Piers and breakwaters bypass this function.
-export function dryParts(w,ps,threshold=.0015,step=72){
+export function dryParts(w,ps,threshold=.0015,step=72,preserve=false){
   const out=[];let current=[];
   const complete=()=>{
-    if(current.length>=2)out.push(simplify(current,1.15));
+    if(current.length>=2)out.push(preserve?current:simplify(current,1.15));
     current=[];
   };
   let last=ps[0],wet=land(w,...last)<=threshold;
@@ -41,17 +41,17 @@ export function dryParts(w,ps,threshold=.0015,step=72){
         current.push(wet?r:l);
         if(adjacent)complete();
       }
-      if(!adjacent&&(k===n||k===1))current.push(p);
+      if(!adjacent&&(k===n||!preserve&&k===1))current.push(p);
       wet=adjacent;last=p;
     }
   }
   complete();return out;
 }
-export function dryCorridors(w,fs,step=86){
+export function dryCorridors(w,fs,step=86,preserve=false){
   const out=[];
   for(const f of fs){
     if(f.kind!=='line'||f.tags.man_made||f.tags.route){out.push(f);continue}
-    const parts=dryParts(w,f.p,.00065,step);
+    const parts=dryParts(w,f.p,.00065,step,preserve);
     parts.forEach((p,i)=>out.push({...f,p,box:bounds(p),id:f.id+(i?'_shore'+i:'')}));
   }
   return out;

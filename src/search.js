@@ -1,7 +1,15 @@
 // Category search is local to a game world. No external places API is used.
+import {landmarkKinds} from './landmarks.js';
 import {centerBox,dist2,centroid} from './math.js';
 
 const searchAliases={
+  landmark:'landmarks|sightseeing|attractions|historic sites|sights',
+  palace:'palaces|royal palace|royal palaces|castle|castles|palacio|palais|schloss|palácio|palazzo|宮殿|宫殿|महल|প্রাসাদ|قصر|дворец|saray',
+  observation_tower:'observation towers|tower|towers|viewpoint|viewpoints|observation deck|lookout|展望塔|观光塔|برج|মিনার|башня|torre',
+  residence:'official residence|official residences|presidential residence|residences|government house|state house|mansion',
+  museum:'museums|musée|museo|博物館|博物馆|संग्रहालय|জাদুঘর|متحف|музей',
+  opera_house:'opera|opera houses|opera house|theatre|theater|operas|opéra|歌劇場|剧院|أوبرا',
+  monument:'monuments|memorial|memorials|記念碑|纪念碑|نصب|мемориал',
   aerodrome:'airports|airport|airfield|airfields|aerodromes|aeropuerto|flughafen|aeroport|aeroporto|runway|runways',
   military:'military areas|military area|military zone|military zones|restricted area|restricted areas|military base|military bases',
   cafe:'café|cafes|cafés|coffee|coffee shop|coffee shops|coffeehouse|espresso|kaffee|kaffeehaus|caffè|kafe|kahve|кофейня|кафе|咖啡店|カフェ|مقهى|कैफ़े|ক্যাফে|کیفے',
@@ -34,14 +42,15 @@ for(const [key,aliases] of Object.entries(searchAliases)){
   for(const term of [key,...aliases.split('|')])categoryIndex.set(searchText(term),key);
 }
 export function categoryOf(query){
-  const value=searchText(query).replace(/^(shop|amenity|tourism|leisure|railway|aeroway|landuse)\s*=\s*/,'').replace(/\s+(near me|nearby)$/,'');
+  const value=searchText(query).replace(/^(shop|amenity|tourism|leisure|railway|aeroway|landuse|historic|castle type|man made|tower:type)\s*=\s*/,'').replace(/\s+(near me|nearby)$/,'');
   return categoryIndex.get(value)||categoryIndex.get(value.replace(/s$/,''))||null;
 }
-const friendlyTypes={aerodrome:'Airport',military:'Military area',weapons:'Gun shop',cafe:'Café',convenience:'Convenience store',clothes:'Clothes shop',books:'Bookshop',bicycle:'Bicycle shop',gift:'Gift shop',doctors:'Doctor’s office',shoes:'Shoe shop',station:'Station',all:'All places',shop:'Shops'};
+const friendlyTypes={landmark:'Landmark',palace:'Palace',residence:'Official residence',observation_tower:'Observation tower',opera_house:'Opera house',aerodrome:'Airport',military:'Military area',weapons:'Gun shop',cafe:'Café',convenience:'Convenience store',clothes:'Clothes shop',books:'Bookshop',bicycle:'Bicycle shop',gift:'Gift shop',doctors:'Doctor’s office',shoes:'Shoe shop',station:'Station',all:'All places',shop:'Shops'};
 export function categoryLabel(type){
   return friendlyTypes[type]||String(type||'place').replaceAll('_',' ').replace(/^./,c=>c.toUpperCase());
 }
-export const regionalCategory=type=>type==='aerodrome'||type==='military';
+const landmarkCategory=type=>type==='landmark'||landmarkKinds.includes(type);
+export const regionalCategory=type=>type==='aerodrome'||type==='military'||landmarkCategory(type);
 const foodKinds=new Set(['restaurant','fast_food','cafe','pub','bar','bakery','deli','ice_cream']);
 // Expand only until the requested number of neighbours is present in a full
 // circle. A lower-detail map can therefore find businesses in unloaded blocks.
@@ -53,6 +62,14 @@ export function nearby(world,origin,query='',options={}){
   if(!Number.isFinite(radius)||radius<=0||radius>maxRadius||!Number.isInteger(limit)||limit<1||limit>250)
     throw new RangeError('Radius must be in (0,'+maxRadius+'] metres and limit in [1,250]');
   const matches=[];
+  if(landmarkCategory(category)){
+    for(const s of world.landmarksIn(centerBox(origin,radius))){
+      if(category!=='landmark'&&s.type!==category)continue;
+      const distance=Math.sqrt(dist2(s.p,origin));
+      if(distance<=radius)matches.push({id:s.id,type:s.type,name:s.name,p:s.p,centre:s.centre,span:s.span,city:s.city,distance,feature:s.feature});
+    }
+    return matches.sort((a,b)=>a.distance-b.distance||a.id.localeCompare(b.id,'en')).slice(0,limit);
+  }
   if(regional){
     for(const site of world.facilitiesIn(centerBox(origin,radius))){
       if(site.kind!==category)continue;
@@ -65,11 +82,12 @@ export function nearby(world,origin,query='',options={}){
   for(let r=Math.min(radius,360);;r=Math.min(radius,r*2.6)){
     for(const f of world.query(centerBox(origin,r+4),14,{poisOnly:true})){
       const t=f.tags;
-      const type=t.shop||t.amenity||t.tourism||(t.aeroway==='aerodrome'?'aerodrome':t.landuse==='military'?'military':null)||(t.railway==='station'?'station':t.leisure==='park'?'park':null);
+      if(f.site&&!f.landmark)continue;
+      const type=f.landmark||t.shop||t.amenity||t.tourism||(t.aeroway==='aerodrome'?'aerodrome':t.landuse==='military'?'military':null)||(t.railway==='station'?'station':t.leisure==='park'?'park':null);
       if(!type||f.kind==='line'||seen.has(f.id))continue;
       if(category==='shop'?!t.shop:category==='food'?!foodKinds.has(type):
         category&&category!=='all'?type!==category:category!=='all'&&term&&!searchText(t.name).includes(term)&&!searchText(t.cuisine).split(';').includes(term))continue;
-      const p=f.kind==='point'?f.p[0]:centroid(f.p);
+      const p=f.focus||(f.kind==='point'?f.p[0]:centroid(f.p));
       const d2=dist2(p,origin);
       if(!Number.isFinite(d2)||d2>r*r)continue;
       seen.add(f.id);

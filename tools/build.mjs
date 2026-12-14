@@ -7,13 +7,13 @@ const base=fileURLToPath(new URL('../',import.meta.url));
 const read=p=>readFileSync(join(base,p),'utf8');
 const code=p=>read(p).replace(/^import .*;\r?$/gm,'').replace(/^export /gm,'');
 const vendor=['delaunator.min','clipper'].map(n=>read('vendor/'+n+'.js').replace(/^\/\/# sourceMappingURL=.*$/gm,'')).join('\n;\n');
-const core=['math','geometry','languages','names','geography','relief','habitat','drainage','terrain','growth','fringe','coast','alignment','express','network','topology','city','blocks','country','metro','detail','search','facilities','world','export','path'].map(n=>code('src/'+n+'.js')).join('\n');
+const core=['math','geometry','languages','names','geography','relief','habitat','drainage','terrain','growth','fringe','coast','alignment','express','network','topology','landmarks','city','blocks','country','metro','detail','search','facilities','world','export','path'].map(n=>code('src/'+n+'.js')).join('\n');
 const engine=vendor+'\n;\n'+core;
 const render=code('src/style.js')+'\nconst C=colors;\n'+code('src/render.js');
 const worker=engine+'\n'+read('app/worker.js');
 const api=read('src/index.js').split('\n').filter(l=>l.startsWith('export {')).map(l=>l.split('{')[1].split('}')[0]).join(',');
 const bundle='(()=>{\n'+engine+'\n'+render+'\nglobalThis.Elsewhere={'+api+'};\n'+
-  'const workerSource='+JSON.stringify(worker)+';\n'+read('app/viewer.js')+'\n})();';
+  'const workerSource='+JSON.stringify(worker)+';\n'+read('app/architecture.js')+'\n'+read('app/viewer.js')+'\n})();';
 new Script(bundle);
 new Script(worker);
 let css=read('app/theme.css');

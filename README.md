@@ -29,6 +29,9 @@ Open **Elsewhere.html** in a browser. The file contains the engine, viewer, web 
 | Try this | What to look for |
 | :-- | :-- |
 | **P** → Explore | Jump from the starting metropolis to a harbour, a peninsula or the open ocean. |
+| **P** → Explore → Landmarks | Visit a palace, observation tower, official residence, museum, opera house or memorial. |
+| **P** → Explore → Neighbourhoods | Compare older streets, planned avenues, terraced housing and garden suburbs. |
+| **P** → Biomes | Visit a landscape and look for changes in farms, forests and settlements. |
 | **P** → Nearby | Search for cafés, bakeries or pharmacies. Pick a result to inspect the generated feature. |
 | **P** → Languages | Show the language overlay or jump to a city in any of 16 languages. |
 | **L** → Layers | Separate buildings, transport, greenery and labels. Toggle the terrain colours. |
@@ -52,11 +55,24 @@ Open **Elsewhere.html** in a browser. The file contains the engine, viewer, web 
 </tr>
 </table>
 
+### Landmarks worth travelling for
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/palace.png" alt="Moorby Palace shown with its wings, fountains, gardens and architectural illustration"><br><b>Moorby Palace</b><br>A formal approach leads into a courtyard. Behind the main range, paths separate clipped hedges and flower beds.</td>
+<td width="50%"><img src="docs/images/tower.png" alt="Millcombe Tower with four piers in a public square and a drawing of its steel lattice"><br><b>Millcombe Tower</b><br>A 370 m steel observation tower rises above a public plaza in Millham. Pedestrians can cross beneath it.</td>
+</tr>
+</table>
+
+These are two landmarks from the seed `Halcyon`. Change the seed to get new names, dimensions and sites. The generator reserves land before it divides a district into ordinary streets. A building’s footprint, entrance, grounds and paths share that plot. Select it to see its architectural sketch or expand **Map tags** to inspect the data.
+
+[How landmark placement, search and exports work →](docs/Landmarks.md)
+
 ### From a search result to a game object
 
 ![Cafés in central Northwick with numbered pins, names and distances](docs/images/shops.png)
 
-Find airports and military areas with a regional search of up to 250 km. Local businesses use a smaller radius of up to 5 km.
+Find landmarks, airports and military areas with a regional search of up to 250 km. Local businesses use a smaller radius of up to 5 km.
 
 The search runs against the generated world, including streets beyond the screen. Each result includes its feature ID, tags, coordinates and straight-line distance. Your game can reuse the same café as a meeting point, a delivery address or a saved destination.
 
@@ -122,6 +138,6 @@ node tools/export.mjs exports Halcyon 0 -165 3200 2600
 | [docs](docs/) | [Carto layer inventory](docs/carto-layers.csv) and screenshots |
 | [vendor](vendor/) | Bundled libraries, fonts and third-party notices |
 
-Run `node --test tests/world.test.js` for the core checks and `node --expose-gc tools/benchmark.mjs` to measure cold generation, nearby movement and memory use.
+Run `node --test` for the generator checks and `node --expose-gc tools/benchmark.mjs` to measure cold generation, nearby movement and memory use.
 
 The original world generator uses [OpenStreetMap tagging conventions](https://wiki.openstreetmap.org/wiki/Map_features) and styling derived from [OpenStreetMap Carto](https://github.com/openstreetmap-carto/openstreetmap-carto). It generates its own geometry and names. No live tile service is required.

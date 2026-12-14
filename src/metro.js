@@ -1,3 +1,4 @@
+import {reserveLandmarks} from './landmarks.js';
 import {roadSettlements,trimLocalStreets} from './fringe.js';
 import {languageRoads,labelled} from './languages.js';
 // The metropolis is a network of centres, not a scaled-up town. A bounded
@@ -174,7 +175,7 @@ function metroSubdivision(w,t,model) {
     const raw=model.ground.planning,surface=bay?trimShore(w,raw,t.p):raw;
     const limit=pad(bounds(surface),320);
     const rim=line(t.id+'/frontier',surface.concat([surface[0]]),{});
-    const external=transport(w,limit,2),hydro=rivers(w,limit,14).filter(f=>f.tags.waterway);
+    const external=transport(w,limit,2),water=rivers(w,limit,14),hydro=water.filter(f=>f.tags.waterway);
     const banks=[];
     for(const f of hydro)if(f.width>=19)for(const sign of [-1,1]){
       const path=riverEdge(f,sign,19);
@@ -209,14 +210,16 @@ function metroSubdivision(w,t,model) {
       if(!Number.isFinite(c[0])||area(face.ps)<320)continue;
       parcels.push({face,c,box,id:t.id+'/ward/'+(i++).toString(36)});
     }
-    return {parcels,banks,wet,corridors};
+    const landmarks=reserveLandmarks(w,t,parcels,wet,water.filter(f=>f.tags.natural==='water'),(d,visitPlot)=>{
+      const {zone,green}=wardZone(t,d,model);
+      if(!green)parcelate({...zone,minimumCutArea:142000,visitPlot},d.face,[],[],d.id);
+    });
+    return {parcels,banks,wet,corridors,landmarks};
   });
 }
 // A face can use a local grid, a rotated housing estate or an older irregular
 // alignment. It shares its actual enclosing arterial roads with both neighbours.
-function ward(w,t,district,model,subdivision,overview=false){
-  const cache=overview?w.avenues:w.wards;
-  return cache.get(district.id,()=>{
+function wardZone(t,district,model){
     const {face,c,id}=district,s=hash(id,t.s),r=random(s),bay=t.form==='bay';
     const hubs=model.hubIndex.query(pad(district.box,4800));
     const hub=hubs.reduce((best,h)=>!best||dist2(h.p,c)<dist2(best.p,c)?h:best,null);
@@ -239,10 +242,18 @@ function ward(w,t,district,model,subdivision,overview=false){
       return {...geometry,stop:near?.p||t.p,blockScale:geometry.scale*scale};
     }
     const zone={...t,...planAt(c),r:3600,intensity,s,planAt:area(face.ps)>1830000?planAt:null};
-    // Keep each name local to the established commercial centre.
-    const plan=[],blocks=[],extra=[];
     const A=area(face.ps),n=roll(s,81);
-    if(A>75000&&A<1200000&&n<.072&&relative>640){
+    const green=A>75000&&A<1200000&&n<.072&&relative>640;
+    zone.reserved=district.reserved;
+    return {zone,green,hub,relative,strength,A,n};
+}
+function ward(w,t,district,model,subdivision,overview=false){
+  const cache=overview?w.avenues:w.wards;
+  return cache.get(district.id,()=>{
+    const {face,c,id}=district,bay=t.form==='bay';
+    const {zone,green,hub,relative,strength,A,n}=wardZone(t,district,model),{s}=zone;
+    const plan=[],blocks=[],extra=[];
+    if(green){
       const garden=polygon(id+'/green',face.ps,n<.041?{leisure:'park',name:facilityName(t.l,s,'park',t.name)}:{natural:'wood'});
       garden.surface='districtGreen';extra.push(garden);
       return {plan,blocks,extra};
@@ -270,6 +281,7 @@ function ward(w,t,district,model,subdivision,overview=false){
     parcelate(zone,face,plan,blocks,id);
     const sites={};
     for(const b of blocks){
+      if(b.kind==='landmark')continue;
       const value=model.ground.score(b.c),[x,y]=b.c;
       if(value>.473){
         const access=subdivision.corridors.test(centerBox(b.c,190),g=>segDist2(b.c,g.a,g.b)<166**2);
@@ -293,7 +305,7 @@ function ward(w,t,district,model,subdivision,overview=false){
       if(hub&&dist2(hub.p,b.c)<232**2&&b.kind==='residential')b.kind=roll(b.s,19)<.49?'commercial':'retail';
     }
     let streets=trimLocalStreets(plan,blocks,extra).filter(f=>!subdivision.wet.test(pad(f.box,82),g=>g.f.width>17&&f.p.some((p,j)=>segDist2(p,g.a,g.b)<(g.f.widths[g.i]*.5+2)**2||j&&intersection(f.p[j-1],p,g.a,g.b))));
-    if(bay&&land(w,...c)<.19)streets=dryCorridors(w,streets,55);
+    if(bay&&land(w,...c)<.19)streets=dryCorridors(w,streets,55,true);
     return {plan:streets,blocks,extra};
   });
 }
@@ -323,6 +335,11 @@ export function populateMetro(w,t,b,z,streets,plans,append){
   }
   if(z<10)return;
   const subdivision=metroSubdivision(w,t,m),near=pad(b,210);
+  if(z>=11)for(const site of subdivision.landmarks)if(hits(around,site.box))for(const f of site.parts){
+    if(f.kind==='line'&&f.tags.highway){
+      if(z>=f.detail&&hits(around,f.box))streets.push(f);
+    }else append(f);
+  }
   if(z>=12)for(const f of subdivision.banks)if(hits(f.box,around))streets.push(f);
   if(z<13){
     for(const district of subdivision.parcels)if(hits(district.box,near)){
@@ -340,6 +357,10 @@ export function populateMetro(w,t,b,z,streets,plans,append){
     for(const f of u.extra)append(f);
     plans.push([t,u]);
   }
+}
+
+export function metroLandmarks(w,t){
+  return metroSubdivision(w,t,metroLayout(w,t)).landmarks;
 }
 
 // Choose actual street locations in this city, so a tour stays meaningful

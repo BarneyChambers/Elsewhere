@@ -43,6 +43,8 @@ function pieceFeature(f,rings,i){
   if(p.length<3||Math.abs(area(p))<.18)return;
   const extra=holes.length?{holes:holes.filter(h=>h.length>2&&Math.abs(area(h))>.18)}:{};
   if(f.surface)extra.surface=f.surface;
+  if(f.landmark)Object.assign(extra,{landmark:f.landmark,focus:f.focus,city:f.city,design:f.design});
+  if(f.site)extra.site=f.site;
   return polygon(f.id+(i?'#'+i:''),p,f.tags,extra);
 }
 export function clipFeatures(features,b){
@@ -53,7 +55,7 @@ export function clipFeatures(features,b){
     if(f.kind==='point'){out.push(f);continue}
     if(f.kind==='line'){
       if(contained){out.push(f);continue}
-      clipLine(f.p,b).forEach((ps,i)=>out.push(line(f.id+(i?'#'+i:''),ps,f.tags)));
+      clipLine(f.p,b).forEach((ps,i)=>out.push(line(f.id+(i?'#'+i:''),ps,f.tags,f.site?{site:f.site}:undefined)));
     }else if(contained&&!f.surface&&f.p.length<26)out.push(f);
     else{
       const clipped=booleanRings(ringExterior(f),[rect],'intersect');
@@ -66,7 +68,7 @@ export function clipFeatures(features,b){
 // and fields so they cannot redraw through built-up land or waterways.
 function eraseUnderlays(fs) {
   const mask=new Grid(400);
-  for(const f of fs)if(f.kind==='area'&&(f.tags.aeroway==='aerodrome'||f.tags.landuse==='military'||f.tags.landuse==='residential'||f.tags.natural==='water'||f.tags.landuse==='industrial'||f.tags.landuse==='commercial'||f.tags.landuse==='retail'||f.tags.amenity||f.tags.leisure==='park'))mask.add(f.box,f);
+  for(const f of fs)if(f.kind==='area'&&(f.tags.aeroway==='aerodrome'||f.tags.landuse==='military'||f.tags.landuse==='residential'||f.tags.natural==='water'||f.tags.landuse==='industrial'||f.tags.landuse==='commercial'||f.tags.landuse==='retail'||f.tags.amenity||f.tags.leisure==='park'||f.surface==='estate'))mask.add(f.box,f);
   const result=[];
   for(const f of fs){
     if(f.surface!=='cover'&&f.surface!=='field'){result.push(f);continue}

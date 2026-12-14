@@ -1,4 +1,5 @@
 import {add,sub,mix,lerp,dist,dist2,dot,dir,normal,unit,noise,nearest,hash,roll,random,TAU,area,centroid,contains,pad,bounds,hits,intersection,segDist2,key,line,point,simplify,smooth} from './math.js';
+import {reserveLandmarks,landmarkProgramme} from './landmarks.js';
 import {dryCorridors} from './coast.js';
 import {profiles,streetName,placeName,facilityName} from './names.js';
 import {footprint,anchors} from './network.js';
@@ -287,7 +288,15 @@ function emitStreet(town,choice,plan,base,type,seedKey,endStreet,latticeKey){
 export function parcelate(town,face,plan,blocks,root,branch='',orientation=null) {
   const depth=branch.length,base=branch?root+'~'+branch:root,seedKey=root+branch;
   const {ps,roads}=face,A=area(ps),prof=profiles[town.k];
-  if(A<115||town.minimumCutArea&&A<town.minimumCutArea)return;
+  if(A<115)return;
+  if(town.reserved?.has(base)){
+    if(!town.minimumCutArea)blocks.push({ps,roads,c:centroid(ps),box:bounds(ps),id:base,A,kind:'landmark'});
+    return;
+  }
+  if(town.minimumCutArea&&A<town.minimumCutArea){
+    if(town.visitPlot)town.visitPlot(face,base,A);
+    return;
+  }
   const c=centroid(ps),density=town.intensity?town.intensity(c):dist(c,town.p)/town.r;
   if(town.planAt&&A<1830000){
     // Large faces can span several older villages or station districts. Make
@@ -352,7 +361,7 @@ export function parcelate(town,face,plan,blocks,root,branch='',orientation=null)
       return;
     }
   }
-  if(town.minimumCutArea)return;
+  if(town.minimumCutArea){if(town.visitPlot)town.visitPlot(face,base,A);return}
   const actual=roads.filter(f=>f.tags.highway&&!['motorway','motorway_link','path','footway','cycleway'].includes(f.tags.highway));
   if(!actual.length||A<315)return;
   const near=dist(town.stop,c)<town.r*.205,centre=density<.302;
@@ -384,6 +393,7 @@ export function planTown(w,town,transport,waters){
   const fs=faces([rim,...regional,...ring,...plan],limit);
   const wet=segments(hydro,160,limit).grid;
   const lakes=waters.filter(f=>f.surface==='basin'&&hits(f.box,limit));
+  const candidates=landmarkProgramme(town).length?[]:null;
   for(const face of fs){
     const a=face.ps[0],b=face.ps[1],c=add(lerp(a,b,.5),normal(unit(sub(b,a))),.1);
     if(!contains(c,shape.p))continue;
@@ -400,13 +410,26 @@ export function planTown(w,town,transport,waters){
     if(wet.test(pad(bounds([center]),124),s=>segDist2(center,s.a,s.b)<(.5*s.f.width+9)**2)&&area(face.ps)<185000)continue;
     const id=town.id+'/b'+hash(key(c)).toString(36);
     const planForm=districtPlan(town,center,null,dist(center,town.p)/town.r);
-    parcelate({...town,...planForm,blockScale:planForm.scale},face,plan,blocks,id);
+    const zone={...town,...planForm,blockScale:planForm.scale};
+    if(candidates)candidates.push({face,id,zone,c:center});
+    else parcelate(zone,face,plan,blocks,id);
+  }
+  let landmarks=[];
+  if(candidates){
+    landmarks=reserveLandmarks(w,town,candidates,wet,waters.filter(f=>f.tags.natural==='water'&&hits(f.box,limit)),(d,visitPlot)=>{
+      parcelate({...d.zone,minimumCutArea:142000,visitPlot},d.face,[],[],d.id);
+    });
+    for(const d of candidates)parcelate({...d.zone,reserved:d.reserved},d.face,plan,blocks,d.id);
   }
   // Development thins in pockets near the edge and reaches farther along
   // arterial corridors. Service lanes are served by real occupied blocks.
   const arterials=segments(regional.filter(f=>f.tags.highway&&f.tags.highway!=='motorway'),375,limit).grid;
   const occupied=new Set();
   for(const b of blocks){
+    if(b.kind==='landmark'){
+      for(const road of b.roads)occupied.add(road.id);
+      continue;
+    }
     const [x,y]=b.c;
     if(lakes.some(f=>hits(f.box,b.box)&&contains(b.c,f.p))){b.fringe=1;b.kind='open';continue}
     const connected=arterials.test(pad(b.box,168),edge=>segDist2(b.c,edge.a,edge.b)<195**2);
@@ -451,5 +474,9 @@ export function planTown(w,town,transport,waters){
   for(const b of blocks)if(!b.fringe&&b.roads.some(f=>f.id.startsWith(town.id+'/b')&&!joined.has(f.id))){
     b.roads=b.roads.map(f=>f.id.startsWith(town.id+'/b')&&!joined.has(f.id)?{...f,tags:{}}:f);
   }
-  return {plan:streets,blocks,extra};
+  for(const site of landmarks)for(const f of site.parts){
+    if(f.kind==='line'&&f.tags.highway)streets.push(f);
+    else extra.push(f);
+  }
+  return {plan:streets,blocks,extra,landmarks};
 }

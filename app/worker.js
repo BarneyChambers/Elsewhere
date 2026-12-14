@@ -16,6 +16,8 @@ self.onmessage=({data:q})=>{
         });
       }
       payload={fs,relief:workerWorld.terrainRaster(q.bounds,q.z)};
+    }else if(q.cmd==='landmarks'){
+      payload=workerWorld.landmarks(...q.origin);
     }else if(q.cmd==='districts'){
       payload=workerWorld.neighbourhoods(...q.origin);
     }else if(q.cmd==='nearby'){

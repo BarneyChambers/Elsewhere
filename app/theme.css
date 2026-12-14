@@ -142,3 +142,19 @@ body.clean header,body.clean #tools,body.clean #location,body.clean #attribution
 @media(max-width:880px){#location #biome{display:none}}
 @media(max-width:402px){#place-modes button{font-size:11.5px;padding:0 2px}}
 
+
+.tours{display:grid;grid-template-columns:1fr 1.15fr;gap:6px}
+.tours button{min-width:0;font-size:12.25px;padding:0 6px;gap:5px}
+#landmark-tour,.landmark-entry i{color:#845332;background:#f8f0e7}
+#landmark-tour:hover{background:#f4e3cf}
+#elevation{display:block;width:100%;height:auto;aspect-ratio:2 / 1;border-radius:8px;margin:15px auto 0}
+#architectural-facts{display:flex;gap:6px;justify-content:space-between;margin:13px 0 12px}
+#architectural-facts div{display:grid;gap:2px}
+#architectural-facts b{font-size:14px;font-weight:620}
+#tag-group summary{display:none}
+.landmark-card #tag-group{border-top:1px solid var(--line);margin:0 0 10px}
+.landmark-card #tag-group summary{display:list-item;cursor:pointer;padding:11px 0 4px;color:var(--green);font-size:12.5px;font-weight:600}
+.landmark-card dl{margin:7px 0 4px}
+#inspect .heading h2{overflow-wrap:anywhere}
+@media(max-width:380px){.tours button{font-size:11.25px}.tours button svg{display:none}}
+@media(max-width:710px){#elevation{max-width:224px}}

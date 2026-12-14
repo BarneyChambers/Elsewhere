@@ -2,6 +2,7 @@
 const $=id=>document.getElementById(id);
 const all=selector=>Array.from(document.querySelectorAll(selector));
 const glyphs={
+  ...landmarkGlyphs,
   plus:'M4 12h16M12 4v16',minus:'M4 12h16',x:'M6 6l12 12M18 6 6 18',
   dice:'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M7.5 7.5h.2M16.3 7.5h.2M7.5 16.5h.2M16.3 16.5h.2M12 12h.2',
   enter:'M20 5v10H4m6-6-6 6 6 6',download:'M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4',
@@ -43,7 +44,7 @@ function writeLink(){
 }
 readLink();
 let lookupWorld,worker,shot,extraShot,pending,latest,id=0,paintId=0,lastUpdate=0,fly=0,zTarget=state.z,active='',picked=null,routeMode=false,waypoints=[],journey,routeId=0;
-let districtRows=null,districtId=0;
+let districtRows=null,districtId=0,landmarkRows=null,landmarkId=0;
 let placeMode='explore',nearbyId=0,nearbyTimer,nearbyRows=[],nearbyFocus=-1,nearbyKey='',nearbyOrigin=null;
 let cursor=null,updateTimer,noticeTimer,spinTimer,saveId,readyFonts=false;
 const workersURL=URL.createObjectURL(new Blob([workerSource],{type:'text/javascript'}));
@@ -110,11 +111,16 @@ function paintOverlay(){
   }
   if(picked){
     const f=picked;
-    if(f.kind==='point'){ctx.beginPath();ctx.arc(...screen(f.p[0]),10,0,Math.PI*2)}
+    if(f.kind==='point'){ctx.beginPath();ctx.arc(...screen(f.p[0]),f.landmark?15:10,0,Math.PI*2)}
     else trace(f.p);
-    if(f.kind==='area')ctx.closePath();
-    if(f.kind!=='line'){ctx.fillStyle=f.surface==='campus'?'#0e987c08':'#0e987c36';ctx.fill()}
-    ctx.strokeStyle='#0d6b5b';ctx.lineWidth=3;ctx.stroke();
+    if(f.kind==='area'){
+      ctx.closePath();
+      for(const ring of f.holes||[]){
+        ring.forEach((p,i)=>{const q=screen(p);i?ctx.lineTo(...q):ctx.moveTo(...q)});ctx.closePath();
+      }
+    }
+    if(f.kind!=='line'){ctx.fillStyle=f.surface==='campus'||f.landmark?'#0e987c08':'#0e987c36';ctx.fill('evenodd')}
+    ctx.strokeStyle=f.landmark?'#116556a3':'#0d6b5b';ctx.lineWidth=f.landmark?1.65:3;ctx.stroke();
   }
   if(journey){
     trace(journey.p);
@@ -197,6 +203,9 @@ function createWorker(){
       }
       pending=null;loadNext();
     }
+    if(q.cmd==='landmarks'&&q.id===landmarkId&&active==='places'){
+      landmarkRows=q.payload||[];refreshPlaces();
+    }
     if(q.cmd==='districts'&&q.id===districtId&&active==='places'){
       districtRows=q.payload||[];
       refreshPlaces();
@@ -262,7 +271,7 @@ function panel(id){
   if(id===active){closePanel();return}
   closePanel();
   if(id==='places'){
-    districtRows=null;districtId++;placeMode='explore';$('search').value='';$('places').scrollTop=0;$('east').value=Math.round(state.x);$('south').value=Math.round(state.y);
+    landmarkRows=null;landmarkId++;districtRows=null;districtId++;placeMode='explore';$('search').value='';$('places').scrollTop=0;$('east').value=Math.round(state.x);$('south').value=Math.round(state.y);
     refreshPlaces();
   }
   if(id==='export')exportInfo();
@@ -290,15 +299,20 @@ function refreshPlaces(){
   const near=lookupWorld.placesIn(centerBox([state.x,state.y],45000)).sort((a,b)=>dist2(a.p,[state.x,state.y])-dist2(b.p,[state.x,state.y]));
   const saved=lookupWorld.destinations();
   const items=new Set();
-  function row(name,subtitle,p,z,ico){
-    if(items.has(name))return;
-    items.add(name);
+  function row(name,subtitle,p,z,ico,site){
+    const key=site?.id||name;
+    if(items.has(key))return;
+    items.add(key);
     const btn=el('button','place'),a=el('i'),desc=el('span');
     a.innerHTML=iconSVG(ico,17);
     const headline=el('strong',null,name);headline.dir='auto';
     desc.append(headline,el('small',null,subtitle));
     btn.append(a,desc);btn.insertAdjacentHTML('beforeend',iconSVG('right',15));
-    btn.onclick=()=>jumpTo(...p,z);list.append(btn);
+    if(site){
+      btn.classList.add('landmark-entry');btn.dataset.kind=site.type;
+      btn.onclick=()=>visitLandmark(site);
+    }else btn.onclick=()=>jumpTo(...p,z);
+    list.append(btn);
   }
   if(mode==='biomes'){
     list.append(el('div','eyebrow','Explore land cover'));
@@ -330,6 +344,27 @@ function refreshPlaces(){
     return;
   }
   if(!q){
+    if(landmarkRows!==null){
+      const back=el('button','small wide','Back to all places');
+      back.onclick=()=>{landmarkId++;landmarkRows=null;refreshPlaces()};
+      list.append(back);
+      if(landmarkRows==='loading'){list.append(el('p',null,'Finding landmarks in this world…'));return}
+      if(!landmarkRows.length)list.append(el('p',null,'No landmarks found.'));
+      const byCity=new Map();
+      for(const a of landmarkRows){
+        if(!byCity.has(a.cityId))byCity.set(a.cityId,[]);
+        byCity.get(a.cityId).push(a);
+      }
+      for(const group of byCity.values()){
+        const head=el('div','eyebrow',group[0].city);
+        head.dir='auto';list.append(head);
+        for(const a of group){
+          const description=categoryLabel(a.type)+' · '+(a.type==='observation_tower'?a.feature.tags.height+' m tall':'Built '+a.feature.tags.start_date);
+          row(a.name,description,a.p,a.z,a.type,a);
+        }
+      }
+      return;
+    }
     const open=districtRows!==null,loading=districtRows==='loading';
     const tour=el('button','small wide',loading?'Finding streets…':open?'Back to all places':'Explore city neighbourhoods');
     tour.id='district-tour';tour.disabled=loading;
@@ -341,7 +376,19 @@ function refreshPlaces(){
       }
       refreshPlaces();$('places').scrollTop=0;
     };
-    list.append(tour);
+    if(!open){
+      const atlas=el('div','tours');
+      const icons=el('button','small','Landmarks');
+      icons.id='landmark-tour';icons.insertAdjacentHTML('afterbegin',iconSVG('museum',17));
+      icons.onclick=()=>{
+        landmarkRows='loading';
+        worker.postMessage({cmd:'landmarks',seed:state.seed,id:++landmarkId,origin:[state.x,state.y]});
+        refreshPlaces();$('places').scrollTop=0;
+      };
+      tour.setAttribute('aria-label','Explore city neighbourhoods');tour.title='Explore city neighbourhoods';
+      tour.textContent='Neighbourhoods';tour.insertAdjacentHTML('afterbegin',iconSVG('road',16));
+      atlas.append(icons,tour);list.append(atlas);
+    }else list.append(tour);
     if(open){
       if(loading)return;
       list.append(el('div','eyebrow',districtRows[0]?.city||'This city'));
@@ -371,16 +418,31 @@ function refreshPlaces(){
   }
   if(!items.size)list.append(el('p',null,'No match in this view or within the nearby towns. Try another name or jump to coordinates below.'));
 }
+function visitLandmark(a,back){
+  const origin=[state.x,state.y,state.z],saved=landmarkRows;
+  const w=map.clientWidth,h=map.clientHeight,compact=w<=710;
+  const centre=a.centre||a.feature.design?.centre||a.p;
+  const span=a.span||242*(a.feature.design?.scale||1);
+  const available=compact?Math.min(w-32,h*.48):Math.min(w-409,h-90);
+  const z=clamp(Math.log2(100000*available/(span*1.1)),15.4,18.65);
+  // Frame the full grounds in the unobstructed part of the viewport.
+  const m=metersPerPixel(z);
+  jumpTo(centre[0]+(compact?0:151*m),centre[1]+(compact?.21*h*m:0),z);
+  inspectFeature(a.feature,back||(()=>{
+    jumpTo(...origin);panel('places');landmarkRows=saved;refreshPlaces();
+  }));
+}
 function hitTest(p){
   if(!shot)return null;
   const m=metersPerPixel(state.z),limit=centerBox(p,m*11);
   let best=Infinity,found=null;
   for(const f of shot.fs){
     const t=f.tags;if(!hits(f.box,limit))continue;
-    if(t.entrance||t.building&&!layers.buildings||t.highway&&!layers.roads||
+    if(t.entrance||f.landmark&&!layers.pois&&(!layers.buildings||f.kind==='point')||t.building&&!layers.buildings||t.highway&&!layers.roads||
       (t.landuse||t.leisure||t.natural==='wood')&&!layers.land)continue;
     let score=Infinity;
-    if(f.kind==='point'){
+    if(f.landmark&&layers.pois&&dist(p,f.focus)/m<=13)score=-1;
+    else if(f.kind==='point'){
       const d=dist(p,f.p[0])/m;
       if(d<10.5)score=(t.place?5:0)+d;
     }else if(f.kind==='line'){
@@ -389,7 +451,7 @@ function hitTest(p){
         if(ds<=(m*5.7)**2)score=Math.min(score,13+Math.sqrt(ds)/m);
       }
     }else if(contains(p,f.p)&&!f.holes?.some(h=>contains(p,h))){
-      score=t.building?11:30+Math.log(Math.max(1,Math.abs(area(f.p))));
+      score=f.landmark?7:t.building?11:30+Math.log(Math.max(1,Math.abs(area(f.p))));
     }
     if(score<best){best=score;found=f}
   }
@@ -398,20 +460,38 @@ function hitTest(p){
 function selectFeature(p){
   const f=hitTest(p);
   if(!f){closePanel();return}
-  inspectFeature(f);
+  const parent=f.site&&shot.fs.find(q=>q.id===f.site&&q.landmark);
+  inspectFeature(parent||f);
 }
 function inspectFeature(f,back=null){
   closePanel();panel('inspect');picked=f;
   $('return-results').hidden=!back;$('return-results').onclick=back;
   $('picked').textContent=nameOf(f);
-  const description=f.kind==='area'?Math.round(Math.abs(area(f.p))).toLocaleString('en-GB')+' m²':f.kind==='line'?measure(length(f.p)):'Point';
-  $('kind').textContent=description+' · generated feature';
+  const size=f.kind==='area'?Math.abs(area(f.p))-(f.holes||[]).reduce((a,h)=>a+Math.abs(area(h)),0):0;
+  const description=f.kind==='area'?Math.round(size).toLocaleString('en-GB')+' m²':f.kind==='line'?measure(length(f.p)):'Point';
+  const landmark=Boolean(f.landmark);
+  $('inspect').scrollTop=0;
+  $('inspect').classList.toggle('landmark-card',landmark);
+  $('kind').textContent=landmark?categoryLabel(f.landmark)+' · '+f.city:description+' · generated feature';
+  $('illustration').hidden=!landmark;
+  $('tag-group').open=!landmark;
+  if(landmark){
+    drawArchitecture($('elevation'),f);
+    $('architectural-facts').replaceChildren();
+    const facts=[['Built',f.tags.start_date],['Height',f.tags.height+' m']];
+    if(size)facts.push(['Footprint',description]);
+    else facts.push(['Material',word(f.tags.material)]);
+    for(const [key,value] of facts){
+      const item=el('div');item.append(el('small',null,key),el('b',null,value));
+      $('architectural-facts').append(item);
+    }
+  }
   const list=$('tags');list.replaceChildren();
   for(const [k,v] of Object.entries(f.tags)){
     list.append(el('dt',null,k),el('dd',null,v));
   }
   $('centre').onclick=()=>{
-    const pos=f.kind==='point'?f.p[0]:f.kind==='area'?centroid(f.p):along(f.p,length(f.p)/2);
+    const pos=f.design?.centre||(f.kind==='point'?f.p[0]:f.kind==='area'?centroid(f.p):along(f.p,length(f.p)/2));
     jumpTo(...pos,f.tags.place?15:Math.max(17.25,state.z));
   };
 }
@@ -585,7 +665,7 @@ for(const button of all('[data-mode]'))button.onclick=()=>{
   placeMode=button.dataset.mode;$('search').value='';refreshPlaces();$('places').scrollTop=0;
   if(map.clientWidth>650)$('search').focus();
 };
-for(const [type,label] of [['cafe','Cafés'],['restaurant','Restaurants'],['shop','Shops'],['pharmacy','Pharmacies'],['supermarket','Groceries'],['weapons','Gun shops'],['aerodrome','Airports'],['military','Military areas']]){
+for(const [type,label] of [['cafe','Cafés'],['restaurant','Restaurants'],['shop','Shops'],['landmark','Landmarks'],['pharmacy','Pharmacies'],['supermarket','Groceries'],['weapons','Gun shops'],['aerodrome','Airports'],['military','Military areas']]){
   const button=el('button',null,label);button.dataset.category=type;
   button.onclick=()=>{placeMode='nearby';$('search').value=button.classList.contains('on')?'':label;refreshPlaces()};
   $('categories').append(button);
@@ -651,7 +731,7 @@ function showNearby(rows,error){
   else list.append(el('div','eyebrow','Closest matches · straight-line distance'));
   for(const [i,a] of rows.entries()){
     const button=el('button','place nearby-entry'),badge=el('i',null,String(i+1)),desc=el('span'),t=a.feature.tags;
-    const street=[t['addr:housenumber'],t['addr:street']].filter(Boolean).join(' ');
+    const street=a.city||[t['addr:housenumber'],t['addr:street']].filter(Boolean).join(' ');
     const title=el('strong',null,a.name);title.dir='auto';
     desc.append(title,el('small',null,categoryLabel(a.type)+(street?' · '+street:'')));
     button.title=[a.name,categoryLabel(a.type),street].filter(Boolean).join(' · ');
@@ -665,14 +745,14 @@ function showNearby(rows,error){
 }
 function openNearby(a){
   const origin=nearbyOrigin.slice(),z=state.z,q=$('search').value;
+  const back=()=>{jumpTo(...origin,z);panel('places');placeMode='nearby';$('search').value=q;refreshPlaces()};
+  if(a.feature.landmark){visitLandmark(a,back);return}
   const [left,top,right,bottom]=a.feature.box;
   const width=Math.max(map.clientWidth-(map.clientWidth>760?422:72),240);
   const height=Math.max(map.clientHeight-(map.clientWidth>760?120:342),200);
   const scale=Math.max((right-left)/width,(bottom-top)/height);
   const regional=regionalCategory(a.type);
   jumpTo(...a.p,regional?clamp(Math.log2(100000/scale)-.42,10,15.45):a.feature.kind==='point'?18:16.7);
-  inspectFeature(a.feature,()=>{
-    jumpTo(...origin,z);panel('places');placeMode='nearby';$('search').value=q;refreshPlaces();
-  });
+  inspectFeature(a.feature,back);
   $('kind').textContent=categoryLabel(a.type)+' · '+measure(a.distance)+' from search centre';
 }
