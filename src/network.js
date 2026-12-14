@@ -1,5 +1,7 @@
 import { motorwayLayout, motorwayFork } from './express.js';
 import { Heap } from './path.js';
+import { climatePoint } from './relief.js';
+import { segments } from './topology.js';
 import { alignRoad, alignRail } from './alignment.js';
 import { settlementSuitability } from './habitat.js';
 import { metroOverlap } from './growth.js';
@@ -13,6 +15,7 @@ import {
   dist,
   dist2,
   dot,
+  cross,
   normal,
   dir,
   unit,
@@ -461,6 +464,63 @@ function through(x, y, s, rail = false, first, last) {
   const trunk = curveRoad(start.at(-1), end.at(-1), s, rail ? 0.49 : 0.61, true);
   return simplify(smooth([...start, ...trunk.slice(1, -1), ...end.slice().reverse()], 2), rail ? 2.7 : 5.5);
 }
+function approachAnchor(w, town, other) {
+  const p = nearRing(town, other.p);
+  return town.coast && land(w, ...p) < 0.002 ? town.p : p;
+}
+// Compare against fixed regional highways and the original survey lines
+// for minor roads. Request order cannot decide who gets the hillside.
+function clearAscent(w, id, before, after) {
+  const a = before[0],
+    b = before.at(-1);
+  const centre = lerp(a, b, 0.5),
+    span = dist(a, b) < 11500 ? 12000 : 20000;
+  const x = Math.floor(centre[0] / span),
+    y = Math.floor(centre[1] / span);
+  const grid = w.hillCorridors.get(span + ':' + x + ':' + y, () => {
+    // Account for half the longest link in this bucket and the largest
+    // possible deflection. The unmodified survey lines of neighbouring
+    // minor roads keep two adjacent climbs off one another.
+    const margin = span === 12000 ? 9000 : 16000;
+    const box = pad([x * span, y * span, (x + 1) * span, (y + 1) * span], margin);
+    const paths = transport(w, box, 1);
+    for (const edge of edgesNear(w, box, 2)) {
+      const { x, y } = edge;
+      const raw = curveRoad(approachAnchor(w, x, y), approachAnchor(w, y, x), edge.s, 1, false);
+      const p = alignRoad(w, raw, edge.s, 2, false);
+      if (p && hits(box, bounds(p))) paths.push({ id: edge.id, p });
+    }
+    return segments(paths, 300, box).grid;
+  });
+  function crossings(ps) {
+    const map = new Map();
+    for (let i = 1; i < ps.length; i++) {
+      const p = ps[i - 1],
+        q = ps[i],
+        box = bounds([p, q]);
+      for (const g of grid.query(box)) {
+        if (g.f.id === id || !hits(box, g.box)) continue;
+        const hit = intersection(p, q, g.a, g.b);
+        if (!hit || dist2(hit.p, a) < 16 || dist2(hit.p, b) < 16) continue;
+        const f = g.f;
+        let points = map.get(f.id);
+        if (!points) map.set(f.id, (points = []));
+        if (points.some(o => dist2(o.p, hit.p) < 1)) continue;
+        points.push({ p: hit.p, grazes: Math.abs(dot(unit(sub(q, p)), unit(sub(g.b, g.a)))) > 0.93 });
+      }
+    }
+    return map;
+  }
+  const newer = crossings(after);
+  if (!newer.size) return true;
+  const older = crossings(before);
+  for (const [id, points] of newer) {
+    const prior = older.get(id) || [];
+    if (points.length > prior.length) return false;
+    if (points.some(p => p.grazes) && !prior.some(p => p.grazes)) return false;
+  }
+  return true;
+}
 function routePair(w, { id, x, y, s, ruralLink = false }, t, includeRail) {
   const rnd = random(s),
     result = [],
@@ -481,15 +541,11 @@ function routePair(w, { id, x, y, s, ruralLink = false }, t, includeRail) {
         : rnd() < 0.41
           ? 'tertiary'
           : 'unclassified';
-  const anchor = (a, b) => {
-    const p = nearRing(a, b.p);
-    return a.coast && land(w, ...p) < 0.002 ? a.p : p;
-  };
   const first = isFast ? expressPlan(w, x) : null,
     last = isFast ? expressPlan(w, y) : null;
   const initial = isFast
     ? through(x, y, s, false, first, last)
-    : curveRoad(anchor(x, y), anchor(y, x), s, t === 0 ? 0.76 : 1, false);
+    : curveRoad(approachAnchor(w, x, y), approachAnchor(w, y, x), s, t === 0 ? 0.76 : 1, false);
   // The major approaches of an established city also divide its wards.
   // Preserve those sections while choosing a mountain pass in open country.
   const leadIn = (place, other, express, p) =>
@@ -507,7 +563,8 @@ function routePair(w, { id, x, y, s, ruralLink = false }, t, includeRail) {
     t,
     isFast,
     leadIn(x, y, first, initial[0]),
-    leadIn(y, x, last, initial.at(-1))
+    leadIn(y, x, last, initial.at(-1)),
+    t === 2 ? (w, ps, path) => clearAscent(w, id, ps, path) : null
   );
   if (!path) return [];
   const ref = (isFast ? pr.motor : pr.road) + rnd.int(1, t === 0 ? 99 : t === 1 ? 499 : 998);
@@ -699,6 +756,86 @@ function emptyIslandCut(w, t, f) {
     (g.p.some(p => contains(p, island)) || g.p.some((p, i) => i && intersection(a, b, g.p[i - 1], p)));
   return !waterfront(w, t).some(serves) && !transport(w, box).some(serves);
 }
+// Pick a frame on a real road. Sum heading changes over a short distance
+// so a single smooth hairpin counts once, regardless of vertex density.
+function passCamera(f) {
+  const ps = f.p;
+  const turns = [];
+  for (let i = 1; i < ps.length - 1; i++) {
+    const a = unit(sub(ps[i], ps[i - 1])),
+      b = unit(sub(ps[i + 1], ps[i]));
+    const theta = Math.atan2(cross(a, b), dot(a, b));
+    const previous = turns.at(-1);
+    if (previous && previous.theta * theta > 0 && dist(previous.p, ps[i]) < 136) {
+      previous.theta += theta;
+      previous.p = ps[i];
+      previous.last = i;
+    } else turns.push({ theta, p: ps[i], start: i, last: i });
+  }
+  const steep = turns.filter(t => Math.abs(t.theta) > 1.94);
+  let score = 0,
+    p;
+  for (const t of steep) {
+    const q = ps[Math.round((t.start + t.last) / 2)];
+    const coverage = steep.reduce((n, b) => n + 1 / (1 + dist2(q, b.p) / 980 ** 2), 0);
+    if (coverage > score) {
+      score = coverage;
+      p = q;
+    }
+  }
+  return p && { score, p, hairpins: steep.length };
+}
+
+export function scenicRoads(w) {
+  const samples = [];
+  for (let i = 0; i < 1050; i++) {
+    const a = i * 2.39996322973,
+      r = 255000 + Math.sqrt(i + 1) * 107000;
+    const p = [Math.cos(a) * r, Math.sin(a) * r];
+    const h = climatePoint(w, ...p, null);
+    if (h < 330 || h > 1680 || land(w, ...p) < 0.106) continue;
+    const dx = climatePoint(w, p[0] + 400, p[1], null) - climatePoint(w, p[0] - 400, p[1], null);
+    const dy = climatePoint(w, p[0], p[1] + 400, null) - climatePoint(w, p[0], p[1] - 400, null);
+    const grade = Math.hypot(dx, dy) / 800;
+    if (grade < 0.06) continue;
+    samples.push({ p, score: Math.abs(grade - 0.17) + Math.abs(h - 1230) / 25000 });
+  }
+  samples.sort((a, b) => a.score - b.score);
+  const options = [];
+  let checked = 0;
+  for (const { p } of samples.slice(0, 32)) {
+    const box = pad(bounds([p]), 6500);
+    const sites = findSites(w, box, 2);
+    if (sites.filter(t => t.t === 2).length < 3) continue;
+    const roads = transport(w, box, 2, false);
+    for (const f of roads) {
+      if (f.tier !== 2 || !f.from || !f.detour) continue;
+      const info = passCamera(f);
+      if (!info) continue;
+      const elevation = w.terrainAt(...info.p).elevation;
+      if (elevation < 220) continue;
+      const count = info.hairpins;
+      options.push({
+        id: f.id,
+        p: info.p,
+        z: count > 2 ? 14.48 : 14.95,
+        score: info.score,
+        name: [f.tags.ref, f.tags.name].filter(Boolean).join(' · '),
+        description:
+          count + ' hairpin' + (count === 1 ? '' : 's') + ' · ' + elevation.toLocaleString('en-GB') + ' m at bend'
+      });
+    }
+    if (options.length >= 2 || ++checked >= 4) break;
+  }
+  options.sort((a, b) => b.score - a.score);
+  const out = [];
+  for (const { score, ...view } of options) {
+    if (!out.some(v => dist2(view.p, v.p) < 1150 ** 2)) out.push(view);
+    if (out.length === 6) break;
+  }
+  return out;
+}
+
 export function anchors(w, town) {
   const a = town,
     out = [point(a.id, a.p, a.tags, { region: a.k })];

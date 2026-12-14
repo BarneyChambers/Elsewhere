@@ -27,7 +27,17 @@ import { makeGeography, coastalWater } from './geography.js';
 import { sheets, regionAt, land, protectedAreas } from './terrain.js';
 import { civicPlace, politicalMap, countryAt, countriesIn } from './politics.js';
 import { makeBasin, rivers, watercourseAt, riverProfile, terrainAt } from './drainage.js';
-import { site, findSites, regionalCities, footprint, transport, anchors, pitches } from './network.js';
+import {
+  site,
+  findSites,
+  regionalCities,
+  footprint,
+  transport,
+  anchors,
+  pitches,
+  scenicRoads
+} from './network.js';
+import { roadRelief } from './climbs.js';
 import { townMargin } from './fringe.js';
 import { planTown } from './city.js';
 import { corridorIndex, reserveCorridors, develop, zone, roadsideZones } from './blocks.js';
@@ -112,6 +122,7 @@ export class World {
       wards: 280,
       shapes: 1400,
       routes: 5800,
+      hillCorridors: 16,
       atlasRoads: 1200,
       hydro: 950,
       atlasSheets: 1440,
@@ -229,6 +240,12 @@ export class World {
     if (channel?.bankDistance <= 0)
       return { ...cover, natural: 'water', water: channel.water, height: channel.elevation, fertile: 0 };
     return cover;
+  }
+  mountainRoads() {
+    return (this._mountainRoads ??= scenicRoads(this));
+  }
+  roadProfile(road) {
+    return roadRelief(this, road);
   }
   biomeDestinations() {
     return (this._biomeDestinations ??= biomeDestinations(this));

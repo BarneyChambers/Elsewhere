@@ -31,6 +31,7 @@ const core = [
   'growth',
   'fringe',
   'coast',
+  'climbs',
   'alignment',
   'express',
   'network',

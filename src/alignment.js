@@ -1,6 +1,7 @@
 // Resolve difficult links inside a finite strip around their endpoints.
 // Fixed station spacing and a seed-local offset keep adjacent queries in sync.
 import { add, sub, normal, unit, lerp, dist, simplify, smooth, clamp, noise, dot, length } from './math.js';
+import { climbRoad } from './climbs.js';
 import { shoreMarginAt } from './geography.js';
 import { climatePoint, passHeight } from './relief.js';
 
@@ -418,7 +419,7 @@ export function alignRail(w, points) {
   return { p, railBed: bed, works, detour: path !== points };
 }
 
-export function alignRoad(w, points, seed, t, fast, first = 208, last = 208) {
+export function alignRoad(w, points, seed, t, fast, first = 208, last = 208, validate) {
   const start = points[0],
     end = points.at(-1),
     d = dist(start, end);
@@ -443,5 +444,9 @@ export function alignRoad(w, points, seed, t, fast, first = 208, last = 208) {
     }
   }
   if (!report) return null;
+  if (t === 2 && validate) {
+    const path = climbRoad(w, points, seed, first, last, report.shoreMargin < 0.09, validate);
+    if (path !== points && staysDry(w, path)) return path;
+  }
   return arterial ? alignPass(w, points, first, last, report.shoreMargin, true) : points;
 }

@@ -1,3 +1,4 @@
+import { hillGrade, hillside, hillStreets } from './climbs.js';
 import {
   add,
   sub,
@@ -121,7 +122,9 @@ function skeleton(town, shape, roads, hydro, tracks) {
     names.add(f.tags.name);
     plan.push(f);
   }
-  if (townGrid(town.form, rnd)) {
+  if (town.hill) {
+    for (const path of hillStreets(town, shape, roads)) emit(path, 'residential');
+  } else if (townGrid(town.form, rnd)) {
     for (const d of [rotation, rotation + Math.PI / 2]) {
       const u = dir(d),
         n = normal(u),
@@ -733,6 +736,11 @@ export function parcelate(
         grid ? Math.sqrt(step * crossStep) * 0.77 : spacing,
         !grid && rnd() > (style === 'historic' ? 0.235 : pattern) ? style : null
       );
+      if (trial && town.hill) {
+        const slope = hillGrade(trial.cut, town.hill);
+        if (slope > 0.182) continue;
+        trial.q -= Math.max(0, slope - 0.044) * 4.5;
+      }
       if (trial && (!choice || trial.q > choice.q) && !blockedCut(town, trial)) {
         choice = trial;
         chosen = u;
@@ -742,7 +750,7 @@ export function parcelate(
     }
     if (!choice && A > 195000) {
       const alternative = longitudinalStreet(ps, roads, axis, A, spacing, s, town);
-      if (alternative) {
+      if (alternative && (!town.hill || hillGrade(alternative.choice.cut, town.hill) < 0.182)) {
         choice = alternative.choice;
         chosen = alternative.axis;
       }
@@ -968,6 +976,8 @@ export function sharedAvenue(f, inner) {
 // The planning unit is the whole settlement. A viewport never chooses the road
 // orientation or the recursion depth, so adjacent requests see identical blocks.
 export function planTown(w, town, transport, waters) {
+  const hill = hillside(w, town);
+  if (hill) town = { ...town, hill };
   const shape = footprint(w, town),
     limit = pad(shape.box, 125);
   const regional = transport.filter(f => hits(f.box, limit));
@@ -1019,7 +1029,9 @@ export function planTown(w, town, transport, waters) {
     )
       continue;
     const id = town.id + '/b' + hash(key(c)).toString(36);
-    const planForm = districtPlan(town, center, null, dist(center, town.p) / town.r);
+    const planForm = hill
+      ? { rotation: Math.atan2(hill.up[1], hill.up[0]), pattern: 0.09, layout: 'garden', scale: 1.31 }
+      : districtPlan(town, center, null, dist(center, town.p) / town.r);
     const zone = { ...town, ...planForm, blockScale: planForm.scale, parents, streetNames, tracks };
     if (candidates) candidates.push({ face, id, zone, c: center });
     else parcelate(zone, face, plan, blocks, id);
