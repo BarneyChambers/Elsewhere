@@ -35,6 +35,7 @@ import { profiles, streetName, facilityName, distinctName } from './names.js';
 import { footprint, anchors } from './network.js';
 import { riverEdge } from './drainage.js';
 import { faces, segments } from './topology.js';
+import { finishSpines } from './fringe.js';
 
 function localRoad(town, id, ps, type = 'residential', seedKey = id) {
   const major = type === 'tertiary' || type === 'secondary';
@@ -737,5 +738,5 @@ export function planTown(w, town, transport, waters) {
       if (f.kind === 'line' && f.tags.highway) streets.push(f);
       else extra.push(f);
     }
-  return { plan: streets, blocks, extra, landmarks };
+  return { plan: finishSpines(streets, blocks, [...regional, ...ring], limit, extra), blocks, extra, landmarks };
 }
