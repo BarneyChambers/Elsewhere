@@ -34,6 +34,18 @@ export function parentMaterial(w, x, y, height) {
   return 'shale';
 }
 
+// Unoccupied urban parcels use the same rainfall and soil clearance as
+// fields. Dry banks can still support managed grass if irrigation is viable.
+export function supportsMeadow(w, x, y) {
+  const env = habitatAt(w, x, y);
+  if (env.heat < 0.207 || env.height > 2460) return false;
+  if (env.fertile >= 0.08 || (env.wet >= 0.3 && env.biome !== 'desert')) return true;
+  const channel = valleyWater(w, x, y);
+  if (!channel || channel.bankDistance <= 0 || channel.bankDistance >= 1150) return false;
+  const site = contextAt(w, x, y);
+  return site.irrigable >= 0.25 && site.resources.crops >= 0.1;
+}
+
 function landSystem(rock, env, height, slope, coast, channel) {
   const { wet, heat } = env;
   const water = channel ? Math.max(0, channel.bankDistance) : Infinity;

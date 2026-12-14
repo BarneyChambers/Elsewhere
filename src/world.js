@@ -27,7 +27,7 @@ import { makeGeography, coastalWater } from './geography.js';
 import { sheets, regionAt, land, protectedAreas } from './terrain.js';
 import { civicPlace, politicalMap, countryAt, countriesIn, regionalSeas } from './politics.js';
 import { makeBasin, rivers, watercourseAt, riverProfile, traceRiver, terrainAt } from './drainage.js';
-import { contextAt } from './landscape.js';
+import { contextAt, supportsMeadow } from './landscape.js';
 import {
   site,
   findSites,
@@ -787,6 +787,7 @@ export class World {
       for (const [t, town] of plans) {
         for (const block of town.blocks)
           if (block.kind !== 'landmark' && hits(block.box, fixtures?.box || b)) {
+            if (block.kind === 'meadow' && !supportsMeadow(this, ...block.c)) continue;
             // Public paths can shorten the middle of a walk. Generate just
             // the links along the trip, leaving private lots and planting out.
             if (walkAccess && block.kind === 'park') {
