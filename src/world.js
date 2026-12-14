@@ -1,3 +1,4 @@
+import {DisplayCache} from './display.js';
 import {landmarkProgramme} from './landmarks.js';
 import {facilitiesIn,facilitiesFor,facilityReservations} from './facilities.js';
 import {languageAt,languageCell,languages,languageList,languageRegions} from './languages.js';
@@ -33,7 +34,7 @@ function sections(f){
   }
   return out;
 }
-export const VERSION='1.1.0';
+export const VERSION='1.2.0';
 export const metersPerPixel=z=>100000/2**z;
 export const chunkSize=z=>Math.pow(2,Math.max(8,25-Math.floor(z)));
 export function createWorld(seed='Halcyon',options={}){return new World(seed,options)}
@@ -43,10 +44,11 @@ export class World {
     this.earth=makeGeography(this.s);
     this.oceanName=placeName(1,this.s+52)+' Ocean';this.straitName=placeName(2,this.s+174)+' Sea';this.basin=makeBasin(this);this.version=VERSION;
     const cache=clamp(options.cacheScale??1,.04,5);
+    this.displayBlocks=new DisplayCache(cache);
     for(const [id,n] of Object.entries({expressways:48,drainage:38500,peaks:6200,urbanCover:21,avenues:4700,campuses:84,relief:342,formations:26,places:19800,conurbations:9,shorelines:40,subdivisions:3,wards:280,shapes:1400,routes:5800,hydro:950,sheets:620,towns:83,blocks:2800,fields:1350}))
       this[id]=new LRU(Math.ceil(n*cache));
   }
-  clear(){for(const v of Object.values(this))if(v instanceof LRU)v.map.clear()}
+  clear(){for(const v of Object.values(this))if(v instanceof LRU)v.clear()}
   get home(){return site(this,0,0,0)}
   region(x,y){
     if(dist2([x,y],this.earth.bay.p)<35500**2)return 'Pacific coast';
@@ -214,7 +216,7 @@ export class World {
     const towns=findSites(this,pad(b,6600),tier);
     const seenSites=new Set(towns.map(t=>t.id));
     for(const m of findSites(this,pad(b,55300),0))if(m.metro&&!seenSites.has(m.id))towns.push(m);
-    const waters=rivers(this,surroundings,z),trunks=transport(this,surroundings,tier);
+    const waters=rivers(this,surroundings,z),trunks=transport(this,surroundings,tier,!opts.display||z>=8);
     basins=waters.filter(f=>f.surface==='basin'&&hits(f.box,surroundings));
     if(z>=10&&inside(e.head.p,pad(b,22500)))for(const f of coastBelt(this)){
       if(f.kind==='line')trunks.push(f);else append(f);
@@ -267,8 +269,14 @@ export class World {
         for(const block of town.blocks)if(block.kind!=='landmark'&&hits(block.box,b)){
           append(zone(block,t));
           if(z>=14){
-            const fs=this.blocks.get(block.id,()=>develop(block,t,corridors));
-            for(const f of fs)append(f);
+            if(opts.compact){
+              const cached=this.displayBlocks.read(block,t,corridors);
+              if(cached.data.length)opts.compact.push(cached);
+              for(const f of cached.rest)append(f);
+            }else{
+              const fs=this.blocks.get(block.id,()=>develop(block,t,corridors));
+              for(const f of fs)append(f);
+            }
           }
         }
       }

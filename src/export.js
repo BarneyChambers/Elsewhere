@@ -10,7 +10,7 @@ export function projection(origin,anchor=ANCHOR) {
   return p=>[anchor.lon+(p[0]-origin[0])*k/RAD,Math.atan(Math.sinh(phi-(p[1]-origin[1])*k))/RAD];
 }
 // Liang-Barsky clips a line without fusing the two sides of a boundary.
-export function clipLine(ps,b) {
+function clipLine(ps,b) {
   const lines=[];let path=[];
   const done=()=>{if(path.length>=2)lines.push(path);path=[]};
   for(let j=1;j<ps.length;j++){

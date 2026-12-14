@@ -159,7 +159,23 @@ function rasterize(q){
   canvas.width=Math.round(cam.w*r);canvas.height=Math.round(cam.h*r);
   const g=canvas.getContext('2d',{alpha:false});
   g.scale(r,r);
-  renderMap(g,fs,cam,{layers,relief:q.relief,world:lookupWorld});
+  const options={layers,houses:q.houses,relief:q.relief,world:lookupWorld};
+  if(q.houses?.count>6200&&canvas.width*canvas.height<12500000){
+    const prev=shot?.base,old=shot?.cam;
+    if(q!==shot&&prev&&old.z===cam.z&&prev.width===canvas.width&&prev.height===canvas.height){
+      const m=metersPerPixel(cam.z),dx=(old.x-cam.x)*r/m,dy=(old.y-cam.y)*r/m;
+      const integer=n=>Math.abs(n-Math.round(n))<1e-5;
+      if(integer(dx)&&integer(dy)&&Math.abs(dx)<canvas.width*.82&&Math.abs(dy)<canvas.height*.82){
+        options.reuse={canvas:prev,dx:Math.round(dx)/r,dy:Math.round(dy)/r,width:canvas.width/r,height:canvas.height/r};
+      }
+    }
+    options.captureBase=image=>{
+      const base=document.createElement('canvas');
+      base.width=image.width;base.height=image.height;
+      base.getContext('2d',{alpha:false}).drawImage(image,0,0);q.base=base;
+    };
+  }else q.base=null;
+  renderMap(g,fs,cam,options);
   q.canvas=canvas;return q;
 }
 function schedule(ms=56,force=false){
@@ -170,11 +186,31 @@ function schedule(ms=56,force=false){
     if(!w||!h)return;
     const border=z<8||z>=12&&z<15?clamp(Math.round(w*.068),62,149):clamp(Math.round(w*.16),120,262);
     const cam={x:state.x,y:state.y,z,w:w+border*2,h:h+border*2};
-    if(!force&&shot&&Math.abs(shot.cam.z-z)<.012&&shot.cam.w>=cam.w&&shot.cam.h>=cam.h&&
-       Math.abs(shot.cam.x-state.x)<m*border*.43&&Math.abs(shot.cam.y-state.y)<m*border*.43)return;
-    latest={cmd:'map',id:++id,bounds:centerBox([cam.x,cam.y],(cam.w/2+80)*m,(cam.h/2+80)*m),seed:state.seed,z,cam};
+    if(!force&&shot&&!shot.preview&&Math.abs(shot.cam.z-z)<.012&&Math.floor(shot.cam.z)===Math.floor(z)&&
+       shot.cam.w>=cam.w&&shot.cam.h>=cam.h&&Math.abs(shot.cam.x-state.x)<m*border*.43&&
+       Math.abs(shot.cam.y-state.y)<m*border*.43){
+      // A drag can reverse before the worker responds. Keep the current
+      // raster and discard the dependent request as well as its successor.
+      latest=null;if(pending)pending.obsolete=true;
+      if(active==='places'&&nearbyRows.length)refreshPlaces();
+      return;
+    }
+    const bounds=centerBox([cam.x,cam.y],(cam.w/2+80)*m,(cam.h/2+80)*m);
+    // Fill an empty large view with the arterial network first. A pan or
+    // another zoom while that runs can supersede the expensive second pass.
+    const preview=!shot&&z>=14&&z<16&&(bounds[2]-bounds[0])*(bounds[3]-bounds[1])>46e6;
+    latest={cmd:preview?'preview':'map',id:++id,bounds,seed:state.seed,z,cam};
     loadNext();
   },ms);
+}
+function stillVisible(request){
+  if(request.obsolete)return false;
+  const {cam}=request,m=metersPerPixel(cam.z);
+  return Math.abs(cam.z-state.z)<.65&&Math.abs(cam.x-state.x)<cam.w*.48*m&&Math.abs(cam.y-state.y)<cam.h*.48*m;
+}
+function finishRequest(){
+  clearTimeout(spinTimer);$('progress').hidden=true;
+  pending=null;loadNext();
 }
 function loadNext(){
   if(!latest||pending)return;
@@ -184,24 +220,30 @@ function loadNext(){
 }
 function createWorker(){
   if(worker)worker.terminate();
+  clearTimeout(spinTimer);$('progress').hidden=true;
   pending=null;latest=null;
   worker=new Worker(workersURL);
   worker.onerror=e=>{notify('Map worker error. '+e.message,6500);$('progress').hidden=true;console.error(e)};
   worker.onmessage=({data:q})=>{
     if(q.seed!==state.seed)return;
     if(q.error){console.error(q.stack);notify(q.error,6400)}
-    if(q.cmd==='map'&&q.id===pending?.id){
-      clearTimeout(spinTimer);$('progress').hidden=true;
+    if(q.cmd==='preview'&&q.id===pending?.id){
+      if(latest||!stillVisible(pending)){finishRequest();return}
       if(!q.error){
-        const cam=pending.cam;
-        if(!latest||!shot||Math.abs(cam.z-state.z)<.65){
-          extraShot=shot?{cam:shot.cam,canvas:shot.canvas}:null;
-          shot=rasterize({cam,fs:q.payload.fs,relief:q.payload.relief});
-          requestPaint();
-          if(active==='places')refreshPlaces();
-        }
+        shot=rasterize({cam:pending.cam,fs:q.payload.fs,preview:true});
+        requestPaint();
       }
-      pending=null;loadNext();
+      pending.cmd='map';worker.postMessage(pending);
+      return;
+    }
+    if(q.cmd==='map'&&q.id===pending?.id){
+      if(!q.error&&stillVisible(pending)){
+        extraShot=shot?{cam:shot.cam,canvas:shot.canvas}:null;
+        shot=rasterize({cam:pending.cam,...q.payload});
+        requestPaint();
+        if(active==='places')refreshPlaces();
+      }
+      finishRequest();
     }
     if(q.cmd==='landmarks'&&q.id===landmarkId&&active==='places'){
       landmarkRows=q.payload||[];refreshPlaces();
@@ -405,6 +447,10 @@ function refreshPlaces(){
     row(a.name,a.region,a.p,a.z+(a.z<14?clamp(Math.log2(Math.min(map.clientWidth/1440,map.clientHeight/840)),-1.31,.54):0),a.icon);
   if(!q)list.append(el('div','eyebrow','Nearby'));
   else if(shot){
+    if(shot.houses&&items.size<10)for(const f of streetMatches(shot.houses,name=>searchText(name).includes(q))){
+      row(nameOf(f),word(f.tags.building),centroid(f.p),17.3,'building');
+      if(items.size>=10)break;
+    }
     for(const f of shot.fs)if(items.size<10&&(f.tags.name||f.tags['addr:street'])&&searchText(nameOf(f)).includes(q)){
       const p=f.kind==='line'?along(f.p,length(f.p)/2):f.kind==='point'?f.p[0]:centroid(f.p);
       row(nameOf(f),word(f.tags.highway||f.tags.amenity||f.tags.shop||f.tags.building||f.tags.place||'Feature'),p,f.tags.place?14.5:17.3,'pin');
@@ -455,6 +501,7 @@ function hitTest(p){
     }
     if(score<best){best=score;found=f}
   }
+  if(best>11&&shot.houses&&layers.buildings)return buildingAt(shot.houses,p)||found;
   return found;
 }
 function selectFeature(p){
@@ -572,10 +619,14 @@ function download(blob,format){
 function saveMap(){
   const fmt=$('format').value;
   if(fmt==='png'){
-    if(!shot||pending||latest){notify('Wait for this view to finish drawing.');return}
+    const b=viewportBox(),cam=shot?.cam,m=cam&&metersPerPixel(cam.z);
+    if(!shot||shot.preview||pending||latest||Math.abs(cam.z-state.z)>.012||Math.floor(cam.z)!==Math.floor(state.z)||
+       b[0]<cam.x-cam.w*m/2||b[1]<cam.y-cam.h*m/2||b[2]>cam.x+cam.w*m/2||b[3]>cam.y+cam.h*m/2){
+      notify('Wait for this view to finish drawing.');return;
+    }
     const canvas=document.createElement('canvas'),g=canvas.getContext('2d');
     canvas.width=map.width;canvas.height=map.height;g.scale(ratio(),ratio());
-    renderMap(g,shot.fs,{x:state.x,y:state.y,z:state.z,w:map.clientWidth,h:map.clientHeight},{layers,relief:shot.relief,world:lookupWorld});
+    renderMap(g,shot.fs,{x:state.x,y:state.y,z:state.z,w:map.clientWidth,h:map.clientHeight},{layers,houses:shot.houses,relief:shot.relief,world:lookupWorld});
     canvas.toBlob(blob=>download(blob,fmt),'image/png');return;
   }
   saveId=++id;saving(true);

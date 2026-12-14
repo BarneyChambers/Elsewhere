@@ -4,18 +4,11 @@ self.onmessage=({data:q})=>{
   try{
     if(!workerWorld||workerWorld.seed!==q.seed)workerWorld=new World(q.seed,{cacheScale:.82});
     let payload;
-    if(q.cmd==='map'){
-      let fs=workerWorld.query(q.bounds,q.z,{display:true});
-      // Narrow the display payload. Retain the detailed model for export.
-      if(q.z<12){
-        const tolerance=metersPerPixel(q.z)*.42;
-        fs=fs.map(f=>{
-          if(f.kind!=='line'||f.p.length<5)return f;
-          const p=simplify(f.p,tolerance);
-          return p.length>=2?{...f,p}:f;
-        });
-      }
-      payload={fs,relief:workerWorld.terrainRaster(q.bounds,q.z)};
+    if(q.cmd==='preview'){
+      payload={fs:workerWorld.query(q.bounds,12,{display:true})};
+    }else if(q.cmd==='map'){
+      payload=displayQuery(workerWorld,q.bounds,q.z);
+      payload.relief=workerWorld.terrainRaster(q.bounds,q.z);
     }else if(q.cmd==='landmarks'){
       payload=workerWorld.landmarks(...q.origin);
     }else if(q.cmd==='districts'){
@@ -31,6 +24,6 @@ self.onmessage=({data:q})=>{
     }else if(q.cmd==='route'){
       payload=route(workerWorld,q.start,q.end);
     }
-    self.postMessage({cmd:q.cmd,id:q.id,seed:q.seed,payload},payload?.relief?[payload.relief.data.buffer]:[]);
+    self.postMessage({cmd:q.cmd,id:q.id,seed:q.seed,payload},displayTransfer(payload));
   }catch(e){self.postMessage({cmd:q.cmd,id:q.id,seed:q.seed,error:e.message,stack:e.stack})}
 };

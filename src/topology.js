@@ -196,7 +196,7 @@ export function lakesideStreets(streets,basins){
   }
   return out;
 }
-export function spanRanges(roads,rivers,limit,motorways) {
+function spanRanges(roads,rivers,limit,motorways) {
   const basins=rivers.filter(f=>f.surface==='basin');
   const barriers=rivers.filter(f=>f.tags.waterway).concat(motorways||roads.filter(f=>f.tags.highway==='motorway'));
   const spans=new Map(),hydro=segments(barriers,195,limit);

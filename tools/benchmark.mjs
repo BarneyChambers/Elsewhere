@@ -1,6 +1,7 @@
 // Run with node --expose-gc tools/benchmark.mjs [seed] [rounds] [width] [height].
 // Times include the display LOD, climate image and the one-way structured clone.
 import { World, metersPerPixel, VERSION } from '../src/index.js';
+import { displayQuery,displayTransfer } from '../src/display.js';
 import { centerBox } from '../src/math.js';
 import { performance } from 'node:perf_hooks';
 const [seed='Halcyon',rounds='1',width='1440',height='840']=process.argv.slice(2);
@@ -19,21 +20,37 @@ const scenes=[
  ['harbour',views[3].p,15.12]
 ];
 const report=[],mb=bytes=>Math.round(bytes/1048576);
+// V8 releases backing stores on a separate sweep. Leave an event-loop
+// turn between collections and measure outside the timing interval.
+async function memory(){
+  if(global.gc)for(let i=0;i<3;i++){
+    global.gc();
+    await new Promise(resolve=>setImmediate(resolve));
+  }
+  return process.memoryUsage();
+}
 for(const [name,p,z] of scenes){
   const records=[],m=metersPerPixel(z),b=centerBox(p,(width/2+155)*m,(height/2+155)*m);
   for(let i=0;i<Number(rounds);i++){
-    w.clear();global.gc?.();
-    const m0=process.memoryUsage().heapUsed,t=performance.now();
-    let fs=w.query(b,z,{display:true}),t1=performance.now();
-    let relief=w.terrainRaster(b,z),t2=performance.now();
-    const n=fs.length;
-    structuredClone({fs,relief},{transfer:relief?[relief.data.buffer]:[]});
+    w.clear();
+    const m0=await memory(),t=performance.now();
+    let packet=displayQuery(w,b,z),t1=performance.now();
+    packet.relief=w.terrainRaster(b,z);
+    const t2=performance.now();
+    const n=packet.fs.length+(packet.houses?.count||0);
+    structuredClone(packet,{transfer:displayTransfer(packet)});
     const t3=performance.now();
-    fs=null;relief=null;global.gc?.();
-    const m1=process.memoryUsage().heapUsed,t4=performance.now();
+    packet=null;
+    const m1=await memory(),t4=performance.now();
     const moved=b.map((v,i)=>v+(i%2?0:m*100));
-    w.query(moved,z,{display:true});w.terrainRaster(moved,z);const t5=performance.now();
-    records.push({features:n,generate:t1-t,relief:t2-t1,clone:t3-t2,cold:t3-t,pan:t5-t4,retainedMiB:mb(m1-m0)});
+    packet=displayQuery(w,moved,z);
+    packet.relief=w.terrainRaster(moved,z);
+    const t5=performance.now();
+    structuredClone(packet,{transfer:displayTransfer(packet)});
+    const t6=performance.now();
+    const heap=m1.heapUsed-m0.heapUsed,buffers=m1.arrayBuffers-m0.arrayBuffers;
+    packet=null;
+    records.push({features:n,generate:t1-t,relief:t2-t1,clone:t3-t2,cold:t3-t,pan:t5-t4,panTransfer:t6-t5,retainedMiB:mb(heap),retainedBuffersMiB:mb(buffers),retainedTotalMiB:mb(heap+buffers)});
   }
   report.push({name,z,...Object.fromEntries(Object.keys(records[0]).map(k=>[k,Math.round(median(records.map(r=>r[k])))]))});
   console.error(name,report.at(-1).cold,'ms');

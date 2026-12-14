@@ -134,6 +134,20 @@ export function renderMap(ctx,features,camera,opts={}) {
   const areas={},roads={},rivers=[],rail=[],trees=[],furniture=[],marine=[],subways=[],places=[],pois=[],boundaries=[],sea=[],hedges=[],labels=[],addresses=[],summitLabels=[],airways=[],facilities=[],turns=[],junctions=[],landmarks=[];
   const group=(list,k,f)=>(list[k]??=[]).push(f);
   ctx.save();
+  // Pixel-aligned pans may reuse the previous unlabelled map. Keep labels
+  // independent so collision decisions always see the whole new viewport.
+  const previous=opts.reuse;
+  let interior=null;
+  if(previous){
+    const {dx,dy,width,height,canvas}=previous;
+    ctx.drawImage(canvas,dx,dy,width,height);
+    ctx.save();ctx.beginPath();ctx.rect(0,0,w,h);ctx.rect(dx,dy,width,height);
+    ctx.clip('evenodd');
+    const margin=24;
+    interior=[x+(dx-w/2+margin)/px,y+(dy-h/2+margin)/px,
+      x+(dx+width-w/2-margin)/px,y+(dy+height-h/2-margin)/px];
+  }
+  const covered=b=>interior&&b[0]>=interior[0]&&b[1]>=interior[1]&&b[2]<=interior[2]&&b[3]<=interior[3];
   ctx.fillStyle=C['land-color'];ctx.fillRect(0,0,w,h);
   const relief=opts.relief||(opts.world?opts.world.terrainRaster(keep,z):null);
   if(relief&&layers.land!==false&&layers.terrain!==false){
@@ -188,7 +202,7 @@ export function renderMap(ctx,features,camera,opts={}) {
   }
   function stroke(list,color,width,dash=null){
     if(!list?.length||width<.025)return;
-    ctx.beginPath();for(const f of list)trace(f.p);
+    ctx.beginPath();for(const f of list)if(!f.box||!covered(f.box))trace(f.p);
     ctx.strokeStyle=color;ctx.lineWidth=width;
     if(dash)ctx.setLineDash(dash);
     ctx.stroke();if(dash)ctx.setLineDash([]);
@@ -223,6 +237,7 @@ export function renderMap(ctx,features,camera,opts={}) {
     }
     let count=0;ctx.beginPath();
     for(const f of list){
+      if(covered(f.box))continue;
       if(f.holes?.length){
         if(count)flush();count=0;trace(f.p,true);
         for(const ring of f.holes)trace(ring,true);
@@ -231,6 +246,21 @@ export function renderMap(ctx,features,camera,opts={}) {
         trace(f.p,true);
         if(++count>=1200){flush();count=0}
       }
+    }
+    if(count)flush();
+  }
+  function paintHomes({data:d}){
+    ctx.fillStyle=z<15?'#cfc4bb':palette.building[0];
+    ctx.strokeStyle=palette.building[1];ctx.lineWidth=.72;
+    const flush=()=>{ctx.fill();if(z>=15)ctx.stroke();ctx.beginPath()};
+    ctx.beginPath();let count=0;
+    for(let i=0;i<d.length;i+=d[i]){
+      if(d[i+3]<keep[0]||d[i+4]<keep[1]||d[i+1]>keep[2]||d[i+2]>keep[3])continue;
+      if(interior&&d[i+1]>=interior[0]&&d[i+2]>=interior[1]&&d[i+3]<=interior[2]&&d[i+4]<=interior[3])continue;
+      ctx.moveTo(X(d[i+5]),Y(d[i+6]));
+      for(let j=i+7;j<i+d[i];j+=2)ctx.lineTo(X(d[j]),Y(d[j+1]));
+      ctx.closePath();
+      if(++count===1200){flush();count=0}
     }
     if(count)flush();
   }
@@ -262,6 +292,7 @@ export function renderMap(ctx,features,camera,opts={}) {
       }
       ctx.restore();
     }
+    if(cls==='building'&&opts.houses&&layers.buildings!==false)paintHomes(opts.houses);
     paint(areas[cls],cls);
   }
   const regionalLabels=[];
@@ -398,6 +429,8 @@ export function renderMap(ctx,features,camera,opts={}) {
       ctx.fillStyle='#8e7970';ctx.fillRect(p[0]-1.2,p[1]-1.2,2.4,2.4);
     }
   }
+  if(previous)ctx.restore();
+  if(opts.captureBase)opts.captureBase(ctx.canvas);
   if(layers.labels!==false)drawLabels(ctx,{landmarks,places,roads,rivers,pois,labels,addresses,facilities,summitLabels,project,px,z,w,h,layers});
   ctx.restore();
 }

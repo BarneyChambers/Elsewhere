@@ -21,7 +21,10 @@ export const boxMid = b => [(b[0]+b[2])/2,(b[1]+b[3])/2];
 export const key = (p,scale=1000) => Math.round(p[0]*scale)+','+Math.round(p[1]*scale);
 export function bounds(ps) {
   let l=Infinity,t=l,r=-l,b=r;
-  for (const [x,y] of ps){if(x<l)l=x;if(y<t)t=y;if(x>r)r=x;if(y>b)b=y}
+  for(let i=0;i<ps.length;i++){
+    const p=ps[i],x=p[0],y=p[1];
+    if(x<l)l=x;if(x>r)r=x;if(y<t)t=y;if(y>b)b=y;
+  }
   return [l,t,r,b];
 }
 export function hashInt(v){
@@ -97,6 +100,9 @@ export function intersection(a,b,c,d,eps=1e-8) {
 export function overlaps(a,b) {
   // Handles concave rings too.
   if(!hits(bounds(a),bounds(b)))return false;
+  return ringsIntersect(a,b);
+}
+export function ringsIntersect(a,b){
   for(let i=0;i<a.length;i++)for(let j=0;j<b.length;j++)
     if(intersection(a[i],a[(i+1)%a.length],b[j],b[(j+1)%b.length]))return true;
   return contains(a[0],b)||contains(b[0],a);
@@ -150,6 +156,7 @@ export function simplify(ps,tol) {
 }
 export class LRU {
   constructor(cap){this.cap=cap;this.map=new Map()}
+  clear(){this.map.clear()}
   get(id,build){
     let v;
     if(this.map.has(id)){v=this.map.get(id);this.map.delete(id)}

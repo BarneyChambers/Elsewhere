@@ -1,5 +1,5 @@
 import {worship} from './languages.js';
-import {add,sub,dist,dist2,unit,normal,dir,dot,lerp,roll,hashInt,random,contains,bounds,pad,hits,polygon,point,line,rectangle,overlaps,intersection,segDist2,Grid} from './math.js';
+import {add,sub,dist,dist2,unit,normal,dir,dot,lerp,roll,hashInt,random,contains,bounds,pad,hits,polygon,point,line,rectangle,ringsIntersect,intersection,segDist2,Grid} from './math.js';
 import {profiles,facilityName} from './names.js';
 
 const shops=['bakery','florist','beauty','clothes','optician','bicycle','convenience','books','butcher','shoes','hairdresser','jewelry','deli','gift','supermarket','laundry','greengrocer','electronics'];
@@ -17,7 +17,7 @@ export function clearOfCorridors(ps,box,corridors) {
     if(!hits(g.buffer,box))return false;
     if(g.area){
       if(g.holes?.some(ring=>contained(ps,ring)))return false;
-      return overlaps(g.area,ps);
+      return ringsIntersect(g.area,ps);
     }
     const a=g.a,b=g.b,w=g.w*g.w;
     if(contains(a,ps)||contains(b,ps))return true;
@@ -47,8 +47,18 @@ export function corridorIndex(lines,b,step=66) {
   }
   return grid;
 }
-function contained(ps,ring){
-  if(!ps.every(p=>contains(p,ring)))return false;
+function convexBlock(ps){
+  // The city cutter emits positively wound faces. For a convex plot a
+  // rectangle is inside if all four of its corners are inside.
+  for(let i=0;i<ps.length;i++){
+    const a=ps[i],b=ps[(i+1)%ps.length],c=ps[(i+2)%ps.length];
+    if((b[0]-a[0])*(c[1]-b[1])<(b[1]-a[1])*(c[0]-b[0]))return false;
+  }
+  return true;
+}
+function contained(ps,ring,convex=false){
+  for(let i=0;i<ps.length;i++)if(!contains(ps[i],ring))return false;
+  if(convex)return true;
   for(let j=0;j<ring.length;j++){
     const a=ring[j],b=ring[(j+1)%ring.length];
     for(let i=0;i<ps.length;i++)if(intersection(ps[i],ps[(i+1)%ps.length],a,b))return false;
@@ -75,7 +85,7 @@ export function zone(b,town){
   if(['park','school','hospital'].includes(kind))tag.name=facilityName(town.l,s,kind,town.name);
   return polygon(id+'/use',outline(b),tag);
 }
-function civic(b,town,corridors,out) {
+function civic(b,town,corridors,out,detail) {
   const {c,id,ps,kind,axis,A,s}=b,r=random(s);
   const park=kind==='park',sport=kind==='pitch';
   if(!contains(c,ps))return;
@@ -96,6 +106,7 @@ function civic(b,town,corridors,out) {
       const pt=add(c,normal(u),w*.21),shape=rectangle(pt,u,26,16);
       if(contained(shape,ps))out.push(polygon(id+'/play',shape,{leisure:'playground'}));
     }
+    if(detail<16)return;
     for(let i=0;i<Math.min(142,A/206);i++){
       const q=add(c,dir(r(0,Math.PI*2)),w*r(.08,.73));
       if(contains(q,ps)&&clearOfCorridors([q],bounds([q]),corridors))
@@ -160,11 +171,11 @@ function houseShape(origin,u,w,h,type,r) {
 }
 // Place frontages along the actual edges of the block. Corner lots compete
 // for area by deterministic priority and are tested against the whole block.
-export function develop(b,town,corridors){
+export function develop(b,town,corridors,detail=19){
   const out=[],{id,kind,ps,s,density,A,c}=b;
   if(kind==='open')return [];
   if(!['residential','retail','commercial','industrial'].includes(kind)){
-    civic(b,town,corridors,out);return out;
+    civic(b,town,corridors,out,detail);return out;
   }
   const r=random(s+1341),profile=profiles[town.k],taken=new Grid(33);
   const industry=kind==='industrial',shop=kind==='retail',office=kind==='commercial';
@@ -174,7 +185,7 @@ export function develop(b,town,corridors){
   const terraced=fringe<.47&&!industry&&!garden&&(rows||historic||town.k===2||town.k===0||town.k===3||dense)&&r()<(rows?.933:dense?.87:.54);
   const flats=fringe<.55&&!industry&&!rows&&(!garden||dense)&&((urban&&dense&&r()<.65)||r()<(town.k===1?.39:.19));
   const verge=(garden?r(5.5,11):historic?r(.45,2.2):rows?r(.92,3.4):r(dense?.52:1.35,dense?3.3:town.k===5?12:7))+fringe*5.8;
-  const candidates=[];
+  const candidates=[],convex=convexBlock(ps);
   for(let k=0;k<ps.length;k++){
     const a=ps[k],q=ps[(k+1)%ps.length],road=b.roads[k],hw=road.tags.highway;
     const l=dist(a,q);
@@ -205,7 +216,7 @@ export function develop(b,town,corridors){
       const w=lot.w*(m===1?1:.894),h=lot.h*m;
       if(w<4.45||h<5.7||w*h<(industry?118:39))break;
       const test=rectangle(add(origin,v,h/2),u,w,h),box=bounds(test);
-      if(!contained(test,ps)||taken.test(box,e=>hits(e.box,box)&&overlaps(e.test,test))||!clearOfCorridors(test,box,corridors))continue;
+      if(!contained(test,ps,convex)||taken.test(box,e=>hits(e.box,box)&&ringsIntersect(e.test,test))||!clearOfCorridors(test,box,corridors))continue;
       const shape=houseShape(origin,u,w,h,style,lr);
       const building=industry?lr.pick(['warehouse','industrial','industrial']):office?'commercial':shop?'retail':flats?'apartments':terraced?'house':lr.pick(['house','detached','house','semidetached_house']);
       const levels=industry?lr.int(1,2):office?lr.int(3,urban?8:4):flats?lr.int(3,dense?6:4):dense?lr.int(2,4):lr.int(1,2);
@@ -224,11 +235,15 @@ export function develop(b,town,corridors){
       taken.add(box,{box,test});
       if(!industry&&lr()<(shop?.88:office?.58:busy*(main?1.93:.68))){
         const service=lr()<.5,type=!service&&roll(seed,967)<.0038?'weapons':lr.pick(service?services:shops);
+        if(detail<16&&!service)break;
         const tags={[service?(type==='hotel'?'tourism':'amenity'):'shop']:type,name:facilityName(town.l,seed,type,town.name)};
         for(const key of ['addr:street','addr:housenumber','addr:city'])if(out.at(-1).tags[key])tags[key]=out.at(-1).tags[key];
         if(type==='restaurant')tags.cuisine=lr.pick(['regional','pizza','italian','asian','indian','local']);
         out.push(point(fid+'/business',holes?add(origin,v,3.5):center,tags));
       }
+      // All remaining draws use a lot-specific RNG. Lower-detail requests
+      // can stop here without changing the next building or its business.
+      if(detail<16)break;
       if(lr()<.51){
         const entry=lerp(shape[0],shape[1],.5);
         out.push(point(fid+'/door',entry,{entrance:'main'},{detail:18}));
@@ -247,12 +262,13 @@ export function develop(b,town,corridors){
   }
   if(contains(c,ps)&&A>2900){
     const u=b.axis,w=Math.min(Math.sqrt(A)*.31,39),q=rectangle(c,u,w,w*.68),box=bounds(q);
-    if(contained(q,ps)&&!taken.test(box,e=>hits(e.box,box)&&overlaps(e.test,q))&&clearOfCorridors(q,box,corridors)){
+    if(contained(q,ps,convex)&&!taken.test(box,e=>hits(e.box,box)&&ringsIntersect(e.test,q))&&clearOfCorridors(q,box,corridors)){
       if(industry||office||shop)out.push(polygon(id+'/carpark',q,{amenity:'parking',parking:'surface',access:'customers'}));
       else if(r()<.39)out.push(polygon(id+'/garden',q,{leisure:'garden',access:'private'}));
       else if(r()<.34)out.push(polygon(id+'/shed',rectangle(c,u,7,4),{building:'shed'}));
     }
   }
+  if(detail<16)return out;
   return out.filter(f=>{
     if(f.tags.natural)return !taken.test(f.box,e=>contains(f.p[0],e.test));
     if(f.kind==='line'&&f.id.endsWith('/access')){

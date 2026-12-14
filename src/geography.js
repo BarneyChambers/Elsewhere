@@ -32,7 +32,7 @@ export function capeAxis(c,y){
   return c.lean*y+c.bend*Math.sin((t*1.65+c.phase)*Math.PI)+c.w*.49*Math.sin(t*8.2+1.7);
 }
 const easing=t=>{t=clamp(t);return t*t*(3-2*t)};
-export function promontory(w,x,y){
+function promontory(w,x,y){
   const a=w.earth.head,[u,v]=a.local(x,y);
   const offset=v-u*a.slope;
   const side=a.h+.6*Math.max(0,-u-8900)+520*noise(w.s+931,u/4320,v/4130)+164*noise(w.s+938,u/1320,v/1580);
@@ -42,7 +42,7 @@ export function promontory(w,x,y){
 function ninety(s,x,y){
   return noise(s,x/612,y/612)*101+noise(s+2,x/206,y/206)*47+noise(s+8,x/70,y/70)*17;
 }
-export function bayDistance(w,x,y){
+function bayDistance(w,x,y){
   const a=w.earth.bay,[u,v]=a.local(x,y),d=Math.min(1.6,Math.abs(u)/a.width);
   return 2200+a.skew*u+a.depth*(d**1.75)-v+1620*noise(w.s+991,u/8410,v/8410)
     +477*noise(w.s+992,u/2680,v/2680)+202*noise(w.s+993,u/970,v/970)+ninety(w.s+303,x,y);

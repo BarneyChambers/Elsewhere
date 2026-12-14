@@ -12,7 +12,6 @@ import {land,regionAt} from './terrain.js';
 import {riverProximity} from './drainage.js';
 
 export const pitches=[53400,15700,4180];
-export const maxR=[6100,2240,720];
 // Only compare deterministic name proposals, never call site() recursively
 // to break a tie. Major centres and earlier rounds have priority. A latent
 // (unsettled) slot may reserve a name but cannot make placement order matter.
@@ -270,7 +269,7 @@ function through(x,y,s,rail=false,first,last){
   const trunk=curveRoad(start.at(-1),end.at(-1),s,rail?.49:.61,true);
   return simplify(smooth([...start,...trunk.slice(1,-1),...end.reverse()],2),rail?2.7:5.5);
 }
-function routePair(w,{id,x,y,s,ruralLink=false},t) {
+function routePair(w,{id,x,y,s,ruralLink=false},t,includeRail) {
   const rnd=random(s),result=[],pr=languageRoads(x.l,profiles);
   const isFast=t===0&&!ruralLink&&rnd()<.49,rail=t===0&&!ruralLink&&rnd()<.63;
   const type=t===0?(isFast?'motorway':rnd()<.58?'trunk':'primary'):t===1?(rnd()<.41?'primary':'secondary'):rnd()<.41?'tertiary':'unclassified';
@@ -288,7 +287,7 @@ function routePair(w,{id,x,y,s,ruralLink=false},t) {
   if(!isFast)tags.name=streetName(x.l,s,true,x.l===y.l?y.name:'');
   else tags.oneway='no';
   result.push(line(id,path,tags,{tier:t,from:x.id,to:y.id,ruralLink,detour:initial!==path}));
-  if(rail){
+  if(rail&&includeRail){
     const p=through(x,y,s+3854,true);
     if(p.every(a=>land(w,...a)>.014)&&staysDry(w,p))
       result.push(line(id+'/rail',p,{railway:'rail',usage:'main',gauge:'1435',electrified:'contact_line',name:x.name+' – '+y.name},{tier:0,from:x.id,to:y.id}));
@@ -302,11 +301,14 @@ function routePair(w,{id,x,y,s,ruralLink=false},t) {
   }
   return result;
 }
-export function transport(w,b,maxTier=2) {
+export function transport(w,b,maxTier=2,includeRail=true) {
   const map=new Map();
   for(let t=0;t<=maxTier;t++){
     for(const edge of edgesNear(w,b,t)){
-      const paths=w.routes.get(edge.id,()=>routePair(w,edge,t));
+      // The continental display hides railways. Avoid laying a second
+      // parallel alignment, keeping a full route if it is already cached.
+      const key=!includeRail&&t===0&&!w.routes.map.has(edge.id)?edge.id+'/road-only':edge.id;
+      const paths=w.routes.get(key,()=>routePair(w,edge,t,includeRail));
       for(const f of paths)if(hits(f.box,b))map.set(f.id,f);
     }
   }
