@@ -1,0 +1,433 @@
+{
+  "round": 13,
+  "captured": "2026-12-14T15:45:19.833Z",
+  "viewport": [
+    1280,
+    820
+  ],
+  "initialBundleSHA256": "9eb8c773e8fa43c4c6661b8f6b7eb859794f72ab55684bd5617f68f11bf95166",
+  "picks": [
+    {
+      "slug": "01-world",
+      "category": "world",
+      "seed": "Survey-a1a93b9d",
+      "name": "धारभूमि",
+      "type": "untargeted",
+      "x": -21334454,
+      "y": -19903075,
+      "z": 4.54,
+      "camera": "#seed=Survey-a1a93b9d&x=-21334454&y=-19903075&z=4.54",
+      "mpp": 4298.568181686699,
+      "terrain": "Tundra",
+      "language": "zh",
+      "site": {
+        "x": -21419283,
+        "y": -19932424
+      },
+      "fallback": null,
+      "offsetMetres": 89762.5926653191,
+      "bearingRadians": 0.3330852214155518,
+      "maximumOffset": 520000,
+      "biome": "tundra",
+      "elevation": 1039,
+      "water": false,
+      "ocean": false,
+      "reference": {
+        "slug": "01-world",
+        "name": "Sea of Okhotsk, Sakhalin and the Kuril island chain",
+        "lat": 51.3,
+        "lon": 148.7,
+        "z": 3.51,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#3.51/51.3/148.7",
+        "mpp": 4295.730878493562,
+        "nominalScaleOffsetPercent": -0.066
+      },
+      "issues": [
+        151
+      ]
+    },
+    {
+      "slug": "02-biome",
+      "category": "biome",
+      "seed": "Survey-76b9edeb",
+      "name": "Alpine rock",
+      "type": "alpine",
+      "x": -415437,
+      "y": 127999,
+      "z": 9.05,
+      "camera": "#seed=Survey-76b9edeb&x=-415437&y=127999&z=9.05",
+      "mpp": 188.6594392431338,
+      "terrain": "Alpine rock",
+      "language": "es",
+      "site": {
+        "x": -411245.41258312244,
+        "y": 144539.73669664867,
+        "z": 7.29
+      },
+      "fallback": null,
+      "offsetMetres": 17063.568663711187,
+      "bearingRadians": 4.464184448180614,
+      "maximumOffset": 43800,
+      "biome": "alpine",
+      "elevation": 2229,
+      "water": false,
+      "ocean": false,
+      "reference": {
+        "slug": "02-biome",
+        "name": "Eastern Pyrenees across Andorra and the Spanish mountain reserves",
+        "lat": 42.576,
+        "lon": 1.572,
+        "z": 8.26,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#8.26/42.576/1.572",
+        "mpp": 188.0175099233893,
+        "nominalScaleOffsetPercent": -0.34
+      },
+      "issues": [
+        152
+      ]
+    },
+    {
+      "slug": "03-metro",
+      "category": "metro",
+      "seed": "Survey-53ecd387",
+      "name": "Canta Seca",
+      "type": "metro",
+      "x": -11897,
+      "y": 3828,
+      "z": 11.18,
+      "camera": "#seed=Survey-53ecd387&x=-11897&y=3828&z=11.18",
+      "mpp": 43.100732240754645,
+      "terrain": "Temperate forest",
+      "language": "es",
+      "site": {
+        "x": 0,
+        "y": 0,
+        "z": 10.88,
+        "region": "River metropolis · 13.4M"
+      },
+      "fallback": null,
+      "offsetMetres": 12497.687506094879,
+      "bearingRadians": 2.830257350571984,
+      "maximumOffset": 13300,
+      "biome": "forest",
+      "elevation": 172,
+      "water": false,
+      "ocean": false,
+      "reference": {
+        "slug": "03-metro",
+        "name": "Western Madrid and the Manzanares river",
+        "lat": 40.414,
+        "lon": -3.814,
+        "z": 10.43,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#10.43/40.414/-3.814",
+        "mpp": 43.197868151348,
+        "nominalScaleOffsetPercent": 0.225
+      },
+      "issues": [
+        153
+      ]
+    },
+    {
+      "slug": "04-village",
+      "category": "village",
+      "seed": "Survey-eb6e8bb1",
+      "name": "Portão da Mata",
+      "type": "grid",
+      "x": 422515,
+      "y": 18170922,
+      "z": 14.08,
+      "camera": "#seed=Survey-eb6e8bb1&x=422515&y=18170922&z=14.08",
+      "mpp": 5.774277628940404,
+      "terrain": "Temperate forest",
+      "language": "pt",
+      "site": {
+        "id": "p2/101/4347",
+        "draws": 4,
+        "x": 422462.6082164204,
+        "y": 18169458.180843618,
+        "region": "River lowlands"
+      },
+      "fallback": null,
+      "offsetMetres": 1464.7564376299028,
+      "bearingRadians": 1.534716758148431,
+      "maximumOffset": 1470,
+      "biome": "forest",
+      "elevation": 291,
+      "water": false,
+      "ocean": false,
+      "reference": {
+        "slug": "04-village",
+        "name": "São José dos Ausentes and its approach roads, Brazil",
+        "lat": -28.747,
+        "lon": -50.066,
+        "z": 13.54,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#13.54/-28.747/-50.066",
+        "mpp": 5.761483793841799,
+        "nominalScaleOffsetPercent": -0.222
+      },
+      "issues": [
+        154
+      ]
+    },
+    {
+      "slug": "05-town",
+      "category": "town",
+      "seed": "Survey-f1e9cef3",
+      "name": "Берёзовск",
+      "type": "market",
+      "x": 11141786,
+      "y": 3131333,
+      "z": 13.55,
+      "camera": "#seed=Survey-f1e9cef3&x=11141786&y=3131333&z=13.55",
+      "mpp": 8.33764805147946,
+      "terrain": "Grassland",
+      "language": "ru",
+      "site": {
+        "id": "p0/209/59",
+        "draws": 1,
+        "x": 11142395.238615118,
+        "y": 3131695.9253388173,
+        "region": "Northern lakes"
+      },
+      "fallback": null,
+      "offsetMetres": 709.1449017700871,
+      "bearingRadians": 3.679111852050197,
+      "maximumOffset": 1230,
+      "biome": "grass",
+      "elevation": 161,
+      "water": false,
+      "ocean": false,
+      "reference": {
+        "slug": "05-town",
+        "name": "Vyazma rail junction and town centre",
+        "lat": 55.203,
+        "lon": 34.294,
+        "z": 12.39,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#12.39/55.203/34.294",
+        "mpp": 8.321997519364938,
+        "nominalScaleOffsetPercent": -0.188
+      },
+      "issues": [
+        155
+      ]
+    },
+    {
+      "slug": "06-coast",
+      "category": "coast",
+      "seed": "Survey-13f01103",
+      "name": "江港",
+      "type": "harbour",
+      "x": -19913281,
+      "y": 8887316,
+      "z": 13.39,
+      "camera": "#seed=Survey-13f01103&x=-19913281&y=8887316&z=13.39",
+      "mpp": 9.315546929690909,
+      "terrain": "Dry scrub",
+      "language": "zh",
+      "site": {
+        "id": "p0/-373/166",
+        "draws": 21,
+        "x": -19912884.23931119,
+        "y": 8887258.060127968,
+        "region": "Atlantic shires",
+        "offshore": [
+          -19912845.25749168,
+          8887249.09253364
+        ]
+      },
+      "fallback": null,
+      "offsetMetres": 400.9689176947465,
+      "bearingRadians": 2.9965123007306684,
+      "maximumOffset": 466,
+      "biome": "scrub",
+      "elevation": 2,
+      "water": false,
+      "ocean": false,
+      "reference": {
+        "slug": "06-coast",
+        "name": "Magong harbour and the coastal grid of Penghu",
+        "lat": 23.5655,
+        "lon": 119.5705,
+        "z": 12.91,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#12.91/23.5655/119.5705",
+        "mpp": 9.321548836478422,
+        "nominalScaleOffsetPercent": 0.064
+      },
+      "issues": [
+        156
+      ]
+    },
+    {
+      "slug": "07-airport",
+      "category": "airport",
+      "seed": "Survey-401e579a",
+      "name": "Bandara Sumber Raya",
+      "type": "aerodrome",
+      "x": -8317,
+      "y": -24275,
+      "z": 15.26,
+      "camera": "#seed=Survey-401e579a&x=-8317&y=-24275&z=15.26",
+      "mpp": 2.5484860822398967,
+      "terrain": "Temperate forest",
+      "language": "id",
+      "site": {
+        "id": "p0/0/0/aerodrome",
+        "x": -7986.863436149964,
+        "y": -24419.260815529455
+      },
+      "fallback": null,
+      "offsetMetres": 360.279521605006,
+      "bearingRadians": 2.728306253476934,
+      "maximumOffset": 365,
+      "biome": "forest",
+      "elevation": 156,
+      "water": false,
+      "ocean": false,
+      "reference": {
+        "slug": "07-airport",
+        "name": "Soekarno–Hatta airport terminals, Jakarta",
+        "lat": -6.1234,
+        "lon": 106.6544,
+        "z": 14.9,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.9/-6.1234/106.6544",
+        "mpp": 2.545492583774908,
+        "nominalScaleOffsetPercent": -0.117
+      },
+      "issues": [
+        157
+      ]
+    },
+    {
+      "slug": "08-ward",
+      "category": "ward",
+      "seed": "Survey-92ebb5fd",
+      "name": "Garden suburb",
+      "type": "garden",
+      "x": 7181,
+      "y": 350952,
+      "z": 16.77,
+      "camera": "#seed=Survey-92ebb5fd&x=7181&y=350952&z=16.77",
+      "mpp": 0.894802054772857,
+      "terrain": "Grassland",
+      "language": "sv",
+      "site": {
+        "x": 7219.74865981568,
+        "y": 350809.39145123796,
+        "z": 15.96
+      },
+      "fallback": null,
+      "offsetMetres": 147.77908112289632,
+      "bearingRadians": 1.8363201187978933,
+      "maximumOffset": 410,
+      "biome": "grass",
+      "elevation": 118,
+      "water": false,
+      "ocean": false,
+      "reference": {
+        "slug": "08-ward",
+        "name": "Smedslätten garden suburb, Bromma, Stockholm",
+        "lat": 59.3205,
+        "lon": 17.9737,
+        "z": 15.45,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.45/59.3205/17.9737",
+        "mpp": 0.8921970137617671,
+        "nominalScaleOffsetPercent": -0.291
+      },
+      "issues": [
+        158
+      ]
+    },
+    {
+      "slug": "09-landmark",
+      "category": "landmark",
+      "seed": "Survey-6366cc91",
+      "name": "शांतिपुरी महल",
+      "type": "palace",
+      "x": -720,
+      "y": -471,
+      "z": 17.95,
+      "camera": "#seed=Survey-6366cc91&x=-720&y=-471&z=17.95",
+      "mpp": 0.39492222741751787,
+      "terrain": "Grassland",
+      "language": "hi",
+      "site": {
+        "id": "p0/0/0/landmark/palace",
+        "x": -739.5231999894312,
+        "y": -389.18925362620803,
+        "z": 17.72540293777503
+      },
+      "fallback": null,
+      "offsetMetres": 84.1079874926528,
+      "bearingRadians": 4.942171627290197,
+      "maximumOffset": 159,
+      "biome": "grass",
+      "elevation": 96,
+      "water": false,
+      "ocean": false,
+      "reference": {
+        "slug": "09-landmark",
+        "name": "City Palace and the formal courts of Jaipur",
+        "lat": 26.9255,
+        "lon": 75.8232,
+        "z": 17.43,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.43/26.9255/75.8232",
+        "mpp": 0.39520194872325654,
+        "nominalScaleOffsetPercent": 0.071
+      },
+      "issues": [
+        159
+      ]
+    },
+    {
+      "slug": "10-street",
+      "category": "street",
+      "seed": "Survey-5ced7794",
+      "name": "凤山",
+      "type": "metro",
+      "x": -176,
+      "y": 12,
+      "z": 17.41,
+      "camera": "#seed=Survey-5ced7794&x=-176&y=12&z=17.41",
+      "mpp": 0.5742060651439923,
+      "terrain": "Grassland",
+      "language": "zh",
+      "site": {
+        "x": 0,
+        "y": 0,
+        "z": 10.88,
+        "region": "River metropolis · 9.8M"
+      },
+      "fallback": null,
+      "offsetMetres": 176.40861656959956,
+      "bearingRadians": 3.0734443427130103,
+      "maximumOffset": 427,
+      "biome": "grass",
+      "elevation": 119,
+      "water": false,
+      "ocean": false,
+      "reference": {
+        "slug": "10-street",
+        "name": "Pingjiang canal, bridges and shopping lanes in Suzhou",
+        "lat": 31.3154,
+        "lon": 120.6323,
+        "z": 16.83,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.83/31.3154/120.6323",
+        "mpp": 0.5739698389599042,
+        "nominalScaleOffsetPercent": -0.041
+      },
+      "issues": [
+        160
+      ]
+    }
+  ]
+}

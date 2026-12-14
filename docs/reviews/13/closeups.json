@@ -1,0 +1,115 @@
+{
+  "original": "5b3dddac",
+  "views": [
+    {
+      "issue": 151,
+      "name": "Small islands in the atlas",
+      "file": "atlas-seat-shore",
+      "seed": "Survey-a1a93b9d",
+      "x": -21514669.68,
+      "y": -20251334.13,
+      "z": 7,
+      "match": "Kuril islands northeast of Hokkaido",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#6.16/44.273/146.131"
+    },
+    {
+      "issue": 152,
+      "name": "Unbridged N-297 grade",
+      "file": "mountain-road-grade",
+      "seed": "Survey-76b9edeb",
+      "x": -498934,
+      "y": 198625,
+      "z": 15,
+      "match": "Mountain road in the Valira valley, Andorra",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.21/42.5612/1.5817"
+    },
+    {
+      "issue": 153,
+      "name": "Repeated district names",
+      "file": "spanish-place-roots",
+      "seed": "Survey-53ecd387",
+      "x": -18190.56,
+      "y": -1852.79,
+      "z": 13,
+      "match": "Aravaca on the western edge of Madrid",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#12.25/40.4567/-3.7823"
+    },
+    {
+      "issue": 154,
+      "name": "Woodland and overlapping fields",
+      "file": "field-wood-conflict",
+      "seed": "Survey-eb6e8bb1",
+      "x": 419319.264,
+      "y": 18169192.703,
+      "z": 16,
+      "match": "Field boundaries along the Bavarian foothills near Bad Tölz",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.07/47.743/11.508"
+    },
+    {
+      "issue": 155,
+      "name": "Shared rail alignment",
+      "file": "rail-turnout",
+      "seed": "Survey-f1e9cef3",
+      "x": 11142601.185,
+      "y": 3132610.41,
+      "z": 18,
+      "match": "Western approach to Zürich Hauptbahnhof",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.08/47.3806/8.5296"
+    },
+    {
+      "issue": 156,
+      "name": "Orphan street near the inlet",
+      "file": "stranded-shore-road",
+      "seed": "Survey-13f01103",
+      "x": -19912622.142,
+      "y": 8886531.083,
+      "z": 18,
+      "match": "Coastal lanes of Magong",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.52/23.5655/119.5705"
+    },
+    {
+      "issue": 157,
+      "name": "Airside ends of the stands",
+      "file": "gate-boarding-heads",
+      "seed": "Survey-401e579a",
+      "x": -8411.557,
+      "y": -24150.676,
+      "z": 18,
+      "match": "Passenger pier and aircraft parking at Schiphol",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.94/52.30872/4.7705"
+    },
+    {
+      "issue": 158,
+      "name": "Churchyard access",
+      "file": "church-parking-walk",
+      "seed": "Survey-92ebb5fd",
+      "x": 7398,
+      "y": 350806,
+      "z": 19,
+      "match": "Hedvig Eleonora church grounds in Stockholm",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.68/59.3351/18.0808"
+    },
+    {
+      "issue": 159,
+      "name": "Paths beside the palace pond",
+      "file": "palace-path-overlap",
+      "seed": "Survey-6366cc91",
+      "x": -714,
+      "y": -463,
+      "z": 19,
+      "match": "Courtyard paths at the City Palace in Jaipur",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#18.48/26.9255/75.8232"
+    },
+    {
+      "issue": 160,
+      "name": "Two crossings on one canal",
+      "file": "overlapping-bridge-decks",
+      "seed": "Survey-5ced7794",
+      "x": 10,
+      "y": 6,
+      "z": 19,
+      "match": "Canal bridge in central Amsterdam",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.93/52.36708/4.88915"
+    }
+  ]
+}
