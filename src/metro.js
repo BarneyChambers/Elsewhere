@@ -852,7 +852,7 @@ function ward(w, t, district, model, subdivision, overview = false, parks = true
     return { plan: streets, blocks, extra };
   });
 }
-export function populateMetro(w, t, b, z, streets, plans, append, junctionRoads) {
+export function populateMetro(w, t, b, z, streets, plans, append, { junctionRoads, walkAccess } = {}) {
   if (z < 8) {
     if (hits(centerBox(t.p, 36000), b))
       for (const f of settlementCover(w, t, metroGround(w, t), null, z)) append(f);
@@ -885,7 +885,7 @@ export function populateMetro(w, t, b, z, streets, plans, append, junctionRoads)
       if (hits(around, site.box))
         for (const f of site.parts) {
           if (f.kind === 'line' && f.tags.highway) {
-            if (z >= f.detail && hits(around, f.box)) streets.push(f);
+            if ((z >= f.detail || walkAccess) && hits(around, f.box)) streets.push(f);
           } else append(f);
         }
   for (const f of subdivision.banks) if (hits(f.box, around)) streets.push(f);

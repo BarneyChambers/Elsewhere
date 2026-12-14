@@ -560,7 +560,7 @@ export class World {
         for (const f of anchors(this, t))
           if (f.kind === 'point') append(f);
           else streets.push(f);
-        populateMetro(this, t, streetBox, z, streets, plans, append, opts.junctionRoads);
+        populateMetro(this, t, streetBox, z, streets, plans, append, opts);
         continue;
       }
       if (!inside(t.p, pad(b, 1.6 * t.r + townMargin))) continue;
@@ -700,7 +700,8 @@ export class World {
         }
       }
       for (const f of cut) {
-        append(f);
+        // A walking route uses the estate paths even at its coarser graph zoom.
+        append(f, walkAccess && f.site ? Math.max(z, 14) : z);
         if (z >= 15 && !opts.roadsOnly) busPlatforms(this, f, towns, b, corridors, append);
       }
     } else for (const f of streets) append(f);

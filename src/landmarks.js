@@ -665,21 +665,10 @@ function drawEstate(t, plot, kind) {
     pave(rect(0, -60, 108, 48));
     avenue([null, [0, -74], [0, -y - 7]], 7);
     for (const s of two) {
-      avenue(
-        [
-          [0, -74],
-          [s * 85, -74],
-          [s * 85, 68],
-          [0, 68]
-        ],
-        4
-      );
+      const turn = [s * 31, -74];
+      avenue([[0, -74], turn, [s * 85, -74], [s * 85, 68], [0, 68]], 4);
       fountain(s * 31, -58, 7);
-      avenue([
-        [0, -74],
-        [s * 31, -74],
-        [s * 31, -66]
-      ]);
+      avenue([turn, [s * 31, -66]]);
       for (let i = 0; i < 11; i++) tree(s * 94, i * 15 - 78);
       for (let x = 10; x < 88; x += 12) {
         tree(s * x, 87);
