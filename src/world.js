@@ -20,7 +20,7 @@ import {
 import { habitatAt } from './habitat.js';
 import { terrainRaster, biomeDestinations, summits } from './relief.js';
 import { nearby } from './search.js';
-import { coastalPlaces, coastBelt, waterfront } from './coast.js';
+import { coastalPlaces, coastBelt, waterfront, passengerFerries } from './coast.js';
 import { populateMetro, metroLayout, cityExamples, metroLandmarks } from './metro.js';
 import { makeGeography, inPond } from './geography.js';
 import { sheets, regionAt, land, protectedAreas } from './terrain.js';
@@ -97,6 +97,7 @@ export class World {
       places: 19800,
       conurbations: 9,
       shorelines: 40,
+      ferries: 256,
       subdivisions: 3,
       wards: 280,
       shapes: 1400,
@@ -514,7 +515,8 @@ export class World {
     const surroundings = pad(b, z >= 12 ? 13100 : z >= 10 ? 6900 : 4900);
     const towns = findSites(this, pad(b, 6600), tier);
     const seenSites = new Set(towns.map(t => t.id));
-    for (const m of findSites(this, pad(b, 55300), 0)) if (m.metro && !seenSites.has(m.id)) towns.push(m);
+    const regional = findSites(this, pad(b, 55300), 0);
+    for (const m of regional) if (m.metro && !seenSites.has(m.id)) towns.push(m);
     const waters = rivers(this, surroundings, z),
       trunks = transport(this, surroundings, tier, !opts.display || z >= 8);
     const stationBox = z >= 17 && !opts.poisOnly && !opts.roadsOnly ? pad(b, entranceRadius) : null;
@@ -555,6 +557,7 @@ export class World {
     if (!opts.roadsOnly && !opts.poisOnly && z <= 13) for (const f of politicalMap(this, b, z)) append(f);
     for (const f of waters) append(f);
     if (z >= 8 && !opts.poisOnly && !opts.roadsOnly) {
+      for (const f of passengerFerries(this, regional, b)) append(f);
       for (const f of summits(this, b, z)) append(f);
       const development = p => [
         ...findSites(this, centerBox(p, 19000), 1).filter(t => t.t === 1),

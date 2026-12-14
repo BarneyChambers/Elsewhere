@@ -372,7 +372,7 @@ function enabledOnMap(f, layers) {
   const t = f.tags;
   if (layers.waterways === false && (t.waterway || t.water === 'river')) return false;
   if (f.kind === 'line') {
-    if (t.highway || t.railway || t.aeroway) return layers.roads !== false;
+    if (t.highway || t.railway || t.aeroway || t.route === 'ferry') return layers.roads !== false;
     if (t.barrier) return layers.land !== false;
     return true;
   }
@@ -424,6 +424,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
     facilities = [],
     turns = [],
     junctions = [],
+    ferries = [],
     landmarks = [];
   const group = (list, k, f) => (list[k] ??= []).push(f);
   ctx.save();
@@ -524,6 +525,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
       } else if (t.railway === 'subway') subways.push(f);
       else if (t.railway) rail.push(f);
       else if (t.waterway) rivers.push(f);
+      else if (t.route === 'ferry') ferries.push(f);
       else if (t.boundary) boundaries.push(f);
       else if (t.barrier) hedges.push(f);
     } else if (t.natural === 'tree') trees.push(f);
@@ -797,6 +799,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
       [5, 3]
     );
   }
+  if (layers.roads !== false && z >= 8) stroke(ferries, '#397bab', z < 11 ? 1.1 : 1.65, [5, 3]);
   if (layers.land !== false) stroke(hedges, '#91b783', Math.max(1.1, px * 1.2));
   function tracks(fs) {
     if (!fs?.length || z < 8 || layers.roads === false) return;

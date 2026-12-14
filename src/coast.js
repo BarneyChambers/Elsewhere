@@ -676,6 +676,112 @@ function freightQuay(w, id, suffix, shore, u, width, depth, approaches) {
   }
   return [];
 }
+// Approach a port through its actual opening. All approaches and candidate
+// bends are validated in world space, independently of the requested crop.
+function passengerRoute(w, a, b, id) {
+  const barriers = [];
+  function mouth(t) {
+    const { shore, u } = t.coast,
+      v = normal(u),
+      k = t.metro ? 2.65 : 1.72;
+    const port = waterfront(w, t);
+    const terminal = port.find(f => f.tags.amenity === 'ferry_terminal');
+    if (!terminal) return;
+    for (const f of port) {
+      if (f.tags.man_made !== 'breakwater' && f.tags.man_made !== 'pier') continue;
+      for (let i = 1; i < f.p.length; i++) barriers.push([f.p[i - 1], f.p[i]]);
+    }
+    return [
+      terminal.p[0],
+      ...[
+        [10, 32],
+        [10, 228],
+        [42, 294],
+        [102, 303],
+        [187, 303]
+      ].map(([s, d]) => add(add(shore, v, k * s), u, k * d))
+    ];
+  }
+  const from = mouth(a),
+    to = mouth(b);
+  if (!from || !to) return;
+  function navigable(p, q, step) {
+    const n = Math.ceil(dist(p, q) / step);
+    if (!n) return true;
+    for (const [x, y] of barriers) {
+      const hit = intersection(p, q, x, y);
+      if (hit && dist(hit.p, p) > 0.01) return false;
+    }
+    for (let j = 0; j <= n; j++) if (land(w, ...lerp(p, q, j / n)) >= -0.0003) return false;
+    return true;
+  }
+  for (const entry of [from, to])
+    for (let j = 1; j < entry.length; j++) if (!navigable(entry[j - 1], entry[j], 1.5)) return;
+  const start = from.at(-1),
+    end = to.at(-1);
+  function service(bends) {
+    const route = [...from, ...bends, ...to.slice().reverse()];
+    return line(id, route, {
+      route: 'ferry',
+      foot: 'yes',
+      bicycle: 'yes',
+      motor_vehicle: 'no',
+      from: a.name,
+      to: b.name
+    });
+  }
+  if (navigable(start, end, 1.5)) return service([]);
+  // Route around a headland with up to two turns. Shortlist on coarse
+  // samples, then check the entire winning passage at metre-scale spacing.
+  function turns(origin) {
+    const out = [origin];
+    for (const d of [480, 1200, 2600, 4000])
+      for (let i = 0; i < 20; i++) {
+        const p = add(origin, dir((i * Math.PI) / 10), d);
+        if (navigable(origin, p, 48)) out.push(p);
+      }
+    return out;
+  }
+  const candidates = [],
+    ends = turns(end);
+  for (const p of turns(start))
+    for (const q of ends) {
+      const d = dist(p, start) + dist(p, q) + dist(q, end);
+      if (d < dist(start, end) * 1.35) candidates.push({ p, q, d });
+    }
+  candidates.sort((x, y) => x.d - y.d);
+  for (const { p, q } of candidates) {
+    if (!navigable(p, q, 260) || !navigable(start, p, 1.5) || !navigable(end, q, 1.5) || !navigable(p, q, 1.5))
+      continue;
+    return service([p === start ? null : p, q === end ? null : q].filter(Boolean));
+  }
+}
+
+export function passengerFerries(w, sites, box) {
+  const ports = sites.filter(t => t.port && t.coast).sort((a, b) => (a.id < b.id ? -1 : 1));
+  const out = [];
+  for (let i = 0; i < ports.length; i++)
+    for (let j = 0; j < i; j++) {
+      const a = ports[j],
+        b = ports[i];
+      const p = a.coast.shore,
+        q = b.coast.shore;
+      const d = dist(p, q);
+      if (d < 8500 || d > 48000 || !hits(pad(bounds([p, q]), 5200), box)) continue;
+      const id = 'ferry/' + a.id + '~' + b.id;
+      const f = w.ferries.get(id, () => {
+        let dry = 0;
+        for (let k = 1; k < 12; k++) if (land(w, ...lerp(p, q, k / 12)) > 0 && ++dry > 3) return null;
+        const route = passengerRoute(w, a, b, id);
+        // Restrict all accepted routes to the search horizon of both
+        // terminals, including when only a bend appears in the query.
+        if (!route || route.p.some(r => dist(r, a.p) > 55300 || dist(r, b.p) > 55300)) return null;
+        return route;
+      });
+      if (f && hits(f.box, box)) out.push(f);
+    }
+  return out;
+}
 export function waterfront(w, t) {
   if (!t.coast) return [];
   return w.shorelines.get(t.id, () => {
