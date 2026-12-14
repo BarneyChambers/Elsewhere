@@ -407,6 +407,55 @@ export function coastalStreets(w, streets, approaches, shore) {
   }
   return shareApproach(plan, retained);
 }
+// The original subdivision retains references to roads that may since
+// have vanished into a cove. Judge frontage against the final physical
+// segments, including a street retained under a new shoreline suffix.
+export function leaveCovesOpen(blocks, roads, limit, extra) {
+  const streets = roads.filter(f => {
+    const t = f.tags;
+    return (
+      !t.bridge &&
+      !t.tunnel &&
+      t.vehicle !== 'no' &&
+      t.motor_vehicle !== 'no' &&
+      !['no', 'private', 'customers'].includes(t.access) &&
+      [
+        'residential',
+        'living_street',
+        'service',
+        'unclassified',
+        'tertiary',
+        'secondary',
+        'primary',
+        'trunk'
+      ].includes(t.highway)
+    );
+  });
+  const retained = new Set(streets);
+  let grid;
+  for (const b of blocks) {
+    if (b.kind !== 'residential' || b.roadOffset || b.roads.some(f => retained.has(f))) continue;
+    grid ??= segments(streets, 155, limit).grid;
+    const edge = pad(b.box, 5);
+    const near = grid.test(edge, g => {
+      if (!hits(edge, g.box)) return false;
+      return b.ps.some((p, i) => {
+        const q = b.ps.at(i - 1);
+        return (
+          intersection(p, q, g.a, g.b) ||
+          segDist2(p, g.a, g.b) < 25 ||
+          segDist2(g.a, p, q) < 25 ||
+          segDist2(g.b, p, q) < 25
+        );
+      });
+    });
+    if (!near) {
+      b.kind = 'open';
+      const label = extra.findIndex(f => f.id === b.id + '/district');
+      if (label !== -1) extra.splice(label, 1);
+    }
+  }
+}
 // A clipped coastal road can disappear together with its detached streets.
 // Give an occupied campus a dry approach from a surviving public street.
 // Reserve it before frontage, so no neighbouring lot can block it.

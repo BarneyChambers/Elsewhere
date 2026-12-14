@@ -1042,7 +1042,8 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
           ? r(0.92, 3.4)
           : r(dense ? 0.52 : 1.35, dense ? 3.3 : town.k === 5 ? 12 : 7)) +
     fringe * 5.8;
-  let market;
+  let market,
+    inhabited = false;
   const venueNames = new Set(),
     candidates = [],
     convex = convexBlock(ps);
@@ -1191,6 +1192,7 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
       const outline = holes ? shape : regionalHouse(local, seed, origin, u, v, w, h, terraced, shape);
       // A display packet can consume the ordinary lot directly. Keep more
       // complex footprints and any extended tags as regular features.
+      inhabited = true;
       const packed = packLot && detail < 16 && !holes && packLot(suffix, outline, tags);
       let fid;
       if (!packed) {
@@ -1284,7 +1286,8 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
       clearOfCorridors(q, box, corridors)
     ) {
       if (industry || office || shop) customerParking(b, '/carpark', q, c, corridors, taken, out);
-      else if (r() < 0.34) out.push(polygon(id + '/shed', rectangle(c, u, 7, 4), { building: 'shed' }));
+      else if (inhabited && r() < 0.34)
+        out.push(polygon(id + '/shed', rectangle(c, u, 7, 4), { building: 'shed' }));
     }
   }
   if (detail < 16) return out;

@@ -33,7 +33,15 @@ import {
   smooth
 } from './math.js';
 import { reserveLandmarks, landmarkProgramme } from './landmarks.js';
-import { reconnectSchools, dryCorridors, coastalStreets, waterfront, coastBelt, dryBeaches } from './coast.js';
+import {
+  reconnectSchools,
+  dryCorridors,
+  coastalStreets,
+  leaveCovesOpen,
+  waterfront,
+  coastBelt,
+  dryBeaches
+} from './coast.js';
 import { Heap, roadGraph } from './path.js';
 import { land, sheets } from './terrain.js';
 import { profiles, streetName, facilityName, distinctName, gridStreetName, streetRegister } from './names.js';
@@ -1283,6 +1291,13 @@ export function planTown(w, town, transport, waters) {
   if (shore) reconnectSchools(w, roads.plan, approaches, blocks, waters);
   // A cove can remove the last junction on a formerly continuous road.
   if (town.t < 2) roads.plan = retireEmptyEnds(roads.plan, blocks, approaches, limit);
+  if (shore)
+    leaveCovesOpen(
+      blocks,
+      [...roads.plan, ...approaches.filter(f => !shore.includes(f)), ...roads.shore],
+      limit,
+      extra
+    );
   if (station || (town.head && shore)) {
     const platform = passengerPlatform(w, town, roads, approaches, waters, extra, station);
     if (platform) {
