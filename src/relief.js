@@ -1,8 +1,7 @@
 // Climate fields are evaluated in world metres. The raster uses one shared
 // sample grid for each resolution and a one-sample halo for slope shading.
-import { clamp, noise, gridHash, roll, eachCell, mix, pad, inside, add, dir, point, TAU } from './math.js';
+import { clamp, noise, gridHash, roll, eachCell, mix, pad, inside, add, dir, pick, point, TAU } from './math.js';
 import { languageAt, languages } from './languages.js';
-import { placeName } from './names.js';
 import { continentalField, capeAxis } from './geography.js';
 export const biomePalette = {
   ice: ['Permanent ice', '#fcfdff'],
@@ -278,6 +277,63 @@ export function biomeDestinations(w) {
   return Array.from(examples.values()).sort((a, b) => a.name.localeCompare(b.name, 'en'));
 }
 
+// Summit names describe the mountain rather than borrowing a town's suffix.
+// Keep the two parts independent so related names can recur along a range.
+const mountainNames = {
+  en: [
+    'Silver|Storm|Red|White|Raven|High|Pine|Copper|Long|Frost|Iron|Wolf|Eagle|Slate|Black|Windy',
+    ' Peak| Mountain| Fell| Crag| Top| Tor| Summit| Ridge'
+  ],
+  fr: [
+    'Pic|Mont|Sommet|Roc|Dôme|Grand Pic',
+    ' des Aigles| des Glaces| de la Lune| des Chamois| des Mélèzes| du Berger| de la Brume| des Sources| des Neiges| de la Croix| des Trois Vents| du Lac Noir'
+  ],
+  de: [
+    'Schnee|Falken|Adler|Rot|Tannen|Bären|Wolfs|Silber|Wetter|Eis|Königs|Raben|Drachen|Sonnen',
+    'spitze|kopf|kogel|stein|horn|berg|gipfel|wand'
+  ],
+  es: [
+    'Pico|Alto|Cerro|Peñón|Puntal|Pico Alto',
+    ' de la Nieve| del Sol| de las Águilas| de las Nubes| del Oso| del Viento| de la Luna| de los Caballos| del Roble| de los Pinos| de la Cruz| del Alba'
+  ],
+  it: [
+    'Monte|Cima|Corno|Punta|Torre|Cima Alta|Pizzo|Rocca',
+    ' delle Aquile| del Gelo| del Vento| della Luna| delle Nevi| dei Camosci| delle Nuvole| della Croce| dei Larici| della Stella| dei Corvi| del Ferro| delle Fonti| delle Rocce| del Falco'
+  ],
+  pt: [
+    'Pico|Alto|Morro|Penhasco|Monte',
+    ' do Vento| do Sol| das Nuvens| dos Pinhais| dos Corvos| do Lobo| das Águias| da Pedra Branca| das Estrelas| dos Pastores| da Lua| da Cruz'
+  ],
+  sv: [
+    'Silver|Varg|Örn|Snö|Sten|Storm|Björk|Frost|Hök|Järn|Kungs|Gran|Svart',
+    'toppen|berget|klippen|fjället|spetsen|tinden'
+  ],
+  tr: [
+    'Kartal|Şahin|Bulut|Yıldız|Duman|Gümüş|Kaya|Kar|Çam|Kuzey|Demir|Ay',
+    ' Dağı| Tepesi| Zirvesi| Kayası| Dorukları'
+  ],
+  ru: [
+    'Гора|Пик|Вершина|Скала',
+    ' Орла| Солнца| Снегов| Ледников| Ветров| Ворона| Волка| Туманов| Сокола| Звезды| Семи Вершин| Облаков| Рассвета'
+  ],
+  ar: [
+    'جبل|قمة|رأس|ذروة',
+    ' النسور| الريح| القمر| الغيوم| الصقر| الضباب| الجليد| الصنوبر| النور| الشمس| الفضة| الفجر| الثلوج'
+  ],
+  hi: ['हिम|सूर्य|चंद्र|नील|स्वर्ण|मेघ|देव|पवन|अग्नि|कंचन|तारा|शिव', ' शिखर| पर्वत| चोटी| गिरि'],
+  ur: ['کوہِ|چوٹیِ|جبلِ', ' نور| مہتاب| برف| شاہین| سحر| آفتاب| ستارہ| بادل| عقاب| بادِ شمال| سیماب| کہسار'],
+  bn: ['সোনার|মেঘের|নীল|রূপার|সূর্য|চাঁদের|তুষার|পাথর|সবুজ|আকাশ|শীতল', ' পাহাড়| চূড়া| শিখর| পর্বত'],
+  ja: ['白雪|青岩|高森|大石|白鳥|赤松|雲海|朝日|天狗|黒岩|月見|金峰|夕日|北星', '山|岳|ヶ峰|ノ峰|ヶ岳'],
+  zh: ['青云|白龙|金石|天池|红松|白雪|玉泉|青石|飞云|紫霞|黑石|望月|天柱|双鹰', '山|峰|岭|顶|崖'],
+  id: [
+    'Gunung|Puncak|Bukit|Puncak Gunung',
+    ' Awan| Angin| Merah| Putih| Elang| Bulan| Selatan| Cahaya| Emas| Batu| Rimba| Langit| Kabut| Harapan'
+  ]
+};
+function summitName(code, seed) {
+  const [head, tail] = mountainNames[code];
+  return pick(head.split('|'), seed, 46) + pick(tail.split('|'), seed, 41);
+}
 // Summit candidates are compared with a halo of neighbouring samples, then
 // refined in metres. IDs and labels are independent of which tile loads first.
 const summitRays = Array.from({ length: 8 }, (_, i) => dir((i * TAU) / 8));
@@ -317,13 +373,58 @@ function findSummit(w, i, j) {
   const tags = { natural: 'peak', ele: String(ele) };
   if (relief > 1740 || roll(s, 72) < 0.38) {
     const k = languageAt(w, top);
-    tags.name = placeName(k, s);
+    tags.name = summitName(languages[k].code, s);
     tags['name:' + languages[k].code] = tags.name;
   }
-  return point('peak/' + i + '/' + j, top, tags, { detail: relief > 1850 ? 10 : relief > 950 ? 11 : 12 });
+  const detail = relief > 1250 && ele >= 1700 ? 8 : relief > 1850 ? 10 : relief > 950 ? 11 : 12;
+  return point('peak/' + i + '/' + j, top, tags, { detail });
+}
+// A regional cell owns a fixed rectangle of the detailed sampling lattice.
+// Climb the two highest coarse probes in that cell. Refine only probable
+// maxima, using exactly the same routine, neighbours and seed as close-ups.
+const ridgeSize = 36;
+function ridgeSummit(w, x, y) {
+  const l = x * ridgeSize,
+    t = y * ridgeSize;
+  const probes = [];
+  function sample(i, j) {
+    const { h } = summitProbe(w, i, j);
+    return { i, j, h };
+  }
+  for (let dj = 3; dj < ridgeSize; dj += 6)
+    for (let di = 3; di < ridgeSize; di += 6) {
+      const p = sample(l + di, t + dj);
+      if (p.h > 1420) probes.push(p);
+    }
+  probes.sort((a, b) => b.h - a.h);
+  let best;
+  for (let at of probes.slice(0, 2)) {
+    for (const step of [4, 2, 1, 1, 1]) {
+      const { i, j } = at;
+      for (let a = i - step; a <= i + step; a += step)
+        for (let b = j - step; b <= j + step; b += step) {
+          if ((a === i && b === j) || a < l || a >= l + ridgeSize || b < t || b >= t + ridgeSize) continue;
+          const candidate = sample(a, b);
+          if (candidate.h > at.h) at = candidate;
+        }
+      if (step === 1 && at.i === i && at.j === j) break;
+    }
+    const { i, j } = at;
+    const peak = w.peaks.get(i + '/' + j, () => findSummit(w, i, j));
+    if (peak?.detail === 8 && (!best || +peak.tags.ele > +best.tags.ele)) best = peak;
+  }
+  return best;
 }
 export function summits(w, b, z) {
   const out = [];
+  if (z < 8) return out;
+  if (z < 10) {
+    eachCell(pad(b, 580), ridgeSize * summitPitch, (i, j) => {
+      const f = w.ridges.get(i + '/' + j, () => ridgeSummit(w, i, j));
+      if (f && inside(f.p[0], b)) out.push(f);
+    });
+    return out;
+  }
   eachCell(pad(b, 580), summitPitch, (i, j) => {
     const f = w.peaks.get(i + '/' + j, () => findSummit(w, i, j));
     if (f && z >= f.detail && inside(f.p[0], b)) out.push(f);

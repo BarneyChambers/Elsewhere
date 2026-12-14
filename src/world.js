@@ -79,6 +79,7 @@ export class World {
       expressways: 48,
       drainage: 38500,
       peaks: 6200,
+      ridges: 1820,
       urbanCover: 21,
       avenues: 4700,
       campuses: 84,
@@ -476,7 +477,7 @@ export class World {
       for (const f of sheets(this, b, z, opts.display && z < 9 ? 'sea' : null)) append(f);
     if (!opts.roadsOnly && z <= 13) for (const f of borders(this, b, z)) append(f);
     for (const f of waters) append(f);
-    if (z >= 10 && !opts.poisOnly && !opts.roadsOnly) for (const f of summits(this, b, z)) append(f);
+    if (z >= 8 && !opts.poisOnly && !opts.roadsOnly) for (const f of summits(this, b, z)) append(f);
     for (const t of towns) {
       if (t.metro) {
         for (const f of anchors(this, t))

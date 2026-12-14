@@ -1058,10 +1058,13 @@ function drawLabels(
     }[k];
     if (z < min || z >= max || !inside([x, y], view)) continue;
     if (layers.languages && z < 9 && k === 'state') continue;
+    // At 1:1,400,000 only the larger market towns compete with cities.
+    // Introduce smaller towns gradually while approaching local scale.
+    if (k === 'town' && z < 10 && Number(f.tags.population) < 21000 * ((10 - z) / 2) ** 1.7) continue;
     // Unrelated towns can legitimately share a name. At continental scale
     // give the more significant centre priority when both labels are close.
     const prior = labelledPlaces.get(name);
-    if (prior?.some(p => (p[0] - x) ** 2 + (p[1] - y) ** 2 < 275 ** 2)) continue;
+    if (prior?.some(p => (p[0] - x) ** 2 + (p[1] - y) ** 2 < (z < 9 ? 530 : 275) ** 2)) continue;
     const dot = z < 9 && k !== 'state' && k !== 'sea' && k !== 'language',
       secondary = k === 'suburb' || k === 'neighbourhood';
     textStyle(size, weight, k === 'state' || k === 'sea');
@@ -1147,6 +1150,7 @@ function drawLabels(
     label(text, x, yy, air ? '#1371ad' : gate ? '#485d88' : '#a14d52', 3.2, '#ffffffe8');
   }
   summitLabels.sort((a, b) => b.tags.ele - a.tags.ele);
+  const regionalPeaks = [];
   for (const f of summitLabels) {
     const [x, y] = project(f.p[0]),
       name = f.tags.name,
@@ -1154,8 +1158,16 @@ function drawLabels(
     if (!inside([x, y], view)) continue;
     const size = z < 12 ? 10 : 11;
     textStyle(size, 500, true);
-    const width = Math.max(ctx.measureText(alt).width, name ? ctx.measureText(name).width : 0);
-    if (!reserve(x, y + (name ? 11 : 6), width, name ? size * 3.6 : size * 2.3, z < 12 ? 9 : 4)) continue;
+    if (z < 10) {
+      const space = z < 9 ? 98 : 75;
+      if (regionalPeaks.some(p => (x - p[0]) ** 2 + (y - p[1]) ** 2 < space * space)) continue;
+      if (!reserve(x, y + (z >= 9 ? 6 : 0), z >= 9 ? ctx.measureText(alt).width : 11, z >= 9 ? 23 : 10, 6))
+        continue;
+      regionalPeaks.push([x, y]);
+    } else {
+      const width = Math.max(ctx.measureText(alt).width, name ? ctx.measureText(name).width : 0);
+      if (!reserve(x, y + (name ? 11 : 6), width, name ? size * 3.6 : size * 2.3, z < 12 ? 9 : 4)) continue;
+    }
     ctx.fillStyle = '#906645';
     ctx.strokeStyle = '#ffffffea';
     ctx.lineWidth = 1.2;
@@ -1166,6 +1178,12 @@ function drawLabels(
     ctx.closePath();
     ctx.stroke();
     ctx.fill();
+    if (z < 9) continue;
+    if (z < 10) {
+      textStyle(size - 1);
+      label(alt, x, y + size + 2, '#805838');
+      continue;
+    }
     if (name) label(name, x, y + size + 2, '#805838');
     textStyle(size - 1);
     label(alt, x, y + (name ? size * 2.1 : size) + 2, '#805838');

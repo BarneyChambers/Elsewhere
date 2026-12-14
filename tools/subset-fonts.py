@@ -21,7 +21,7 @@ for suffix,kind,first,last in [('','cyr',0x400,0x52f),('Arabic','ar',0x600,0x6ff
             url='https://raw.githubusercontent.com/google/fonts/main/ofl/'+family.lower()+'/'+quote(filename)
             target.write_bytes(urlopen(url,timeout=90).read())
     licenses.append(family+'\n'+license.read_text(encoding='utf8'))
-    font=TTFont(path)
+    font=TTFont(path,recalcTimestamp=False)
     used=set(ord(c) for c in source if first<=ord(c)<=last)
     wanted=used-cjk_done if kind in ('jp','sc') else set(range(first,last+1))
     chosen=wanted & set(font.getBestCmap())
