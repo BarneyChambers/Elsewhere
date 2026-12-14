@@ -397,7 +397,7 @@ function drawEstate(t, plot, kind) {
   function ring(path, width, drive = false) {
     avenue(path.concat([path[0]]), width, drive);
   }
-  let main;
+  let main, gardenDoor;
   function building(path, tags, focus, entry, holes = []) {
     const ps = path.map(at);
     if (area(ps) < 0) ps.reverse();
@@ -543,7 +543,9 @@ function drawEstate(t, plot, kind) {
   } else if (kind === 'residence') {
     const width = r(24, 33),
       wings = r(51, 65),
-      porch = r(9, 15);
+      porch = r(9, 15),
+      front = [0, -18],
+      rear = [0, 22];
     const east = [
       [porch, -18],
       [porch, -12],
@@ -559,12 +561,14 @@ function drawEstate(t, plot, kind) {
       [width, 14],
       [porch, 14]
     ];
-    const rotunda = Array.from({ length: 11 }, (_, i) => [
-      porch * Math.cos(((i + 1) * Math.PI) / 12),
-      14 + 8 * Math.sin(((i + 1) * Math.PI) / 12)
-    ]);
+    const rotunda = Array.from({ length: 11 }, (_, i) => {
+      if (i === 5) return rear;
+      const angle = ((i + 1) * Math.PI) / 12;
+      return [porch * Math.cos(angle), 14 + 8 * Math.sin(angle)];
+    });
     building(
       [
+        front,
         ...east,
         ...rotunda,
         ...east
@@ -584,27 +588,24 @@ function drawEstate(t, plot, kind) {
         start_date: year(1765, 1968)
       },
       [0, 0],
-      [0, -18]
+      front
+    );
+    gardenDoor = point(
+      id + '/door/garden',
+      at(rear),
+      { entrance: 'secondary', access: 'private' },
+      { ...generated(16), entranceFor: id }
     );
     pave(rect(0, -19, 37, 13));
     avenue([null, [0, -71]], 5, true);
     ring(ellipse(0, -48, 44, 23), 5.5, true);
-    avenue(
-      [
-        [0, -25],
-        [0, -18]
-      ],
-      5
-    );
+    avenue([[0, -25], front], 5);
     lawn(ellipse(0, -48, 34, 15));
     fountain(0, -48, 8, 5);
     const garden = ellipse(0, 57, 46, 27);
     lawn(garden);
     ring(garden, 2.8);
-    avenue([
-      [0, 22],
-      [0, 30]
-    ]);
+    avenue([rear, [0, 30]]);
     for (const s of two) {
       avenue(
         [
@@ -947,6 +948,8 @@ function drawEstate(t, plot, kind) {
       }
     }
   }
+  // Append after the numbered walks, plantings and gate to retain their IDs.
+  if (gardenDoor) parts.push(gardenDoor);
   main.city = t.name;
   main.design = { axis: u, centre: c, scale };
   return {
