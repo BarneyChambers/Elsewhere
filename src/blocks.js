@@ -314,14 +314,24 @@ function civic(b, town, corridors, out, detail) {
   if (kind === 'meadow' || kind === 'grass' || kind === 'allotments') return;
   const church = kind === 'church',
     school = kind === 'school';
+  // The school grounds are inset from the street block. Test entire edges
+  // against both boundaries, including recesses between the corners.
+  const grounds = school && outline(b);
+  const fits = shape => contained(shape, ps) && clearOfCorridors(shape, bounds(shape), corridors);
   const size = Math.sqrt(A),
     width = church ? 31 : sport ? Math.min(100, size * 0.93) : Math.min(81, size * 0.62),
     height = church ? 13 : sport ? width * 0.589 : width * r(0.37, 0.68);
-  for (let mult = 1; mult > 0.24; mult -= 0.105) {
+  for (let mult = 1, step = 0.105; mult > 0.24; mult -= step) {
     const w = width * mult,
       h = height * mult,
       ps2 = rectangle(c, u, w, h);
-    if (!contained(ps2, ps) || !clearOfCorridors(ps2, bounds(ps2), corridors)) continue;
+    if (!fits(ps2)) continue;
+    if (grounds && !contained(ps2, grounds)) {
+      // The inset can be centimetres away. A whole size down would waste
+      // much of the floor space on a small plot.
+      step = 0.01;
+      continue;
+    }
     let tags;
     if (sport)
       tags = {
@@ -342,9 +352,18 @@ function civic(b, town, corridors, out, detail) {
     out.push(polygon(id + '/main', ps2, tags));
     if (sides.length) link(add(c, normal(u), -h * 0.5), 0, path);
     if (!sport && A > 4000) {
-      const q = add(c, normal(u), h * 0.5 + 12);
-      const yard = rectangle(q, u, w * 0.88, 15);
-      if (contained(yard, ps) && clearOfCorridors(yard, bounds(yard), corridors)) {
+      // Close part of the gap behind the school before reducing play space.
+      for (const [scale, gap] of school
+        ? [
+            [1, 4.5],
+            [1, 2],
+            [0.9, 2],
+            [0.75, 2]
+          ]
+        : [[1, 4.5]]) {
+        const q = add(c, normal(u), h * 0.5 + gap + 7.5 * scale);
+        const yard = rectangle(q, u, w * 0.88 * scale, 15 * scale);
+        if (!fits(yard) || (grounds && !contained(yard, grounds))) continue;
         if (school) out.push(polygon(id + '/yard', yard, { leisure: 'playground' }));
         else {
           const taken = new Grid(33),
@@ -352,6 +371,7 @@ function civic(b, town, corridors, out, detail) {
           taken.add(box, { box, test: ps2 });
           customerParking(b, '/yard', yard, q, corridors, taken, out);
         }
+        break;
       }
     }
     return;

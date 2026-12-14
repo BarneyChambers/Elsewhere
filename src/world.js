@@ -595,7 +595,7 @@ export class World {
             if (
               access &&
               (!access.some(box => hits(block.box, box)) ||
-                (!(walkAccess && block.kind === 'residential') &&
+                (!(walkAccess && (block.kind === 'residential' || block.kind === 'school')) &&
                   !['commercial', 'retail', 'industrial', 'church', 'hospital', 'parking'].includes(block.kind)))
             )
               continue;
@@ -609,7 +609,11 @@ export class World {
                 const fs = this.blocks.get(block.id, () => develop(block, t, corridors));
                 for (const f of fs) {
                   if (!access || f.tags.service === 'parking_aisle') append(f);
-                  else if (walkAccess && f.tags.highway === 'footway' && f.tags.access === 'customers')
+                  else if (
+                    walkAccess &&
+                    f.tags.highway === 'footway' &&
+                    (block.kind === 'school' || f.tags.access === 'customers')
+                  )
                     append(f, 17);
                   if (fixtures && f.kind === 'line' && f.tags.highway && hits(f.box, fixtures.box))
                     fixtures.paths.push(f);
