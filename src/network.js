@@ -6,13 +6,53 @@ import {namingStyle,languages,languageRoads} from './languages.js';
 import '../vendor/delaunator.min.js';
 import {coastalPlaces,trimShore} from './coast.js';
 import {coastNear} from './geography.js';
-import {add,sub,dist,dist2,dot,normal,dir,unit,area,TAU,inside,hits,pad,bounds,point,line,polygon,gridHash,roll,hash,noise,random,lerp,smooth,simplify,eachCell,Grid} from './math.js';
+import {add,sub,dist,dist2,dot,normal,dir,unit,area,TAU,inside,hits,pad,bounds,point,line,polygon,gridHash,roll,hash,hashInt,noise,random,lerp,smooth,simplify,eachCell,Grid} from './math.js';
 import {profiles,placeName,streetName} from './names.js';
 import {land,regionAt} from './terrain.js';
 import {riverProximity} from './drainage.js';
 
 export const pitches=[53400,15700,4180];
 export const maxR=[6100,2240,720];
+// Only compare deterministic name proposals, never call site() recursively
+// to break a tie. Major centres and earlier rounds have priority. A latent
+// (unsettled) slot may reserve a name but cannot make placement order matter.
+const nameDistances=[192000,48500,12400];
+function settlementName(w,t,i,j,l,s,p){
+  const original=placeName(l,s);
+  if(!t&&!i&&!j)return original;
+  const radius=nameDistances[t],rank=roll(s,134);
+  const coast=coastalPlaces(w);
+  const proposal=(seed,n)=>placeName(l,n===0?seed:hashInt(seed+2654435769*n));
+  function taken(name,round){
+    if(coast.some(a=>a.name===name&&dist2(a.p,p)<radius*radius))return true;
+    for(let tier=0;tier<=t;tier++){
+      const step=pitches[tier],d=radius/step+(tier===2?.42:.73);
+      const x=p[0]/step,y=p[1]/step;
+      for(let a=Math.ceil(x-d);a<=x+d;a++)for(let b=Math.ceil(y-d);b<=y+d;b++){
+        if(tier===t&&i===a&&j===b)continue;
+        // Larger places have already been considered for spacing. Their
+        // actual final names are safe to read because tiers only run downward.
+        if(tier<t){
+          const parent=site(w,tier,a,b);
+          if(parent&&parent.name===name&&dist2(p,parent.p)<radius**2)return true;
+          continue;
+        }
+        const seed=gridHash(w.s+tier*397,a,b);
+        const priority=!tier&&!a&&!b?-1:roll(seed,134);
+        const beats=priority<rank||priority===rank&&(a<i||a===i&&b<j);
+        const max=beats?round:round-1;
+        for(let n=0;n<=max;n++)if(proposal(seed,n)===name)return true;
+      }
+    }
+    return false;
+  }
+  if(!taken(original,0))return original;
+  for(let n=1;n<6;n++){
+    const name=proposal(s,n);
+    if(!taken(name,n))return name;
+  }
+  return proposal(s,6);
+}
 function makeSite(w,t,i,j){
   const s=gridHash(w.s+397*t,i,j),rnd=random(s),d=pitches[t],id='p'+t+'/'+i+'/'+j;
   const home=!t&&!i&&!j;
@@ -73,7 +113,7 @@ function makeSite(w,t,i,j){
     if(riverProximity(w,p)<115)return null;
   }
   const capital=metro||prominence<.115;
-  const l=namingStyle(w,p,k),name=placeName(l,s);
+  const l=namingStyle(w,p,k),name=settlementName(w,t,i,j,l,s,p);
   const population=metro?Math.round(8770000+roll(s,12)*5240000):Math.round((Math.PI*r*r/1e6)*(t===0?rnd(3400,8600):t===1?rnd(1900,5100):rnd(580,2400)));
   const tags={place:['city','town',population>175?'village':'hamlet'][t],population:String(population),name};
   tags['name:'+languages[l].code]=name;

@@ -1,7 +1,7 @@
 import {namingStyle,languages,labelled} from './languages.js';
 import {add,normal,unit,dir,lerp,random,roll,hash,dist,area,contains,pad,bounds,rectangle,polygon,line,point,smooth,simplify} from './math.js';
 import {coastRay} from './geography.js';
-import {placeName,streetName} from './names.js';
+import {placeName,streetName,distinctName} from './names.js';
 import {ringExterior,booleanRings} from './geometry.js';
 import {sheets,land} from './terrain.js';
 
@@ -94,6 +94,11 @@ export function coastalPlaces(w) {
     city.population=Math.round(10600000+roll(s,15)*4900000);
     city.tags.population=String(city.population);
     places.push(city);
+  }
+  const names=new Set();
+  for(const a of places){
+    a.name=distinctName(a.l,a.s,names);
+    a.tags.name=a.tags['name:'+languages[a.l].code]=a.name;
   }
   w._littoral=places;return places;
 }

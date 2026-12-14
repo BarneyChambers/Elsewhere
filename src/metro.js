@@ -1,11 +1,11 @@
 import {reserveLandmarks} from './landmarks.js';
 import {roadSettlements,trimLocalStreets} from './fringe.js';
-import {languageRoads,labelled} from './languages.js';
+import {languages,languageRoads,labelled} from './languages.js';
 // The metropolis is a network of centres, not a scaled-up town. A bounded
 // district graph is cached at regional scale. Only intersecting faces are
 // subdivided into blocks and lots at street zoom.
 import {TAU,add,sub,lerp,normal,unit,dir,dist2,dist,dot,clamp,random,roll,hash,hashInt,noise,area,hits,bounds,centerBox,pad,contains,centroid,point,line,polygon,key,Grid,smooth,length,along,nearest,simplify,intersection,segDist2} from './math.js';
-import {profiles,placeName,streetName,facilityName} from './names.js';
+import {profiles,placeName,streetName,facilityName,distinctName} from './names.js';
 import {land} from './terrain.js';
 import {rivers,riverEdge} from './drainage.js';
 import {dryParts,dryCorridors,trimShore,waterfront} from './coast.js';
@@ -27,12 +27,12 @@ export function metroLayout(w,t){
   return w.conurbations.get(t.id,()=>{
     const ground=metroGround(w,t),bay=t.form==='bay',r=random(t.s+572),pr=languageRoads(t.l,profiles);
     const {loc,score,lobes}=ground;
-    const hubs=[],stops=[],roads=[],rails=[],districts=[];
+    const hubs=[],stops=[],roads=[],rails=[],districts=[],names=new Set([t.name]);
     const id=t.id+'/metro',hubIndex=new Grid(2300);
     function hub(p,level,space){
       if(land(w,...p)<.003||hubIndex.test(centerBox(p,space),q=>dist2(q.p,p)<space*space))return;
       const s=hash(key(p),t.s);
-      const h={p,s,level,name:!hubs.length?t.name:placeName(t.l,s),i:hubs.length};
+      const h={p,s,level,name:!hubs.length?t.name:distinctName(t.l,s,names),i:hubs.length};
       hubs.push(h);hubIndex.add(bounds([p]),h);
       return h;
     }
@@ -64,8 +64,8 @@ export function metroLayout(w,t){
           if(score(p)>1.05||land(w,...p)<.005||stops.some(f=>dist2(f.p[0],p)<460**2))continue;
           const seed=hash(key(p),t.s);
           if(!bay&&roll(seed,174)<.155)continue;
-          const ph=hub(p,2,2020),name=ph?ph.name:placeName(t.l,seed);
-          const st={name,public_transport:'station',railway:'station',ref};
+          const ph=hub(p,2,2020),name=ph?ph.name:distinctName(t.l,seed,names);
+          const st={name,['name:'+languages[t.l].code]:name,public_transport:'station',railway:'station',ref};
           if(kind==='subway'){st.station='subway';st.subway='yes';st.layer='-2'}else st.train='yes';
           stops.push(point(stem+'/stop'+i,p,st));
         }
@@ -95,7 +95,7 @@ export function metroLayout(w,t){
     }
     for(const h of hubs.slice(1)){
       if(h.level!==3||roll(h.s,3)<.28){
-        const tag={name:h.name,place:h.level===1?'town':h.level===2?'suburb':'neighbourhood'};
+        const tag={name:h.name,['name:'+languages[t.l].code]:h.name,place:h.level===1?'town':h.level===2?'suburb':'neighbourhood'};
         if(h.level===1)tag.population=String(Math.round(83000+roll(h.s,9)*279000));
         districts.push(point(id+'/centre/'+h.i,h.p,tag));
       }

@@ -1,7 +1,7 @@
 import {add,sub,mix,lerp,dist,dist2,dot,dir,normal,unit,noise,nearest,hash,roll,random,TAU,area,centroid,contains,pad,bounds,hits,intersection,segDist2,key,line,point,simplify,smooth} from './math.js';
 import {reserveLandmarks,landmarkProgramme} from './landmarks.js';
 import {dryCorridors} from './coast.js';
-import {profiles,streetName,placeName,facilityName} from './names.js';
+import {profiles,streetName,facilityName,distinctName} from './names.js';
 import {footprint,anchors} from './network.js';
 import {riverEdge} from './drainage.js';
 import {faces,segments} from './topology.js';
@@ -451,12 +451,12 @@ export function planTown(w,town,transport,waters){
     if(list.some(p=>dist(p,b.c)<limits[kind]))b.kind='residential';
     else list.push(b.c);
   }
-  const districtCenters=[];
+  const districtCenters=[],districtNames=new Set([town.name]);
   if(town.t<2){
     for(const block of blocks)if(block.density>.35&&block.density<.84&&block.A>3500&&block.kind==='residential'){
       if(districtCenters.every(p=>dist(p,block.c)>Math.max(697,town.r*.44))){
         districtCenters.push(block.c);
-        extra.push(point(block.id+'/district',block.c,{place:town.t?'neighbourhood':'suburb',name:placeName(town.l,block.s)}));
+        extra.push(point(block.id+'/district',block.c,{place:town.t?'neighbourhood':'suburb',name:distinctName(town.l,block.s,districtNames)}));
       }
     }
   }

@@ -427,6 +427,7 @@ function drawLabels(ctx,{landmarks,places,roads,rivers,pois,labels,addresses,fac
     if(halo)ctx.strokeText(text,x,y);
     ctx.fillStyle=fill;ctx.fillText(text,x,y);
   }
+  const labelledPlaces=new Map();
   const rank={language:11,sea:10,state:9,city:8,town:6,suburb:5,village:4,neighbourhood:3,hamlet:1};
   places.sort((a,b)=>rank[b.tags.place]-rank[a.tags.place]||Number(b.tags.population)-Number(a.tags.population));
   for(const f of places){
@@ -438,10 +439,15 @@ function drawLabels(ctx,{landmarks,places,roads,rivers,pois,labels,addresses,fac
     })[k];
     if(z<min||z>=max||!inside([x,y],view))continue;
     if(layers.languages&&z<9&&k==='state')continue;
+    // Unrelated towns can legitimately share a name. At continental scale
+    // give the more significant centre priority when both labels are close.
+    const prior=labelledPlaces.get(name);
+    if(prior?.some(p=>(p[0]-x)**2+(p[1]-y)**2<275**2))continue;
     const dot=z<9&&k!=='state'&&k!=='sea'&&k!=='language',secondary=k==='suburb'||k==='neighbourhood';
     textStyle(size,weight,k==='state'||k==='sea');const W=ctx.measureText(name).width;
     const yy=dot?y+11:y;
     if(!reserve(x,yy,W,dot?size+6:size,secondary?4:5))continue;
+    if(prior)prior.push([x,y]);else labelledPlaces.set(name,[[x,y]]);
     if(dot){
       ctx.beginPath();ctx.arc(x,y,capital?3.1:2,0,Math.PI*2);ctx.fillStyle='#666';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1;ctx.stroke();
     }

@@ -63,6 +63,14 @@ export function placeName(k,s) {
   if(k===5 && (b.length>=5||b[0]===b[0].toUpperCase()||roll(s,5)<.26))return a+' '+b[0].toUpperCase()+b.slice(1);
   return a+(a.at(-1)===b[0]?b.slice(1):b);
 }
+// For a finite group generated together, reserve names in the group's stable
+// order. A station and the neighbourhood it creates can share one name.
+export function distinctName(l,s,used){
+  let name=placeName(l,s);
+  for(let i=1;i<=72&&used.has(name);i++)name=placeName(l,hashInt(s+2654435769*i));
+  used.add(name);
+  return name;
+}
 export function streetName(k,s,major=false,dest='') {
   if(k>=6)return localStreet(k,s,major,dest);
   const profile=profiles[k],base=pick(profile.streets,s,29),n=hashInt(s+7);
