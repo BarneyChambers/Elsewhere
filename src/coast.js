@@ -678,14 +678,84 @@ function freightQuay(w, id, suffix, shore, u, width, depth, approaches) {
   }
   return [];
 }
+// A coastline sample tells us where a pier begins, but a cove can have a
+// second shore within the span of a full-sized harbour. Fit the outer walls,
+// opening and passenger approach together, in the detailed sea contour.
+function marinaPlan(w, t, size) {
+  const { shore, u: outward } = t.coast;
+  const sea = sheets(w, pad(bounds([shore]), size * 396), 14, 'sea').filter(f => f.surface === 'sea');
+  if (!sea.length) return;
+  const wet = p => sea.some(f => contains(p, f.p) && !f.holes?.some(h => contains(p, h)));
+  function clear(path) {
+    if (path.some(p => !wet(p))) return false;
+    for (let i = 1; i < path.length; i++) {
+      const a = path[i - 1],
+        b = path[i],
+        n = Math.ceil(dist(a, b) / 3);
+      for (let j = 1; j < n; j++) if (!wet(lerp(a, b, j / n))) return false;
+    }
+    return true;
+  }
+  const bearing = Math.atan2(outward[1], outward[0]);
+  const masks = sea.map(ringExterior);
+  for (const fraction of [1, 0.78, 0.58, 0.43, 0.32, 0.24]) {
+    const scale = size * fraction;
+    if (scale < 0.35) break;
+    for (const turn of [0, 0.32, -0.32, 0.63, -0.63]) {
+      const u = turn ? dir(bearing + turn) : outward,
+        v = normal(u);
+      const at = (a, b) => add(add(shore, v, a * scale), u, b * scale);
+      const outer = [at(-145, 220), at(-62, 335), at(103, 352)],
+        wall = [at(162, 211), at(101, 259)];
+      if (!clear([...outer, wall[1], wall[0]])) {
+        // Bend the long arm around a small offshore rock before moving
+        // established berths and their dry promenade connections.
+        outer[1] = at(-62, 290);
+        if (!clear([...outer, wall[1], wall[0]])) continue;
+      }
+      const basin = [at(-94, 58), at(124, 56), at(125, 223), at(-47, 283), at(-97, 217)];
+      // A diagonal beach can cut the inshore corners. Keep only the part
+      // continuous with the berth, including across sea sheet boundaries.
+      const [ring] =
+        booleanRings([basin], masks, 'intersect').find(
+          r => r.length === 1 && contains(at(0, 135), r[0]) && Math.abs(area(r[0])) > 0.56 * Math.abs(area(basin))
+        ) || [];
+      if (!ring) continue;
+      const channel = [10, -10]
+        .map(offset => [at(offset, 32), at(offset, 228), at(42, 294), at(102, 303), at(187, 303)])
+        .find(path => clear([at(0, 10), ...path]));
+      if (!channel) continue;
+      function landing(a) {
+        const hit =
+          a === 0
+            ? t.coast
+            : coastRay(w, at(a, -280), u, 395 * scale, 9 * scale) ||
+              coastRay(w, t.p, unit(sub(at(a, 210), t.p)), t.r + 1400, 13) ||
+              t.coast;
+        return add(hit.shore, hit.u, -0.04);
+      }
+      // Follow each arm back from open water. On a curved promontory its
+      // nominal landing can be beyond a headland or on a different beach.
+      function arm(a, tip) {
+        const root = landing(a),
+          n = Math.ceil(dist(root, tip) / 3);
+        for (let j = 1; j < n; j++) {
+          const p = lerp(tip, root, j / n);
+          if (!wet(p) && land(w, ...p) > 0) return p;
+        }
+        return root;
+      }
+      outer.unshift(arm(-125, outer[0]));
+      wall.unshift(arm(158, wall[0]));
+      return { at, landing, outer, wall, basin: ring, channel };
+    }
+  }
+}
 // Approach a port through its actual opening. All approaches and candidate
 // bends are validated in world space, independently of the requested crop.
 function passengerRoute(w, a, b, id) {
   const barriers = [];
   function mouth(t) {
-    const { shore, u } = t.coast,
-      v = normal(u),
-      k = t.metro ? 2.65 : 1.72;
     const port = waterfront(w, t);
     const terminal = port.find(f => f.tags.amenity === 'ferry_terminal');
     if (!terminal) return;
@@ -693,16 +763,7 @@ function passengerRoute(w, a, b, id) {
       if (f.tags.man_made !== 'breakwater' && f.tags.man_made !== 'pier') continue;
       for (let i = 1; i < f.p.length; i++) barriers.push([f.p[i - 1], f.p[i]]);
     }
-    return [
-      terminal.p[0],
-      ...[
-        [10, 32],
-        [10, 228],
-        [42, 294],
-        [102, 303],
-        [187, 303]
-      ].map(([s, d]) => add(add(shore, v, k * s), u, k * d))
-    ];
+    return [terminal.p[0], ...terminal.channel];
   }
   const from = mouth(a),
     to = mouth(b);
@@ -995,27 +1056,17 @@ export function waterfront(w, t) {
       const points = joint === root ? [root, ...deck] : [joint, root, ...deck];
       out.push(line(id + '/pier' + suffix, points, { man_made: 'pier', highway: 'footway', ...tags }));
     }
-    if (port) {
-      const at = (a, b) => add(add(shore, v, a * scale), u, b * scale);
-      function landing(a) {
-        // On an oblique headland a parallel ray can start offshore. In
-        // that case sight the landing from the town towards the basin.
-        const hit =
-          a === 0
-            ? t.coast
-            : coastRay(w, at(a, -280), u, 395 * scale, 9 * scale) ||
-              coastRay(w, t.p, unit(sub(at(a, 210), t.p)), t.r + 1400, 13) ||
-              t.coast;
-        return add(hit.shore, hit.u, -0.04);
-      }
+    const harbour = port && marinaPlan(w, t, scale);
+    if (harbour) {
+      const { at, landing, outer, wall, basin, channel } = harbour;
       out.push(
-        line(id + '/break', [landing(-125), at(-145, 220), at(-62, 335), at(103, 352)], {
+        line(id + '/break', outer, {
           man_made: 'breakwater',
           material: 'concrete'
         })
       );
       out.push(
-        line(id + '/wall', [landing(158), at(162, 211), at(101, 259)], {
+        line(id + '/wall', wall, {
           man_made: 'breakwater',
           material: 'stone'
         })
@@ -1027,7 +1078,6 @@ export function waterfront(w, t) {
           height: '19'
         })
       );
-      const basin = [at(-94, 58), at(124, 56), at(125, 223), at(-47, 283), at(-97, 217)];
       out.push(polygon(id + '/basin', basin, { leisure: 'marina', name: labelled(t.l, 'marina', t.name) }));
       const ferry = at(0, 10);
       for (let i = -2; i <= 2; i++) {
@@ -1035,7 +1085,14 @@ export function waterfront(w, t) {
           tip = at(a, 119 + roll(t.s, i) * 103);
         pier(i, landing(a), i === 0 ? [ferry, tip] : [tip], { material: 'wood' });
       }
-      out.push(point(id + '/ferry', ferry, { amenity: 'ferry_terminal', name: labelled(t.l, 'harbour', t.name) }));
+      out.push(
+        point(
+          id + '/ferry',
+          ferry,
+          { amenity: 'ferry_terminal', name: labelled(t.l, 'harbour', t.name) },
+          { channel }
+        )
+      );
       if (t.metro)
         for (const side of [-1, 1])
           for (let j = 0; j < 3; j++) {

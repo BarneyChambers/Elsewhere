@@ -1,0 +1,77 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { World, extract, toOSM, route } from '../src/index.js';
+import { site } from '../src/network.js';
+import { waterfront } from '../src/coast.js';
+import { sheets } from '../src/terrain.js';
+import { area, along, length, key, centerBox, lerp, contains, intersection, overlaps, hits } from '../src/math.js';
+
+const wetAt = (w, b) => {
+  const sea = sheets(w, b, 14, 'sea').filter(f => f.surface === 'sea');
+  return p => sea.some(f => contains(p, f.p) && !f.holes?.some(h => contains(p, h)));
+};
+
+for (const [seed, x, y] of [
+  ['Survey-52b668ea', 227, 326],
+  ['Survey-3e84e718', -194, 28]
+]) {
+  test('the basin fits the actual water and the channel leaves through the mouth at ' + seed, () => {
+    const w = new World(seed),
+      t = site(w, 0, x, y),
+      b = centerBox(t.coast.shore, 850),
+      wet = wetAt(w, b);
+    const port = waterfront(w, t);
+    const basin = port.find(f => f.tags.leisure === 'marina');
+    const walls = port.filter(f => f.tags.man_made === 'breakwater'),
+      ferry = port.find(f => f.tags.amenity === 'ferry_terminal');
+    assert.ok(basin && ferry && walls.length === 2);
+    assert.ok(Math.abs(area(basin.p)) > 20000);
+    for (let i = basin.box[0]; i < basin.box[2]; i += 2)
+      for (let j = basin.box[1]; j < basin.box[3]; j += 2) if (contains([i, j], basin.p)) assert.ok(wet([i, j]));
+    const [a, z] = walls.map(f => f.p.at(-1));
+    const light = port.find(f => f.tags.man_made === 'lighthouse');
+    assert.deepEqual(light.p[0], a);
+    for (let i = 0; i <= 100; i++) assert.ok(wet(lerp(a, z, i / 100)));
+    const channel = [ferry.p[0], ...ferry.channel];
+    assert.ok(channel.some((p, i) => i && intersection(a, z, channel[i - 1], p)));
+    for (let i = 0; i < length(channel); i++) assert.ok(wet(along(channel, i)));
+    for (const wall of walls) {
+      for (let i = 6; i < length(wall.p); i++) assert.ok(wet(along(wall.p, i)));
+      for (let j = 1; j < wall.p.length; j++)
+        assert.ok(!channel.some((p, i) => i && intersection(channel[i - 1], p, wall.p[j - 1], wall.p[j])));
+    }
+    if (seed === 'Survey-52b668ea') {
+      // The full template formerly put the entire entrance across dry ground.
+      for (let i = 0; i <= 100; i++)
+        assert.ok(!wet(lerp([12117609.665, 17394444.047], [12117498.192, 17394329.275], i / 100)));
+      const scene = w.query(b, 17);
+      assert.ok(scene.some(f => f.tags.amenity === 'school' && f.tags.name.includes('Лесновка')));
+      for (const f of scene.filter(f => f.tags.building || f.tags.amenity === 'school')) {
+        if (hits(f.box, basin.box)) assert.ok(!overlaps(f.p, basin.p), f.id);
+        for (const wall of walls)
+          if (hits(f.box, wall.box))
+            assert.ok(
+              !wall.p.some((q, k) => k && f.p.some((r, i) => intersection(q, wall.p[k - 1], r, f.p.at(i - 1)))),
+              f.id
+            );
+      }
+      const data = extract(w, b, { zoom: 18 }),
+        xml = toOSM(data);
+      assert.match(xml, /k="leisure" v="marina"/);
+      const landings = port.filter(f => f.id.includes('/landing'));
+      assert.equal(landings.length, 5);
+      for (const landing of landings) {
+        const deck = data.features.find(f => f.id === landing.id.replace('/landing', '/pier'));
+        assert.equal(key(deck.p[0]), key(landing.p.at(-1)));
+        for (let i = 0; i <= 100; i++) assert.ok(!wet(lerp(landing.p[0], landing.p.at(-1), i / 100)));
+        assert.ok(route(w, landing.p[0], ferry.p[0], { mode: 'walk', maxSnap: 0.05, buffer: 500 }));
+      }
+      const fresh = new World(seed, { cacheScale: 0.05 });
+      for (const f of [basin, light, ...walls]) {
+        const small = fresh.query(centerBox(f.p[0], 8), 15, { display: true });
+        assert.deepEqual(small.find(g => g.id === f.id)?.p, f.p);
+        assert.ok(data.features.some(g => g.id === f.id));
+      }
+    }
+  });
+}
