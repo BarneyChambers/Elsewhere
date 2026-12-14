@@ -6,7 +6,7 @@ Three checks answer different questions. A route test asks whether a person can 
 
 ## Reference district
 
-The following snapshot records **Elsewhere 1.3.0** with seed `Halcyon`. The 3,200 × 2,600 m window is centred at X 0, Y −165. Regenerate it from the project root.
+The following snapshot records [**Elsewhere 1.3.0**](https://github.com/BarneyChambers/Elsewhere/tree/cb94fbd8adfe5d4af9b81ee6af844cb4849d2a58) with seed `Halcyon`. The 3,200 × 2,600 m window is centred at X 0, Y −165. Regenerate it from the project root.
 
 ```sh
 node tools/export.mjs exports Halcyon 0 -165 3200 2600
