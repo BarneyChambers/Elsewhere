@@ -529,9 +529,16 @@ export function renderMap(ctx, features, camera, opts = {}) {
     } else if (f.kind === 'line') {
       if (f.quay) quayRoads.push(f);
       else if (t.highway) {
-        // Keep intercity routes and motorway approaches one zoom before
-        // the regular primary style. Local primary roads still wait for z8.
-        if (z >= 7 && z < 8 && t.highway === 'primary' && f.tier <= 1) {
+        // Keep the tier-zero network joined at the scale where its trunks
+        // appear. The short motorway approaches share that network, while
+        // town links wait for z7 and local primary streets for z8.
+        if (
+          z >= 6 &&
+          z < 8 &&
+          t.highway === 'primary' &&
+          f.tier <= 1 &&
+          (z >= 7 || f.tier === 0 || f.id.endsWith('/access'))
+        ) {
           group(roads, 'regional', f);
           continue;
         }
@@ -850,7 +857,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
   if (layers.roads !== false && z < 12)
     stroke(roads.overview, '#b5b4b3', 0.55 * 2 ** ((z - Math.floor(z)) * 0.58));
   if (layers.roads !== false && roads.regional)
-    stroke(roads.regional, C['primary-low-zoom'], mix(0.44, 0.82, z - 7));
+    stroke(roads.regional, C['primary-low-zoom'], z < 7 ? mix(0.3, 0.44, z - 6) : mix(0.44, 0.82, z - 7));
   if (layers.roads !== false && roads.townLinks)
     stroke(roads.townLinks, C['secondary-low-zoom'], mix(0.36, 1, (z - 7) / 2));
   if (layers.roads !== false)

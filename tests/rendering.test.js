@@ -90,7 +90,8 @@ test('regional links appear below zoom eight without bringing local streets into
   const trunk = { ...link, tags: { highway: 'trunk' } };
   const draw = (f, zoom, layers) => record([f], layers, zoom, f.p[0]).strokes;
   for (const f of primaries) {
-    assert.equal(draw(f, 6.99).length, 0);
+    assert.equal(draw(f, 6.99).length, f.tier === 0 || f.id.endsWith('/access') ? 1 : 0);
+    assert.equal(draw(f, 5.99).length, 0);
     assert.equal(draw(f, 7.84, { roads: false }).length, 0);
     const widths = [7, 7.84, 7.999, 8].map(z => draw(f, z)[0].width);
     for (let i = 1; i < widths.length; i++) assert.ok(widths[i] > widths[i - 1]);
@@ -102,6 +103,33 @@ test('regional links appear below zoom eight without bringing local streets into
   assert.equal(draw({ ...link, tier: undefined }, 7.84).length, 0);
   assert.equal(draw(approach, 7.84).length, 1);
   assert.deepEqual(draw(link, 7.84), draw({ ...link, tags: { ...link.tags, bridge: 'yes' } }, 7.84));
+});
+
+test('R51 and R42 meet on both sides of the zoom seven transition and when panning', () => {
+  const w = new World('Survey-cae8c268'),
+    p = [20923006.613, 2035381.789];
+  const frame = [21079066, 2045189],
+    m = metersPerPixel(6.94);
+  const original = displayQuery(w, centerBox(frame, 640 * m, 377.5 * m), 6).fs;
+  const r51 = original.find(f => f.tags.ref === 'R51'),
+    r42 = original.find(f => f.tags.ref === 'R42');
+  assert.ok(dist(r51.p[0], p) < 0.001);
+  assert.deepEqual(r42.p[0], r51.p[0]);
+  const shown = original.filter(f => f.tags.highway === 'primary');
+  assert.ok(shown.filter(f => f.from).length >= 10 && shown.filter(f => !f.from).length >= 17);
+  for (const f of shown) assert.equal(record([f], {}, 6.94, f.p[0]).strokes.length, 1);
+  for (const z of [6, 6.94, 6.99, 7, 7.01]) {
+    const ways = displayQuery(new World(w.seed), centerBox(p, 43000), Math.floor(z)).fs;
+    for (const source of [r51, r42]) {
+      const f = ways.find(g => g.id === source.id);
+      // Zoom seven retains more intermediate bends. The junctions stay put.
+      assert.deepEqual(f.p[0], source.p[0]);
+      assert.deepEqual(f.p.at(-1), source.p.at(-1));
+      if (z < 7) assert.deepEqual(f.p, source.p);
+      assert.ok(record([f], {}, z, p).strokes.length);
+      assert.equal(record([f], { roads: false }, z, p).strokes.length, 0);
+    }
+  }
 });
 
 test('regional secondary corridors remain visible through zoom eight with the roads layer enabled', () => {
