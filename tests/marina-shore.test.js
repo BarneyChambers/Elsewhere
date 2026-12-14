@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { World, extract, toOSM, route } from '../src/index.js';
 import { site } from '../src/network.js';
 import { waterfront } from '../src/coast.js';
-import { sheets } from '../src/terrain.js';
+import { sheets, land } from '../src/terrain.js';
 import {
   area,
   along,
@@ -112,3 +112,42 @@ test('a narrow creek keeps three accessible timber decks and room for boats', ()
     assert.ok(route(w, t.p, tip, { mode: 'walk', maxSnap: 0.05, buffer: 800 }));
   }
 });
+
+// These inlets include a very narrow spit, a second island between a road
+// and a nominal berth, and a deck which used to run over the opposite cape.
+for (const [seed, x, y] of [
+  ['Audit-45769ade', -252, 79],
+  ['Audit-7ae39c1b', -215, 14],
+  ['Audit-3415aa90', -102, 22],
+  ['Audit-4c7e1c41', -361, -332],
+  ['Audit-a127d8ee', 234, -201]
+]) {
+  test('a marina stays in water on both the chart and the game terrain at ' + seed, () => {
+    const w = new World(seed),
+      t = site(w, 0, x, y),
+      fs = waterfront(w, t),
+      wet = wetAt(w, centerBox(t.coast.shore, 1200));
+    const basin = fs.find(f => f.tags.leisure === 'marina'),
+      isWater = p => wet(p) && land(w, ...p) < 0;
+    assert.ok(basin && Math.abs(area(basin.p)) > 10000);
+    for (let x = basin.box[0] + 1; x < basin.box[2]; x += 2)
+      for (let y = basin.box[1] + 1; y < basin.box[3]; y += 2)
+        if (contains([x, y], basin.p)) assert.ok(isWater([x, y]));
+    const decks = fs.filter(f => f.kind === 'line' && f.tags.man_made === 'pier');
+    assert.equal(decks.length, 5);
+    for (const deck of decks) {
+      const walk = fs.find(f => f.id === deck.id.replace('/pier', '/landing'));
+      assert.deepEqual(walk.p.at(-1), deck.p[0]);
+      assert.ok(length(walk.p) <= 490);
+      for (let i = 0; i < length(walk.p); i++) {
+        const q = along(walk.p, i);
+        assert.ok(!wet(q) && land(w, ...q) > 0, walk.id);
+      }
+      assert.ok(isWater(deck.p.at(-1)));
+      for (let i = 26; i < length(deck.p); i++) assert.ok(isWater(along(deck.p, i)), deck.id);
+    }
+    const ferry = fs.find(f => f.tags.amenity === 'ferry_terminal');
+    const path = [ferry.p[0], ...ferry.channel];
+    for (let d = 0; d < length(path); d++) assert.ok(isWater(along(path, d)));
+  });
+}

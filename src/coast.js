@@ -38,7 +38,7 @@ import { roadGraph } from './path.js';
 import { rightOfWay, corridorIndex, develop } from './blocks.js';
 import { placeName, streetName, distinctName } from './names.js';
 import { ringExterior, booleanRings, insetRing } from './geometry.js';
-import { sheets, land } from './terrain.js';
+import { sheets, land, contour, contourAreas } from './terrain.js';
 
 // Use only the coastline to shape the settlement. An isolated pond touching
 // its rim should reserve its own site, without changing blocks kilometres
@@ -678,6 +678,60 @@ function freightQuay(w, id, suffix, shore, u, width, depth, approaches) {
   }
   return [];
 }
+// The street map interpolates between coastal samples 50 m apart. A small
+// spit between them can be land in the game but water on the chart. Only
+// near a conflict, trace the local shore again and retain the part of the
+// basin in open water under both descriptions of the coast.
+function navigableBasin(w, ring, centre) {
+  const [x0, y0, x1, y1] = pad(bounds(ring), 12);
+  let dry = ring.some((b, i) => {
+    const a = ring.at(i - 1),
+      n = Math.max(1, Math.ceil(dist(a, b) / 5));
+    for (let j = 0; j < n; j++) if (land(w, ...lerp(a, b, j / n)) >= 0) return true;
+    return false;
+  });
+  for (let y = y0 + 13; !dry && y < y1; y += 16)
+    for (let x = x0 + 13; x < x1; x += 16)
+      if (contains([x, y], ring) && land(w, x, y) >= 0) {
+        dry = true;
+        break;
+      }
+  if (!dry) return ring;
+
+  const n = Math.ceil(Math.max(x1 - x0, y1 - y0) / 5);
+  const coast = contour(0, 0, n, 5, (x, y) => -land(w, x + x0, y + y0));
+  const water = contourAreas(coast, 'berth', 0.15, {}, 'sea');
+  for (const f of water) {
+    if (!contains([centre[0] - x0, centre[1] - y0], f.p)) continue;
+    const p = insetRing(f.p, 1.5);
+    if (!p) continue;
+    const mask = [p, ...(f.holes || []).map(h => insetRing(h, -1.5) || h)].map(r =>
+      r.map(([x, y]) => [x + x0, y + y0])
+    );
+    const cut = booleanRings([ring], [mask], 'intersect').find(
+      r => r.length === 1 && contains(centre, r[0]) && Math.abs(area(r[0])) > Math.abs(area(ring)) * 0.65
+    );
+    if (cut) return cut[0];
+  }
+}
+
+// The landward tip of a pier is fixed to the promenade. Stop a projecting
+// deck short of the next shore, with a gap for passing boats.
+function wetBerth(w, wet, root, target) {
+  const l = dist(root, target);
+  let first = 0;
+  for (let i = 1, n = Math.ceil(l); i <= n; i++) {
+    const p = lerp(root, target, i / n);
+    if (land(w, ...p) < 0 && wet(p)) {
+      if (!first) first = i;
+    } else if (first) {
+      if (i - first < 15) return;
+      return lerp(root, target, (i - 5) / n);
+    } else if (i >= 25) return;
+  }
+  return first && l - first >= 10 ? target : undefined;
+}
+
 // A coastline sample tells us where a pier begins, but a cove can have a
 // second shore within the span of a full-sized harbour. Fit the outer walls,
 // opening and passenger approach together, in the detailed sea contour.
@@ -686,13 +740,14 @@ function marinaPlan(w, t, size) {
   const sea = sheets(w, pad(bounds([shore]), size * 396), 14, 'sea').filter(f => f.surface === 'sea');
   if (!sea.length) return;
   const wet = p => sea.some(f => contains(p, f.p) && !f.holes?.some(h => contains(p, h)));
+  const navigable = p => wet(p) && land(w, ...p) < 0;
   function clear(path) {
-    if (path.some(p => !wet(p))) return false;
+    if (path.some(p => !navigable(p))) return false;
     for (let i = 1; i < path.length; i++) {
       const a = path[i - 1],
         b = path[i],
         n = Math.ceil(dist(a, b) / 3);
-      for (let j = 1; j < n; j++) if (!wet(lerp(a, b, j / n))) return false;
+      for (let j = 1; j < n; j++) if (!navigable(lerp(a, b, j / n))) return false;
     }
     return true;
   }
@@ -741,16 +796,34 @@ function marinaPlan(w, t, size) {
           n = Math.ceil(dist(root, tip) / 3);
         for (let j = 1; j < n; j++) {
           const p = lerp(tip, root, j / n);
-          if (!wet(p) && land(w, ...p) > 0) return p;
+          if (land(w, ...p) > 0) return p;
         }
         return root;
       }
       outer.unshift(arm(-125, outer[0]));
       wall.unshift(arm(158, wall[0]));
-      return { at, landing, outer, wall, basin: ring, channel };
+      const water = navigableBasin(w, ring, at(0, 135));
+      if (!water) continue;
+      return { at, landing, outer, wall, basin: water, channel, wet };
     }
   }
 }
+// Test the whole walk on both coasts. On a folded coast a short
+// straight line can jump a narrow creek or start on a different island.
+function pierAccess(w, root, approaches, wet, reach) {
+  const end = landingTarget(w, root, approaches);
+  if (!end || dist(end, root) > reach || dist(end, root) < 0.1) return;
+  const joint = pierJoint(w, end, root);
+  const run = dist(end, joint);
+  if (run < 0.1) return;
+  const n = Math.ceil(run);
+  for (let j = 0; j <= n; j++) {
+    const p = lerp(end, joint, j / n);
+    if (land(w, ...p) < 0 || wet(p)) return;
+  }
+  return { root, end, joint };
+}
+
 // A sheltered creek may have room for a few timber fingers even when the
 // basin, lighthouse and harbour entrance would all run onto the other shore.
 // Fit the docks between both coast models and leave the channel unblocked.
@@ -766,13 +839,8 @@ function creekPiers(w, t, approaches) {
     const ray = coastRay(w, add(add(shore, v, offset), u, -86), u, 174, 3);
     if (!ray) return;
     const root = add(ray.shore, u, -0.04);
-    const end = landingTarget(w, root, approaches);
-    if (!end || dist(end, root) < 1 || dist(end, root) > 190) return;
-    const joint = pierJoint(w, end, root);
-    for (let j = 0, n = Math.max(1, Math.ceil(dist(end, joint) / 2)); j <= n; j++) {
-      const p = lerp(end, joint, j / n);
-      if (wet(p) || land(w, ...p) < 0) return;
-    }
+    const access = pierAccess(w, root, approaches, wet, 190);
+    if (!access) return;
     let depth = 0,
       run = 0;
     for (let d = 1; d <= 64; d++) {
@@ -787,7 +855,7 @@ function creekPiers(w, t, approaches) {
     }
     if (run < 24) return;
     const tip = add(root, u, depth - Math.max(8, run * 0.26));
-    const result = { root, tip };
+    const result = { ...access, tip };
     tried.set(offset, result);
     return result;
   }
@@ -1096,16 +1164,14 @@ export function waterfront(w, t) {
     // A pier has a dry landing on the actual coast, a walk to the nearest
     // promenade and a separate over-water section. These walks reserve
     // building setbacks without creating new city blocks in the sea.
-    function pier(suffix, root, deck, tags) {
-      const end = landingTarget(w, root, approaches);
-      const joint = end ? pierJoint(w, end, root) : root;
-      if (end && dist(end, root) > 0.1)
-        out.push(line(id + '/landing' + suffix, [end, joint], { highway: 'footway', surface: 'paved' }));
+    function pier(suffix, { root, end, joint }, deck, tags) {
+      out.push(line(id + '/landing' + suffix, [end, joint], { highway: 'footway', surface: 'paved' }));
       const points = joint === root ? [root, ...deck] : [joint, root, ...deck];
       out.push(line(id + '/pier' + suffix, points, { man_made: 'pier', highway: 'footway', ...tags }));
     }
     const harbour = port && marinaPlan(w, t, scale);
-    if (harbour) {
+    const main = harbour && pierAccess(w, harbour.landing(0), approaches, harbour.wet, 490);
+    if (main) {
       const { at, landing, outer, wall, basin, channel } = harbour;
       out.push(
         line(id + '/break', outer, {
@@ -1128,10 +1194,31 @@ export function waterfront(w, t) {
       );
       out.push(polygon(id + '/basin', basin, { leisure: 'marina', name: labelled(t.l, 'marina', t.name) }));
       const ferry = at(0, 10);
-      for (let i = -2; i <= 2; i++) {
-        const a = i * 42,
-          tip = at(a, 119 + roll(t.s, i) * 103);
-        pier(i, landing(a), i === 0 ? [ferry, tip] : [tip], { material: 'wood' });
+      const fingers = [];
+      // A cape may cut across a nominal berth. Slide that landing along the
+      // frontage before giving up its deck. Keep the centre for the ferry.
+      function fit(i, offset) {
+        const a = i * 42 + offset;
+        const access = i === 0 ? main : pierAccess(w, landing(a), approaches, harbour.wet, 490);
+        if (!access) return;
+        const { root } = access;
+        const target = at(a, 119 + roll(t.s, i) * 103);
+        const tip = wetBerth(w, harbour.wet, i === 0 ? ferry : root, target);
+        if (!tip && i !== 0) return;
+        const last = tip || ferry;
+        if (fingers.some(f => dist(f.root, root) < 6 || intersection(f.root, f.last, root, last))) return;
+        return { ...access, last, tip };
+      }
+      for (const i of [0, -1, 1, -2, 2]) {
+        for (const offset of i === 0 ? [0] : [0, -7, 7, -14, 14, -23, 23, -35, 35, -52, 52, -70, 70]) {
+          const dock = fit(i, offset);
+          if (!dock) continue;
+          fingers.push(dock);
+          const deck = i === 0 ? [ferry] : [];
+          if (dock.tip) deck.push(dock.tip);
+          pier(i, dock, deck, { material: 'wood' });
+          break;
+        }
       }
       out.push(
         point(
@@ -1161,8 +1248,15 @@ export function waterfront(w, t) {
           }
     } else {
       const docks = port && creekPiers(w, t, approaches);
-      if (docks?.length) docks.forEach(({ root, tip }, i) => pier(i - 1, root, [tip], { material: 'wood' }));
-      else pier('', add(shore, u, -0.04), [add(shore, u, 116)], { name: labelled(t.l, 'pier', t.name) });
+      if (docks?.length) docks.forEach((dock, i) => pier(i - 1, dock, [dock.tip], { material: 'wood' }));
+      else {
+        const root = add(shore, u, -0.04);
+        const sea = sheets(w, pad(bounds([shore]), 150), 14, 'sea').filter(f => f.surface === 'sea');
+        const wet = p => sea.some(f => contains(p, f.p) && !f.holes?.some(h => contains(p, h)));
+        const access = pierAccess(w, root, approaches, wet, 490);
+        const tip = access && wetBerth(w, wet, root, add(shore, u, 116));
+        if (tip) pier('', access, [tip], { name: labelled(t.l, 'pier', t.name) });
+      }
     }
     return [...approaches, ...out];
   });
