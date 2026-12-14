@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { World } from '../src/index.js';
 import { centerBox } from '../src/math.js';
+import { coastalBody } from '../src/geography.js';
 import { sheets, contour, contourAreas, land } from '../src/terrain.js';
 
 test('open ocean skips land cover in the viewer and still returns complete game data', () => {
@@ -59,7 +60,27 @@ test('fast shoreline sampling matches full interpolation on mixed and uniform sh
           { natural: 'water', water: 'sea' },
           'sea'
         );
-        assert.deepEqual(sheets(w, b, z, 'sea'), expected, seed + ' z' + z + ' ' + p);
+        // Water at town scale can carry the finer enclosed component's
+        // identity. Validate it on the original 50 m lattice, then check
+        // every coordinate, hole and sheet suffix against full interpolation.
+        const actual = sheets(w, b, z, 'sea').map(f => {
+          if (!f.coastalLake) return f;
+          assert.equal(step, 100);
+          const { coastalLake, ...piece } = f;
+          const [kind, x, y] = coastalLake.split('/');
+          assert.equal(kind, 'lake');
+          assert.equal(coastalBody(w, Number(x), Number(y)), coastalLake);
+          assert.equal(f.surface, 'basin');
+          assert.deepEqual(f.tags, { natural: 'water', water: 'lake' });
+          assert.ok(f.id.startsWith(coastalLake + '/'));
+          return {
+            ...piece,
+            id: 'sea' + f.id.slice(coastalLake.length),
+            surface: 'sea',
+            tags: { natural: 'water', water: 'sea' }
+          };
+        });
+        assert.deepEqual(actual, expected, seed + ' z' + z + ' ' + p);
         if (!rings.length) dry++;
         else if (rings.length === 1 && rings[0].length === 4) water++;
         else mixed++;
