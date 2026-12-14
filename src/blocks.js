@@ -424,6 +424,121 @@ function coastalFrontage(corridors, gate, front, onLand) {
   );
 }
 
+// Look for real gaps in the completed frontage. A shared courtyard may
+// move toward its entrance on a deep plot, without removing a home or
+// changing street numbers to make room.
+function sharedCourt(b, fronts, taken, corridors, out, detail, convex, onLand) {
+  const { ps, c } = b,
+    gaps = [],
+    r = random(b.s + 85241);
+  const frontages = fronts.flat();
+  if (frontages.length < 12 || !contains(c, ps)) return false;
+  for (const [k, row] of fronts.entries()) {
+    if (!row.length || !parkingFrontages.includes(b.roads[k].tags.highway)) continue;
+    const a = ps[k],
+      z = ps[(k + 1) % ps.length],
+      span = dist(a, z),
+      u = unit(sub(z, a)),
+      v = normal(u);
+    const middle = dot(sub(c, a), u),
+      depth = dot(sub(c, a), v);
+    if (depth < 43 || span < 45) continue;
+    for (const f of row) f.at = dot(sub(f.p, a), u);
+    row.sort((x, y) => x.at - y.at);
+    let prev = 6;
+    function gap(end) {
+      if (end - prev < 3.4) return;
+      const at = clamp(middle, prev + 1.7, end - 1.7),
+        offset = middle - at;
+      if (Math.abs(offset) > 48) return;
+      gaps.push({ u, v, p: add(a, u, at), depth, offset, score: Math.abs(offset) * 1.2 + Math.min(78, depth) });
+    }
+    for (const f of row) {
+      gap(f.at - f.w / 2);
+      prev = f.at + f.w / 2;
+    }
+    gap(span - 6);
+  }
+  const width = r(39, 63),
+    height = r(39, 51),
+    reach = r(62, 79);
+  // Reserve every existing front-door approach even in a compact display
+  // query where driveways and paths have not yet been emitted.
+  function vacant(ring, curb) {
+    const box = bounds(ring);
+    return (
+      (!onLand || ring.every(onLand)) &&
+      !taken.test(box, e => hits(e.box, box) && ringsIntersect(e.test, ring)) &&
+      !frontages.some(f => ring.some((p, i) => intersection(p, ring.at(i - 1), f.p, f.origin))) &&
+      clearOfCorridors(ring, box, corridors, curb)
+    );
+  }
+  gaps.sort((a, b) => a.score - b.score);
+  for (const { u, v, p, depth, offset } of gaps.slice(0, 10)) {
+    const curb = curbAt(p, u, corridors);
+    if (!curb || curb.street.tags.foot === 'no' || curb.street.tags.access === 'no') continue;
+    const span = Math.min(depth, reach),
+      shift = clamp(offset, -21, 21);
+    const center = add(add(curb.p, v, span), u, shift);
+    if (ps.some((a, k) => segDist2(center, a, ps.at(k - 1)) < 33 ** 2)) continue;
+    for (const scale of [1, 0.8, 0.64]) {
+      const w = width * scale,
+        h = height * scale,
+        reserve = rectangle(center, u, w + 4, h + 4);
+      if (!contained(reserve, ps, convex) || !vacant(reserve)) continue;
+      const bend = add(curb.p, v, Math.min(33, span * 0.61));
+      const passage = Math.abs(shift) < 0.1 ? [curb.p, center] : [curb.p, bend, center];
+      const clear = passage.every((q, i) => {
+        if (!i) return true;
+        const a = passage[i - 1],
+          axis = unit(sub(q, a)),
+          n = dist(a, q),
+          start = i === 1 ? add(a, axis, curb.gap) : a;
+        return (
+          contained(rectangle(lerp(start, q, 0.5), axis, dist(start, q), 2.6), ps, convex) &&
+          vacant(rectangle(lerp(a, q, 0.5), axis, n, 2.6), i === 1 ? curb : null)
+        );
+      });
+      if (!clear) break;
+      const id = b.id + '/court';
+      const wing = h >= 34 && w >= 32 && r() < 0.77;
+      const back = wing ? r(10, 13) : 0,
+        gardenDepth = h - (wing ? back + 3 : 0);
+      const middle = add(center, v, (gardenDepth - h) / 2);
+      out.push(polygon(id, rectangle(middle, u, w, gardenDepth), { leisure: 'garden', access: 'permissive' }));
+      if (wing) {
+        const door = add(center, v, h / 2 - back);
+        const ring = rectangle(add(door, v, back / 2), u, w * r(0.55, 0.84), back);
+        ring.splice(1, 0, door);
+        out.push(
+          polygon(id + '/wing', ring, {
+            building: 'apartments',
+            'building:levels': String(r.int(2, 4)),
+            'roof:shape': r.pick(['gabled', 'flat'])
+          })
+        );
+        if (detail >= 17) out.push(point(id + '/door', door, { entrance: 'main' }, { detail: 17 }));
+        passage.push(door);
+      }
+      out.push(
+        line(
+          id + '/walk',
+          passage,
+          { highway: 'footway', surface: 'paving_stones', access: 'permissive' },
+          { court: true, detail: 15 }
+        )
+      );
+      if (detail >= 16)
+        for (const sign of [-1, 1]) {
+          const p = add(add(middle, u, w * sign * r(0.25, 0.39)), v, gardenDepth * r(-0.3, 0.3));
+          if (passage.some((q, i) => i && segDist2(p, passage[i - 1], q) < 3 ** 2)) continue;
+          out.push(point(id + '/tree' + sign, p, { natural: 'tree', leaf_type: 'broadleaved' }, { detail: 16 }));
+        }
+      return true;
+    }
+  }
+  return false;
+}
 // Place frontages along the actual edges of the block. Corner lots compete
 // for area by deterministic priority and are tested against the whole block.
 export function develop(b, town, corridors, detail = 19) {
@@ -446,6 +561,8 @@ export function develop(b, town, corridors, detail = 19) {
   const garden = b.layout === 'garden',
     rows = b.layout === 'terraces',
     historic = b.layout === 'historic';
+  const fronts =
+    urban && dense && kind === 'residential' && A >= 13500 && !garden && !b.roadOffset ? ps.map(() => []) : null;
   const terraced =
     fringe < 0.47 &&
     !industry &&
@@ -596,6 +713,7 @@ export function develop(b, town, corridors, detail = 19) {
       }
       out.push(polygon(fid, shape, tags, holes ? { holes } : undefined));
       taken.add(box, { box, test });
+      if (fronts) fronts[k].push({ p: roadPt, origin, w });
       let customer = false;
       if (!industry && lr() < (shop ? 0.88 : office ? 0.58 : busy * (main ? 1.93 : 0.68))) {
         const occupant = tenant((market ??= marketPlan(b, town)), seed, lr, main, Math.abs(area(shape)));
@@ -651,7 +769,8 @@ export function develop(b, town, corridors, detail = 19) {
       break;
     }
   }
-  if (contains(c, ps) && A > 2900) {
+  const court = fronts && sharedCourt(b, fronts, taken, corridors, out, detail, convex, onLand);
+  if (!court && contains(c, ps) && A > 2900) {
     const u = b.axis,
       w = Math.min(Math.sqrt(A) * 0.31, 39),
       q = rectangle(c, u, w, w * 0.68),
