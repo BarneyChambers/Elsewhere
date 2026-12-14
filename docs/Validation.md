@@ -86,6 +86,16 @@ A town outline helps the generator cut street blocks. Using that outline to deci
 
 `node tools/town-audit.mjs` repeats that set. With `22` as its argument the survey included 101 towns, 2,478 roadside plots and 218 new side streets. All 218 returned a driving route to their town centre. No plot intersected an earlier plot or the planning outline. A second, narrower camera in each town reproduced the sampled buildings and tags. The checks cover inland towns with existing roads. A coast, mountain or other obstacle can still stop growth abruptly.
 
+## When does a lake become an inlet?
+
+![A four-tile lake beside an inlet with a narrow water connection](images/shore-check.svg)
+
+[Review 6, issue #87](https://github.com/BarneyChambers/Elsewhere/issues/87) identified a lake that crossed four tiles. The [reviewed build](https://github.com/BarneyChambers/Elsewhere/tree/154a403701080ac3630897d2131b5bc5f2351e27) tagged each piece as sea. The inlet on the right illustrates why a single tile, or even a full grid of 50 m samples, can be misleading.
+
+Run `node tools/basin-audit.mjs` to compare terrain, habitat, the detailed shoreline and a clipped map export for seven enclosed basins and the inlet. The diagnostic samples the underlying geography independently. It follows connected water at 5 m spacing and looks for dry ground every metre along a rectangle surrounding the entire pool. A second test follows the inlet for 38,747 m, checking for dry ground at intervals of half a metre or less.
+
+To check another location, pass the seed and world coordinates. For example, `node tools/basin-audit.mjs Survey-54a97865 7363678.5 6692714.63` inspects the lake on the left. Copy X and Y from the map. The tool estimates the surface area of enclosed pools. It checks the sea-level field, which excludes river channels and lakes generated separately by the drainage system. A search limit or an unclear rim leaves the result open. Even a long continuous passage cannot establish whether water reaches the ocean somewhere beyond the search area.
+
 ## Regression checks
 
 ```sh
@@ -110,7 +120,7 @@ node tests/countries.cjs qa
 node tests/tours.cjs
 ```
 
-The smoke tests open the local HTML, inspect features, search, plan a route, trigger downloads, exercise layer changes and jump between zooms. The country test uses desktop and phone viewports. It checks that clicking the displaced country label works, searches for a capital by name and visits the actual city.
+The smoke tests open the local HTML, inspect features, search, plan a route, trigger downloads, exercise layer changes and jump between zooms. The country test uses desktop and phone viewports. It checks that a map link survives a pending pan, distinguishes a small island's capital from its country name at two scales and follows the country search result to its capital.
 
 ## How visual reviews work
 
