@@ -18,6 +18,7 @@ import {
   area,
   centroid,
   contains,
+  overlaps,
   pad,
   bounds,
   hits,
@@ -30,7 +31,9 @@ import {
   smooth
 } from './math.js';
 import { reserveLandmarks, landmarkProgramme } from './landmarks.js';
-import { dryCorridors, coastalStreets, waterfront } from './coast.js';
+import { dryCorridors, coastalStreets, waterfront, coastBelt } from './coast.js';
+import { roadGraph } from './path.js';
+import { land, sheets } from './terrain.js';
 import { profiles, streetName, facilityName, distinctName, gridStreetName, streetRegister } from './names.js';
 import { footprint, anchors } from './network.js';
 import { riverEdge } from './drainage.js';
@@ -677,6 +680,99 @@ export function parcelate(town, face, plan, blocks, root, branch = '', orientati
   const block = { ps, roads, c, box: bounds(ps), id: base, s, A, density, kind, axis, layout: style };
   blocks.push(block);
 }
+// Resolve branch stops against the connected public network before building
+// footprints are assigned. A shop entrance or detached street isn't access.
+function branchPlatform(w, town, roads, approaches, waters, extra) {
+  const id = town.id + '/halt',
+    belt = coastBelt(w);
+  const stop = belt.find(f => f.id === id);
+  if (!stop || ['private', 'no'].includes(stop.tags.access)) return;
+  const s = stop.p[0];
+  const ways = [...roads.plan, ...approaches, ...roads.shore].filter(
+    f =>
+      f.tags.highway &&
+      !['private', 'customers', 'no'].includes(f.tags.access) &&
+      f.tags.foot !== 'no' &&
+      !f.tags.bridge &&
+      !f.tags.tunnel
+  );
+  const { nodes } = roadGraph([...new Map(ways.map(f => [f.id, f])).values()], { mode: 'walk' });
+  let root,
+    near = 25 ** 2;
+  for (const n of nodes) {
+    const d = dist2(n.p, town.p);
+    if (d < near) {
+      near = d;
+      root = n;
+    }
+  }
+  if (!root) return;
+  const seen = new Set(),
+    queue = [root],
+    candidates = [];
+  while (queue.length) {
+    const n = queue.pop();
+    if (seen.has(n.id)) continue;
+    seen.add(n.id);
+    for (const [j] of n.next) {
+      if (seen.has(j)) continue;
+      queue.push(nodes[j]);
+      const p = nearest(s, n.p, nodes[j].p),
+        d = dist(s, p);
+      if (d < 0.1) return; // already on a public street
+      if (d < 120) candidates.push({ p, d });
+    }
+  }
+  if (!candidates.length) return;
+  const b = pad(bounds([s]), 122),
+    water = sheets(w, b, 14, 'sea').concat(waters.filter(f => f.surface === 'basin' && hits(f.box, b)));
+  const barriers = segments(
+    [...belt.filter(f => f.tags.railway === 'rail'), ...waters.filter(f => f.tags.waterway)],
+    120,
+    b
+  ).all;
+  for (const { p, d } of candidates.sort((a, b) => a.d - b.d)) {
+    const entrance = d > 6 ? add(s, unit(sub(p, s)), 5) : p;
+    const ps = [p, entrance];
+    if (
+      barriers.some(g => {
+        const r = g.f.tags.railway ? 3 : (g.f.widths?.[g.i] || g.f.width || 8) / 2 + 1;
+        return (
+          intersection(p, entrance, g.a, g.b) ||
+          Math.min(
+            segDist2(p, g.a, g.b),
+            segDist2(entrance, g.a, g.b),
+            segDist2(g.a, p, entrance),
+            segDist2(g.b, p, entrance)
+          ) <
+            r * r
+        );
+      })
+    )
+      continue;
+    if (
+      water.some(f => overlaps(ps, f.p) && !f.holes?.some(h => ps.every(q => contains(q, h)))) ||
+      extra.some(f => f.tags.building && overlaps(ps, f.p))
+    )
+      continue;
+    let dry = true;
+    const count = Math.ceil(d / 4);
+    for (let k = 0; k <= count; k++)
+      if (land(w, ...lerp(p, entrance, k / count)) <= 0) {
+        dry = false;
+        break;
+      }
+    if (!dry) continue;
+    if (entrance !== p)
+      roads.plan.push(line(id + '/access', ps, { highway: 'footway', surface: 'paving_stones', foot: 'yes' }));
+    return point(id + '/platform', entrance, {
+      public_transport: 'platform',
+      railway: 'platform',
+      train: 'yes',
+      name: town.name
+    });
+  }
+}
 // The planning unit is the whole settlement. A viewport never chooses the road
 // orientation or the recursion depth, so adjacent requests see identical blocks.
 export function planTown(w, town, transport, waters) {
@@ -877,5 +973,12 @@ export function planTown(w, town, transport, waters) {
   // A simplified town boundary can extend a little past the analytic
   // shore. Keep the existing junction vertices when trimming its streets.
   const roads = shore ? coastalStreets(w, finished, approaches, shore) : { plan: finished };
+  if (town.head && shore) {
+    const platform = branchPlatform(w, town, roads, approaches, waters, extra);
+    if (platform) {
+      roads.platform = platform;
+      extra.push(platform);
+    }
+  }
   return { ...roads, blocks, extra, landmarks };
 }
