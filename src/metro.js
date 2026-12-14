@@ -28,6 +28,7 @@ import {
   centerBox,
   pad,
   contains,
+  overlaps,
   centroid,
   point,
   line,
@@ -68,6 +69,130 @@ function metroCurve(a, b, s, factor = 0.114) {
   out.push(b);
   return simplify(smooth(out, 2), 4.5);
 }
+// At a meander the same connector can cross the channel several times
+// within one extended deck. Screen against the regional channel first,
+// then measure only suspect links against the full 30 m survey.
+function followsChannel(link, channels) {
+  for (const { f, samples } of channels) {
+    if (!hits(link.box, f.box)) continue;
+    let previous;
+    for (const g of samples) {
+      if (!hits(link.box, g.box)) continue;
+      for (let i = 1; i < link.p.length; i++) {
+        const a = link.p[i - 1],
+          b = link.p[i];
+        const cut = intersection(a, b, g.a, g.b);
+        if (!cut) continue;
+        const gap = previous ? dist2(previous, cut.p) : Infinity;
+        if (gap > 0.01 && gap < (g.width * 11 + 120) ** 2) return true;
+        previous = cut.p;
+      }
+    }
+  }
+  return false;
+}
+
+function channelCrossings(ps, grid) {
+  const cuts = [];
+  for (let i = 1; i < ps.length; i++) {
+    const a = ps[i - 1],
+      b = ps[i];
+    for (const g of grid.query(bounds([a, b]))) {
+      const hit = intersection(a, b, g.a, g.b);
+      if (hit && !cuts.some(q => dist2(q.p, hit.p) < 0.01))
+        cuts.push({ p: hit.p, f: g.f, width: g.f.widths[g.i] });
+    }
+  }
+  return cuts;
+}
+
+function bankDetour(w, f) {
+  const limit = pad(f.box, 420),
+    water = rivers(w, limit, 14);
+  const channels = water.filter(g => g.tags.waterway);
+  const decks = splitBridges([f], channels, limit).filter(g => g.tags.bridge && length(g.p) > 160);
+  if (!decks.length) return;
+  const grid = segments(channels, 165, limit).grid;
+  const suspect = decks.some(deck => {
+    const hits = channelCrossings(deck.p, grid);
+    return hits.length > 1 && length(deck.p) > 3.8 * Math.max(...hits.map(h => h.width));
+  });
+  if (!suspect) return;
+  const before = channelCrossings(f.p, grid);
+  const river = before[0]?.f;
+  // Do not turn a bridge at a confluence into a ford over its tributary.
+  if (!river || before.some(hit => hit.f !== river)) return;
+  const crossingsNeeded = before.length % 2;
+  const a = f.p[0],
+    b = f.p.at(-1),
+    axis = unit(sub(b, a)),
+    v = normal(axis),
+    l = dist(a, b);
+  const ponds = water.filter(g => g.surface === 'basin');
+  const clear = (ps, crossing) => {
+    for (let i = 1; i < ps.length; i++) {
+      const p = ps[i - 1],
+        q = ps[i],
+        count = Math.ceil(dist(p, q) / 9);
+      for (let j = 0; j <= count; j++) {
+        const m = lerp(p, q, j / count);
+        if (land(w, ...m) <= 0.002 || ponds.some(g => contains(m, g.p))) return false;
+        // A short, near-perpendicular bridge can taper into its own banks.
+        // Elsewhere leave a riverside street and a verge between the two.
+        if (crossing && dist(m, crossing.p) < crossing.width + 65) continue;
+        if (grid.test(centerBox(m, 125), g => segDist2(m, g.a, g.b) < (g.f.widths[g.i] / 2 + 34) ** 2))
+          return false;
+      }
+    }
+    return true;
+  };
+  for (const shift of [72, 120, 170, 226, 295]) {
+    if (shift > l * 0.13) break;
+    for (const sign of [-1, 1]) {
+      const path = f.p.map((p, i) =>
+        !i || i === f.p.length - 1 ? p : add(p, v, sign * shift * Math.sin((Math.PI * dot(sub(p, a), axis)) / l))
+      );
+      const hits = channelCrossings(path, grid);
+      if (hits.length !== crossingsNeeded || (crossingsNeeded && hits[0].f !== river)) continue;
+      if (!clear(path, hits[0])) continue;
+      if (crossingsNeeded) {
+        const parts = splitBridges([line(f.id, path, f.tags)], channels, limit);
+        const deck = parts.find(g => g.tags.bridge);
+        if (!deck || length(deck.p) > hits[0].width * 1.9 + 20) continue;
+        const bank = water.find(g => g.id === river.id + '/banks');
+        if (
+          bank &&
+          parts.some(g => !g.tags.bridge && g.p.some((p, i) => i > 0 && overlaps([g.p[i - 1], p], bank.p)))
+        )
+          continue;
+      }
+      return path;
+    }
+  }
+}
+
+function alignRiverLinks(w, links) {
+  if (!links.length) return;
+  const box = bounds(links.flatMap(f => [f.p[0], f.p.at(-1)]));
+  const coarse = rivers(w, pad(box, 600), 10).filter(f => f.tags.waterway);
+  if (!coarse.length) return;
+  const channels = coarse.map(f => ({
+    f,
+    samples: f.p.slice(1).map((b, i) => {
+      const a = f.p[i];
+      return { a, b, box: bounds([a, b]), width: f.widths[i + 1] };
+    })
+  }));
+  for (const f of links) {
+    if (!followsChannel(f, channels)) continue;
+    const path = bankDetour(w, f);
+    if (path) {
+      f.p = path;
+      f.box = bounds(path);
+    }
+  }
+}
+
 // Retain each terminal station as a vertex. A short overrun follows the
 // original alignment and cannot overshoot a clipped coastline.
 function subwayExtent(ps, indices, seed) {
@@ -391,6 +516,7 @@ export function metroLayout(w, t, roadsOnly = false) {
       // through corridors below, where they can persist across intersections.
       roads.push(line(id + '/connector/' + eid, p, tags, { tier: main ? 1 : 2 }));
     }
+    alignRiverLinks(w, roads);
     for (const h of hubs.slice(1)) {
       if (h.level !== 3 || roll(h.s, 3) < 0.28) {
         const tag = {
