@@ -25,6 +25,7 @@ import {
   rectangle,
   ringsIntersect,
   polygon,
+  Grid,
   line,
   point,
   smooth,
@@ -35,7 +36,8 @@ import { coastAlignment } from './alignment.js';
 import { avenueNumbering } from './addresses.js';
 import { segments } from './topology.js';
 import { roadGraph } from './path.js';
-import { rightOfWay, corridorIndex, develop } from './blocks.js';
+import { rightOfWay, corridorIndex, clearOfCorridors, develop } from './blocks.js';
+import { passHeight } from './relief.js';
 import { placeName, streetName, distinctName } from './names.js';
 import { ringExterior, booleanRings, insetRing } from './geometry.js';
 import { sheets, land, contour, contourAreas } from './terrain.js';
@@ -138,7 +140,8 @@ function dryHarbourAccess(w, f, parts) {
   const water = sheets(w, bounds(strip), 14, 'sea');
   return !water.length || !booleanRings([strip], water.map(ringExterior), 'intersect').length;
 }
-export function dryCorridors(w, fs, step = 86, preserve = false, threshold = 0.00065, frontage = false) {
+const laneSetback = 0.00065;
+export function dryCorridors(w, fs, step = 86, preserve = false, threshold = laneSetback, frontage = false) {
   const out = [];
   for (const f of fs) {
     if (f.kind !== 'line' || f.tags.man_made || f.tags.route) {
@@ -456,6 +459,129 @@ export function leaveCovesOpen(blocks, roads, limit, extra) {
     }
   }
 }
+// A shoreline setback can remove the last few metres of two streets
+// leading to the same corner. Look only at ends created by that cut.
+// Keep the motor detour and use the original public land for a short walk.
+export function shoreWalks(w, original, plan, approaches, blocks, waters, extra) {
+  const before = new Map(original.map(f => [f.id, f])),
+    tips = new Grid(16),
+    pairs = [];
+  for (const road of plan) {
+    const t = road.tags;
+    if (
+      !['residential', 'living_street'].includes(t.highway) ||
+      t.tunnel ||
+      t.bridge ||
+      t.foot === 'no' ||
+      (t.access && !['yes', 'public', 'permissive'].includes(t.access))
+    )
+      continue;
+    const source = before.get(road.id.replace(/_shore\d+$/, ''));
+    if (!source) continue;
+    for (const [end, p] of [
+      [0, road.p[0]],
+      [1, road.p.at(-1)]
+    ]) {
+      if (p === source.p[0] || p === source.p.at(-1) || Math.abs(shoreMarginAt(w, p) - laneSetback) > 0.00002)
+        continue;
+      const tip = { p, road, source, id: road.id + '/' + end, inward: end ? road.p.at(-2) : road.p[1] };
+      for (const other of tips.query(pad(bounds([p]), 16))) {
+        const d = dist(p, other.p);
+        if (other.source !== source && d > 2 && d <= 16) pairs.push({ a: other, b: tip, d });
+      }
+      tips.add(bounds([p]), tip);
+    }
+  }
+  if (!pairs.length) return;
+  const used = new Set(),
+    roads = [...plan, ...approaches, ...waters, ...extra];
+  for (const { a, b, d } of pairs.sort((x, y) => x.d - y.d)) {
+    if (used.has(a) || used.has(b)) continue;
+    const p = a.p,
+      q = b.p;
+    // Never double back across the two carriageways. They often already
+    // meet at the base of a small triangle left by the clipping pass.
+    if (dot(sub(p, a.inward), sub(q, p)) <= 0 || dot(sub(q, b.inward), sub(p, q)) <= 0) continue;
+    if (!dryFrontage(w, [p, q], 1.1)) continue;
+    const strip = rectangle(lerp(p, q, 0.5), unit(sub(q, p)), d, 2.2),
+      box = bounds(strip);
+    // Enclose the whole strip in the two original public reservations,
+    // with half a sampling step to spare between tested cross sections.
+    const count = Math.ceil(d * 2);
+    let valid = true,
+      last;
+    for (let i = 0; i <= count; i++) {
+      const x = lerp(p, q, i / count);
+      if (
+        ![a.source, b.source].some(f =>
+          f.p.slice(1).some((y, j) => segDist2(x, f.p[j], y) < (rightOfWay(f) - 1.35) ** 2)
+        )
+      ) {
+        valid = false;
+        break;
+      }
+      const height = passHeight(w, x, true, true);
+      if (height < 0 || (i && Math.abs(height - last) > (0.12 * d) / count)) {
+        valid = false;
+        break;
+      }
+      last = height;
+    }
+    if (!valid) continue;
+    // A school, private parcel or fenced compound can remove the
+    // former right of way. Ordinary frontage keeps its own setbacks.
+    if (
+      blocks.some(
+        g =>
+          hits(box, g.box) &&
+          g.kind !== 'open' &&
+          ringsIntersect(strip, g.ps) &&
+          (!['residential', 'commercial', 'retail'].includes(g.kind) ||
+            !g.roads.some(f => f === a.source || f === b.source))
+      )
+    )
+      continue;
+    const nearby = pad(box, 120);
+    const obstacles = roads.filter(f => f !== a.road && f !== b.road && hits(f.box, nearby) && !f.tags.tunnel);
+    if (
+      obstacles.some(
+        f =>
+          hits(f.box, box) &&
+          ((f.kind === 'area' && ringsIntersect(strip, f.p)) ||
+            (f.kind === 'line' &&
+              (f.tags.barrier || f.tags.waterway) &&
+              f.p.slice(1).some((v, i) => ringsIntersect(strip, [f.p[i], v]))) ||
+            (f.kind === 'point' && f.tags.barrier))
+      )
+    )
+      continue;
+    if (
+      !clearOfCorridors(
+        strip,
+        box,
+        corridorIndex(
+          obstacles.filter(f => f.kind === 'line'),
+          nearby
+        )
+      )
+    )
+      continue;
+    const wet = sheets(w, box, 14, 'sea');
+    if (wet.length && booleanRings([strip], wet.map(ringExterior), 'intersect').length) continue;
+    const path = line(a.id + '/shore-walk/' + b.id, [p, q], {
+      highway: 'footway',
+      foot: 'yes',
+      vehicle: 'no',
+      surface: 'paved',
+      width: '1.8'
+    });
+    plan.push(path);
+    roads.push(path);
+    used.add(a);
+    used.add(b);
+  }
+}
+
 // A clipped coastal road can disappear together with its detached streets.
 // Give an occupied campus a dry approach from a surviving public street.
 // Reserve it before frontage, so no neighbouring lot can block it.

@@ -36,6 +36,7 @@ import {
 import { reserveLandmarks, landmarkProgramme } from './landmarks.js';
 import {
   reconnectSchools,
+  shoreWalks,
   dryCorridors,
   coastalStreets,
   leaveCovesOpen,
@@ -1453,17 +1454,12 @@ export function planTown(w, town, transport, waters) {
   if (shore) reconnectSchools(w, roads.plan, approaches, blocks, waters);
   // A cove can remove the last junction on a formerly continuous road.
   if (town.t < 2) roads.plan = retireEmptyEnds(roads.plan, blocks, approaches, limit);
-  if (shore)
-    leaveCovesOpen(
-      blocks,
-      [...roads.plan, ...approaches.filter(f => !shore.includes(f)), ...roads.shore],
-      limit,
-      extra
-    );
-  balanceStreetEnds(
-    roads.plan,
-    shore ? [...approaches.filter(f => !shore.includes(f)), ...roads.shore] : approaches
-  );
+  const retained = shore ? [...approaches.filter(f => !shore.includes(f)), ...roads.shore] : approaches;
+  if (shore) {
+    leaveCovesOpen(blocks, [...roads.plan, ...retained], limit, extra);
+    shoreWalks(w, finished, roads.plan, retained, blocks, waters, extra);
+  }
+  balanceStreetEnds(roads.plan, retained);
   if (station || (town.head && shore)) {
     const platform = passengerPlatform(w, town, roads, approaches, waters, extra, station);
     if (platform) {
