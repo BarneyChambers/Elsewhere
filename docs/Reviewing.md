@@ -33,6 +33,19 @@ Use `node tools/review.mjs 7 qa/replay-07 --replay` to include earlier fixes, wi
 
 Each browser capture checks the text that reaches the canvas. The run fails if a missing value would print as `undefined`, `null`, `NaN` or `[object Object]`, or if a text coordinate is invalid. It still takes visual inspection to tell whether a real name is correct or well placed.
 
+### Detect unintended changes
+
+Run `tools/review.mjs` on the same archived cameras before and after a change, keeping each capture in its own directory. Both builds should use the same browser, fonts and display scale. For example, keep the first capture in `qa/before`. After rebuilding the app, run the following.
+
+```sh
+node tools/review.mjs 7 qa/after --replay
+node tools/compare-reviews.mjs qa/before qa/after
+```
+
+The comparison pairs matching seed, coordinates and zoom and verifies the PNG hashes in both camera manifests. It skips the 65-pixel header and checks the full 1280 × 755 map, including controls. Each reported rectangle gives left, top, right and bottom pixels in the original screenshot. A change of at least 20 out of 255 in any colour channel flags that pixel. This catches single-pixel details and ignores small antialiasing changes. Different browser or font versions can still produce many flags.
+
+Add `--json` for the count of pixels with any RGB change, the largest change and the flagged rectangle per camera. Use `--strict` to return a failing exit code for a flagged image when a speed or cleanup change should preserve the picture. For an intentional change, look inside the rectangle and follow up with the route, data or export check. For example, the ferry in review 6 was present in the data, but the sea covered the line. Reordering the drawing changed 660 pixels in the island close-up.
+
 ## Pick a fresh sample
 
 A number without a saved manifest draws ten new cameras. A stable hash of the number and slot chooses each seed. The location, direction, distance from the subject and zoom also use seeded draws. To avoid a gallery of mostly water or empty countryside, the sample deliberately covers several scales and settings. Locations include unconstrained coordinates, remote settlements, coastlines, metropolitan districts and detailed streets. The transport slot rotates between airports, stations, junctions and rivers when available.
