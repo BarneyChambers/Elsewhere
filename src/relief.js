@@ -1,6 +1,8 @@
 // Climate fields are evaluated in world metres. The raster uses one shared
 // sample grid for each resolution and a one-sample halo for slope shading.
-import {clamp,noise,gridHash,roll,eachCell,mix} from './math.js';
+import {clamp,noise,gridHash,roll,eachCell,mix,pad,inside,add,dir,point,TAU} from './math.js';
+import {languageAt,languages} from './languages.js';
+import {placeName} from './names.js';
 import {continentalField,capeAxis} from './geography.js';
 export const biomePalette={
   ice:['Permanent ice','#fcfdff'],alpine:['Alpine rock','#e1deda'],tundra:['Tundra','#dce4dc'],
@@ -11,7 +13,7 @@ export const biomePalette={
 };
 const biomeRGB=Object.fromEntries(Object.entries(biomePalette).map(([k,[,hex]])=>[k,[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16))]));
 function easeRange(lo,hi,x){const u=clamp((x-lo)/(hi-lo));return u*u*(3-2*u)}
-function climatePoint(w,x,y,out){
+export function climatePoint(w,x,y,out){
   const s=w.s;
   const continental=noise(s+1937,x/2680000,y/1640000);
   const lat=(y+continental*741000+noise(s+127,x/912000,y/606000)*187000)/2920000;
@@ -58,10 +60,32 @@ function climatePoint(w,x,y,out){
   out.height=h;out.heat=heat;out.wet=wet;out.forest=forest;out.biome=biome;out.fine=fine;
   return out;
 }
+// Shorter wavelengths only matter close to the ground. A crosswind field
+// builds dune faces, while intersecting ridges break up exposed mountains.
+function groundHeight(w,x,y,a,step=0){
+  const {height,wet,heat}=a;
+  const ridge=clamp((height-735)/1480),sand=clamp((.264-wet)*7)*clamp((heat-.235)*11);
+  const snow=clamp((.18-heat)*6);
+  let local=0;
+  const u=x*.857+y*.515,v=y*.857-x*.515;
+  if(sand>0){
+    const d=v+383*noise(w.s+1477,u/2917,v/1160)+97*noise(w.s+1482,u/476,v/580);
+    const face=noise(w.s+1493,u/730,d/283);
+    local+=sand*(31*(1-Math.abs(face))**2+11*noise(w.s+1499,u/301,d/117));
+  }
+  const channels=u+317*noise(w.s+1550,v/1070,u/1730)+78*noise(w.s+1549,v/287,u/340);
+  const main=1-Math.abs(noise(w.s+1548,channels/577,v/1210));
+  local+=(3+ridge*137+snow*15)*main*main;
+  local+=(1.9+ridge*55+snow*6)*noise(w.s+1539,channels/196,v/380);
+  if(step<78)local+=(.86+ridge*22+snow*2.5+sand*2.7)*noise(w.s+1529,u/71,v/84);
+  if(step<27)local+=(.38+ridge*7.2+snow*1.7+sand*1.5)*noise(w.s+1519,u/29,v/36);
+  if(step<10)local+=(.14+ridge*3.71+snow*.52+sand*.63)*noise(w.s+1510,u/11,v/15);
+  return Math.max(0,height+local);
+}
 export function terrainAt(w,x,y){
   if(!Number.isFinite(x)||!Number.isFinite(y))throw new TypeError('Expected world coordinates');
   const a=climatePoint(w,x,y,{}),shore=continentalField(w,x,y),biome=shore<0?'ocean':a.biome;
-  return {biome,name:biomePalette[biome][0],color:biomePalette[biome][1],elevation:shore<0?0:Math.round(a.height*easeRange(0,.043,shore)),moisture:clamp(a.wet),temperature:clamp(a.heat),ocean:shore<0};
+  return {biome,name:biomePalette[biome][0],color:biomePalette[biome][1],elevation:shore<0?0:Math.round(groundHeight(w,x,y,a)*easeRange(0,.043,shore)),moisture:clamp(a.wet),temperature:clamp(a.heat),ocean:shore<0};
 }
 const RELIEF_SIZE=96;
 function reliefBlock(w,i,j,step){
@@ -69,13 +93,15 @@ function reliefBlock(w,i,j,step){
   for(let y=-1;y<n;y++){
     let last=0;
     for(let x=-1;x<n;x++){
-      climatePoint(w,(i*n+x+.5)*step,(j*n+y+.5)*step,a);
-      const h=a.height,above=heights[x+1],left=last;heights[x+1]=h;last=h;
+      const wx=(i*n+x+.5)*step,wy=(j*n+y+.5)*step;
+      climatePoint(w,wx,wy,a);
+      const h=step<183?groundHeight(w,wx,wy,a,step):a.height,above=heights[x+1],left=last;heights[x+1]=h;last=h;
       if(x<0||y<0)continue;
       const rgb=biomeRGB[a.biome],k=(y*n+x)*4;
-      const illumination=clamp((h*2-above-left)/(280+step*.144),-1,1);
+      const base=step<183?step*(.129+.357*clamp((h-600)/1400)):280+step*.144;
+      const illumination=clamp((h*2-above-left)/base,-1,1);
       const snow=a.biome==='ice',flora=['forest','rainforest','taiga','grass'].includes(a.biome);
-      const shade=illumination*(snow?10:16)+a.fine*3-(flora?clamp((a.forest-.653)*36,-5,10):0);
+      const shade=illumination*(step<183?(snow?24:33):(snow?10:16))+a.fine*3-(flora?clamp((a.forest-.653)*36,-5,10):0);
       // Slightly desaturate high snow fields. Keep the large plain regions calm.
       rgba[k]=rgb[0]+shade;rgba[k+1]=rgb[1]+shade;rgba[k+2]=rgb[2]+shade;rgba[k+3]=255;
     }
@@ -84,9 +110,9 @@ function reliefBlock(w,i,j,step){
 }
 export function terrainRaster(w,b,z){
   if(!Number.isFinite(z)||!Array.isArray(b)||b.length!==4||!b.every(Number.isFinite)||b[0]>=b[2]||b[1]>=b[3])throw new RangeError('Invalid relief window');
-  if(z>=14)return null;
-  const level=clamp(Math.floor(z),4,13),n=RELIEF_SIZE;
-  let step=100000/2**level*(level<7?1.68:level<10?1.95:3.32);
+
+  const level=clamp(Math.floor(z),4,19),n=RELIEF_SIZE;
+  let step=100000/2**level*(level<7?1.68:level<10?1.95:level<13?3.32:4.3);
   while((b[2]-b[0])*(b[3]-b[1])/(step*step)>2500000)step*=1.5;
   const l=Math.floor(b[0]/step)-1,t=Math.floor(b[1]/step)-1;
   const width=Math.ceil(b[2]/step)-l+1,height=Math.ceil(b[3]/step)-t+1;
@@ -121,4 +147,49 @@ export function biomeDestinations(w){
     if(!old||quality>old.quality)examples.set(t.biome,{...t,p,quality,z:t.biome==='ice'?5.21:t.biome==='alpine'?7.29:6.49});
   }
   return Array.from(examples.values()).sort((a,b)=>a.name.localeCompare(b.name,'en'));
+}
+
+// Summit candidates are compared with a halo of neighbouring samples, then
+// refined in metres. IDs and labels are independent of which tile loads first.
+const summitRays=Array.from({length:8},(_,i)=>dir(i*TAU/8));
+const summitPitch=1080;
+function summitProbe(w,i,j){
+  const s=gridHash(w.s+5183,i,j);
+  const p=[(i+roll(s,9)*.51+.245)*summitPitch,(j+roll(s,4)*.51+.245)*summitPitch];
+  const a=climatePoint(w,...p,{});
+  return {p,h:a.height>640?groundHeight(w,...p,a):a.height,s};
+}
+function findSummit(w,i,j){
+  const {s,p,h}=summitProbe(w,i,j);
+  if(h<880||continentalField(w,...p)<.015)return;
+  let relief=0;
+  for(let y=j-1;y<=j+1;y++)for(let x=i-1;x<=i+1;x++){
+    if(x===i&&y===j)continue;
+    const other=summitProbe(w,x,y).h;
+    if(other>=h)return;
+    relief+=h-other;
+  }
+  if(relief<480)return;
+  let top=p,ele=Math.round(terrainAt(w,...p).elevation);
+  for(const step of [310,140,65,27,12,5]){
+    const from=top;
+    for(const ray of summitRays){
+      const q=add(from,ray,step),height=terrainAt(w,...q).elevation;
+      if(height>ele){ele=height;top=q}
+    }
+  }
+  if(ele<820)return;
+  const tags={natural:'peak',ele:String(ele)};
+  if(relief>1740||roll(s,72)<.38){
+    const k=languageAt(w,top);tags.name=placeName(k,s);tags['name:'+languages[k].code]=tags.name;
+  }
+  return point('peak/'+i+'/'+j,top,tags,{detail:relief>1850?10:relief>950?11:12});
+}
+export function summits(w,b,z){
+  const out=[];
+  eachCell(pad(b,580),summitPitch,(i,j)=>{
+    const f=w.peaks.get(i+'/'+j,()=>findSummit(w,i,j));
+    if(f&&z>=f.detail&&inside(f.p[0],b))out.push(f);
+  });
+  return out;
 }

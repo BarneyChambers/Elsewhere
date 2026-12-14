@@ -1,12 +1,13 @@
 import {facilitiesIn,facilitiesFor,facilityReservations} from './facilities.js';
 import {languageAt,languageCell,languages,languageList,languageRegions} from './languages.js';
 import {hash,roll,LRU,dist,dist2,bounds,lerp,inside,hits,pad,centerBox,point,clamp,add,sub,normal,unit,key} from './math.js';
-import {terrainAt,terrainRaster,biomeDestinations} from './relief.js';
+import {habitatAt} from './habitat.js';
+import {terrainAt,terrainRaster,biomeDestinations,summits} from './relief.js';
 import {nearby} from './search.js';
 import {coastalPlaces,coastBelt,waterfront} from './coast.js';
 import {populateMetro,metroLayout} from './metro.js';
 import {makeGeography} from './geography.js';
-import {makeBasin,sheets,rivers,borders,regionAt} from './terrain.js';
+import {makeBasin,sheets,rivers,borders,regionAt,land} from './terrain.js';
 import {site,findSites,regionalCities,footprint,transport,anchors,pitches} from './network.js';
 import {planTown} from './city.js';
 import {corridorIndex,develop,zone} from './blocks.js';
@@ -40,7 +41,7 @@ export class World {
     this.earth=makeGeography(this.s);
     this.oceanName=placeName(1,this.s+52)+' Ocean';this.straitName=placeName(2,this.s+174)+' Sea';this.basin=makeBasin(this);this.version=VERSION;
     const cache=clamp(options.cacheScale??1,.04,5);
-    for(const [id,n] of Object.entries({urbanCover:21,avenues:4700,campuses:84,relief:342,formations:26,places:19800,conurbations:9,shorelines:40,subdivisions:3,wards:280,shapes:1400,routes:5800,hydro:950,sheets:620,towns:83,blocks:2800,fields:1350}))
+    for(const [id,n] of Object.entries({peaks:6200,urbanCover:21,avenues:4700,campuses:84,relief:342,formations:26,places:19800,conurbations:9,shorelines:40,subdivisions:3,wards:280,shapes:1400,routes:5800,hydro:950,sheets:620,towns:83,blocks:2800,fields:1350}))
       this[id]=new LRU(Math.ceil(n*cache));
   }
   clear(){for(const v of Object.values(this))if(v instanceof LRU)v.map.clear()}
@@ -84,6 +85,10 @@ export class World {
     return this._languageDestinations=Array.from(chosen.values()).sort((a,b)=>a.language.name.localeCompare(b.language.name,'en'));
   }
   terrainAt(x,y){return terrainAt(this,x,y)}
+  habitatAt(x,y){
+    if(!Number.isFinite(x)||!Number.isFinite(y))throw new TypeError('Expected world coordinates');
+    return land(this,x,y)<0?{natural:'water',biome:'ocean',fertile:0}:habitatAt(this,x,y);
+  }
   biomeDestinations(){return this._biomeDestinations??=biomeDestinations(this)}
   terrainRaster(b,z){return terrainRaster(this,b,z)}
   nearby(origin,query,options){return nearby(this,origin,query,options)}
@@ -133,7 +138,7 @@ export class World {
       if(opts.roadsOnly&&!t.highway)return;
       if(opts.poisOnly&&!(t.amenity||t.shop||t.tourism||t.railway==='station'||t.leisure==='park'||t.aeroway==='aerodrome'||t.landuse==='military'))return;
       if(opts.display){
-        if(z<15&&f.kind==='point'&&!t.place&&!t.railway&&!t.man_made)return;
+        if(z<15&&f.kind==='point'&&!t.place&&!t.railway&&!t.man_made&&t.natural!=='peak')return;
         if(z<16&&t.shop)return;
         if(z<8&&f.kind==='line'&&(t.railway||['tertiary','residential'].includes(t.highway)))return;
       }
@@ -170,6 +175,7 @@ export class World {
     if(!opts.poisOnly&&!opts.roadsOnly)for(const f of sheets(this,b,z,opts.display&&z<9?'sea':null))append(f);
     if(!opts.roadsOnly&&z<=13)for(const f of borders(this,b,z))append(f);
     for(const f of waters)append(f);
+    if(z>=10&&!opts.poisOnly&&!opts.roadsOnly)for(const f of summits(this,b,z))append(f);
     for(const t of towns){
       if(t.metro){
         for(const f of anchors(this,t))if(f.kind==='point')append(f);else streets.push(f);

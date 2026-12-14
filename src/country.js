@@ -1,7 +1,8 @@
 import {metroOverlap} from './growth.js';
 import {namingStyle} from './languages.js';
 import {lerp,add,sub,dir,normal,unit,dist,dist2,clamp,noise,random,roll,hash,gridHash,TAU,area,centroid,bounds,pad,hits,rectangle,eachCell,smooth,polygon,point,line} from './math.js';
-import {regionAt,wood,land} from './terrain.js';
+import {habitatAt} from './habitat.js';
+import {regionAt,land} from './terrain.js';
 import {profiles,placeName} from './names.js';
 import {clearOfCorridors} from './blocks.js';
 
@@ -21,10 +22,15 @@ function fields(w,i,j){
     if(a<0)return;
     if(a<r(31000,112000)||depth>5){
       const m=centroid(p);
-      if(wood(w,...m,k)>.09||land(w,...m)<-.01)return;
+      const env=habitatAt(w,...m);
+      if(land(w,...m)<.001||env.fertile<=.012)return;
+      // Cultivation forms contiguous patches in lowland, warmer terrain.
+      const threshold=.44+.30*noise(w.s+907,m[0]/1860,m[1]/1860)+.22*noise(w.s+908,m[0]/547,m[1]/547);
+      if(env.fertile<threshold)return;
       const f=r(),profile=profiles[k];
       let use=f<profile.orchard?(k===3&&r()<.58?'vineyard':'orchard'):f<(green?.52:.21)+profile.orchard?'meadow':'farmland';
-      if(k===4&&f<.17)use='forest';
+      if(env.fertile<.57||env.height>1340)use='meadow';
+      else if(k===4&&f<.17&&env.wet>.56)use='forest';
       const ratio=1-Math.min(.1,r(1.8,7)/Math.sqrt(a));
       const ring=p.map(q=>lerp(m,q,ratio));
       out.push(polygon(id+token,ring,{landuse:use},{surface:'field'}));
@@ -58,7 +64,9 @@ export function countryside(w,b,z,towns,roads,corridors,reserved){
   if(z>=10)eachCell(pad(b,1700),3320,(i,j)=>{
     const s=gridHash(w.s+889,i,j),r=random(s);
     const c=[(i+r(.1,.9))*3320,(j+r(.1,.9))*3320],k=regionAt(w,c).k;
-    if(r()>(k===4?.76:.25)||land(w,...c)<.062||inTown(c))return;
+    const env=habitatAt(w,...c);
+    const water=clamp((env.wet-.155)*2.48)*clamp((env.heat-.041)*12);
+    if(r()>(k===4?.76:.25)*water||land(w,...c)<.062||inTown(c))return;
     const size=(k===4?690:389)*r(.21,1),aspect=r(.19,.8),rot=r(0,TAU);
     const u=dir(rot),v=normal(u);
     const ps=smooth(Array.from({length:29},(_,j)=>{
@@ -82,7 +90,7 @@ export function countryside(w,b,z,towns,roads,corridors,reserved){
       d+=l;
       if(r()>l/522||!hits(pad(bounds([a,q]),146),b))continue;
       const p=lerp(a,q,r(.17,.83)),u=unit(sub(q,a)),n=normal(u),sign=r()<.5?1:-1,c=add(p,n,r(39,70)*sign);
-      if(inTown(c)||land(w,...c)<.011||inTown(p,100))continue;
+      if(inTown(c)||land(w,...c)<.011||inTown(p,100)||habitatAt(w,...c).fertile<.28)continue;
       const id=rd.id+'/farm'+i,yard=rectangle(c,u,67,48),box=bounds(yard);
       if(reserved?.(yard,box)||reserved?.([p,c],bounds([p,c]))||!clearOfCorridors(yard,box,corridors))continue;
       out.push(polygon(id,yard,{landuse:'farmyard'}));

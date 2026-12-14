@@ -1,3 +1,4 @@
+import {settlementSuitability} from './habitat.js';
 import {metroOverlap} from './growth.js';
 import {namingStyle,languages,languageRoads} from './languages.js';
 import '../vendor/delaunator.min.js';
@@ -27,6 +28,16 @@ function makeSite(w,t,i,j){
     if(coast)p=add(coast.shore,coast.u,-Math.min(t===0?388:156,r*.22));
     if(land(w,...p)<(coast?.0001:.014))return null;
     if(metro&&land(w,...p)<.235)return null;
+    if(dist2(p,[0,0])>75000**2){
+      const viable=settlementSuitability(w,p);
+      // The coast and river valleys concentrate sparse settlement. Permanent
+      // ice and the highest mountain belts still have no cities.
+      if(viable<1){
+        if(!viable||metro&&viable<.26)return null;
+        const access=coast||riverProximity(w,p)<1500;
+        if((!metro||viable<.5)&&roll(s,817)>viable*(access?1.92:1))return null;
+      }
+    }
     for(const q of coastalPlaces(w)){
       if(q.metro&&metroOverlap(w,q,p,r))return null;
       if(q.head&&dist(q.p,p)<(metro?34200:1.56*(q.r+r)))return null;

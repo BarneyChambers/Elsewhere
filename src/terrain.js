@@ -1,7 +1,9 @@
 import {namingStyle} from './languages.js';
+import {naturalCovers,coverScores} from './habitat.js';
+import {climatePoint} from './relief.js';
 import {continentalField} from './geography.js';
 import {hashInt,roll,random,noise,TAU,sub,add,normal,dot,dir,dist,dist2,area,contains,gridHash,bounds,hits,pad,inside,lerp,eachCell,offset,point,line,polygon,simplify} from './math.js';
-import {profiles,placeName} from './names.js';
+import {placeName} from './names.js';
 
 const REGION=178000, BASIN=57400;
 export function climate(world,i,j) {
@@ -20,11 +22,6 @@ export function regionAt(w,p) {
 }
 // Analytical coastline. The opening settlement has a broad inland catchment.
 export const land=continentalField;
-export function wood(w,x,y,k) {
-  return .47*noise(w.s+71,x/20800,y/20800)+.41*noise(w.s+72,x/4150,y/4150)+
-    .41*noise(w.s+74,x/1430,y/1430)+.29*noise(w.s+78,x/510,y/510)+
-    .19*noise(w.s+89,x/158,y/158)+.09*noise(w.s+82,x/62,y/62)-profiles[k].woods-.14;
-}
 // Trace a signed scalar field on a fixed triangulation. The edge keys are local
 // grid indexes, so neighbouring sheets use exactly the same interpolated vertices.
 export function contour(ix,iy,N,step,value) {
@@ -73,10 +70,41 @@ export function contour(ix,iy,N,step,value) {
   return rings;
 }
 function fieldSheet(w,x,y,step,type) {
-  const sea=type==='sea',k=regionAt(w,[(x+.5)*step*32,(y+.5)*step*32]).k;
-  const rings=contour(x,y,32,step,sea?((a,b)=>-land(w,a,b)):((a,b)=>wood(w,a,b,k)+profiles[k].woods-.15+.18*noise(w.s+299,a/76000,b/76000)));
-  const tags=sea?{natural:'water',water:'sea'}:{natural:'wood',leaf_type:k===4?'needleleaved':'mixed'};
-  return contourAreas(rings,type+'/'+step+'/'+x+'/'+y,step*.015,tags,type);
+  const id=type+'/'+step+'/'+x+'/'+y;
+  if(type==='sea'){
+    const rings=contour(x,y,32,step,(a,b)=>-land(w,a,b));
+    return contourAreas(rings,id,step*.015,{natural:'water',water:'sea'},'sea');
+  }
+  const N=32,total=(N+1)**2;
+  const layers=naturalCovers.map(()=>new Float32Array(total)),active=new Set(),out=[];
+  const climate={},scores=[];
+  // Sample every climate value once. Winner minus runner-up is positive for
+  // exactly one cover and changes sign along the common boundary.
+  let cursor=0;
+  for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){
+    const a=(x*N+i)*step,b=(y*N+j)*step;
+    coverScores(w,a,b,climatePoint(w,a,b,climate),scores);
+    let high=0,next=0,winner=-1;
+    for(let k=0;k<scores.length;k++){
+      if(scores[k]>high){next=high;high=scores[k];winner=k}
+      else if(scores[k]>next)next=scores[k];
+    }
+    if(winner!==-1)active.add(winner);
+    for(let k=0;k<layers.length;k++)layers[k][cursor]=scores[k]-(k===winner?next:high);
+    cursor++;
+  }
+  for(const k of active){
+    const natural=naturalCovers[k],values=layers[k],tags={natural};
+    if(natural==='wood'){
+      const q=climatePoint(w,(x+.5)*step*N,(y+.5)*step*N,{});
+      tags.leaf_type=q.heat<.31?'needleleaved':q.heat>.67?'broadleaved':'mixed';
+    }
+    if(natural==='wetland')tags.wetland='marsh';
+    cursor=0;
+    const rings=contour(x,y,N,step,()=>values[cursor++]);
+    out.push(...contourAreas(rings,id+'/'+natural,step*.018,tags,'cover'));
+  }
+  return out;
 }
 // Keep islands and interior clearings associated with the smallest containing
 // outer ring. The same rule applies to water, vegetation and built-up areas.
@@ -100,7 +128,7 @@ export function sheets(w,b,z,only=null) {
   let step=z>=14?50:z>=12?100:z>=10?400:z>=9?800:z>=8?1600:z>=7?3200:z>=6?5800:z>=5?10300:20000;
   const out=[];
   eachCell(b,step*32,(x,y)=>{
-    for(const t of only?[only]:['wood','sea']){
+    for(const t of only?[only]:['sea','cover']){
       const list=w.sheets.get(t+x+'/'+y+'/'+step,()=>fieldSheet(w,x,y,step,t));
       for(const f of list)if(hits(f.box,b))out.push(f);
     }

@@ -69,7 +69,7 @@ function eraseUnderlays(fs) {
   for(const f of fs)if(f.kind==='area'&&(f.tags.aeroway==='aerodrome'||f.tags.landuse==='military'||f.tags.landuse==='residential'||f.tags.natural==='water'||f.tags.landuse==='industrial'||f.tags.landuse==='commercial'||f.tags.landuse==='retail'||f.tags.amenity||f.tags.leisure==='park'))mask.add(f.box,f);
   const result=[];
   for(const f of fs){
-    if(f.surface!=='wood'&&f.surface!=='field'){result.push(f);continue}
+    if(f.surface!=='cover'&&f.surface!=='field'){result.push(f);continue}
     const cover=mask.query(f.box).filter(e=>hits(e.box,f.box));
     if(!cover.length){result.push(f);continue}
     const rings=booleanRings(ringExterior(f),cover.map(ringExterior),'subtract');

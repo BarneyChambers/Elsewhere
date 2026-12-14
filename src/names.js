@@ -4,44 +4,44 @@ import {pick,roll,hashInt} from './math.js';
 // A profile affects geometry and land cover as well as names. Synthetic combinations
 // can coincide with real names. No gazetteer or recorded building footprint is used.
 export const profiles = [
- {name:'River lowlands',lang:'fr',grid:.26,spacing:103,front:12,woods:.17,orchard:.07,
+ {name:'River lowlands',lang:'fr',grid:.26,spacing:103,front:12,orchard:.07,
   head:'Bellen Mont Roche Marne Clair Vaux Val Bonne Pont Vill Font Beau Châtea Ros Saint-Ar Saint-Mont Lune Fleur Vign Pless Cour Aub Bret Chant Ar Ver Cast Rain Neuv Aum Mal Sauve Dour Louv Lor Argen Mort Joli Fresne Haut Blan Man Char Grand Ron Mais Leuv Ber Sar Arde Clam Cham Avon Breuil Saint-Vin',
   tail:'ville court bois mont aux val y ac on ay elle sur-Lys eau eaux ès ille ais ère ier ey ault ois el esc ury et teuil ières eron lin an nes bert arde aine mes art igny aumont',
   streets:'des Écoles|du Moulin|du Port|Pasteur|des Lilas|Saint-Paul|de la Fontaine|du Marché|du Château|de la Gare|des Érables|Victor Hugo|du Parc|du Canal|des Prés|des Tilleuls|de la Liberté|des Vignes|des Fleurs|de la Paix|Gambetta|des Jardins|de la République|Voltaire|Jean Jaurès|du Lavoir|des Arts|des Pêcheurs|de la Mairie|de l’Église|de la Source|des Mésanges|des Pins|de la Rivière|du Pont|du Stade|du Bois|de la Tour|de la Côte|des Roses|des Acacias|du Centre|des Peupliers',
   park:'Parc de ',school:'École ',hospital:'Hôpital ',station:'Gare de ',church:'Église Saint-',hotel:'Hôtel ',cafe:'Café ',brand:'Le Cèdre|Le Petit Pont|La Place|Les Arcades|Du Midi|La Rive|Le Relais|Le Marché|L’Étoile|Au Soleil|La Colline|Les Halles|Le Jardin|Belle Vue|Le Renard|La Maison',
   road:'D',motor:'A'},
- {name:'Central uplands',lang:'de',grid:.42,spacing:117,front:15,woods:.04,orchard:.06,
+ {name:'Central uplands',lang:'de',grid:.42,spacing:117,front:15,orchard:.06,
   head:'Wald Alten Falken Lichten Hohen Marien Eisen Linden Tannen Freuden Raben Franken Adler Mühl Stein Ober Rosen Wild Bären Kreuz Eichen Rot Schwan Hasel Fürsten Eber Brunn Grün Lauter Nord Dorn Hirsch Kron Wasser Salz Nieder Saar Neu Kirsch Weil Sonnen Eulen Schöne Silber Engel Blumen West Wolf Tal Sieben Weissen Bach Königs',
   tail:'heim burg berg felden hof stadt stein bruch furt brück tal wald au dorf weiler hausen feld hügel heide rode kirchen hain see witz eck em lingen bach mühle land ow els leben bad',
   streets:'Bahnhof|Haupt|Linden|Kirch|Garten|Schul|Mühlen|Berg|Park|Friedens|Rosen|Markt|Dorf|Wald|Wiesen|Birken|Sonnen|Brücken|Ring|Jäger|Post|Hafen|Kloster|Blumen|Buchen|Feld|Bach|Mozart|Kaiser|Schiller|Goethe|Friedrich|Lessing|Schloss|Eichen|Königs|Kant|Lerchen|Stein|Kapellen|Ludwig|Bismarck|Amsel|Höhen|Kastanien|Wall|Industrie|Rathaus',
   park:'Stadtpark ',school:'Schule ',hospital:'Klinikum ',station:'Bahnhof ',church:'Sankt ',hotel:'Hotel ',cafe:'Café ',brand:'Zum Hirsch|Hofgarten|Goldene Krone|Zur Post|Markthalle|Lindenhof|Adler|Waldhaus|Stern|Bergblick|Am Markt|Sonnenhof|Zur Brücke|Weißes Haus|Alte Mühle',
   road:'B',motor:'A'},
- {name:'Atlantic shires',lang:'en',grid:.21,spacing:105,front:10,woods:.29,orchard:.03,
+ {name:'Atlantic shires',lang:'en',grid:.21,spacing:105,front:10,orchard:.03,
   head:'Ash Barn Beck Birch Bishop Black Brad Brent Brier Brook Cam Canter Chat Clay Cleve Coal Crow Dart Deer Dun East Fair Farn Fern Finch Fleet Glen Gold Green Har Hart Hen High Hill Kings Kirk Lang Little Lock Long Low Mar Marsh Mill Monk Moor Nor North Oak Old Red Ridge Rose Sand Shaw South Ston Thorn West Whit Wick Wil Win Wood Wren York',
   tail:'bury ford ton brook hurst wood borough ham well field wick stead ley dale castle by haven heath worth combe stone mouth cliff hill bridge port mere wall ington mill holm way wick chine thorpe land den moor fell head view',
   streets:'Station|High|Church|Park|Mill|School|Victoria|King|Green|Manor|Queen|Spring|Rose|The|North|West|Market|South|Castle|River|Orchard|London|Grove|Hill|George|Main|Chapel|Meadow|Maple|Birch|Harbour|Bridge|Albert|New|Willow|Oak|Richmond|Abbey|John|Wood|Broad|College|Prince|Ash|Queens|Union|Water|Cedar|Wellington|Theatre|Elm|Holly|Field|Beck|Garden|Foundry|Bath|Old',
   park:'',school:'',hospital:'',station:'',church:'St ',hotel:'',cafe:'',brand:'The Swan|The Crown|The White Hart|The Blue Bell|The George|The Rose|The Anchor|The Railway|The Fox|Kings Arms|The Oak|The Mill|The Bridge|The Boathouse|The Stag|The Bell|The Pantry',
   road:'A',motor:'M'},
- {name:'Southern terraces',lang:'es',grid:.51,spacing:89,front:10,woods:.37,orchard:.27,
+ {name:'Southern terraces',lang:'es',grid:.51,spacing:89,front:10,orchard:.27,
   head:'Alta Arroyo Bella Campo Canta Castra Castil Cerro Corta Costa Cuen Estella Font Fuente Guadal Hondo La Vega La Torre Las Palmas Loma Los Arcos Mar Mira Molina Monte Nava Oliva Peñal Pinar Playa Port Prado Puebla Puerto Real Ribera Río Roca Rosa Sal San Pedro Santa Cruz Santa María Serra Sierra Tor Torre Valle Vega Villa Vista Zar Manzana Val Buen Sol',
   tail:'verde alta baja clara rica nueva vieja mora de Oro del Río de la Sierra del Sol de Mar del Monte blanca rosa grande seca brava onda al ena ada ón eña ero illo ato osa ana redo',
   streets:'Mayor|Real|de la Iglesia|del Mercado|de las Flores|del Sol|de la Fuente|de la Estación|del Río|del Carmen|de los Olivos|de Andalucía|de la Paz|de la Luna|del Castillo|del Puerto|de San José|de la Cruz|del Parque|de la Libertad|de España|del Molino|de las Huertas|de la Plaza|de la Rosa|del Mar|de la Palma|del Prado|del Norte|de San Juan|del Agua|de las Eras|de los Pinos|de la Sierra|del Laurel|de la Vega|del Olmo|de la Concepción',
   park:'Parque de ',school:'Colegio ',hospital:'Hospital ',station:'Estación de ',church:'Iglesia de San ',hotel:'Hotel ',cafe:'Café ',brand:'La Plaza|El Olivo|La Fuente|El Faro|La Esquina|El Patio|La Costa|El Jardín|Las Flores|La Terraza|El Molino|La Estrella|Casa Rosa|La Perla|El Puerto|La Cabaña',
   road:'N-',motor:'A-'},
- {name:'Northern lakes',lang:'sv',grid:.48,spacing:121,front:17,woods:-.28,orchard:.015,
+ {name:'Northern lakes',lang:'sv',grid:.48,spacing:121,front:17,orchard:.015,
   head:'Sund Karls Vall Lind Öster Väster Nord Norr Södra Järn Hässel Strand Falk Berg Dal Väners Säve Marie Göte Älv Sjö Åker Vik Väst Björk Skog Tall Torp Lilla Örn Ås Guld Kvarn Eke Gran Fager Bäck Tors Fors Kung Rönn Hag Skär Öster Stor Kull Ny Sten Ed Häll Ryd',
   tail:'vik by berg fors stad köping näs hamn sjö sund torp lund dal borg holm å träsk hult skog backa udde bro sand sved järn gård mark land strand slätt ryd sta vall hammar inge',
   streets:'Storg|Kyrk|Park|Skol|Stations|Kung|Drottning|Berg|Strand|Vall|Hamn|Björk|Skogs|Sjö|Ängs|Fabrik|Lind|Vasa|Kvarn|Back|Ek|Torg|Bäck|Bro|Gran|Södra|Östra|Haga|Norr|Väst|Tall|Käll|Rosen|Kapell|Gård|Vik|Löv|Sol|Trädgårds',
   park:'Park ',school:'Skola ',hospital:'Sjukhus ',station:'Station ',church:'Sankt ',hotel:'Hotell ',cafe:'Café ',brand:'Torget|Bryggan|Parken|Solgläntan|Stjärnan|Stationen|Kvarnen|Viken|Stranden|Eken|Terrassen|Hörnet|Rådhuset|Björken',
   road:'',motor:'E'},
- {name:'Great plains',lang:'us',grid:.95,spacing:144,front:20,woods:.28,orchard:.025,
+ {name:'Great plains',lang:'us',grid:.95,spacing:144,front:20,orchard:.025,
   head:'Willow Pine Lake Oak Springfield Black West New Silver Red Clear North Rock Round Prairie East Cedar Glen Long Maple Hill Rose Green South White Mill Fair Brook Stone Grand High Fort River Cherry Summer Pleasant Crystal Bell Sun Wood Blue Eagle Cotton Sand Spring Golden Wild Elm Canyon Copper Timber Lakeview Union Clay',
   tail:'town field wood view hill port side land ville burg ton dale ford haven ridge falls point valley city creek plains bay lake heights park springs harbor grove bluff mesa Bend River Beach Junction',
   streets:'Main|Cedar|Oak|Elm|Maple|Washington|Lake|Pine|Walnut|Spring|Highland|Lincoln|Park|Broad|Jefferson|Church|Center|North|South|West|Willow|Water|Union|College|River|Green|Forest|Chestnut|Cherry|School|Jackson|Madison|Adams|Sunset|Market|State|Franklin|Parkview|Hickory|King|Birch|Liberty|Jefferson|Central|Pearl|Monroe|High|Hillcrest|Railroad|Grand|Valley|Commerce|Wilson|Ridge|Laurel|Cypress|Garden|Front|Spruce',
   park:'',school:'',hospital:'',station:'',church:'St ',hotel:'',cafe:'',brand:'The Grove|The Corner|River House|Blue Sky|The Depot|The Oak|The Bay|Copper House|Parkside|The Stone Mill|Cedar Hill|The Garden|Corner Market|The Lodge|The Hearth',
   road:'US ',motor:'I-'}
 ];
-profiles.push({name:'Pacific coast',lang:'ja',grid:.64,spacing:92,front:9.2,woods:.08,orchard:.048});
+profiles.push({name:'Pacific coast',lang:'ja',grid:.64,spacing:92,front:9.2,orchard:.048});
 for(const p of profiles.slice(0,6)){
   p.head=p.head.split(' ');p.tail=p.tail.split(' ');
   p.streets=p.streets.split('|');p.brand=p.brand.split('|');

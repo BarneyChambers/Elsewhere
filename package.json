@@ -6,7 +6,7 @@
   "exports": "./src/index.js",
   "scripts": {
     "build": "node tools/build.mjs",
-    "test": "node --test tests/world.test.js",
+    "test": "node --test",
     "export": "node tools/export.mjs"
   },
   "engines": { "node": ">=20" }
