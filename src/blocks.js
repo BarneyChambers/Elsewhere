@@ -15,6 +15,7 @@ export function clearOfCorridors(ps,box,corridors) {
   // straddle a narrow stream without a single corner falling in the water.
   return !corridors.test(pad(box,5),g=>{
     if(!hits(g.buffer,box))return false;
+    if(g.area)return overlaps(g.area,ps);
     const a=g.a,b=g.b,w=g.w*g.w;
     if(contains(a,ps)||contains(b,ps))return true;
     for(let j=0;j<ps.length;j++){
@@ -27,6 +28,10 @@ export function clearOfCorridors(ps,box,corridors) {
 export function corridorIndex(lines,b,step=66) {
   const grid=new Grid(step);
   for(const f of lines){
+    if(f.surface==='basin'){
+      if(hits(f.box,b))grid.add(f.box,{area:f.p,buffer:f.box});
+      continue;
+    }
     for(let i=1;i<f.p.length;i++){
       const a=f.p[i-1],q=f.p[i],w=f.widths?Math.max(f.widths[i],f.widths[i-1])/2+3:rightOfWay(f);
       const buffer=pad(bounds([a,q]),w);

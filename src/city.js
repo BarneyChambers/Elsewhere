@@ -2,7 +2,7 @@ import {add,sub,mix,lerp,dist,dist2,dot,dir,normal,unit,noise,nearest,hash,roll,
 import {dryCorridors} from './coast.js';
 import {profiles,streetName,placeName,facilityName} from './names.js';
 import {footprint,anchors} from './network.js';
-import {riverEdge} from './terrain.js';
+import {riverEdge} from './drainage.js';
 import {faces,segments} from './topology.js';
 
 function localRoad(town,id,ps,type='residential',seedKey=id){
@@ -250,6 +250,7 @@ export function planTown(w,town,transport,waters){
   const rim=line(town.id+'/edge',shape.p.concat([shape.p[0]]),{});
   const fs=faces([rim,...regional,...ring,...plan],limit);
   const wet=segments(hydro,160,limit).grid;
+  const lakes=waters.filter(f=>f.surface==='basin'&&hits(f.box,limit));
   for(const face of fs){
     const a=face.ps[0],b=face.ps[1],c=add(lerp(a,b,.5),normal(unit(sub(b,a))),.1);
     if(!contains(c,shape.p))continue;
@@ -273,6 +274,7 @@ export function planTown(w,town,transport,waters){
   const occupied=new Set();
   for(const b of blocks){
     const [x,y]=b.c;
+    if(lakes.some(f=>hits(f.box,b.box)&&contains(b.c,f.p))){b.fringe=1;b.kind='open';continue}
     const connected=arterials.test(pad(b.box,168),edge=>segDist2(b.c,edge.a,edge.b)<195**2);
     const rough=noise(town.s+440,x/534,y/534)*.16+noise(town.s+441,x/970,y/970)*.246+noise(town.s+449,x/165,y/165)*.079;
     const edge=town.t===2?1.46:Math.max(.56,.802+rough+(connected?.42:0));

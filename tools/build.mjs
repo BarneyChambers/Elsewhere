@@ -7,7 +7,7 @@ const base=fileURLToPath(new URL('../',import.meta.url));
 const read=p=>readFileSync(join(base,p),'utf8');
 const code=p=>read(p).replace(/^import .*;\r?$/gm,'').replace(/^export /gm,'');
 const vendor=['delaunator.min','clipper'].map(n=>read('vendor/'+n+'.js').replace(/^\/\/# sourceMappingURL=.*$/gm,'')).join('\n;\n');
-const core=['math','geometry','languages','names','geography','relief','habitat','terrain','growth','fringe','coast','alignment','network','topology','city','blocks','country','metro','detail','search','facilities','world','export','path'].map(n=>code('src/'+n+'.js')).join('\n');
+const core=['math','geometry','languages','names','geography','relief','habitat','drainage','terrain','growth','fringe','coast','alignment','network','topology','city','blocks','country','metro','detail','search','facilities','world','export','path'].map(n=>code('src/'+n+'.js')).join('\n');
 const engine=vendor+'\n;\n'+core;
 const render=code('src/style.js')+'\nconst C=colors;\n'+code('src/render.js');
 const worker=engine+'\n'+read('app/worker.js');

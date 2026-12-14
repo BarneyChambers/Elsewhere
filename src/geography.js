@@ -65,7 +65,14 @@ export function continentalField(w,x,y) {
   const dh=(x-e.head.p[0])**2+(y-e.head.p[1])**2,db=(x-e.bay.p[0])**2+(y-e.bay.p[1])**2;
   if(dh<14700**2)return promontory(w,x,y)/8100;
   if(db<46200**2)return bayDistance(w,x,y)/34000;
-  const ridge=1-easing((Math.sqrt(r2)-54000)/175000);
+  // The protected starting plain grades into the same fractured shore as
+  // the rest of the continent. A smooth radial maximum produces round coasts.
+  let ridge=0;
+  if(r2<292000**2){
+    const distance=Math.sqrt(r2),margin=easing((distance-53500)/64800);
+    const bend=margin*(44500*noise(s+790,x/147000,y/127000)+19100*noise(s+791,x/70500,y/87000));
+    ridge=1-easing((distance+bend-54000)/174000);
+  }
   let m=.027+.89*noise(s+802,x/2010000+1.32,y/2010000+2.4)+
     .42*noise(s+803,(x-.46*y)/787000,(y+.46*x)/787000);
   m=Math.max(m,.86*ridge-.17);
@@ -99,7 +106,8 @@ export function continentalField(w,x,y) {
     m=mix(m,clamp(height/117000,-.99,.92),mask);
   }
   const coarse=.204*noise(s+3,x/302000+3.1,y/302000+2.3)+.143*noise(s+6,(x-y*.35)/116000,(y+x*.35)/116000);
-  let v=m+coarse+.102*noise(s+13,x/41500,y/41500)+.071*noise(s+16,x/14200,y/14200)+.037*noise(s+18,x/4150,y/4150)+.019*noise(s+22,x/1370,y/1370)+.009*noise(s+28,x/370,y/370)+.004*noise(s+31,x/118,y/118);
+  const shoreDetail=.102*noise(s+13,x/41500,y/41500)+.071*noise(s+16,x/14200,y/14200)+.037*noise(s+18,x/4150,y/4150)+.019*noise(s+22,x/1370,y/1370)+.009*noise(s+28,x/370,y/370)+.004*noise(s+31,x/118,y/118);
+  let v=m+coarse+shoreDetail;
   if(channel<703000){
     const margin=.175*noise(s+564,x/794000,y/794000)+.128*noise(s+567,x/189000,y/189000);
     v=Math.min(v,channel/519000+margin+coarse+.083*noise(s+568,x/34500,y/34500)+.034*noise(s+569,x/14800,y/14800));
@@ -107,7 +115,7 @@ export function continentalField(w,x,y) {
   }
   // The ocean and peninsula blends can overlap the inland catchment. Reserve
   // the central river plain after those blends as well, with a noisy watershed.
-  if(r2<229000**2)v=Math.max(v,.32+.41*coarse-1.89*easing((Math.sqrt(r2)-47300)/181700));
+  if(ridge>0)v=Math.max(v,.396+.54*coarse+shoreDetail-1.87*(1-ridge));
   if(dh<85200**2){
     const [u,t]=e.head.local(x,y),peninsula=promontory(w,x,y);
     const marine=1-easing((Math.sqrt(dh)-14700)/70500);

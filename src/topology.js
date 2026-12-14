@@ -1,4 +1,4 @@
-import {sub,dist,dist2,dot,normal,unit,area,intersection,pad,bounds,hits,Grid,key,line,point,along,segDist2} from './math.js';
+import {contains,lerp,sub,dist,dist2,dot,normal,unit,area,intersection,pad,bounds,hits,Grid,key,line,point,along,segDist2} from './math.js';
 
 export function segments(fs,step=130,limit=null){
   const grid=new Grid(step),all=[];
@@ -128,13 +128,68 @@ function subpath(ps,cum,a,b) {
   path.push(along(ps,b));
   return path;
 }
+// Intersect a polyline with the actual shoreline. Distances are measured
+// along the road, so a winding route may cross the same lake several times.
+function lakeSpans(f,basins){
+  const spans=[];
+  for(const basin of basins){
+    if(!hits(f.box,basin.box))continue;
+    const ring=basin.p;
+    let d=0;
+    for(let i=1;i<f.p.length;i++){
+      const a=f.p[i-1],b=f.p[i],length=dist(a,b);
+      if(hits(bounds([a,b]),basin.box)){
+        const at=[0,1];
+        for(let j=0;j<ring.length;j++){
+          const q=intersection(a,b,ring[j],ring[(j+1)%ring.length]);
+          if(q)at.push(q.t);
+        }
+        at.sort((a,b)=>a-b);
+        for(let j=1;j<at.length;j++){
+          const lo=at[j-1],hi=at[j];
+          if(hi-lo>1e-8&&contains(lerp(a,b,(lo+hi)/2),ring))
+            spans.push([d+lo*length-8,d+hi*length+8]);
+        }
+      }
+      d+=length;
+    }
+  }
+  return spans.sort((a,b)=>a[0]-b[0]);
+}
+export function lakesideStreets(streets,basins){
+  if(!basins.length)return streets;
+  const out=[];
+  for(const f of streets){
+    const local=['residential','service','living_street','track','path','footway','cycleway'].includes(f.tags.highway);
+    const cuts=lakeSpans(f,basins);
+    if(!cuts.length){out.push(f);continue}
+    const cum=[0];
+    for(let i=1;i<f.p.length;i++)cum.push(cum[i-1]+dist(f.p[i-1],f.p[i]));
+    let previous=0;
+    function emit(end){
+      if(end-previous<9)return;
+      const p=subpath(f.p,cum,previous,end);
+      out.push({...f,id:f.id+'/lake/'+Math.round(previous*1000),p,box:bounds(p)});
+    }
+    // A through-road can cross a lake. A cul-de-sac that would end over
+    // open water must finish on the dry side of the shoreline instead.
+    for(const [a,b] of cuts){
+      if(!local&&a>0&&b<cum.at(-1))continue;
+      emit(a);previous=Math.max(previous,b);
+    }
+    if(previous===0){out.push(f);continue}
+    emit(cum.at(-1));
+  }
+  return out;
+}
 export function spanRanges(roads,rivers,limit,motorways) {
+  const basins=rivers.filter(f=>f.surface==='basin');
   const barriers=rivers.filter(f=>f.tags.waterway).concat(motorways||roads.filter(f=>f.tags.highway==='motorway'));
   const spans=new Map(),hydro=segments(barriers,195,limit);
   for(const f of roads){
     if(f.tags.tunnel==='yes')continue;
     let d=0;
-    const ranges=[];
+    const ranges=basins.length?lakeSpans(f,basins):[];
     for(let i=1;i<f.p.length;i++){
       const a=f.p[i-1],b=f.p[i],box=bounds([a,b]),l=dist(a,b);
       if(!limit||hits(limit,box))for(const s of hydro.grid.query(box)){

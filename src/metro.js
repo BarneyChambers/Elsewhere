@@ -5,7 +5,8 @@ import {languageRoads,labelled} from './languages.js';
 // subdivided into blocks and lots at street zoom.
 import {TAU,add,sub,lerp,normal,unit,dir,dist2,dist,dot,clamp,random,roll,hash,hashInt,noise,area,hits,bounds,centerBox,pad,contains,centroid,point,line,polygon,key,Grid,smooth,length,nearest,simplify,intersection,segDist2} from './math.js';
 import {profiles,placeName,streetName,facilityName} from './names.js';
-import {land,rivers,riverEdge} from './terrain.js';
+import {land} from './terrain.js';
+import {rivers,riverEdge} from './drainage.js';
 import {dryParts,dryCorridors,trimShore,waterfront} from './coast.js';
 import {metroGround,fringeValue,buildingDemand,settlementCover} from './growth.js';
 import {transport,anchors,findSites} from './network.js';

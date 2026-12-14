@@ -2,10 +2,10 @@ import {namingStyle} from './languages.js';
 import {naturalCovers,coverScores} from './habitat.js';
 import {climatePoint} from './relief.js';
 import {continentalField} from './geography.js';
-import {hashInt,roll,random,noise,TAU,sub,add,normal,dot,dir,dist,dist2,area,contains,gridHash,bounds,hits,pad,inside,lerp,eachCell,offset,point,line,polygon,simplify} from './math.js';
+import {roll,noise,sub,add,dot,dist,dist2,area,contains,gridHash,bounds,hits,pad,inside,lerp,eachCell,point,line,polygon,simplify} from './math.js';
 import {placeName} from './names.js';
 
-const REGION=178000, BASIN=57400;
+const REGION=178000;
 export function climate(world,i,j) {
   const s=gridHash(world.s^4129,i,j);
   return {id:'zone/'+i+'/'+j,s,k:Math.floor(roll(s,2)*6),
@@ -166,75 +166,5 @@ export function borders(w,b,z) {
       out.push(line(a.id+'-'+f.id,ps,{boundary:'administrative',admin_level:a.k===f.k?'4':'2'},{surface:'border'}));
     });
   });
-  return out;
-}
-
-export function makeBasin(w) {
-  const axis=dir(TAU*roll(w.s,401)),side=normal(axis);
-  const move=roll(w.s,408)*530+200;
-  return {axis,side,move};
-}
-function channel(w,id,t) {
-  const s=hashInt(w.s+id*38197),warp=(j,len,amplitude)=>{
-    const off=roll(s,j)*77;
-    return amplitude*(noise(s+j,t/len+off,1.618)-noise(s+j,off,1.618));
-  };
-  return id*BASIN+w.basin.move+warp(12,93000,12890)+warp(13,31000,6420)+
-    warp(14,9900,2400)+warp(15,2950,1020)+warp(16,980,360)+warp(17,420,87)+warp(18,155,23)+warp(19,66,4);
-}
-export function riverProximity(w,p) {
-  const t=dot(p,w.basin.axis),x=dot(p,w.basin.side),i=Math.round(x/BASIN);
-  return Math.min(...[i-1,i,i+1].map(j=>Math.abs(x-channel(w,j,t))));
-}
-function riverPiece(w,i,j,step,branch) {
-  const {axis,side}=w.basin,span=11400,t0=j*span,rng=random(gridHash(w.s+8,i,j)),sign=(j%2)?-1:1;
-  const anchor=t0+span*rng(.18,.83),reach=rng(7800,23400),fall=rng(4300,16300);
-  const nameSeed=branch?gridHash(w.s+15,i,j):hashInt(w.s+51*i+730);
-  const p0=add(add([0,0],axis,branch?anchor:0),side,channel(w,i,branch?anchor:0));
-  const k=regionAt(w,p0).k,name=placeName(namingStyle(w,p0,k),nameSeed),width=branch?rng(4.5,16):49+roll(nameSeed,13)*70;
-  const id=(branch?'branch/':'river/')+i+'/'+j;
-  const n=Math.max(4,Math.ceil((branch?reach:span)/step)),ps=[],ws=[];
-  for(let m=0;m<=n;m++){
-    let t=t0+span*m/n,x=channel(w,i,t);
-    if(branch){
-      const v=1-m/n;
-      t=anchor-fall*v+Math.min(1,v*25)*(noise(nameSeed,v*6,1)*810+noise(nameSeed+3,v*24,1)*220+noise(nameSeed+4,v*76,1)*59+noise(nameSeed+8,v*176,1)*19);
-      x=channel(w,i,anchor)+sign*reach*v;
-    }
-    ps.push(add(add([0,0],axis,t),side,x));
-    ws.push(width*(1+.26*noise(nameSeed+4,t/2100,1.5)+.11*noise(nameSeed+6,t/425,1.3))*(branch?.4+.6*m/n:1));
-  }
-  const river=line(id,ps,{waterway:branch&&width<9?'stream':'river',name,width:String(Math.round(width))},{width,widths:ws});
-  if(step>90)return [river];
-  if(!branch){
-    river.ends=[t0,t0+span].map(t=>{
-      const slope=(channel(w,i,t+8)-channel(w,i,t-8))/16;
-      return add(side,axis,-slope).map(d=>d/Math.hypot(slope,1));
-    });
-  }
-  const p=riverEdge(river,-1).concat(riverEdge(river,1).reverse());
-  return [river,polygon(id+'/banks',p,{natural:'water',water:'river',name},{surface:'river'})];
-}
-// The centreline derivative at each boundary is shared by both neighbouring
-// pieces. Quays and bank-side roads must use the same normal as the water.
-export function riverEdge(f,side,setback=0){
-  const width=i=>side*(f.widths[i]/2+setback),ps=offset(f.p,width);
-  if(f.ends){
-    const n=ps.length-1;
-    ps[0]=add(f.p[0],f.ends[0],width(0));ps[n]=add(f.p[n],f.ends[1],width(n));
-  }
-  return ps;
-}
-export function rivers(w,b,z) {
-  const {axis,side}=w.basin,span=11400;
-  const box=bounds([[b[0],b[1]],[b[2],b[1]],[b[0],b[3]],[b[2],b[3]]].map(p=>[dot(p,side),dot(p,axis)]));
-  const step=z>=12?30:z>=10?150:z>=9?380:z>=8?850:1750,out=[];
-  for(let i=Math.floor((box[0]-49000)/BASIN);i<=Math.ceil((box[2]+49000)/BASIN);i++)
-    for(let j=Math.floor(box[1]/span)-1;j<=Math.floor((box[3]+17500)/span);j++){
-      for(const br of z>=10?[0,1]:[0]){
-        const fs=w.hydro.get([i,j,step,br].join('/'),()=>riverPiece(w,i,j,step,br));
-        for(const f of fs)if(hits(pad(f.box,120),b))out.push(f);
-      }
-    }
   return out;
 }

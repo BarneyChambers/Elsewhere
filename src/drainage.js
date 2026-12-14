@@ -1,0 +1,377 @@
+// A directed catchment graph in a rotated, perturbed lattice. Each junction
+// chooses one lower neighbour. The world has no global extent to flood-fill,
+// so upstream contributions are integrated over a bounded drainage distance.
+import {TAU,gridHash,hashInt,roll,noise,clamp,mix,sub,add,dir,dot,normal,unit,dist,dist2,segDist2,inside,cross,offset,bounds,pad,hits,line,polygon,smooth} from './math.js';
+import {continentalField} from './geography.js';
+import {climatePoint} from './relief.js';
+import {languageAt} from './languages.js';
+import {placeName} from './names.js';
+
+const reachSize=17100;
+const channelKey=(i,j)=>Math.abs(i)<33554432&&Math.abs(j)<33554432?(i+33554432)*67108864+j+33554432:i+'/'+j;
+
+// Retain the seeded metropolitan waterfront in the starting river valley.
+function valley(s,move,t){
+  const seed=hashInt(s);
+  const warp=(j,len,amplitude)=>{
+    const off=roll(seed,j)*77;
+    return amplitude*(noise(seed+j,t/len+off,1.618)-noise(seed+j,off,1.618));
+  };
+  return move+warp(12,93000,12890)+warp(13,31000,6420)+warp(14,9900,2400)+
+    warp(15,2950,1020)+warp(16,980,360)+warp(17,420,87)+warp(18,155,23)+warp(19,66,4);
+}
+export function makeBasin(w){
+  const axis=dir(TAU*roll(w.s,401)),side=normal(axis),move=roll(w.s,408)*530+200;
+  const levels=[0,...[-2,-1,0,1,2].map(j=>valley(w.s,move,j*reachSize)),0];
+  return {axis,side,move,levels};
+}
+function station(w,i,j,s){
+  const {axis,side,levels}=w.basin;
+  const centre=!i&&Math.abs(j)<=2;
+  const amount=clamp((Math.abs(i)+Math.abs(j)-3)/5);
+  const t=centre?j:j+.49*(roll(s,1)-.5)+amount*.49*noise(w.s+5830,i/5.7,j/5.3);
+  const row=clamp(t+3,0,5.999999);
+  const shift=Math.abs(t)<3?mix(levels[Math.floor(row)],levels[Math.floor(row)+1],row%1):0;
+  const u=(centre?0:i+.49*(roll(s,2)-.5)+amount*.52*noise(w.s+5831,i/5.4,j/5.6))*reachSize+shift*clamp(1-Math.abs(i)/5);
+  return [side[0]*u+axis[0]*t*reachSize,side[1]*u+axis[1]*t*reachSize];
+}
+const catchmentSeed=(w,i,j)=>gridHash(w.s+5827,i,j);
+// Find the first reachable coast downstream of the founding settlement. Mark
+// only the centreline. All surrounding runoff joins it by the normal flow rule.
+function outlet(w){
+  if(w.basin.channel)return w.basin.channel;
+  const fixed=new Map(),at=(i,j)=>station(w,i,j,catchmentSeed(w,i,j));
+  const path=[-2,-1,0,1,2].map(j=>[0,j]);
+  let best=Infinity,target;
+  for(let r=1;r<=32&&r<=best;r++){
+    for(let a=-r;a<=r;a++)for(const b of Math.abs(a)===r?Array.from({length:r+1},(_,k)=>k):[r]){
+      const cost=Math.hypot(a,b)+Math.abs(a)*.18;
+      if(cost>=best)continue;
+      const p=at(a,2+b);
+      if(continentalField(w,...p)<-.028){target=[a,2+b];best=cost}
+    }
+  }
+  if(target){
+    let i=0,j=2;
+    while(i!==target[0]||j!==target[1]){
+      const candidates=[];
+      for(const di of [0,Math.sign(target[0]-i)])for(const dj of [0,Math.sign(target[1]-j)]){
+        if(!di&&!dj)continue;
+        const p=at(i+di,j+dj);
+        const contour=climatePoint(w,...p,null);
+        const cost=dist(p,at(...target))+Math.hypot(di,dj)*14300+contour*8;
+        candidates.push({i:i+di,j:j+dj,p,cost});
+      }
+      if(!candidates.length)break;
+      const next=candidates.sort((a,b)=>a.cost-b.cost)[0];i=next.i;j=next.j;
+      path.push([i,j]);if(continentalField(w,...next.p)<0)break;
+    }
+  }
+  for(let k=0;k<path.length;k++){
+    const [i,j]=path[k];
+    fixed.set(channelKey(i,j),{order:k,to:path[k+1]});
+  }
+  w.basin.trunk=path;
+  return w.basin.channel=fixed;
+}
+
+function junction(w,i,j){
+  const key=channelKey(i,j),cache=w.drainage;
+  const existing=cache.map.get(key);
+  if(existing)return existing;
+  return cache.get(key,()=>{
+    const s=catchmentSeed(w,i,j),p=station(w,i,j,s),[x,y]=p;
+    const shore=continentalField(w,x,y);
+    const stem=Math.abs(i)<=32&&j>=-2&&j<=34?outlet(w).get(key):undefined;
+    if(shore<0)return {i,j,key,p,s,shore,head:-1e7,runoff:0,stem,to:null};
+    const a=climatePoint(w,x,y,{});
+    const gradient=738*noise(w.s+5913,x/580000,y/729000)+326*noise(w.s+5914,(x-.41*y)/241000,(y+.41*x)/318000);
+    // Hydraulic head is smoother than the relief drawn at street level.
+    // A low coastal shelf and mountain belts steer entire catchments.
+    const level=78*noise(w.s+5915,x/64800,y/76100)+
+      1420+gradient+.29*a.height+361*clamp(shore*6)+318*clamp(shore*1.35);
+    const head=stem?-5000-stem.order:level;
+    const source=clamp((a.wet-.142)*1.48)*clamp((a.heat-.014)*11);
+    let runoff=source*(.24+1.16*roll(s,5))*(1+clamp((a.height-900)/1380)*.42);
+    if(stem?.order===0)runoff+=16;
+    return {i,j,key,p,s,shore,head,level,wet:a.wet,heat:a.heat,runoff,stem};
+  });
+}
+// Both sides of a quadrilateral agree on its diagonal, including the
+// protected course through the starting valley. Favour the shorter crossing.
+function diagonal(w,i,j){
+  const a=junction(w,i,j);
+  if(a.diag!==undefined)return a.diag;
+  const b=junction(w,i+1,j),c=junction(w,i+1,j+1),d=junction(w,i,j+1);
+  const joins=(a,b)=>a.stem?.to?.[0]===b.i&&a.stem.to[1]===b.j;
+  if(joins(a,c)||joins(c,a))return a.diag=0;
+  if(joins(b,d)||joins(d,b))return a.diag=1;
+  const opposite=(a,b,p,q)=>cross(sub(b.p,a.p),sub(p.p,a.p))*cross(sub(b.p,a.p),sub(q.p,a.p))<0;
+  if(!opposite(a,c,b,d))return a.diag=1;
+  if(!opposite(b,d,a,c))return a.diag=0;
+  return a.diag=dist2(a.p,c.p)<dist2(b.p,d.p)?0:1;
+}
+function adjacent(w,n,visit){
+  const {i,j}=n;
+  visit(junction(w,i-1,j));visit(junction(w,i+1,j));
+  visit(junction(w,i,j-1));visit(junction(w,i,j+1));
+  for(const x of [-1,1])for(const y of [-1,1]){
+    const alternate=diagonal(w,i+(x<0?-1:0),j+(y<0?-1:0));
+    if(alternate===(x===y?0:1))visit(junction(w,i+x,j+y));
+  }
+}
+function downstream(w,n){
+  if(n.to!==undefined)return n.to;
+  if(n.stem)return n.to=n.stem.to?junction(w,...n.stem.to):null;
+  let to=null,drop=0;
+  adjacent(w,n,a=>{
+    if(a.head>=n.head)return;
+    const target=a.stem&&a.shore>=0?a.level-59:a.head;
+    const slope=(n.head-target)/dist(a.p,n.p);
+    if(slope>drop){to=a;drop=slope}
+  });
+  return n.to=to;
+}
+function inflow(w,n){
+  if(n.from)return n.from;
+  const from=[];
+  adjacent(w,n,a=>{
+    if(a.head>n.head&&downstream(w,a)?.key===n.key)from.push(a);
+  });
+  if(n.stem?.order){
+    const prev=junction(w,...w.basin.trunk[n.stem.order-1]);
+    if(!from.some(a=>a.key===prev.key))from.push(prev);
+  }
+  return n.from=from;
+}
+function volume(w,n){
+  if(n.flux!==undefined)return n.flux;
+  let total=0;
+  function collect(a,depth,scale){
+    total+=a.runoff*scale;
+    if(depth<14)for(const b of inflow(w,a))collect(b,depth+1,scale*.942);
+  }
+  collect(n,0,1);
+  return n.flux=n.stem?Math.max(16,total):total;
+}
+// A visible channel must not disappear downstream just because its oldest
+// tributary left the integration window or it entered a dry climate belt.
+function riverRank(w,n){
+  if(n.rank!==undefined)return n.rank;
+  const q=volume(w,n);
+  let rank=q>=7.4?6:q>=3.2?7:q>=1.61?8:q>=.81?9:q>=.315?10:Infinity;
+  if(rank>6)for(const a of inflow(w,n)){
+    rank=Math.min(rank,riverRank(w,a));
+    if(rank===6)break;
+  }
+  return n.rank=rank;
+}
+function parentStream(w,n){
+  if(n.primary!==undefined)return n.primary;
+  let best=null,q=0;
+  for(const a of inflow(w,n)){
+    if(a.stem)return n.primary=a;
+    const v=volume(w,a);
+    if(v>q){best=a;q=v}
+  }
+  return n.primary=best;
+}
+function streamName(w,n){
+  if(n.name)return n.name;
+  if(n.stem)return n.name=placeName(languageAt(w,[0,0]),hashInt(w.s+730));
+  const source=parentStream(w,n);
+  if(source&&volume(w,source)>.58)return n.name=streamName(w,source);
+  return n.name=placeName(languageAt(w,n.p),n.s);
+}
+function valleyWidth(w,t){
+  const s=hashInt(w.s+730);
+  return (49+roll(s,13)*70)*(1+.26*noise(s+4,t/2100,1.5)+.11*noise(s+6,t/425,1.3));
+}
+function widthAt(w,n){
+  if(n.stem&&n.stem.order<=4)return valleyWidth(w,n.j*reachSize);
+  const volumeWidth=2.3+7.65*volume(w,n)**.787;
+  return clamp(n.stem?Math.max(volumeWidth,valleyWidth(w,2*reachSize)):volumeWidth,2.3,132);
+}
+function flowAxis(w,n){
+  if(n.axis)return n.axis;
+  const {axis,side,move}=w.basin;
+  if(n.stem&&n.stem.order<=4){
+    const t=n.j*reachSize;
+    return n.axis=unit(add(axis,side,(valley(w.s,move,t+8)-valley(w.s,move,t-8))/16));
+  }
+  const a=parentStream(w,n),b=downstream(w,n);
+  const start=a?unit(sub(n.p,a.p)):null,end=b?unit(sub(b.p,n.p)):null;
+  return n.axis=start&&end?unit(add(start,end)):start||end||axis;
+}
+function watercourse(w,n){
+  if(n.course)return n.course;
+  const q=downstream(w,n);
+  const old=n.stem&&n.stem.order<4,s=n.s;
+  const length=dist(n.p,q.p),axis=unit(sub(q.p,n.p)),side=normal(axis);
+  const terminal=q.shore<0||parentStream(w,q)?.key!==n.key;
+  const from=flowAxis(w,n),to=terminal?axis:flowAxis(w,q);
+  const aWidth=widthAt(w,n),bWidth=terminal?aWidth:widthAt(w,q);
+  // Each triangle is divided between its edges at the incenter. Meanders
+  // taper inside that wedge, so tributaries meet only at their shared node.
+  const limits=[null,null];
+  if(!old){
+    const common=new Set();
+    adjacent(w,q,b=>common.add(b.key));
+    adjacent(w,n,c=>{
+      if(!common.has(c.key))return;
+      const d=dist(c.p,n.p),e=dist(c.p,q.p);
+      const u=.5*(length+d-e),h=dot(side,sub(c.p,n.p))*length/(d+e+length);
+      limits[h>0?1:0]={left:Math.abs(h)/Math.max(1,u),right:Math.abs(h)/Math.max(1,length-u)};
+    });
+  }
+  const slope=a=>clamp(dot(a,side)/Math.max(.48,dot(a,axis)),-1.32,1.32);
+  const first=slope(from),last=slope(to);
+  const rough=.56+.61*roll(s,11);
+  const {axis:u,side:v,move}=w.basin;
+  function pos(t){
+    if(t===0)return n.p;if(t===1)return q.p;
+    if(old){
+      const y=(n.j+t)*reachSize;
+      return add(add([0,0],u,y),v,valley(w.s,move,y));
+    }
+    const l=t*length,f=1-t;
+    const taper=clamp(t*f*12);
+    const bend=rough*taper*taper*(
+      .074*length*noise(s+6,t*3.3,1.231)+534*noise(s+7,l/2170,3.434)+
+      151*noise(s+8,l/638,5.22)+43*noise(s+9,l/256,1.65)+6*noise(s+10,l/93,2.34));
+    let off=length*t*f*(first*f**6-last*t**6)+bend;
+    const guide=limits[off>0?1:0];
+    if(guide){
+      const span=Math.min(l*guide.left,(length-l)*guide.right)*.973;
+      if(span>.001)off=span*Math.tanh(off/span);
+      else off=0;
+    }
+    const point=add(add(n.p,axis,l),side,off);
+    // The original centreline has its own fine meanders. Preserve the side
+    // of its valley for all lateral tributaries approaching that course.
+    if(Math.abs(n.i)<=1&&Math.abs(n.j)<=3&&n.i*q.i>=0){
+      const north=dot(point,u),bank=Math.sign(n.i+q.i);
+      if(bank&&Math.abs(north)<2*reachSize){
+        const min=Math.min(295,t*length*.21,f*length*.21);
+        const diff=(dot(point,v)-valley(w.s,move,north))*bank;
+        if(diff<min)return add(point,v,bank*(min-diff));
+      }
+    }
+    return point;
+  }
+  function width(t){
+    if(old)return valleyWidth(w,(n.j+t)*reachSize);
+    const taper=clamp(t*(1-t)*12);
+    return mix(aWidth,bWidth,t)*(1+taper*(.21*noise(s+21,t*6,11)+.084*noise(s+27,t*26,3.1)));
+  }
+  let end=1;
+  if(Math.min(n.shore,q.shore)<.265||Math.min(dist2(n.p,w.earth.head.p),dist2(n.p,w.earth.bay.p))<71000**2){
+    // Densify on tidal flats. The last dry sample and the first wet one
+    // bracket the same mouth whether a caller requests an atlas or a street.
+    const steps=Math.ceil(length/8);
+    let k=0,shore=n.shore;
+    while(k<steps){
+      const prev=k;
+      k=Math.min(steps,k+(shore<.016?1:shore<.035?4:shore<.102?15:39));
+      shore=continentalField(w,...pos(k/steps));
+      if(shore>=0)continue;
+      let lo=prev/steps,hi=k/steps;
+      for(let j=0;j<15;j++){
+        const mid=(lo+hi)/2;
+        if(continentalField(w,...pos(mid))<0)hi=mid;else lo=mid;
+      }
+      end=hi;break;
+    }
+  }
+  const direction=end===1?to:unit(sub(pos(end),pos(Math.max(0,end-15/length))));
+  return n.course={length,pos,width,from,to:direction,end};
+}
+export function riverEdge(f,side,setback=0){
+  const width=i=>side*(f.widths[i]/2+setback),ps=offset(f.p,width);
+  if(f.ends){
+    const n=ps.length-1;
+    ps[0]=add(f.p[0],f.ends[0],width(0));ps[n]=add(f.p[n],f.ends[1],width(n));
+  }
+  return ps;
+}
+function stillWater(w,n,q){
+  const s=n.s,size=clamp(80+Math.sqrt(q)*146,120,1380);
+  const u=dir(roll(s,43)*TAU),v=normal(u),ratio=.19+.54*roll(s,44);
+  const p=smooth(Array.from({length:39},(_,k)=>{
+    const t=k*TAU/39,x=Math.cos(t),y=Math.sin(t);
+    const r=size*(1+.22*noise(s+38,x*2,y*2)+.15*noise(s+48,x*5,y*5));
+    return add(add(n.p,u,x*r),v,y*ratio*r);
+  }),2,true);
+  const tags={natural:'water',water:'lake',name:placeName(languageAt(w,n.p),s+85)};
+  if(n.wet<.25)tags.intermittent='yes';
+  return polygon('basin/'+n.i+'/'+n.j,p,tags,{surface:'basin',centre:n.p,radius:size*1.37});
+}
+function reach(w,n,step){
+  const q=volume(w,n),sink=!downstream(w,n);
+  if(sink)return [stillWater(w,n,q)];
+  const {length,pos,width,from,to,end}=watercourse(w,n);
+  if(end*length<.012)return [];
+  const count=Math.max(length*end<28?1:4,Math.ceil(length*end/step));
+  const p=[],ws=[];
+  for(let i=0;i<=count;i++){
+    const t=i/count*end;
+    p.push(pos(t));ws.push(width(t));
+  }
+  const id='river/'+n.i+'/'+n.j,mainWidth=width(.5*end);
+  const waterway=mainWidth<10?'stream':'river';
+  const tags={waterway,width:String(Math.max(1,Math.round(mainWidth)))};
+  if(mainWidth>=13||roll(n.s,744)<.34)tags.name=streamName(w,n);
+  if(n.wet<.255&&q<1.43)tags.intermittent='yes';
+  const next=downstream(w,n);
+  const drainsTo=end<1||next.shore<0?null:(downstream(w,next)?'river/':'basin/')+next.i+'/'+next.j;
+  const river=line(id,p,tags,{width:mainWidth,widths:ws,ends:[normal(from),normal(to)],drainsTo,runoff:q});
+  if(step>90||tags.intermittent)return [river];
+  const banks=riverEdge(river,-1).concat(riverEdge(river,1).reverse());
+  const water={natural:'water',water:'river'};
+  if(tags.name)water.name=tags.name;
+  return [river,polygon(id+'/banks',banks,water,{surface:'river'})];
+}
+export function rivers(w,b,z){
+  const {axis,side}=w.basin;
+  const box=bounds([[b[0],b[1]],[b[2],b[1]],[b[0],b[3]],[b[2],b[3]]].map(p=>[dot(p,side),dot(p,axis)]));
+  const step=z>=12?30:z>=10?150:z>=9?380:z>=8?850:1750,out=[];
+  const near=Math.abs(box[0]+box[2])<box[2]-box[0]+240000&&Math.abs(box[1]+box[3])<box[3]-box[1]+211000;
+  const d=(near?3.38:2.59)*reachSize,search=pad(b,d);
+  for(let j=Math.ceil((box[1]-d)/reachSize);j<=Math.floor((box[3]+d)/reachSize);j++){
+    for(let i=Math.ceil((box[0]-d)/reachSize);i<=Math.floor((box[2]+d)/reachSize);i++){
+      const n=junction(w,i,j);
+      if(n.shore<0||!inside(n.p,search))continue;
+      const dest=downstream(w,n);
+      if(dest&&!hits(pad(bounds([n.p,dest.p]),6120),b))continue;
+      if(!dest&&!inside(n.p,pad(b,2100)))continue;
+      if(riverRank(w,n)>z)continue;
+      const fs=w.hydro.get(i+'/'+j+'/'+step,()=>reach(w,n,step));
+      for(const f of fs)if(hits(pad(f.box,120),b))out.push(f);
+    }
+  }
+  return out;
+}
+export function riverProximity(w,p){
+  const {axis,side}=w.basin;
+  const x=dot(p,side)/reachSize,y=dot(p,axis)/reachSize;
+  let best=Infinity;
+  const span=Math.abs(y)<3.5&&Math.abs(x)<6?2.78:2.29;
+  for(let j=Math.ceil(y-span);j<=Math.floor(y+span);j++)for(let i=Math.ceil(x-span);i<=Math.floor(x+span);i++){
+    const n=junction(w,i,j);
+    if(n.shore<0)continue;
+    const q=downstream(w,n);
+    if(!q){
+      const gap=dist(p,n.p);
+      if(gap<3500&&riverRank(w,n)<=10)best=Math.min(best,gap-clamp(80+Math.sqrt(volume(w,n))*146,120,1380)*1.37);
+      continue;
+    }
+    if(segDist2(p,n.p,q.p)>5550**2&&!n.stem)continue;
+    if(riverRank(w,n)>10)continue;
+    const f=watercourse(w,n);
+    const count=Math.max(1,Math.ceil(f.length*f.end/167));
+    const path=f.sample??=Array.from({length:count+1},(_,k)=>f.pos(f.end*k/count));
+    for(let k=1;k<path.length;k++)best=Math.min(best,Math.sqrt(segDist2(p,path[k-1],path[k])));
+  }
+  return Math.max(0,best);
+}
+

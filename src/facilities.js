@@ -7,7 +7,8 @@ import {labelled,languages} from './languages.js';
 import {coastBelt,coastalPlaces} from './coast.js';
 import {metroLayout} from './metro.js';
 import {roadSettlements} from './fringe.js';
-import {land,rivers} from './terrain.js';
+import {land} from './terrain.js';
+import {rivers} from './drainage.js';
 import {findSites,transport} from './network.js';
 import {corridorIndex,clearOfCorridors} from './blocks.js';
 
@@ -65,7 +66,7 @@ function campusSites(w,t){
     buffers.push(line('metro-limit',ring.concat([ring[0]]),{}));
     for(const a of m.ribbon.blocks)parcels.add(a.box,a);
   }
-  const water=rivers(w,b,14).filter(f=>f.tags.waterway);
+  const water=rivers(w,b,14).filter(f=>f.tags.waterway||f.surface==='basin');
   const corridor=corridorIndex([...roads,...water,...buffers],b,515);
   const nearby=new Grid(1900);
   for(const v of towns)if(!v.metro)nearby.add(centerBox(v.p,v.r*1.65+190),v);

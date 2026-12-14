@@ -261,7 +261,14 @@ export function renderMap(ctx,features,camera,opts={}) {
   }
   for(const type of ['river','stream']){
     const ws=type==='river'?[0,0,0,0,0,0,.35,.55,.7,1.2,1.5,1.8,2.3,3,4.5,6,8,10,12,13,14]:[0,0,0,0,0,0,0,0,0,0,0,.4,.8,1.4,2,2.5,3,3.5,4,4.5,5];
-    stroke(rivers.filter(f=>f.tags.waterway===type),C['water-color'],ws[zoom]);
+    const regional=z<12;
+    const group=rivers.filter(f=>f.tags.waterway===type);
+    const color=regional?'#84bed7':C['water-color'];
+    for(const scale of regional?[.8,1.32,1.91]:[1]){
+      const fs=group.filter(f=>!f.tags.intermittent&&(!regional||(f.width<18?.8:f.width<51?1.32:1.91)===scale));
+      stroke(fs,color,ws[zoom]*scale);
+    }
+    stroke(group.filter(f=>f.tags.intermittent),color,Math.min(ws[zoom],2.4),[5,3]);
   }
   if(layers.land!==false)stroke(hedges,'#91b783',Math.max(1.1,px*1.2));
   function tracks(fs){

@@ -1,18 +1,19 @@
 import {facilitiesIn,facilitiesFor,facilityReservations} from './facilities.js';
 import {languageAt,languageCell,languages,languageList,languageRegions} from './languages.js';
-import {hash,roll,LRU,dist,dist2,bounds,lerp,inside,hits,pad,centerBox,point,clamp,add,sub,normal,unit,key} from './math.js';
+import {hash,roll,LRU,dist,dist2,bounds,lerp,inside,hits,pad,centerBox,point,clamp,add,sub,normal,unit,key,contains,overlaps} from './math.js';
 import {habitatAt} from './habitat.js';
 import {terrainAt,terrainRaster,biomeDestinations,summits} from './relief.js';
 import {nearby} from './search.js';
 import {coastalPlaces,coastBelt,waterfront} from './coast.js';
 import {populateMetro,metroLayout} from './metro.js';
 import {makeGeography} from './geography.js';
-import {makeBasin,sheets,rivers,borders,regionAt,land} from './terrain.js';
+import {sheets,borders,regionAt,land} from './terrain.js';
+import {makeBasin,rivers} from './drainage.js';
 import {site,findSites,regionalCities,footprint,transport,anchors,pitches} from './network.js';
 import {planTown} from './city.js';
 import {corridorIndex,develop,zone} from './blocks.js';
 import {countryside} from './country.js';
-import {splitBridges} from './topology.js';
+import {splitBridges,lakesideStreets} from './topology.js';
 import {streetDetails} from './detail.js';
 import {profiles,placeName} from './names.js';
 
@@ -41,7 +42,7 @@ export class World {
     this.earth=makeGeography(this.s);
     this.oceanName=placeName(1,this.s+52)+' Ocean';this.straitName=placeName(2,this.s+174)+' Sea';this.basin=makeBasin(this);this.version=VERSION;
     const cache=clamp(options.cacheScale??1,.04,5);
-    for(const [id,n] of Object.entries({peaks:6200,urbanCover:21,avenues:4700,campuses:84,relief:342,formations:26,places:19800,conurbations:9,shorelines:40,subdivisions:3,wards:280,shapes:1400,routes:5800,hydro:950,sheets:620,towns:83,blocks:2800,fields:1350}))
+    for(const [id,n] of Object.entries({drainage:38500,peaks:6200,urbanCover:21,avenues:4700,campuses:84,relief:342,formations:26,places:19800,conurbations:9,shorelines:40,subdivisions:3,wards:280,shapes:1400,routes:5800,hydro:950,sheets:620,towns:83,blocks:2800,fields:1350}))
       this[id]=new LRU(Math.ceil(n*cache));
   }
   clear(){for(const v of Object.values(this))if(v instanceof LRU)v.map.clear()}
@@ -91,6 +92,12 @@ export class World {
   }
   biomeDestinations(){return this._biomeDestinations??=biomeDestinations(this)}
   terrainRaster(b,z){return terrainRaster(this,b,z)}
+  riversIn(b,z=12){
+    if(!Array.isArray(b)||b.length!==4||!b.every(Number.isFinite)||b[0]>=b[2]||b[1]>=b[3]||
+      !Number.isFinite(z)||Math.max(b[2]-b[0],b[3]-b[1])>(z>=12?630000:4200000)||
+      b.some(x=>Math.abs(x)>2**40))throw new RangeError('Invalid drainage window');
+    return rivers(this,b,clamp(Math.floor(z),6,20));
+  }
   nearby(origin,query,options){return nearby(this,origin,query,options)}
   facilitiesIn(b){return facilitiesIn(this,b)}
   startingFacilities(){return facilitiesFor(this,this.home)}
@@ -132,9 +139,16 @@ export class World {
     const z=clamp(Math.floor(zoom),4,20),maxSize=z>=14?33800:z>=12?131000:z>=10?545000:z>=8?2200000:z>=6?8560000:34800000;
     if(Math.max(b[2]-b[0],b[3]-b[1])>maxSize||b.some(x=>Math.abs(x)>2**40))throw new RangeError('Query a smaller window or coarser zoom');
     const out=[];
+    let basins=[];
     function append(f){
       if(!f||f.detail>z||!hits(f.box,b))return;
       const t=f.tags;
+      // Footpaths, house drives and street furniture are added after the main
+      // road network. They need the same shoreline clearance as the streets.
+      if(basins.length&&!t.bridge&&(f.kind==='point'||t.highway==='service'||t.highway==='footway'||t.highway==='cycleway')){
+        for(const lake of basins)if(hits(f.box,lake.box)&&
+          (f.kind==='point'?contains(f.p[0],lake.p):overlaps(f.p,lake.p)))return;
+      }
       if(opts.roadsOnly&&!t.highway)return;
       if(opts.poisOnly&&!(t.amenity||t.shop||t.tourism||t.railway==='station'||t.leisure==='park'||t.aeroway==='aerodrome'||t.landuse==='military'))return;
       if(opts.display){
@@ -160,6 +174,7 @@ export class World {
     const seenSites=new Set(towns.map(t=>t.id));
     for(const m of findSites(this,pad(b,55300),0))if(m.metro&&!seenSites.has(m.id))towns.push(m);
     const waters=rivers(this,surroundings,z),trunks=transport(this,surroundings,tier);
+    basins=waters.filter(f=>f.surface==='basin'&&hits(f.box,surroundings));
     if(z>=10&&inside(e.head.p,pad(b,22500)))for(const f of coastBelt(this)){
       if(f.kind==='line')trunks.push(f);else append(f);
     }
@@ -197,9 +212,10 @@ export class World {
         plans.push([t,town]);
       }
     }
-    const corridorBox=pad(b,2100),local=z>=10?streets.filter(f=>hits(f.box,corridorBox)):[];
+    const corridorBox=pad(b,2100);
+    const local=z>=10?lakesideStreets(streets.filter(f=>hits(f.box,corridorBox)),basins):[];
     if(z>=10&&!opts.roadsOnly){
-      const constraints=local.filter(f=>f.tags.tunnel!=='yes').concat(waters.filter(f=>f.tags.waterway&&hits(f.box,corridorBox)));
+      const constraints=local.filter(f=>f.tags.tunnel!=='yes').concat(waters.filter(f=>(f.tags.waterway||f.surface==='basin')&&hits(f.box,corridorBox)));
       const corridors=corridorIndex(constraints,corridorBox,z<12?590:92);
       if(!opts.poisOnly)for(const f of countryside(this,b,z,towns,local,corridors,facilityReservations(sites)))append(f);
       for(const [t,town] of plans){

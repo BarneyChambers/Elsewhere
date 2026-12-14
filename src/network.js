@@ -7,7 +7,8 @@ import {coastalPlaces,trimShore} from './coast.js';
 import {coastNear} from './geography.js';
 import {add,sub,dist,dist2,dot,normal,dir,unit,area,TAU,inside,hits,pad,clamp,bounds,point,line,polygon,gridHash,roll,hash,noise,random,lerp,smooth,simplify,eachCell,Grid} from './math.js';
 import {profiles,placeName,streetName} from './names.js';
-import {land,regionAt,riverProximity} from './terrain.js';
+import {land,regionAt} from './terrain.js';
+import {riverProximity} from './drainage.js';
 
 export const pitches=[53400,15700,4180];
 export const maxR=[6100,2240,720];
