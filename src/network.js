@@ -4,7 +4,7 @@ import { settlementSuitability } from './habitat.js';
 import { metroOverlap } from './growth.js';
 import { namingStyle, languages, languageRoads } from './languages.js';
 import '../vendor/delaunator.min.js';
-import { coastalPlaces, dryCorridors, trimShore, waterfront } from './coast.js';
+import { coastalPlaces, dryCorridors, dryParts, trimShore, waterfront } from './coast.js';
 import { coastNear } from './geography.js';
 import {
   add,
@@ -86,6 +86,42 @@ function settlementName(w, t, i, j, l, s, p) {
     if (!taken(name, n)) return name;
   }
   return proposal(s, 6);
+}
+export function townGrid(form, rnd) {
+  return form === 'grid' || form === 'seaside' || (form === 'harbour' && rnd() < 0.52);
+}
+// The older main street shares the town centre with the grid's axial
+// avenue. A small seeded bend can leave both centrelines in the same lane.
+// Widen just that bend before any regional approach uses it as an anchor.
+function separateGridBends(w, rim, v, step, coast) {
+  const c = rim[2],
+    offset = p => dot(sub(p, c), v);
+  // Clip a street segment to the strip within two metres of the avenue.
+  // A normal intersection only occupies the strip for a few metres.
+  function sharedLength(a, b) {
+    const lo = Math.min(offset(a), offset(b)),
+      hi = Math.max(offset(a), offset(b));
+    if (hi <= -2 || lo >= 2) return 0;
+    if (hi - lo < 1e-8) return dist(a, b);
+    return (dist(a, b) * (Math.min(hi, 2) - Math.max(lo, -2))) / (hi - lo);
+  }
+  for (const [i, end] of [
+    [1, 0],
+    [3, 4]
+  ]) {
+    const p = rim[i],
+      q = rim[end];
+    if (sharedLength(c, p) < 65 && sharedLength(p, q) < 65) continue;
+    const width = Math.min(104, Math.max(38, step * 0.18));
+    // On the coast the positive normal points inland, away from the quay.
+    const side = coast ? 1 : Math.sign(offset(q)) || Math.sign(offset(p)) || 1;
+    const bend = add(p, v, side * width - offset(p));
+    if (coast) {
+      const dry = dryParts(w, [c, bend, q], 0.0015, 16, true);
+      if (dry.length !== 1 || dry[0][0] !== c || dry[0].at(-1) !== q) continue;
+    }
+    rim[i] = bend;
+  }
 }
 function makeSite(w, t, i, j) {
   const s = gridHash(w.s + 397 * t, i, j),
@@ -203,6 +239,7 @@ function makeSite(w, t, i, j) {
     rim = [-1, -0.42, 0, 0.47, 1].map((n, i) =>
       add(add(p, u, n * step), v, i === 2 ? 0 : step * rnd(-0.18, 0.18))
     );
+    if (!metro && townGrid(form, random(s + 1021))) separateGridBends(w, rim, v, step, coast);
   }
   return {
     id,

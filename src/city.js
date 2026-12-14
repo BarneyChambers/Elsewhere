@@ -35,7 +35,7 @@ import { dryCorridors, coastalStreets, waterfront, coastBelt, dryBeaches } from 
 import { roadGraph } from './path.js';
 import { land, sheets } from './terrain.js';
 import { profiles, streetName, facilityName, distinctName, gridStreetName, streetRegister } from './names.js';
-import { footprint, anchors } from './network.js';
+import { footprint, anchors, townGrid } from './network.js';
 import { riverEdge } from './drainage.js';
 import { faces, segments } from './topology.js';
 import { finishSpines, trimTownEnds, townOutskirts } from './fringe.js';
@@ -86,7 +86,7 @@ function skeleton(town, shape, roads, hydro) {
     names.add(f.tags.name);
     plan.push(f);
   }
-  if (town.form === 'grid' || town.form === 'seaside' || (town.form === 'harbour' && rnd() < 0.52)) {
+  if (townGrid(town.form, rnd)) {
     for (const d of [rotation, rotation + Math.PI / 2]) {
       const u = dir(d),
         n = normal(u),
@@ -777,6 +777,29 @@ function branchPlatform(w, town, roads, approaches, waters, extra) {
     });
   }
 }
+// Some coastal high streets are already the exact central stretch of
+// the proposed avenue. Keep that named street once and attach both outer
+// arms at its existing junctions. Number both arms on the original datum.
+export function sharedAvenue(f, inner) {
+  if (
+    f.bank ||
+    [f, inner].some(g => g.tags.oneway === 'yes' || g.tags.bridge || g.tags.tunnel) ||
+    f.p.length !== 2 ||
+    inner.p.length < 2 ||
+    !inner.p.every(p => segDist2(p, f.p[0], f.p[1]) < 1e-6)
+  )
+    return [f];
+  const [a, b] = f.p,
+    ends = [inner.p[0], inner.p.at(-1)].sort((p, q) => dist2(a, p) - dist2(a, q));
+  if (dist2(ends[0], ends[1]) < 65 ** 2) return [f];
+  const numbering = f.numbering || { path: f.p, zero: 0 };
+  return [
+    [a, ends[0]],
+    [ends[1], b]
+  ]
+    .map((p, i) => ({ ...f, id: f.id + (i ? '/continuation' : ''), p, box: bounds(p), numbering }))
+    .filter(g => dist2(...g.p) > 1);
+}
 // The planning unit is the whole settlement. A viewport never chooses the road
 // orientation or the recursion depth, so adjacent requests see identical blocks.
 export function planTown(w, town, transport, waters) {
@@ -791,6 +814,7 @@ export function planTown(w, town, transport, waters) {
   const blocks = [],
     extra = [];
   if (town.coast) plan = dryCorridors(w, plan, 42);
+  if (town.rim.length === 3) for (const f of ring) plan = plan.flatMap(g => sharedAvenue(g, f));
   const rim = line(town.id + '/edge', shape.p.concat([shape.p[0]]), {});
   const fs = faces([rim, ...regional, ...ring, ...plan], limit);
   const wet = segments(hydro, 160, limit).grid;
