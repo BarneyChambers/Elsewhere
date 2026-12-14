@@ -484,9 +484,45 @@ function overviewCollectors(ways, parents, subdivision) {
   return { plan, junctions: [...junctions] };
 }
 
-function ward(w, t, district, model, subdivision, overview = false) {
+const neighbourhoodParkArea = 23500;
+function refineFringe(t, b, hub, model, subdivision) {
+  const value = model.ground.score(b.c);
+  if (value <= 0.473) return true;
+  const access = subdivision.corridors.test(centerBox(b.c, 190), g => segDist2(b.c, g.a, g.b) < 166 ** 2);
+  const station = hub && hub.level <= 2 && dist2(hub.p, b.c) < 870 ** 2;
+  const [x, y] = b.c;
+  const fringe = fringeValue(t.s, x, y, value, (access ? 0.123 : 0) + (station ? 0.1 : 0));
+  b.fringe = fringe;
+  // Correlated patches form fingers of growth and country wedges. The
+  // final few houses prefer a road frontage over an isolated clearing.
+  if (buildingDemand(t.s, x, y, fringe, 0.2 * (roll(b.s, 981) - 0.5)) < 0) {
+    b.kind = roll(b.s, 47) < 0.092 ? 'meadow' : 'open';
+    return false;
+  }
+  if (
+    fringe > 0.47 &&
+    !station &&
+    ['commercial', 'retail', 'hospital'].includes(b.kind) &&
+    roll(b.s, 262) < fringe
+  )
+    b.kind = 'residential';
+  if (fringe > 0.48 && b.kind === 'industrial' && !access) b.kind = 'residential';
+  return true;
+}
+function neighbourhoodParks(t, blocks, hub, model, subdivision) {
+  // Give large parks priority over pocket parks when enforcing separation.
+  // Only larger plots affect the shortlist, even on the full-detail map.
+  const chosen = [];
+  for (const b of blocks) {
+    if (b.kind !== 'park' || b.A < neighbourhoodParkArea || !refineFringe(t, b, hub, model, subdivision)) continue;
+    if (chosen.some(g => dist2(g.c, b.c) < 315 ** 2)) b.kind = 'residential';
+    else chosen.push(b);
+  }
+  return chosen;
+}
+function ward(w, t, district, model, subdivision, overview = false, parks = true) {
   const cache = overview ? w.avenues : w.wards;
-  return cache.get(district.id, () => {
+  return cache.get(parks ? district.id : district.id + '/collectors', () => {
     const { face, c, id } = district,
       bay = t.form === 'bay';
     const { zone, green, hub, relative, strength, A, n } = wardZone(t, district, model),
@@ -508,9 +544,11 @@ function ward(w, t, district, model, subdivision, overview = false) {
       // Stop the same sequence of subdivision cuts before minor streets.
       // This retains the real collectors, parks and commercial centres in the
       // regional drawing without allocating every individual house parcel.
-      zone.minimumCutArea = 179000;
+      zone.minimumCutArea = parks ? neighbourhoodParkArea : 179000;
+      if (parks) zone.avenueCutArea = 179000;
       zone.parents = new Map();
-      if (strength < 0.973 && A > zone.minimumCutArea) parcelate(zone, face, plan, blocks, id);
+      if ((parks || strength < 0.973) && A >= zone.minimumCutArea)
+        parcelate(zone, face, strength < 0.973 ? plan : null, blocks, id);
       for (const f of plan) {
         const mid = f.p[Math.floor(f.p.length / 2)];
         if (model.ground.score(mid) > 1 || f.tags.highway === 'service') continue;
@@ -532,34 +570,13 @@ function ward(w, t, district, model, subdivision, overview = false) {
               : null;
         if (style) extra.push(polygon(id + '/district-use', face.ps, { landuse: style }, { surface: 'ward' }));
       }
-      return { ...collectors, blocks, extra };
+      return { ...collectors, blocks: neighbourhoodParks(t, blocks, hub, model, subdivision), extra };
     }
     parcelate(zone, face, plan, blocks, id);
-    const sites = {};
+    const sites = { park: neighbourhoodParks(t, blocks, hub, model, subdivision).map(b => b.c) };
     for (const b of blocks) {
-      if (b.kind === 'landmark') continue;
-      const value = model.ground.score(b.c),
-        [x, y] = b.c;
-      if (value > 0.473) {
-        const access = subdivision.corridors.test(centerBox(b.c, 190), g => segDist2(b.c, g.a, g.b) < 166 ** 2);
-        const station = hub && hub.level <= 2 && dist2(hub.p, b.c) < 870 ** 2;
-        const fringe = fringeValue(t.s, x, y, value, (access ? 0.123 : 0) + (station ? 0.1 : 0));
-        b.fringe = fringe;
-        // Correlated patches form fingers of growth and country wedges. The
-        // final few houses prefer a road frontage over an isolated clearing.
-        if (buildingDemand(t.s, x, y, fringe, 0.2 * (roll(b.s, 981) - 0.5)) < 0) {
-          b.kind = roll(b.s, 47) < 0.092 ? 'meadow' : 'open';
-          continue;
-        }
-        if (
-          fringe > 0.47 &&
-          !station &&
-          ['commercial', 'retail', 'hospital'].includes(b.kind) &&
-          roll(b.s, 262) < fringe
-        )
-          b.kind = 'residential';
-        if (fringe > 0.48 && b.kind === 'industrial' && !access) b.kind = 'residential';
-      }
+      if (b.kind === 'landmark' || (b.kind === 'park' && b.A >= neighbourhoodParkArea)) continue;
+      if (!refineFringe(t, b, hub, model, subdivision)) continue;
       const min = { church: 840, hospital: 1720, park: 315, pitch: 520, school: 597 }[b.kind];
       if (min) {
         const ps = (sites[b.kind] ??= []);
@@ -613,7 +630,8 @@ export function populateMetro(w, t, b, z, streets, plans, append, junctionRoads)
   if (z < 13) {
     for (const district of subdivision.parcels)
       if (hits(district.box, near)) {
-        const summary = ward(w, t, district, m, subdivision, true);
+        const summary = ward(w, t, district, m, subdivision, true, z >= 11);
+        if (z >= 11 && summary.blocks.length) plans.push([t, summary]);
         if (junctionRoads && summary.junctions) for (const id of summary.junctions) junctionRoads.add(id);
         for (const f of summary.extra) {
           if (f.kind === 'area') append(f);

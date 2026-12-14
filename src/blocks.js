@@ -1,4 +1,5 @@
 import { frontageAddress } from './addresses.js';
+import { insetRing } from './geometry.js';
 import { worship } from './languages.js';
 import {
   add,
@@ -162,6 +163,8 @@ function contained(ps, ring, convex = false) {
 }
 function outline(b) {
   const { ps, c } = b;
+  if (b.kind === 'park' && !convexBlock(ps))
+    return (b.parkOutline ??= insetRing(ps, 3.8) || insetRing(ps, 0.6) || ps);
   if (!contains(c, ps)) return ps;
   const factor = 1 - Math.min(0.3, 8 / Math.sqrt(b.A));
   return ps.map(p => lerp(c, p, factor));

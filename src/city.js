@@ -365,6 +365,7 @@ function divide(ps, roads, axis, ratio, s, spacing, style) {
       q: quality,
       m1,
       m2,
+      largerArea: Math.max(x, y),
       left: roads.slice(a.i, b.i + 1),
       right: [...roads.slice(b.i), ...roads.slice(0, a.i + 1)]
     };
@@ -410,11 +411,13 @@ function emitStreet(town, choice, plan, base, type, seedKey, endStreet, latticeK
     const way = headAtStart ? [cut[0], p] : [p, cut.at(-1)];
     walk = blocked
       ? line(base + '/verge', way, {}, { reserved: true })
-      : localRoad(town, base + '/walk', way, 'footway');
+      : plan
+        ? localRoad(town, base + '/walk', way, 'footway')
+        : { tags: { highway: 'footway' } };
     if (blocked) type = 'residential';
     path = headAtStart ? cut.slice(1).reverse() : cut.slice(0, -1);
   }
-  const f = localRoad(town, base + '/s', path, type, seedKey + '/s');
+  const f = plan ? localRoad(town, base + '/s', path, type, seedKey + '/s') : { tags: { highway: type } };
   f.layout = town.layout;
   if (!fromA || !fromB) delete f.tags.oneway;
   if (latticeKey && f.tags.name) {
@@ -438,12 +441,12 @@ function emitStreet(town, choice, plan, base, type, seedKey, endStreet, latticeK
   if (walk) {
     delete f.tags.oneway;
     f.turningHead = path.at(-1);
-    if (!blocked) plan.push(walk);
+    if (!blocked) plan?.push(walk);
   }
   // The overview keeps the actual street on either end of a cut. These
   // references live only for the current ward and never enter a map tile.
-  if (town.parents) town.parents.set(f, [fromA ? sideA : null, fromB ? sideB : null]);
-  plan.push(f);
+  if (plan && town.parents) town.parents.set(f, [fromA ? sideA : null, fromB ? sideB : null]);
+  plan?.push(f);
   for (let i = 0; i < cut.length - 1; i++) {
     left.push(cut.length - 2 - i === split ? walk : f);
     right.push(i === split ? walk : f);
@@ -468,6 +471,9 @@ export function parcelate(town, face, plan, blocks, root, branch = '', orientati
     if (town.visitPlot) town.visitPlot(face, base, A);
     return;
   }
+  // A park may be smaller than the district roads shown around it. Continue
+  // the same cuts to find its real outline, discarding the finer streets.
+  if (town.avenueCutArea && A < town.avenueCutArea) plan = null;
   const c = centroid(ps),
     density = town.intensity ? town.intensity(c) : dist(c, town.p) / town.r;
   if (town.planAt && A < 1830000) {
@@ -543,6 +549,7 @@ export function parcelate(town, face, plan, blocks, root, branch = '', orientati
       if (choice?.q > (grid ? 0.6 : 0.798)) break;
     }
     if (choice) {
+      if (!plan && choice.largerArea < town.minimumCutArea) return;
       const { m1, m2, left, right, sideA, sideB, latticeKey } = choice;
       let type =
         A > 195000 && rnd() < 0.43
@@ -572,19 +579,20 @@ export function parcelate(town, face, plan, blocks, root, branch = '', orientati
       return;
     }
   }
-  if (town.minimumCutArea) {
+  if (town.minimumCutArea && !town.avenueCutArea) {
     if (town.visitPlot) town.visitPlot(face, base, A);
     return;
   }
-  const actual = roads.filter(
+  const chance = rnd();
+  if (town.avenueCutArea && chance >= 0.041) return;
+  const actual = roads.some(
     f => f.tags.highway && !['motorway', 'motorway_link', 'path', 'footway', 'cycleway'].includes(f.tags.highway)
   );
-  if (!actual.length || A < 315) return;
+  if (!actual || A < 315) return;
   const near = dist(town.stop, c) < town.r * 0.205,
     centre = density < 0.302;
   const industrial = !centre && (noise(town.s + 77, c[0] / 820, c[1] / 820) > 0.56 || (near && density > 0.44));
   let kind = 'residential';
-  const chance = rnd();
   if (A > 2600 && chance < 0.041) kind = 'park';
   else if (A > 6200 && chance < 0.063) kind = 'school';
   else if (A > 9800 && chance < 0.0645) kind = 'hospital';

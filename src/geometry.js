@@ -55,3 +55,17 @@ export function ringExterior(f) {
   const p = f.p;
   return [p, ...(f.holes || [])].map(p => p.concat([p[0]]));
 }
+// Scaling a concave plot towards its centroid can put land on the opposite
+// side of a road. Offset along the edges, retaining the largest usable ring.
+export function insetRing(ps, metres) {
+  const L = globalThis.ClipperLib,
+    [x, y] = ps[0];
+  const path = ps.map(p => ({ X: Math.round((p[0] - x) * 1000), Y: Math.round((p[1] - y) * 1000) }));
+  if (!L.Clipper.Orientation(path)) path.reverse();
+  const offset = new L.ClipperOffset(2, 100);
+  offset.AddPath(path, L.JoinType.jtMiter, L.EndType.etClosedPolygon);
+  const rings = new L.Paths();
+  offset.Execute(rings, -metres * 1000);
+  const ring = rings.sort((a, b) => Math.abs(L.Clipper.Area(b)) - Math.abs(L.Clipper.Area(a)))[0];
+  return ring?.map(p => [x + p.X / 1000, y + p.Y / 1000]);
+}
