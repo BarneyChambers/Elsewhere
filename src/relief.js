@@ -175,7 +175,7 @@ export function passHeight(w, p, detail = true, coast = false) {
   const shore = continentalField(w, x, y);
   return shore <= 0 ? -1 : (height + relief) * easeRange(0, 0.043, shore);
 }
-export function terrainAt(w, x, y) {
+function naturalTerrain(w, x, y) {
   if (!Number.isFinite(x) || !Number.isFinite(y)) throw new TypeError('Expected world coordinates');
   const a = climatePoint(w, x, y, {}),
     shore = continentalField(w, x, y),
@@ -189,6 +189,17 @@ export function terrainAt(w, x, y) {
     temperature: clamp(a.heat),
     ocean: biome === 'ocean'
   };
+}
+export const bankMargin = 180;
+export function terrainAt(w, x, y) {
+  const ground = naturalTerrain(w, x, y);
+  if (ground.ocean || ground.biome === 'pond') return ground;
+  const channel = w.watercourseAt(x, y);
+  if (!channel) return ground;
+  const blend = easeRange(0, bankMargin, channel.bankDistance);
+  ground.elevation = Math.round(mix(channel.elevation, ground.elevation, blend));
+  if (channel.bankDistance <= 0) ground.water = channel.water;
+  return ground;
 }
 const RELIEF_SIZE = 96;
 function reliefBlock(w, i, j, step) {
@@ -265,7 +276,7 @@ export function terrainRaster(w, b, z) {
 // A sparse seeded walk keeps the index independent from the camera or cache.
 export function biomeDestinations(w) {
   const examples = new Map();
-  const ocean = terrainAt(w, ...w.earth.ocean.p);
+  const ocean = naturalTerrain(w, ...w.earth.ocean.p);
   examples.set('ocean', { ...ocean, p: w.earth.ocean.p, quality: 15, z: 4.94 });
   for (let n = 0; n < 4200; n++) {
     const a = n * 2.39996322973,
@@ -273,7 +284,7 @@ export function biomeDestinations(w) {
     const r = (n + 1) ** 0.59 * 58300,
       p = [r * Math.cos(a) + roll(h, 37) * 32500, r * Math.sin(a) + roll(h, 46) * 32500];
     if (continentalField(w, ...p) < 0.025) continue;
-    const t = terrainAt(w, ...p),
+    const t = naturalTerrain(w, ...p),
       old = examples.get(t.biome);
     if (old?.quality >= 9.5) continue;
     let quality = 2 - r / 5000000;
@@ -284,7 +295,7 @@ export function biomeDestinations(w) {
         [d, 0],
         [-d, 0]
       ]) {
-        if (terrainAt(w, p[0] + x, p[1] + y).biome === t.biome) quality++;
+        if (naturalTerrain(w, p[0] + x, p[1] + y).biome === t.biome) quality++;
       }
     if (!old || quality > old.quality)
       examples.set(t.biome, {
@@ -294,7 +305,9 @@ export function biomeDestinations(w) {
         z: t.biome === 'ice' ? 5.21 : t.biome === 'alpine' ? 7.29 : 6.49
       });
   }
-  return Array.from(examples.values()).sort((a, b) => a.name.localeCompare(b.name, 'en'));
+  return Array.from(examples.values(), e => ({ ...e, ...terrainAt(w, ...e.p) })).sort((a, b) =>
+    a.name.localeCompare(b.name, 'en')
+  );
 }
 
 // Summit names describe the mountain rather than borrowing a town's suffix.
@@ -377,19 +390,19 @@ function findSummit(w, i, j) {
     }
   if (relief < 480) return;
   let top = p,
-    ele = Math.round(terrainAt(w, ...p).elevation);
+    ele = Math.round(naturalTerrain(w, ...p).elevation);
   for (const step of [310, 140, 65, 27, 12, 5]) {
     const from = top;
     for (const ray of summitRays) {
       const q = add(from, ray, step),
-        height = terrainAt(w, ...q).elevation;
+        height = naturalTerrain(w, ...q).elevation;
       if (height > ele) {
         ele = height;
         top = q;
       }
     }
   }
-  if (ele < 820) return;
+  if (ele < 820 || w.watercourseAt(...top)) return;
   const tags = { natural: 'peak', ele: String(ele) };
   if (relief > 1740 || roll(s, 72) < 0.38) {
     const k = languageAt(w, top);

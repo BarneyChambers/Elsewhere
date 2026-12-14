@@ -10,7 +10,7 @@ test('reaches join without cycles, crossed banks or detached river mouths', () =
     const r = auditDrainage(new World(seed), centerBox([0, 0], 117000));
     assert.ok(r.reaches > 41);
     assert.equal(r.reaches, r.joins + r.lakes + r.mouths);
-    for (const key of ['missing', 'loops', 'inSea', 'crossings', 'invalidBanks'])
+    for (const key of ['missing', 'loops', 'inSea', 'crossings', 'invalidBanks', 'uphill', 'levelMismatch'])
       assert.equal(r[key], 0, seed + ' ' + key);
   }
 });

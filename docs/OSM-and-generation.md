@@ -57,6 +57,28 @@ Use `Math.floor` on both axes, including negative coordinates. Keep a reference 
 
 World positions are generated on demand on a planar coordinate system. The viewer clamps each axis at ±2³⁹ metres and the engine rejects query bounds outside ±2⁴⁰. Query windows have size limits by zoom so a game cannot accidentally generate a continent of individual buildings in one call. These are practical limits on the scrolling world. It has no date line and does not wrap around a globe.
 
+## Follow a river
+
+Drag the chart in the feature panel or press the arrow keys while it has focus. **Home** and **End** jump to the ends of the selected section. The level is the surface height in metres above the generated sea level. The horizontal axis measures distance along this section, starting at the upstream junction.
+
+```js
+import { createWorld } from '../src/index.js';
+
+const world = createWorld('Survey-d0d10597');
+const section = world.riverProfile('river/178/-103');
+const mid = section.points[Math.floor(section.points.length / 2)];
+console.log(section.metres, section.fall, section.drainsTo);
+console.log(mid.p, mid.elevation, mid.width, mid.metres);
+console.log(world.watercourseAt(...mid.p).bankDistance);
+```
+
+- `riversIn(bounds, zoom)` returns the local network. Give `riverProfile` a river or bank ID for a fresh array of samples at street detail, even from an overview. Invalid IDs return `null`. Follow `drainsTo` to the next section, a lake (`basin/…`) or the coast (`null`).
+- `watercourseAt(x, y)` looks for a generated channel or catchment lake within 180 m of its bank. The distance is negative inside. A miss returns `null`. `terrainAt` rounds the water level to metres and blends into nearby ground. Its `water` field identifies the channel while `biome` still describes the regional climate. `habitatAt` marks that surface as water with zero fertility. Ponds and ocean use their own terrain classes.
+- Tributaries share a common junction height. Each reach distributes the available fall along the valley. Lakes stay level and river mouths meet sea level. The calculation looks back up to 64 reaches. A still longer trunk can flatten at sea level. The broad hillshade samples the surrounding land, with the waterways drawn as a separate layer.
+- The model gives a static profile. It has no flood cycle, water depth, tide or current velocity. The `intermittent` flag identifies a channel that may be seasonally dry. Check this before using the samples for game movement.
+
+Run `node tools/drainage-audit.mjs 40 152000` to check connections, bank geometry, descending profiles, junction levels and outlets across 40 seeds.
+
 ## Export contract
 
 - **Geometry.** A game feature has an ID, a kind, a point array, a bounding box and tags. An area can also carry holes. The [OSM XML](https://wiki.openstreetmap.org/wiki/OSM_XML) adapter shares nodes at junctions, caps [ways](https://wiki.openstreetmap.org/wiki/Way) at 2,000 references and uses [multipolygon relations](https://wiki.openstreetmap.org/wiki/Relation:multipolygon) for holes or split rings. Selected roads generate route relations.

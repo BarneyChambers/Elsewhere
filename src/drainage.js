@@ -18,6 +18,7 @@ import {
   dist,
   dist2,
   segDist2,
+  contains,
   inside,
   cross,
   offset,
@@ -29,7 +30,7 @@ import {
   smooth
 } from './math.js';
 import { continentalField } from './geography.js';
-import { climatePoint } from './relief.js';
+import { climatePoint, bankMargin } from './relief.js';
 import { languageAt } from './languages.js';
 import { placeName } from './names.js';
 
@@ -314,6 +315,7 @@ function watercourse(w, n) {
     last = slope(to);
   const rough = 0.56 + 0.61 * roll(s, 11);
   const { axis: u, side: v, move } = w.basin;
+  const lateral = !old && Math.abs(n.i) <= 1 && Math.abs(n.j) <= 3 && n.i * q.i >= 0;
   function pos(t) {
     if (t === 0) return n.p;
     if (t === 1) return q.p;
@@ -343,7 +345,7 @@ function watercourse(w, n) {
     const point = add(add(n.p, axis, l), side, off);
     // The original centreline has its own fine meanders. Preserve the side
     // of its valley for all lateral tributaries approaching that course.
-    if (Math.abs(n.i) <= 1 && Math.abs(n.j) <= 3 && n.i * q.i >= 0) {
+    if (lateral) {
       const north = dot(point, u),
         bank = Math.sign(n.i + q.i);
       if (bank && Math.abs(north) < 2 * reachSize) {
@@ -388,7 +390,8 @@ function watercourse(w, n) {
     }
   }
   const direction = end === 1 ? to : unit(sub(pos(end), pos(Math.max(0, end - 15 / length))));
-  return (n.course = { length, pos, width, from, to: direction, end });
+  const project = old ? p => dot(p, u) / reachSize - n.j : p => dot(sub(p, n.p), axis) / length;
+  return (n.course = { length, pos, width, from, to: direction, end, project, lateral });
 }
 export function riverEdge(f, side, setback = 0) {
   const width = i => side * (f.widths[i] / 2 + setback),
@@ -424,7 +427,7 @@ function stillWater(w, n, q) {
 function reach(w, n, step) {
   const q = volume(w, n),
     sink = !downstream(w, n);
-  if (sink) return [stillWater(w, n, q)];
+  if (sink) return [(n.lake ??= stillWater(w, n, q))];
   const { length, pos, width, from, to, end } = watercourse(w, n);
   if (end * length < 0.012) return [];
   const count = Math.max(length * end < 28 ? 1 : 4, Math.ceil((length * end) / step));
@@ -487,11 +490,10 @@ export function rivers(w, b, z) {
   }
   return out;
 }
-export function riverProximity(w, p) {
+function nearbyChannels(w, p, visit) {
   const { axis, side } = w.basin;
   const x = dot(p, side) / reachSize,
     y = dot(p, axis) / reachSize;
-  let best = Infinity;
   const span = Math.abs(y) < 3.5 && Math.abs(x) < 6 ? 2.78 : 2.29;
   for (let j = Math.ceil(y - span); j <= Math.floor(y + span); j++)
     for (let i = Math.ceil(x - span); i <= Math.floor(x + span); i++) {
@@ -500,16 +502,209 @@ export function riverProximity(w, p) {
       const q = downstream(w, n);
       if (!q) {
         const gap = dist(p, n.p);
-        if (gap < 3500 && riverRank(w, n) <= 10)
-          best = Math.min(best, gap - clamp(80 + Math.sqrt(volume(w, n)) * 146, 120, 1380) * 1.37);
+        if (gap < 3500 && riverRank(w, n) <= 10) visit(n, null, null);
         continue;
       }
       if (segDist2(p, n.p, q.p) > 5550 ** 2 && !n.stem) continue;
       if (riverRank(w, n) > 10) continue;
-      const f = watercourse(w, n);
-      const count = Math.max(1, Math.ceil((f.length * f.end) / 167));
-      const path = (f.sample ??= Array.from({ length: count + 1 }, (_, k) => f.pos((f.end * k) / count)));
-      for (let k = 1; k < path.length; k++) best = Math.min(best, Math.sqrt(segDist2(p, path[k - 1], path[k])));
+      visit(n, q, watercourse(w, n));
     }
+}
+export function riverProximity(w, p) {
+  let best = Infinity;
+  nearbyChannels(w, p, (n, q, f) => {
+    if (!q) {
+      best = Math.min(best, dist(p, n.p) - clamp(80 + Math.sqrt(volume(w, n)) * 146, 120, 1380) * 1.37);
+      return;
+    }
+    const count = Math.max(1, Math.ceil((f.length * f.end) / 167));
+    const path = (f.sample ??= Array.from({ length: count + 1 }, (_, k) => f.pos((f.end * k) / count)));
+    for (let k = 1; k < path.length; k++) best = Math.min(best, Math.sqrt(segDist2(p, path[k - 1], path[k])));
+  });
   return Math.max(0, best);
+}
+
+// Junctions carry one water level shared by every tributary. Limit the
+// upstream search to 64 reaches (about 1,100 km). A headwater beyond the
+// horizon implies a very long trunk at base level. The same bound applies
+// farther downstream, so that fallback cannot introduce an uphill step.
+function stageAt(w, n, remaining = 64) {
+  if (n.shore < 0) return { level: 0, depth: 0 };
+  if (remaining <= 0) return null;
+  if (n.stage) return n.stage.depth <= remaining ? n.stage : null;
+  const shore = clamp(n.shore / 0.043);
+  let level = (climatePoint(w, ...n.p, null) - 1.5) * shore * shore * (3 - 2 * shore);
+  let depth = 1;
+  // A coastal fragment can meet a sea cliff within a few hundred metres.
+  // Limit the resulting short reach before propagating its level downstream.
+  const outgoing = downstream(w, n);
+  if (outgoing) {
+    const channel = watercourse(w, n);
+    if (channel.end < 1 || outgoing.shore < 0) level = Math.min(level, channel.length * channel.end * 0.16);
+  }
+  for (const source of inflow(w, n)) {
+    if (riverRank(w, source) > 10) continue;
+    const course = watercourse(w, source);
+    if (course.end < 1) continue;
+    const above = stageAt(w, source, remaining - 1);
+    if (!above) return null;
+    depth = Math.max(depth, above.depth + 1);
+    // Leave a small fall along shallow plains. In mountains a lower
+    // downstream valley already supplies a larger elevation change.
+    const fall = Math.min(above.level * 0.085, course.length * 0.00015);
+    level = Math.min(level, above.level - fall);
+  }
+  return (n.stage = { level: Math.max(0, level), depth });
+}
+function waterLevel(w, n) {
+  return stageAt(w, n)?.level ?? 0;
+}
+
+function channelHeight(w, n, q, course, fraction) {
+  if (!course.profile) {
+    const high = waterLevel(w, n);
+    const low = course.end < 1 || q.shore < 0 ? 0 : waterLevel(w, q);
+    const count = Math.max(2, Math.ceil((course.length * course.end) / 650));
+    const values = new Float64Array(count + 1);
+    // Apportion the drop along the valley. Steeper downslope runs
+    // carry more of it. A bounded positive weight leaves a small grade
+    // through hollows without forcing the remaining fall into the last bend.
+    let weight = 0,
+      previous = climatePoint(w, ...n.p, null);
+    const scale = Math.max(1, ((course.length * course.end) / count) * 0.034);
+    for (let i = 1; i <= count; i++) {
+      const h = climatePoint(w, ...course.pos((i / count) * course.end), null);
+      const drop = previous - h;
+      weight += 1 + (0.78 * drop) / (scale + Math.abs(drop));
+      values[i] = weight;
+      previous = h;
+    }
+    let last = 0;
+    for (let i = 1; i < count; i++) {
+      const t = i / count;
+      const smoothed = (last + 2 * values[i] + values[i + 1]) * 0.25;
+      last = values[i];
+      values[i] = mix(high, low, mix(t, smoothed / weight, 0.84));
+    }
+    values[0] = high;
+    values[count] = low;
+    course.profile = values;
+  }
+  const values = course.profile;
+  if (fraction >= 1) return values[values.length - 1];
+  const t = clamp(fraction) * (values.length - 1);
+  const i = Math.min(values.length - 2, Math.floor(t));
+  return mix(values[i], values[i + 1], t - i);
+}
+
+// Use the same parametric course at every scale. The rendering vertices
+// are samples along it, so snapping only to a coarsened drawing would put
+// the level of a tight bend on the opposite bank at another zoom.
+function closeToCourse(p, course, t, best) {
+  const { length, end, pos } = course;
+  const d = length * end;
+  if (best <= 1e-8) return { t, gap: 0 };
+  // The projected distance bounds how far the closest point can lie
+  // along the axis. Test nearby segments before refining that interval.
+  const radius = Math.min(520, Math.sqrt(best) + 2);
+  const steps = Math.max(4, Math.ceil(d / 30));
+  const at = (t / end) * steps;
+  // Near the protected central valley a lateral tributary can be
+  // displaced along its axis to keep it on the right bank. Its centre
+  // cannot be recovered by projection alone.
+  const span = course.lateral ? steps : Math.ceil((radius / d) * steps) + 1;
+  const first = Math.max(0, Math.floor(at) - span),
+    last = Math.min(steps, Math.ceil(at) + span);
+  const points = (course.detailed ??= []);
+  let a = (points[first] ??= pos((first / steps) * end));
+  for (let k = first + 1; k <= last; k++) {
+    const b = (points[k] ??= pos((k / steps) * end));
+    const edge = sub(b, a),
+      u = clamp(dot(sub(p, a), edge) / (dot(edge, edge) || 1));
+    const d2 = dist2(p, add(a, edge, u));
+    if (d2 < best) {
+      best = d2;
+      t = ((k - 1 + u) / steps) * end;
+    }
+    a = b;
+  }
+  return { t, gap: Math.sqrt(best) };
+}
+
+// Hold the end of an incoming channel at lake level. Heights refer
+// to the water surface, not water depth or the underlying river bed.
+function flowingFraction(w, q, course) {
+  if (course.end < 1 || q.shore < 0 || downstream(w, q)) return course.end;
+  const lake = (q.lake ??= stillWater(w, q, volume(w, q)));
+  return Math.max(0.55, 1 - (lake.radius * 1.3) / course.length);
+}
+
+export function riverProfile(w, id) {
+  const match = typeof id === 'string' && /^river\/(-?\d{1,8})\/(-?\d{1,8})(?:\/banks)?$/.exec(id);
+  if (!match) return null;
+  const i = Number(match[1]),
+    j = Number(match[2]);
+  const n = junction(w, i, j),
+    q = downstream(w, n);
+  if (!q || riverRank(w, n) > 10) return null;
+  const [river] = w.hydro.get(i + '/' + j + '/30', () => reach(w, n, 30));
+  if (!river) return null;
+  const course = watercourse(w, n),
+    stop = flowingFraction(w, q, course);
+  let metres = 0;
+  const points = river.p.map((p, k, path) => {
+    const t = (k / (path.length - 1)) * course.end;
+    if (k) metres += dist(p, path[k - 1]);
+    return { p: p.slice(), metres, elevation: channelHeight(w, n, q, course, t / stop), width: river.widths[k] };
+  });
+  return {
+    id: river.id,
+    water: river.tags.waterway,
+    name: river.tags.name,
+    intermittent: !!river.tags.intermittent,
+    drainsTo: river.drainsTo,
+    metres,
+    fall: points[0].elevation - points.at(-1).elevation,
+    points
+  };
+}
+export function watercourseAt(w, x, y) {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) throw new TypeError('Expected world coordinates');
+  const p = [x, y];
+  let result = null,
+    closest = Infinity;
+  nearbyChannels(w, p, (n, q, course) => {
+    if (!q) {
+      const d = dist(p, n.p);
+      if (d > 2200) return;
+      const lake = (n.lake ??= stillWater(w, n, volume(w, n)));
+      let gap = Infinity;
+      for (let i = 0; i < lake.p.length; i++)
+        gap = Math.min(gap, segDist2(p, lake.p[i], lake.p[(i + 1) % lake.p.length]));
+      gap = Math.sqrt(gap);
+      if (contains(p, lake.p)) gap = -gap;
+      if (gap > bankMargin || gap >= closest) return;
+      closest = gap;
+      result = { id: lake.id, water: 'lake', elevation: waterLevel(w, n), bankDistance: gap };
+      return;
+    }
+    if (closest < 0) return;
+    if (course.end * course.length < 0.012) return;
+    const projected = clamp(course.project(p), 0, course.end);
+    const d2 = dist2(p, course.pos(projected));
+    if (!course.lateral && d2 > 2400 ** 2) return;
+    const { t, gap } = closeToCourse(p, course, projected, d2);
+    const bankDistance = gap - course.width(t) / 2;
+    if (gap >= closest || bankDistance > bankMargin) return;
+    closest = gap;
+    const stop = flowingFraction(w, q, course);
+    const elevation = channelHeight(w, n, q, course, t / stop);
+    result = {
+      id: 'river/' + n.i + '/' + n.j,
+      water: course.width(0.5 * course.end) < 10 ? 'stream' : 'river',
+      elevation,
+      bankDistance
+    };
+  });
+  return result;
 }

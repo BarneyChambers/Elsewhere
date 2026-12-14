@@ -41,7 +41,9 @@ export function auditDrainage(w, b, zoom = 12) {
     loops: 0,
     inSea: 0,
     crossings: 0,
-    invalidBanks: 0
+    invalidBanks: 0,
+    uphill: 0,
+    levelMismatch: 0
   };
   for (const f of streams) {
     const end = f.p.at(-1),
@@ -52,6 +54,20 @@ export function auditDrainage(w, b, zoom = 12) {
     } else if (next?.tags.waterway && dist2(next.p[0], end) < 1e-6) stats.joins++;
     else if (next?.surface === 'basin' && dist2(next.centre, end) < 1e-6) stats.lakes++;
     else stats.missing++;
+    const profile = w.riverProfile(f.id),
+      last = profile.points.at(-1).elevation;
+    if (
+      profile.points.some(
+        (p, i, a) => !Number.isFinite(p.elevation) || p.elevation < 0 || (i && p.elevation > a[i - 1].elevation)
+      )
+    )
+      stats.uphill++;
+    const target = next?.tags.waterway
+      ? w.riverProfile(next.id).points[0].elevation
+      : next?.surface === 'basin'
+        ? w.watercourseAt(...next.centre)?.elevation
+        : 0;
+    if (last !== target) stats.levelMismatch++;
     const ids = new Set();
     let node = f;
     while (node && !ids.has(node.id)) {
@@ -75,7 +91,15 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     const seed = 'Delta-' + i,
       w = new World(seed);
     const result = auditDrainage(w, centerBox([0, 0], radius));
-    if (result.loops || result.missing || result.inSea || result.crossings || result.invalidBanks)
+    if (
+      result.loops ||
+      result.missing ||
+      result.inSea ||
+      result.crossings ||
+      result.invalidBanks ||
+      result.uphill ||
+      result.levelMismatch
+    )
       failures.push({ seed, ...result });
     for (const [k, v] of Object.entries(result)) totals[k] = (totals[k] || 0) + v;
   }

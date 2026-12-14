@@ -25,7 +25,7 @@ import { populateMetro, metroLayout, cityExamples, metroLandmarks } from './metr
 import { makeGeography, inPond } from './geography.js';
 import { sheets, regionAt, land } from './terrain.js';
 import { civicPlace, politicalMap, countryAt, countriesIn } from './politics.js';
-import { makeBasin, rivers } from './drainage.js';
+import { makeBasin, rivers, watercourseAt, riverProfile } from './drainage.js';
 import { site, findSites, regionalCities, footprint, transport, anchors, pitches } from './network.js';
 import { townMargin } from './fringe.js';
 import { planTown } from './city.js';
@@ -190,14 +190,24 @@ export class World {
       a.language.name.localeCompare(b.language.name, 'en')
     ));
   }
+  riverProfile(id) {
+    return riverProfile(this, id);
+  }
+  watercourseAt(x, y) {
+    return watercourseAt(this, x, y);
+  }
   terrainAt(x, y) {
     return terrainAt(this, x, y);
   }
   habitatAt(x, y) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) throw new TypeError('Expected world coordinates');
-    return land(this, x, y) < 0
-      ? { natural: 'water', biome: inPond(this, x, y) ? 'pond' : 'ocean', fertile: 0 }
-      : habitatAt(this, x, y);
+    if (land(this, x, y) < 0)
+      return { natural: 'water', biome: inPond(this, x, y) ? 'pond' : 'ocean', fertile: 0 };
+    const cover = habitatAt(this, x, y),
+      channel = this.watercourseAt(x, y);
+    if (channel?.bankDistance <= 0)
+      return { ...cover, natural: 'water', water: channel.water, height: channel.elevation, fertile: 0 };
+    return cover;
   }
   biomeDestinations() {
     return (this._biomeDestinations ??= biomeDestinations(this));

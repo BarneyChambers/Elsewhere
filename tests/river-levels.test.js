@@ -1,0 +1,94 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { World, metersPerPixel } from '../src/index.js';
+import { centerBox, inside, lerp, length } from '../src/math.js';
+
+test('every complete mountain reach in the survey descends from source to outlet', () => {
+  const w = new World('Survey-d0d10597');
+  const z = 9.11,
+    m = metersPerPixel(z);
+  const b = centerBox([-1360934, 3180816], 640 * m, 377.5 * m);
+  const reaches = w.riversIn(b, z).filter(f => f.tags.waterway && inside(f.p[0], b) && inside(f.p.at(-1), b));
+  assert.equal(reaches.length, 77);
+  for (const reach of reaches) {
+    let last = Infinity;
+    for (const p of reach.p) {
+      const { elevation, water } = w.terrainAt(...p);
+      assert.ok(water);
+      assert.ok(elevation >= 0 && elevation <= last, reach.id);
+      last = elevation;
+    }
+    const profile = w.riverProfile(reach.id);
+    assert.equal(profile.drainsTo, reach.drainsTo);
+    if (reach.drainsTo?.startsWith('river/')) {
+      const next = w.riverProfile(reach.drainsTo);
+      assert.deepEqual(next.points[0].p, profile.points.at(-1).p);
+      assert.equal(next.points[0].elevation, profile.points.at(-1).elevation);
+    }
+    assert.equal(Math.round(profile.points.at(-1).elevation), last);
+    assert.ok(profile.points.every((p, i, ps) => !i || p.elevation <= ps[i - 1].elevation));
+  }
+});
+
+test('the same water level and width survive eviction, camera changes and external edits', () => {
+  const w = new World('Survey-d0d10597', { cacheScale: 0.04 });
+  const id = 'river/178/-103',
+    profile = w.riverProfile(id);
+  assert.equal(profile.water, 'river');
+  assert.equal(Math.round(profile.points[0].elevation), 2622);
+  assert.equal(Math.round(profile.points.at(-1).elevation), 2619);
+  assert.ok(profile.fall > 3 && profile.fall < 3.3);
+  // The segment previously shed more than half its fall in its final 5%.
+  const tail = profile.points.find(q => q.metres >= profile.metres * 0.95);
+  assert.ok(tail.elevation - profile.points.at(-1).elevation < profile.fall * 0.1);
+  assert.equal(profile.metres, length(profile.points.map(q => q.p)));
+  const mid = profile.points[profile.points.length >> 1];
+  const river = w.riversIn(centerBox(mid.p, 2), 16).find(f => f.id === id);
+  assert.deepEqual(
+    profile.points.map(q => q.p),
+    river.p
+  );
+  assert.deepEqual(
+    profile.points.map(q => q.width),
+    river.widths
+  );
+  const terrain = w.terrainAt(...mid.p),
+    habitat = w.habitatAt(...mid.p),
+    flow = w.watercourseAt(...mid.p);
+  assert.equal(flow.id, id);
+  assert.ok(Math.abs(flow.bankDistance + mid.width / 2) < 1e-8);
+  assert.ok(Math.abs(flow.elevation - mid.elevation) < 1e-8);
+  assert.equal(terrain.elevation, Math.round(mid.elevation));
+  assert.equal(terrain.water, 'river');
+  assert.equal(habitat.natural, 'water');
+  assert.equal(habitat.fertile, 0);
+  assert.equal(habitat.height, flow.elevation);
+  const copy = w.riverProfile(id + '/banks');
+  copy.points[0].p[0] = 0;
+  assert.deepEqual(w.riverProfile(id), profile);
+  w.clear();
+  assert.deepEqual(w.riverProfile(id + '/banks'), profile);
+  assert.equal(w.riverProfile('river/1/NaN'), null);
+  assert.equal(w.riverProfile('river/-999999999999/0'), null);
+  assert.equal(w.riverProfile(null), null);
+  assert.throws(() => w.watercourseAt(Infinity, 1), TypeError);
+});
+
+test('lakes have a common surface, mouths reach zero and displaced tributaries stay on course', () => {
+  const w = new World('barney');
+  const profile = w.riverProfile('river/-2/-5');
+  const lake = w.riversIn(centerBox(profile.points.at(-1).p, 2000), 12).find(f => f.id === profile.drainsTo);
+  const level = profile.points.at(-1).elevation;
+  assert.equal(w.watercourseAt(...lake.centre).water, 'lake');
+  for (const q of lake.p.filter((p, i) => i % 7 === 0)) {
+    const interior = lerp(q, lake.centre, 0.15);
+    assert.equal(w.watercourseAt(...interior).elevation, level);
+    assert.equal(w.terrainAt(...interior).elevation, Math.round(level));
+  }
+  const mouth = w.riverProfile('river/2/-9');
+  assert.equal(mouth.drainsTo, null);
+  assert.equal(mouth.points.at(-1).elevation, 0);
+  const valley = new World('Valley-0');
+  for (const { p, elevation } of valley.riverProfile('river/-1/-1').points)
+    assert.equal(valley.terrainAt(...p).elevation, Math.round(elevation));
+});

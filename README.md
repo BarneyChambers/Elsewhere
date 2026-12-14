@@ -32,6 +32,7 @@ Open **Elsewhere.html** in a browser. The file contains the engine, viewer, back
 | **P** → Explore → Countries & capitals | Search by country, capital or language, then visit the city. |
 | **P** → Explore → Landmarks | Visit a palace, observation tower, official residence, museum, opera house or memorial. |
 | **P** → Explore → Neighbourhoods | Compare older streets, planned avenues, terraced housing and garden suburbs. |
+| **Select a river** | Drag the water-level chart or use the arrow keys to follow the channel and inspect its width. |
 | **P** → Biomes | Visit a landscape and look for changes in farms, forests and settlements. |
 | **P** → Nearby | Search for cafés, bakeries or pharmacies. Pick a result to inspect the generated feature. |
 | **P** → Languages | Show the language overlay or jump to a city in any of 16 languages. |
@@ -68,6 +69,12 @@ Open **Elsewhere.html** in a browser. The file contains the engine, viewer, back
 These are two landmarks from the seed `Halcyon`. Change the seed to get new names, dimensions and sites. The generator reserves land before it divides a district into ordinary streets. A building’s footprint, entrance, grounds and paths share that plot. Select it to see its architectural sketch or expand **Map tags** to inspect the data.
 
 [How landmark placement, search and exports work →](docs/Landmarks.md)
+
+### Follow the water downhill
+
+![The selected Bengali river and its interactive water-level profile](docs/images/river.webp)
+
+The dot on this river sits 10.85 km downstream from the start of the selected section. Drag the chart to move the dot along the bends. **Visit selected point** zooms in on that spot. In a game, [read the same profile](docs/OSM-and-generation.md#follow-a-river) to move a boat along the channel or find where two rivers meet.
 
 ### From a search result to a game object
 
@@ -111,6 +118,7 @@ console.log(chunk.id, buildings.length);
 ```
 
 - **World space** uses metres. X increases eastward and Y increases southward. The origin is the starting city.
+- **Rivers** have a direction, a downstream ID and a water level. `world.riverProfile(id)` supplies coordinates, metres along the channel, surface elevation and width. `world.watercourseAt(x, y)` measures distance from the bank.
 - **Countries** have a stable ID, a label position and one capital chosen from actual cities. `world.countryAt(x, y)` returns `null` at sea or in a region with no eligible city. `world.countriesIn(bounds)` returns regions with a label or a capital in the window.
 - **Streaming** uses integer chunk indices, including negative ones. Features crossing a boundary can appear in both chunks. Deduplicate by feature ID.
 - **Saves** should keep the seed, generator version, coordinates and player changes. Upgrades can change names and geometry.

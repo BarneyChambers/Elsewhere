@@ -1009,6 +1009,56 @@ body.clean #scale {
 #landmark-tour:hover {
   background: #f4e3cf;
 }
+#profile {
+  margin: 14px 0;
+  font-variant-numeric: tabular-nums;
+}
+.profile-top,
+.profile-facts {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12.5px;
+}
+.profile-top span {
+  color: #196579;
+  font-size: 12px;
+}
+.profile-chart {
+  background: #f2f9f9;
+  position: relative;
+  border-radius: 7px;
+  margin: 7px 0 9px;
+}
+.profile-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.profile-chart:focus-within {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+#profile-range {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+.profile-facts div {
+  display: grid;
+  gap: 2px;
+}
+.profile-facts b {
+  font-size: 13px;
+  font-weight: 625;
+}
 #elevation {
   display: block;
   width: 100%;
@@ -1034,11 +1084,11 @@ body.clean #scale {
 #tag-group summary {
   display: none;
 }
-.landmark-card #tag-group {
+.has-facts #tag-group {
   border-top: 1px solid var(--line);
   margin: 0 0 10px;
 }
-.landmark-card #tag-group summary {
+.has-facts #tag-group summary {
   display: list-item;
   cursor: pointer;
   padding: 11px 0 4px;
@@ -1046,7 +1096,7 @@ body.clean #scale {
   font-size: 12.5px;
   font-weight: 600;
 }
-.landmark-card dl {
+.has-facts dl {
   margin: 7px 0 4px;
 }
 #inspect .heading h2 {

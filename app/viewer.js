@@ -97,6 +97,7 @@ let lookupWorld,
   zTarget = state.z,
   active = '',
   picked = null,
+  riverPoint = null,
   routeMode = false,
   waypoints = [],
   journey,
@@ -183,11 +184,12 @@ function updateHUD() {
     $('language').textContent = lang.code.toUpperCase();
     $('language').title = lang.name + ' · ' + lang.native;
     $('language').hidden = z < 8 || biome.ocean;
-    $('biome').querySelector('span').textContent = biome.name;
-    $('biome').querySelector('i').style.background = biome.color;
+    const surface = biome.water ? word(biome.water) : biome.name;
+    $('biome').querySelector('span').textContent = surface;
+    $('biome').querySelector('i').style.background = biome.water ? '#8acada' : biome.color;
     $('biome').title = biome.ocean
-      ? biome.name
-      : biome.name +
+      ? surface
+      : surface +
         ' · ' +
         biome.elevation +
         ' m elevation · ' +
@@ -293,6 +295,15 @@ function paintOverlay() {
     ctx.strokeStyle = f.landmark ? '#116556a3' : '#0d6b5b';
     ctx.lineWidth = f.landmark ? 1.65 : 3;
     ctx.stroke();
+    if (riverPoint) {
+      ctx.beginPath();
+      ctx.arc(...screen(riverPoint), 6, 0, Math.PI * 2);
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = '#fff';
+      ctx.fillStyle = '#07566a';
+      ctx.fill();
+      ctx.stroke();
+    }
   }
   if (journey) {
     trace(journey.p);
@@ -661,6 +672,8 @@ function closePanel() {
   if (active) $(active).hidden = true;
   active = '';
   picked = null;
+  riverPoint = null;
+  $('profile-range').oninput = null;
   for (const el of all('[data-panel]')) el.setAttribute('aria-expanded', 'false');
   requestPaint();
 }
@@ -1094,9 +1107,9 @@ function selectFeature(p) {
     return;
   }
   const parent = f.site && shot.fs.find(q => q.id === f.site && q.landmark);
-  inspectFeature(parent || f);
+  inspectFeature(parent || f, null, p);
 }
-function inspectFeature(f, back = null) {
+function inspectFeature(f, back = null, selection = null) {
   closePanel();
   panel('inspect');
   picked = f;
@@ -1113,7 +1126,12 @@ function inspectFeature(f, back = null) {
         : 'Point';
   const landmark = Boolean(f.landmark);
   $('inspect').scrollTop = 0;
-  $('inspect').classList.toggle('landmark-card', landmark);
+  const river = f.tags.waterway || f.tags.water === 'river' ? lookupWorld.riverProfile(f.id) : null;
+  $('inspect').classList.toggle('has-facts', landmark || !!river);
+  showRiverProfile(river, selection, p => {
+    riverPoint = p;
+    requestPaint();
+  });
   const nation = f.tags.place === 'country' && f.capital;
   $('kind').textContent = nation
     ? 'Capital · ' + nation.name + ' · ' + nation.population.toLocaleString('en-GB') + ' people'
@@ -1121,9 +1139,14 @@ function inspectFeature(f, back = null) {
       ? 'National capital · ' + f.countryName
       : landmark
         ? categoryLabel(f.landmark) + ' · ' + f.city
-        : description + ' · generated feature';
+        : river
+          ? (river.intermittent ? 'Intermittent ' + river.water : word(river.water)) +
+            ' · ' +
+            measure(river.metres) +
+            ' section'
+          : description + ' · generated feature';
   $('illustration').hidden = !landmark;
-  $('tag-group').open = !landmark;
+  $('tag-group').open = !landmark && !river;
   if (landmark) {
     drawArchitecture($('elevation'), f);
     $('architectural-facts').replaceChildren();
@@ -1144,13 +1167,14 @@ function inspectFeature(f, back = null) {
   for (const [k, v] of Object.entries(f.tags)) {
     list.append(el('dt', null, k), el('dd', null, v));
   }
-  $('centre').textContent = nation ? 'Visit ' + nation.name : 'Centre on feature';
+  $('centre').textContent = nation ? 'Visit ' + nation.name : river ? 'Visit selected point' : 'Centre on feature';
   $('centre').onclick = () => {
     if (nation) {
       jumpTo(...nation.p, nation.population > 1500000 ? 11.7 : 13.4);
       return;
     }
     const pos =
+      riverPoint ||
       f.design?.centre ||
       (f.kind === 'point' ? f.p[0] : f.kind === 'area' ? centroid(f.p) : along(f.p, length(f.p) / 2));
     jumpTo(
