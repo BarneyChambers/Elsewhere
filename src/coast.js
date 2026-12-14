@@ -10,6 +10,7 @@ import {
   dir,
   lerp,
   random,
+  noise,
   roll,
   hash,
   dist,
@@ -810,6 +811,70 @@ function shorePieces(f, pieces) {
     .sort(([a], [b]) => Math.abs(area(b)) - Math.abs(area(a)))
     .map(([p, ...holes], i) => polygon(f.id + (i ? '/piece' + i : ''), p, f.tags, holes.length ? { holes } : {}));
 }
+// Use the high-water observations before clipping dry sand to development.
+// Fetch is measured across three rays. A sheltered, gently sloping shore
+// can hold mud, while exposed steeper stretches stay open water.
+function tidalGround(w, t, f, ways) {
+  const { u } = t.coast,
+    v = normal(u),
+    shore = f.p.slice(0, f.p.length / 2),
+    out = [];
+  let banks = [],
+    edge = [],
+    kind = '',
+    index = 0;
+  function flush() {
+    if (banks.length >= 3) {
+      const tags =
+        kind === 'mud'
+          ? { natural: 'wetland', wetland: 'tidalflat', tidal: 'yes' }
+          : { natural: 'sand', tidal: 'yes' };
+      const candidate = polygon(f.id + '/tidal' + index++, [...banks, ...edge.reverse()], tags);
+      const box = pad(candidate.box, 18);
+      const sea = sheets(w, box, 14, 'sea').filter(g => g.surface === 'sea');
+      const excluded = shoreCuts(box, ways).filter(([outer]) => ringsIntersect(candidate.p, outer));
+      if (sea.length) {
+        const water = booleanRings(ringExterior(candidate), sea.map(ringExterior), 'intersect');
+        const clear = water.flatMap(rings => booleanRings(rings, excluded, 'subtract'));
+        out.push(...shorePieces(candidate, clear));
+      }
+    }
+    banks = [];
+    edge = [];
+  }
+  for (const [i, p] of shore.entries()) {
+    const a = shore[i - 1] || p,
+      q = shore[i + 1] || p;
+    const tangent = unit(sub(q, a)),
+      n = normal(tangent);
+    const sea = dot(n, u) > 0 ? n : [-n[0], -n[1]],
+      alignment = dot(sea, u);
+    const rise = land(w, ...add(p, sea, -65)) - land(w, ...add(p, sea, 65));
+    if (alignment < 0.62 || rise <= 0 || rise > 0.022 || land(w, ...add(p, u, 24)) >= 0) {
+      flush();
+      continue;
+    }
+    let exposed = 0;
+    for (const k of [-0.68, 0, 0.68]) {
+      const ray = unit(add(sea, v, k));
+      if ([200, 650, 1600].every(s => land(w, ...add(p, ray, s)) < 0)) exposed++;
+    }
+    if (exposed === 3 && rise > 0.0205) {
+      flush();
+      continue;
+    }
+    const bed = rise < 0.0045 || (rise < 0.011 && exposed < 2) ? 'mud' : 'sand';
+    if (kind !== bed) flush();
+    kind = bed;
+    const breadth =
+      (0.024 - rise) * 4800 * (1.21 - 0.09 * exposed + 0.29 * noise(t.s + 307, p[0] / 170, p[1] / 170));
+    const width = Math.min(125, breadth) / alignment;
+    banks.push(add(p, u, -5));
+    edge.push(add(p, u, width));
+  }
+  flush();
+  return out;
+}
 export function dryBeaches(w, shore, ways, blocks, town) {
   const occupied = new Map();
   return shore.flatMap(f => {
@@ -836,7 +901,7 @@ export function dryBeaches(w, shore, ways, blocks, town) {
       for (const g of features) if (g.kind === 'area' && hits(g.box, box)) clips.push([g.p]);
     }
     for (const g of sheets(w, box, 14, 'sea')) clips.push(ringExterior(g));
-    return shorePieces(
+    const dry = shorePieces(
       f,
       booleanRings(
         ringExterior(f),
@@ -844,6 +909,7 @@ export function dryBeaches(w, shore, ways, blocks, town) {
         'subtract'
       )
     );
+    return [...dry, ...tidalGround(w, town, f, ways)];
   });
 }
 export function waterfront(w, t) {

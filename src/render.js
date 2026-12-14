@@ -487,6 +487,10 @@ export function renderMap(ctx, features, camera, opts = {}) {
       if (z >= 14) cranes.push(f);
       continue;
     }
+    if (t.tidal === 'yes' && f.kind === 'area') {
+      if (layers.land !== false && z >= 12) marine.push(f);
+      continue;
+    }
     if (
       (!f.landmark && t.man_made) ||
       t.natural === 'beach' ||
@@ -943,6 +947,32 @@ export function renderMap(ctx, features, camera, opts = {}) {
       trace(f.p, true);
       ctx.fillStyle = t.natural === 'beach' ? '#fff1ba' : t.leisure === 'marina' ? '#99cbdc' : '#e2dfd7';
       if (f.holes) for (const hole of f.holes) trace(hole, true);
+      if (t.tidal === 'yes') {
+        const mud = t.wetland === 'tidalflat';
+        ctx.fillStyle = mud ? '#b6cbc4' : '#dfdfbc';
+        ctx.fill('evenodd');
+        if (z >= 14) {
+          ctx.save();
+          ctx.clip('evenodd');
+          ctx.beginPath();
+          const delta = 9 / px,
+            step = Math.ceil(Math.max(f.box[1], keep[1]) / delta);
+          const start = Math.floor(Math.max(f.box[0], keep[0]) / delta);
+          for (let j = step; j <= Math.min(f.box[3], keep[3]) / delta; j++) {
+            const y = Y(delta * j);
+            for (let i = start; i <= Math.min(f.box[2], keep[2]) / delta; i++) {
+              const x = X(delta * (i + (j & 1) * 0.5));
+              ctx.moveTo(x - 1, y);
+              ctx.lineTo(x + (mud ? 2 : 0.35), y);
+            }
+          }
+          ctx.lineWidth = 1.25;
+          ctx.strokeStyle = mud ? '#86a59e' : '#bfba8f';
+          ctx.stroke();
+          ctx.restore();
+        }
+        continue;
+      }
       ctx.fill('evenodd');
       if (t.leisure === 'marina') {
         ctx.strokeStyle = '#688cbe';
