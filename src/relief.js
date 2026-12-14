@@ -133,6 +133,14 @@ export function climatePoint(w, x, y, out) {
 }
 // Shorter wavelengths only matter close to the ground. A crosswind field
 // builds dune faces, while intersecting ridges break up exposed mountains.
+function channelRelief(w, u, v, ridge, snow) {
+  const channels = u + 317 * noise(w.s + 1550, v / 1070, u / 1730) + 78 * noise(w.s + 1549, v / 287, u / 340);
+  const main = 1 - Math.abs(noise(w.s + 1548, channels / 577, v / 1210));
+  return (
+    (3 + ridge * 137 + snow * 15) * main * main +
+    (1.9 + ridge * 55 + snow * 6) * noise(w.s + 1539, channels / 196, v / 380)
+  );
+}
 function groundHeight(w, x, y, a, step = 0) {
   const { height, wet, heat } = a;
   const ridge = clamp((height - 735) / 1480),
@@ -146,14 +154,25 @@ function groundHeight(w, x, y, a, step = 0) {
     const face = noise(w.s + 1493, u / 730, d / 283);
     local += sand * (31 * (1 - Math.abs(face)) ** 2 + 11 * noise(w.s + 1499, u / 301, d / 117));
   }
-  const channels = u + 317 * noise(w.s + 1550, v / 1070, u / 1730) + 78 * noise(w.s + 1549, v / 287, u / 340);
-  const main = 1 - Math.abs(noise(w.s + 1548, channels / 577, v / 1210));
-  local += (3 + ridge * 137 + snow * 15) * main * main;
-  local += (1.9 + ridge * 55 + snow * 6) * noise(w.s + 1539, channels / 196, v / 380);
+  local += channelRelief(w, u, v, ridge, snow);
   if (step < 78) local += (0.86 + ridge * 22 + snow * 2.5 + sand * 2.7) * noise(w.s + 1529, u / 71, v / 84);
   if (step < 27) local += (0.38 + ridge * 7.2 + snow * 1.7 + sand * 1.5) * noise(w.s + 1519, u / 29, v / 36);
   if (step < 10) local += (0.14 + ridge * 3.71 + snow * 0.52 + sand * 0.63) * noise(w.s + 1510, u / 11, v / 15);
   return Math.max(0, height + local);
+}
+// Skip sub-78 m surface texture when choosing passes. A broad pass ignores
+// channels. Near the coast both passes use the same shore taper as the map.
+export function passHeight(w, p, detail = true, coast = false) {
+  const x = p[0],
+    y = p[1],
+    height = climatePoint(w, x, y, null);
+  const relief =
+    detail && height > 735
+      ? channelRelief(w, x * 0.857 + y * 0.515, y * 0.857 - x * 0.515, clamp((height - 735) / 1480), 0)
+      : 0;
+  if (!coast) return height + relief;
+  const shore = continentalField(w, x, y);
+  return shore <= 0 ? -1 : (height + relief) * easeRange(0, 0.043, shore);
 }
 export function terrainAt(w, x, y) {
   if (!Number.isFinite(x) || !Number.isFinite(y)) throw new TypeError('Expected world coordinates');

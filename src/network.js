@@ -449,7 +449,7 @@ function routePair(w, { id, x, y, s, ruralLink = false }, t, includeRail) {
   const initial = isFast
     ? through(x, y, s, false, first, last)
     : curveRoad(anchor(x, y), anchor(y, x), s, t === 0 ? 0.76 : 1, false);
-  const path = alignRoad(w, initial, s, t, isFast);
+  const path = alignRoad(w, initial, s, t, isFast, first?.gates.has(y.id), last?.gates.has(x.id));
   if (!path) return [];
   const ref = (isFast ? pr.motor : pr.road) + rnd.int(1, t === 0 ? 99 : t === 1 ? 499 : 998);
   const tags = {
