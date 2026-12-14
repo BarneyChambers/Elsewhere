@@ -644,6 +644,19 @@ export class World {
           if (f.turningHead && dist2(f.turningHead, f.p.at(-1)) < 0.01)
             append(point(f.id + '/turn', f.turningHead, { highway: 'turning_circle', diameter: '15' }));
       if (z >= 16) for (const f of streetDetails(this, cut, towns, b, z, fixtures, corridors)) append(f);
+      else if (walkAccess) {
+        // Keep the detailed pavement network around the two trip ends.
+        // Intercity searches still follow streets between those windows.
+        const seen = new Set();
+        for (const endpoint of access) {
+          const view = pad(endpoint, 180);
+          for (const f of streetDetails(this, cut, towns, view, 17, null, corridors)) {
+            if (!f.tags.footway || seen.has(f.id) || !hits(f.box, view)) continue;
+            seen.add(f.id);
+            append(f, 17);
+          }
+        }
+      }
       for (const f of cut) {
         append(f);
         if (z >= 15 && !opts.roadsOnly) busPlatforms(this, f, towns, b, corridors, append);

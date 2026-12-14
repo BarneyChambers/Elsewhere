@@ -194,7 +194,7 @@ function crossingPoint(f, a, q, length, corridors) {
         stripe.some(x => segDist2(x, g.a, g.b) < (g.w + 1.8) ** 2)
       );
     });
-    if (!blocked) return p;
+    if (!blocked) return { p, stripe };
   }
 }
 const fixtureShifts = [0, -4, 4, -8, 8];
@@ -210,7 +210,9 @@ export function streetDetails(w, roads, towns, box, z, fixtures, corridors = fix
       major = rank[h] >= 2;
     const town = towns.find(t => hits(f.box, pad([t.p[0], t.p[1], t.p[0], t.p[1]], t.metro ? 28000 : t.r * 1.1)));
     if (!town) continue;
-    if (z >= 16 && major && town.t < 2) {
+    const walkable = major && !f.tags.tunnel && f.tags.access !== 'private' && f.tags.foot !== 'no';
+    const sidewalks = walkable && town.t < 2 ? [] : null;
+    if (z >= 16 && sidewalks) {
       // Explicit pavements on urban stretches only. Avoid fragments approaching
       // the water, and don't create lanes on the motorway itself.
       for (const side of [-1, 1])
@@ -238,6 +240,7 @@ export function streetDetails(w, roads, towns, box, z, fixtures, corridors = fix
             const a = ps[j - 1],
               b = ps[j];
             if (towns.some(t => t.t < 2 && dist2(t.p, lerp(a, b, 0.5)) < (t.metro ? 25400 : 0.9 * t.r) ** 2)) {
+              if (!cycle && z >= 17) (sidewalks[j] ??= []).push([a, b]);
               if (!path.length) {
                 start = j;
                 path.push(a);
@@ -270,13 +273,15 @@ export function streetDetails(w, roads, towns, box, z, fixtures, corridors = fix
       }
       grid.add(b, { f, b, a, q });
       if (z < 17 || !towns.some(t => dist2(t.p, lerp(a, q, 0.5)) < (t.metro ? 25400 : 0.99 * t.r) ** 2)) continue;
-      if (l > 82 && major && !f.tags.tunnel && roll(k, i) < 0.43) {
+      if (l > 82 && walkable && roll(k, i) < 0.43) {
         corridors ??= corridorIndex(roads, pad(box, 65));
-        const p = crossingPoint(f, a, q, l, corridors);
-        if (p)
+        const crossing = crossingPoint(f, a, q, l, corridors);
+        if (crossing) {
+          const { p, stripe } = crossing,
+            id = 'walk/' + key(p);
           out.push(
             point(
-              'walk/' + key(p),
+              id,
               p,
               {
                 highway: 'crossing',
@@ -287,6 +292,20 @@ export function streetDetails(w, roads, towns, box, z, fixtures, corridors = fix
               { angle: Math.atan2(q[1] - a[1], q[0] - a[0]), roadClass: h, detail: 17 }
             )
           );
+          // Use the checked kerb-to-kerb line only when both sides are
+          // actual walkable segments of this road. The middle vertex is
+          // also the tagged crossing on the vehicle way.
+          const pair = sidewalks?.[i];
+          if (pair?.length === 2 && pair.every(([a, b], j) => segDist2(stripe[j], a, b) < 1e-6))
+            out.push(
+              line(
+                id + '/link',
+                [stripe[0], p, stripe[1]],
+                { highway: 'footway', footway: 'crossing', crossing: 'uncontrolled' },
+                { detail: 17 }
+              )
+            );
+        }
       }
       if (fixtures && l >= 38) verges.push({ f, a, q, i, major, n: Math.floor(l / 38) });
     }
