@@ -15,10 +15,6 @@ const biomeRGB=Object.fromEntries(Object.entries(biomePalette).map(([k,[,hex]])=
 function easeRange(lo,hi,x){const u=clamp((x-lo)/(hi-lo));return u*u*(3-2*u)}
 export function climatePoint(w,x,y,out){
   const s=w.s;
-  const continental=noise(s+1937,x/2680000,y/1640000);
-  const lat=(y+continental*741000+noise(s+127,x/912000,y/606000)*187000)/2920000;
-  // Sun belts wander longitudinally and have no polar map boundary.
-  const summer=Math.sin(lat),warm=.533+.429*summer;
   const broad=noise(s+8807,x/1340000,y/921000),regional=noise(s+8808,x/348000,y/193000);
   const wx=x+noise(s+159,x/340000,y/400000)*99400+noise(s+196,x/92500,y/118000)*20300;
   const wy=y+noise(s+163,y/445000,x/450000)*114900+noise(s+199,x/135000,y/83000)*25500;
@@ -45,6 +41,11 @@ export function climatePoint(w,x,y,out){
   const bp=w.earth.bay.p;
   const bay=easeRange(28000,110000,Math.sqrt((x-bp[0])**2+(y-bp[1])**2));
   h=mix(112+47*fine+69*ridge,h,home*bay);
+  if(!out)return h;
+  const continental=noise(s+1937,x/2680000,y/1640000);
+  const lat=(y+continental*741000+noise(s+127,x/912000,y/606000)*187000)/2920000;
+  // Sun belts wander longitudinally and have no polar map boundary.
+  const summer=Math.sin(lat),warm=.533+.429*summer;
   const wind=noise(s+1209,wx/716000,wy/831000),rain=noise(s+1210,wx/103000,wy/88500);
   const subtropical=Math.exp(-(((summer-.56)/.285)**2));
   let wet=.553+.308*wind-.235*subtropical+.195*continental+.147*regional+.092*rain+

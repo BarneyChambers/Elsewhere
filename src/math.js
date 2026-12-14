@@ -50,8 +50,13 @@ export function random(s) {
 export function noise(s,x,y){
   const i=Math.floor(x),j=Math.floor(y);
   x-=i;y-=j;x=x*x*(3-2*x);y=y*y*(3-2*y);
-  return mix(mix(gridHash(s,i,j),gridHash(s,i+1,j),x),
-    mix(gridHash(s,i,j+1),gridHash(s,i+1,j+1),x),y)/2147483648-1;
+  // Factor the two axes out of the four corner hashes. Keep high bits for
+  // coordinates on either side of the origin and beyond a 32-bit period.
+  const a=s^Math.imul(i,0x9e3779b9)^Math.imul(Math.floor(i/4294967296),0x1b873593);
+  const b=s^Math.imul(i+1,0x9e3779b9)^Math.imul(Math.floor((i+1)/4294967296),0x1b873593);
+  const c=Math.imul(j,0x85ebca6b)^Math.imul(Math.floor(j/4294967296),0x27d4eb2d);
+  const d=Math.imul(j+1,0x85ebca6b)^Math.imul(Math.floor((j+1)/4294967296),0x27d4eb2d);
+  return mix(mix(hashInt(a^c),hashInt(b^c),x),mix(hashInt(a^d),hashInt(b^d),x),y)/2147483648-1;
 }
 export function area(ps) {
   let n=0;const base=ps[0];
