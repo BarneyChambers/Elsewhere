@@ -186,8 +186,19 @@ export function inspectAirport(world, site, deep = false) {
     if (!frontage.length) report('missing external approach', site.road);
     if (onWater) {
       const pier = map.find(f => f.id === site.road);
-      const landing = map.find(f => f.id === site.road.replace('/pier', '/landing'));
-      if (!pier || !landing || !usableTrip(roadGraph([pier, landing], { mode: 'walk' }), landing.p[0], gate))
+      // A landing can be divided into dry approaches and a bridge deck.
+      // Follow the complete mapped footway from its landward end.
+      const landingId = site.road.replace('/pier', '/landing');
+      const parts = map.filter(
+        f => f.kind === 'line' && f.tags.highway === 'footway' && (f.id === landingId || f.source === landingId)
+      );
+      const starts = parts.filter(f => !parts.some(g => g !== f && dist(f.p[0], g.p.at(-1)) < 0.005));
+      const [landing] = starts;
+      if (
+        !pier ||
+        starts.length !== 1 ||
+        !usableTrip(roadGraph([pier, ...parts], { mode: 'walk' }), landing.p[0], gate)
+      )
         report('broken pier walk', site.road);
       else if (
         !map.some(

@@ -280,6 +280,18 @@ test('a bay approach beyond its wards survives either order of airport placement
   );
 });
 
+test('a seaplane walk includes a landing that was split into a bridge deck', () => {
+  const w = new World('Confluence-7c88ccf6a0');
+  const [base] = w.airportsIn(centerBox([-202847, 325258], 120), { type: 'seaplane' });
+  check(w, base);
+  const town = findSites(w, centerBox(base.p, 4500), 1).find(t => base.road.startsWith(t.id + '/'));
+  const trip = route(w, town.p, base.gate, walk);
+  const landing = base.road.replace('/pier', '/landing');
+  assert.ok(trip.ways.some(id => id.startsWith(landing + '/bridge/')));
+  assert.ok(trip.ways.includes(base.road));
+  assert.equal(route(w, town.p, base.gate, exact), null);
+});
+
 test('changing catchment or transport changes the service budget on the same available plot', () => {
   const t = { name: 'Example', p: [0, 0], s: 37, population: 145000 };
   const link = n => ({
