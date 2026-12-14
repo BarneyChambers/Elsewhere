@@ -1,3 +1,4 @@
+import { dist2, area, polygon } from './math.js';
 import '../vendor/clipper.js';
 // Boolean operations use a local integer grid to avoid near-coincident
 // street edges and to keep precision independent of distance from the origin.
@@ -68,4 +69,35 @@ export function insetRing(ps, metres) {
   offset.Execute(rings, -metres * 1000);
   const ring = rings.sort((a, b) => Math.abs(L.Clipper.Area(b)) - Math.abs(L.Clipper.Area(a)))[0];
   return ring?.map(p => [x + p.X / 1000, y + p.Y / 1000]);
+}
+
+function cleanRing(ps) {
+  const out = [];
+  for (const p of ps) if (!out.length || dist2(p, out.at(-1)) > 0.000004) out.push(p);
+  if (out.length > 1 && dist2(out[0], out.at(-1)) < 0.000004) out.pop();
+  return out;
+}
+export function pieceFeature(f, rings, i) {
+  const [p, ...holes] = rings.map(cleanRing);
+  if (p.length < 3 || Math.abs(area(p)) < 0.18) return;
+  const extra = holes.length ? { holes: holes.filter(h => h.length > 2 && Math.abs(area(h)) > 0.18) } : {};
+  if (f.surface) extra.surface = f.surface;
+  if (f.landmark) Object.assign(extra, { landmark: f.landmark, focus: f.focus, city: f.city, design: f.design });
+  if (f.site) extra.site = f.site;
+  return polygon(f.id + (i ? '#' + i : ''), p, f.tags, extra);
+}
+
+export function subtractLand(f, cover, forProjection = true) {
+  if (!cover.length) return [f];
+  const pieces = [];
+  // Keep surveyed field corners exact for track access until export.
+  const rings = booleanRings(ringExterior(f), cover.map(ringExterior), forProjection ? 'subtract' : 'difference');
+  rings.forEach((p, i) => {
+    const piece = pieceFeature(f, p, 0);
+    if (piece && Math.abs(area(piece.p)) > 12) {
+      piece.id = f.id + '~' + i;
+      pieces.push(piece);
+    }
+  });
+  return pieces;
 }

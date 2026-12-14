@@ -1,4 +1,8 @@
 import { metroOverlap } from './growth.js';
+import { subtractLand } from './geometry.js';
+import { metroFieldPlans } from './metro.js';
+import { footprint } from './network.js';
+import { townMargin } from './fringe.js';
 import { namingStyle } from './languages.js';
 import {
   lerp,
@@ -377,7 +381,55 @@ export function mayReachFarm(towns, p) {
   return !towns.some(t => dist2(p, t.p) < (t.metro ? 8600 : Math.max(0, t.r * 1.47 - 230)) ** 2);
 }
 
-export function countryside(w, b, z, towns, roads, corridors, reserved, mode = 'map') {
+// The uncut polygons remain the input to track and hedge planning. Only
+// the visible crop is displaced by development. Include complete plots
+// beyond the view so a field keeps its identity as the player pans.
+export function cultivatedLand(w, features, z, towns, roads, water, sites, yards) {
+  const clipped = new Map(),
+    pending = new Grid(380),
+    cuts = [];
+  for (const f of features) {
+    if (f.surface !== 'field') continue;
+    const id = z === 12 ? 'overview/' + f.id : f.id;
+    if (w.fieldCuts.map.has(id)) clipped.set(f, w.fieldCuts.get(id));
+    else {
+      const item = { f, id, cover: [] };
+      cuts.push(item);
+      pending.add(f.box, item);
+    }
+  }
+  if (cuts.length) {
+    const near = box => pending.test(box, item => hits(item.f.box, box));
+    const addMask = (f, ring = f.p) => {
+      if (!near(f.box)) return;
+      for (const item of pending.query(f.box))
+        if (hits(item.f.box, f.box) && ringsIntersect(item.f.p, ring))
+          item.cover.push({ id: f.id, p: ring, holes: f.holes });
+    };
+    const visit = plan => {
+      for (const block of plan.blocks)
+        if (block.kind !== 'meadow' && block.kind !== 'open' && block.kind !== 'grass') addMask(block, block.ps);
+      for (const f of plan.extra || [])
+        if (f.kind === 'area' && (f.surface === 'ward' || f.surface === 'districtGreen')) addMask(f);
+    };
+    for (const t of towns) {
+      if (t.metro) metroFieldPlans(w, t, near, visit, z === 12);
+      else if (near(pad(footprint(w, t).box, townMargin))) visit(w.townPlan(t, roads, water));
+    }
+    for (const site of sites) if (site.zone) addMask(site.zone);
+    for (const yard of yards) addMask(yard);
+    for (const { f, id, cover } of cuts) {
+      cover.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+      clipped.set(
+        f,
+        w.fieldCuts.get(id, () => subtractLand(f, cover, false))
+      );
+    }
+  }
+  return clipped.size ? features.flatMap(f => clipped.get(f) || f) : features;
+}
+
+export function countryside(w, b, z, towns, roads, corridors, reserved, mode = 'map', yards) {
   const tracksOnly = mode !== 'map';
   const out = [];
   const reach = z >= 13 ? pad(b, fieldReach + 240) : b,
@@ -534,6 +586,7 @@ export function countryside(w, b, z, towns, roads, corridors, reserved, mode = '
     } = farm;
     if (plots.test(box, f => f.id < id && f.plot && conflict(farm.plot, f.plot))) continue;
     obstacles.add(box, { id, p: reserve, box });
+    if (yards) yards.push({ id, p: farm.plot.yard, box });
     if (hits(pad(box, extendedHolding(s) ? fieldReach : 410), b)) accepted.push(farm);
   }
   if (mode !== 'plots')

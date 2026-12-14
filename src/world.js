@@ -42,7 +42,7 @@ import { roadRelief } from './climbs.js';
 import { townMargin } from './fringe.js';
 import { planTown } from './city.js';
 import { corridorIndex, reserveCorridors, develop, zone, roadsideZones } from './blocks.js';
-import { countryside, mayReachFarm } from './country.js';
+import { countryside, cultivatedLand, mayReachFarm } from './country.js';
 import { splitBridges, lakesideStreets, physicalMainlines } from './topology.js';
 import {
   streetDetails,
@@ -134,7 +134,8 @@ export class World {
       waterBodies: 16384,
       towns: 83,
       blocks: 2800,
-      fields: 1350
+      fields: 1350,
+      fieldCuts: 5600
     }))
       this[id] = new LRU(Math.ceil(n * cache));
   }
@@ -760,20 +761,24 @@ export class World {
           for (const walk of walks) append(walk, walkAccess ? 16 : z);
         }
       }
-      if (!opts.poisOnly && !opts.roadsOnly)
-        for (const f of countryside(
-          this,
-          fixtures?.box || b,
-          z,
-          towns,
-          local,
-          corridors,
-          facilityReservations(sites)
-        )) {
+      if (!opts.poisOnly && !opts.roadsOnly) {
+        const yards = [],
+          rural = countryside(
+            this,
+            fixtures?.box || b,
+            z,
+            towns,
+            local,
+            corridors,
+            facilityReservations(sites),
+            'map',
+            yards
+          );
+        for (const f of cultivatedLand(this, rural, z, towns, trunks, waters, sites, yards)) {
           if (fixtures && f.kind === 'line' && f.tags.highway) fixtures.paths.push(f);
           append(f);
         }
-      else if (farmEnds?.length) {
+      } else if (farmEnds?.length) {
         const seen = new Set(),
           reserved = facilityReservations(sites);
         for (const end of farmEnds)

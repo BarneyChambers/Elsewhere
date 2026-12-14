@@ -1422,6 +1422,18 @@ export function populateMetro(
     }
 }
 
+// An agricultural parcel can run beyond the near wards loaded for streets.
+// Resolve each full field against all of its neighbours without extending
+// the street graph or changing where a visible frontage connects.
+export function metroFieldPlans(w, t, near, visit, overview) {
+  const m = metroLayout(w, t);
+  if (m.ribbon) visit(m.ribbon);
+  if (!near(bounds(m.ground.planning))) return;
+  const subdivision = metroSubdivision(w, t, m);
+  for (const district of subdivision.parcels)
+    if (near(district.box)) visit(ward(w, t, district, m, subdivision, overview));
+}
+
 export function metroLandmarks(w, t) {
   return metroSubdivision(w, t, metroLayout(w, t)).landmarks;
 }

@@ -1,5 +1,5 @@
-import { booleanRings, ringExterior } from './geometry.js';
-import { boxMid, hits, lerp, dist2, area, segDist2, polygon, line, Grid, key } from './math.js';
+import { booleanRings, ringExterior, pieceFeature, subtractLand } from './geometry.js';
+import { boxMid, hits, lerp, dist2, area, segDist2, line, Grid, key } from './math.js';
 import { motorwayConflict, nodeLines, subwayService } from './topology.js';
 import { VERSION } from './world.js';
 
@@ -54,21 +54,6 @@ function clipLine(ps, b) {
   }
   done();
   return lines;
-}
-function cleanRing(ps) {
-  const out = [];
-  for (const p of ps) if (!out.length || dist2(p, out.at(-1)) > 0.000004) out.push(p);
-  if (out.length > 1 && dist2(out[0], out.at(-1)) < 0.000004) out.pop();
-  return out;
-}
-function pieceFeature(f, rings, i) {
-  const [p, ...holes] = rings.map(cleanRing);
-  if (p.length < 3 || Math.abs(area(p)) < 0.18) return;
-  const extra = holes.length ? { holes: holes.filter(h => h.length > 2 && Math.abs(area(h)) > 0.18) } : {};
-  if (f.surface) extra.surface = f.surface;
-  if (f.landmark) Object.assign(extra, { landmark: f.landmark, focus: f.focus, city: f.city, design: f.design });
-  if (f.site) extra.site = f.site;
-  return polygon(f.id + (i ? '#' + i : ''), p, f.tags, extra);
 }
 export function clipFeatures(features, b) {
   const out = [],
@@ -135,18 +120,7 @@ function eraseUnderlays(fs) {
       continue;
     }
     const cover = mask.query(f.box).filter(e => hits(e.box, f.box));
-    if (!cover.length) {
-      result.push(f);
-      continue;
-    }
-    const rings = booleanRings(ringExterior(f), cover.map(ringExterior), 'subtract');
-    rings.forEach((p, i) => {
-      const piece = pieceFeature(f, p, 0);
-      if (piece && Math.abs(area(piece.p)) > 12) {
-        piece.id = f.id + '~' + i;
-        result.push(piece);
-      }
-    });
+    result.push(...subtractLand(f, cover));
   }
   return result;
 }
