@@ -126,6 +126,10 @@ Starting a route at the tip of a ramp loses the direction of arrival. The origin
 
 After [the approach-direction change](https://github.com/BarneyChambers/Elsewhere/commit/2e5c0f2), the same 65 seeds gave 692 correct approaches, 692 blocked reverse movements and zero missed ramp connections. We also checked 519 complete and clipped XML windows around 173 exits. All 2,076 exported turn restrictions had valid way members meeting at their via node. This check covers the generated motorway slips. Other kinds of restricted junction would need their own rules.
 
+## Remote mountain forests
+
+The [wilderness audit](Wilderness.md#survey-controls) separates the absence of a town centre from the absence of buildings and roads. It includes an occupied edge case. The independent tour check looks up every recommended summit in the engine. The offline browser test in `tests/tours.cjs` covers the list across tab changes, filtering by name, keyboard selection and the resulting camera at two screen widths.
+
 ## Regression checks
 
 ```sh
@@ -158,4 +162,4 @@ Each [review](reviews/) preserves the ten camera fragments, dimensions and initi
 
 For a generated map at zoom z, the camera covers 100,000 ÷ 2ᶻ metres per CSS pixel. For a 512-pixel vector map at latitude φ, the corresponding zoom is log₂(78,271.51696 × cos φ ÷ metres per pixel). At continental scale the centres match only approximately because Mercator scale varies with latitude. The game has a flat coordinate system.
 
-Reproduction steps, evidence and verification targets belong in the [private issue tracker](https://github.com/BarneyChambers/Elsewhere/issues). Reports link to live OpenMapTiles pages. The embedded screenshots show generated data. A follow-up captures the original cameras after a fix so that unrelated changes of seed or scale cannot disguise the result.
+Reproduction steps, evidence and verification targets belong in the [issue tracker](https://github.com/BarneyChambers/Elsewhere/issues). Reports link to live OpenMapTiles pages. The embedded screenshots show generated data. A follow-up captures the original cameras after a fix so that unrelated changes of seed or scale cannot disguise the result.

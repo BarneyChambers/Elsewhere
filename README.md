@@ -86,6 +86,12 @@ These are two landmarks from the seed `Halcyon`. Change the seed to get new name
 
 Choose **Places → Mountain roads** and follow a hairpin up the hillside. Click a road and move the elevation marker to see where the route climbs. [Compare the same valleys and villages before and after the change](docs/Mountain-roads.md).
 
+### Explore the mountain forests
+
+[![An unbroken forest between rocky ridges on Jacaranda](docs/images/remote-forest.webp)](docs/Wilderness.md)
+
+Choose **Places → Wilderness** to visit a remote summit, or type `wilderness` into Explore. A wet valley can have fertile soil and still be too isolated to farm. [Visit four regions without roads and see how they were surveyed](docs/Wilderness.md).
+
 ### Follow the water downhill
 
 ![The selected Bengali river and its interactive water-level profile](docs/images/river.webp)

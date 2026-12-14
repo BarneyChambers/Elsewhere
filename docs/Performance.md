@@ -2,6 +2,14 @@
 
 The worker generates the world. The main thread keeps a painted map under the pointer while the next area loads. The most expensive request is often a dense city just as individual buildings appear. Both a street close-up and a wider regional view can be much cheaper.
 
+## Discovering wilderness
+
+The [forest search](Wilderness.md) runs on demand. It samples climate and land cover before paying to plan the roads around a possible summit. It reuses a wider transport query when trying a tighter valley at the same point. Later requests reuse the chosen sites. The viewer calls the search in its worker and ignores stale replies after a tab or seed change.
+
+On [1776d6a](https://github.com/BarneyChambers/Elsewhere/tree/1776d6a), `node tools/wilderness-audit.mjs tour 100` measured a 573 ms median and a 1,353 ms 95th percentile for the first lookup in a new world. Every seed returned one to three candidates. These are engine timings under concurrent test load. They exclude painting, worker transfers and validation of the results.
+
+Four alternating cold queries per version at eight 1,240 × 760 cameras compared this build with [c50697a](https://github.com/BarneyChambers/Elsewhere/tree/c50697a). Fairport, a metropolitan fringe, a city centre, a regional view and a settled highland control had matching IDs, tags and geometry. Their median times varied in both directions. The three new wilderness windows generated less infrastructure. In the Jacaranda valley at zoom 11.88 the median query fell from 715 to 138 ms. This small sample does not establish a browser-wide speedup.
+
 ## Regional search
 
 A search for one airport used to generate every eligible airport and its approach roads in a square up to 500 km wide. The planner knows the minimum and maximum distance of each site from the town it serves. The search visits towns in order of their closest possible match. Once enough results are available, it skips towns that cannot beat the current last place. Door searches use the actual door. Equidistant sites remain eligible.

@@ -14,6 +14,10 @@ Follow a café. A well-connected street attracts shops, a catchment can support 
 6. **For a journey, join actual networks.** Use the existing noded street graph. A change of mode needs a traversable link and the right permissions. A service has ordered stops on physical geometry. Show walking, riding and transfer times separately. Return an explicit failure when the search window cannot establish a legal path.
 7. **For a player, expose the same decisions.** Inspect, search, draw and export through the same engine. Provide small, inspectable records at useful resolutions. Assemble large derived reports only when requested.
 
+### Mountain isolation and development
+
+The range field already used by the climate model supplies a continuous measure of surrounding terrain. Wet, high mountain belts far from a regional centre reduce local cultivation and the likelihood of minor settlements. This operation leaves soil scores intact. When evaluating a minor settlement, the model can ask about existing major centres inside a fixed radius. Major centres never need to ask about smaller sites. This one-way dependency keeps the result stable during streaming. The [Wilderness tour](Wilderness.md) reads actual settlement and transport plans later and never influences those plans.
+
 ## Rules for the records
 
 | Object | Identity and scale | What it may decide |
