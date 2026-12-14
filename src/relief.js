@@ -2,7 +2,7 @@
 // sample grid for each resolution and a one-sample halo for slope shading.
 import { clamp, noise, gridHash, roll, eachCell, mix, pad, inside, add, dir, pick, point, TAU } from './math.js';
 import { languageAt, languages } from './languages.js';
-import { continentalField, capeAxis, inPond } from './geography.js';
+import { continentalField, capeAxis, inPond, coastalCeiling } from './geography.js';
 export const biomePalette = {
   ice: ['Permanent ice', '#fcfdff'],
   alpine: ['Alpine rock', '#e1deda'],
@@ -161,6 +161,14 @@ function groundHeight(w, x, y, a, step = 0) {
   if (step < 10) local += (0.14 + ridge * 3.71 + snow * 0.52 + sand * 0.63) * noise(w.s + 1510, u / 11, v / 15);
   return Math.max(0, height + local);
 }
+// Round the join between the coastal limit and the inland terrain.
+// Scale the shorter wavelengths with the underlying land so ridges
+// survive on coast-facing hills and the sea meets zero elevation.
+function taper(h, c, base) {
+  if (c >= base * 1.35) return h;
+  const cap = c <= base * 0.65 ? c : base - (1.35 * base - c) ** 2 / (1.4 * base);
+  return (h * cap) / base;
+}
 // Skip sub-78 m surface texture when choosing passes. A broad pass ignores
 // channels. Near the coast both passes use the same shore taper as the map.
 export function passHeight(w, p, detail = true, coast = false, height = climatePoint(w, p[0], p[1], null)) {
@@ -171,26 +179,52 @@ export function passHeight(w, p, detail = true, coast = false, height = climateP
       ? channelRelief(w, x * 0.857 + y * 0.515, y * 0.857 - x * 0.515, clamp((height - 735) / 1480), 0)
       : 0;
   if (!coast) return height + relief;
-  const shore = continentalField(w, x, y);
-  return shore <= 0 ? -1 : (height + relief) * easeRange(0, 0.043, shore);
+  const shore = coastalCeiling(w, x, y);
+  return shore <= 0 ? -1 : taper(height + relief, shore, height);
 }
 export function naturalTerrain(w, x, y) {
   if (!Number.isFinite(x) || !Number.isFinite(y)) throw new TypeError('Expected world coordinates');
   const a = climatePoint(w, x, y, {}),
-    shore = continentalField(w, x, y),
+    shore = coastalCeiling(w, x, y),
     biome = shore < 0 ? (inPond(w, x, y) ? 'pond' : 'ocean') : a.biome;
   return {
     biome,
     name: biomePalette[biome][0],
     color: biomePalette[biome][1],
-    elevation: shore < 0 ? 0 : Math.round(groundHeight(w, x, y, a) * easeRange(0, 0.043, shore)),
+    elevation: shore < 0 ? 0 : Math.round(taper(groundHeight(w, x, y, a), shore, a.height)),
     moisture: clamp(a.wet),
     temperature: clamp(a.heat),
     ocean: biome === 'ocean'
   };
 }
 const RELIEF_SIZE = 96;
+// The atlas depicts regional relief. Use the local shore height for hillshade
+// at neighbourhood scales, filtering it on a world-aligned lattice. Keep
+// one preceding sample for the left and upper edge of every cached tile.
+function shoreGrid(w, i, j, step, stride) {
+  const n = RELIEF_SIZE / stride + 2;
+  const grid = new Float64Array(n * n);
+  const x0 = i * RELIEF_SIZE + 0.5,
+    y0 = j * RELIEF_SIZE + 0.5;
+  for (let y = -1; y < n - 1; y++) {
+    for (let x = -1; x < n - 1; x++) {
+      grid[(y + 1) * n + x + 1] = Math.max(
+        0,
+        coastalCeiling(w, (x0 + x * stride) * step, (y0 + y * stride) * step)
+      );
+    }
+  }
+  return (x, y) => {
+    const u = x / stride,
+      v = y / stride;
+    const l = Math.floor(u),
+      t = Math.floor(v),
+      k = (t + 1) * n + l + 1;
+    return mix(mix(grid[k], grid[k + 1], u - l), mix(grid[k + n], grid[k + n + 1], u - l), v - t);
+  };
+}
 function reliefBlock(w, i, j, step) {
+  const ceiling = step < 183 ? shoreGrid(w, i, j, step, step < 20 ? 8 : step < 60 ? 4 : 2) : null;
   const n = RELIEF_SIZE,
     rgba = new Uint8ClampedArray(n * n * 4),
     heights = new Float64Array(n + 1),
@@ -201,7 +235,8 @@ function reliefBlock(w, i, j, step) {
       const wx = (i * n + x + 0.5) * step,
         wy = (j * n + y + 0.5) * step;
       climatePoint(w, wx, wy, a);
-      const h = step < 183 ? groundHeight(w, wx, wy, a, step) : a.height,
+      const raw = step < 183 ? groundHeight(w, wx, wy, a, step) : a.height,
+        h = ceiling ? taper(raw, ceiling(x, y), a.height) : raw,
         above = heights[x + 1],
         left = last;
       heights[x + 1] = h;
