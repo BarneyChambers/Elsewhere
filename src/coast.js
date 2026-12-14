@@ -33,6 +33,7 @@ import { coastAlignment } from './alignment.js';
 import { avenueNumbering } from './addresses.js';
 import { segments } from './topology.js';
 import { roadGraph } from './path.js';
+import { rightOfWay } from './blocks.js';
 import { placeName, streetName, distinctName } from './names.js';
 import { ringExterior, booleanRings } from './geometry.js';
 import { sheets, land } from './terrain.js';
@@ -93,7 +94,7 @@ export function dryParts(w, ps, threshold = 0.0015, step = 72, preserve = false)
 // On a developed frontage the setback can cut a dry street into two
 // disconnected pieces. Keep the original bend only when both verges and
 // the whole centreline fit on land, even at the narrowest part.
-function dryFrontage(w, ps) {
+function dryFrontage(w, ps, halfWidth = 5) {
   for (let i = 1; i < ps.length; i++) {
     const a = ps[i - 1],
       b = ps[i],
@@ -103,13 +104,32 @@ function dryFrontage(w, ps) {
       const q = lerp(a, b, j / n);
       if (
         shoreMarginAt(w, q) < 0.00033 ||
-        shoreMarginAt(w, add(q, v, 5)) <= 0 ||
-        shoreMarginAt(w, add(q, v, -5)) <= 0
+        shoreMarginAt(w, add(q, v, halfWidth)) <= 0 ||
+        shoreMarginAt(w, add(q, v, -halfWidth)) <= 0
       )
         return false;
     }
   }
   return true;
+}
+// A harbour approach starts at the town centre. A short dry setback can
+// remove that junction as well as a section in the middle of the road.
+// Resolve it before subdivision so the full roadway reserves its own lots.
+function dryHarbourAccess(w, f, parts) {
+  if (!parts.length || f.p.length !== 2 || !f.id.endsWith('/waterfront/access')) return false;
+  const [a, b] = f.p;
+  if (parts.length === 1 && parts[0][0] === a && parts[0].at(-1) === b) return false;
+  if (
+    dist(a, parts[0][0]) > 42 ||
+    dist(parts.at(-1).at(-1), b) > 42 ||
+    parts.some((ps, i) => i && dist(parts[i - 1].at(-1), ps[0]) > 42)
+  )
+    return false;
+  const width = rightOfWay(f);
+  if (!dryFrontage(w, f.p, width)) return false;
+  const strip = rectangle(lerp(a, b, 0.5), unit(sub(b, a)), dist(a, b), 2 * width);
+  const water = sheets(w, bounds(strip), 14, 'sea');
+  return !water.length || !booleanRings([strip], water.map(ringExterior), 'intersect').length;
 }
 export function dryCorridors(w, fs, step = 86, preserve = false, threshold = 0.00065, frontage = false) {
   const out = [];
@@ -119,7 +139,7 @@ export function dryCorridors(w, fs, step = 86, preserve = false, threshold = 0.0
       continue;
     }
     const parts = dryParts(w, f.p, threshold, step, preserve);
-    if (frontage && parts.length > 1 && dryFrontage(w, f.p)) {
+    if ((frontage && parts.length > 1 && dryFrontage(w, f.p)) || dryHarbourAccess(w, f, parts)) {
       out.push(f);
       continue;
     }
