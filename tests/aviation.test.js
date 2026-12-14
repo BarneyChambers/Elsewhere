@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { World, chunkSize, extract, isOpenAt, route, toGeoJSON, toOSM } from '../src/index.js';
-import { centerBox, dist, hits, intersection, overlaps, pad, segDist2 } from '../src/math.js';
+import { centerBox, contains, dist, hits, intersection, overlaps, pad, segDist2 } from '../src/math.js';
 import { airportMarket, localAviation, passengerProgramme } from '../src/aviation.js';
 import { coastalPlaces } from '../src/coast.js';
 import { facilitiesFor } from '../src/facilities.js';
@@ -55,6 +55,11 @@ test('a midfield approach goes around one end and connects both platforms in bot
   const { arrival, terminal } = a.aviation;
   assert.equal(terminal, 'midfield');
   assert.equal(arrival.platforms.length, 2);
+  const official = arrival.platforms.map(f => f.id).sort();
+  for (const z of [15, 16, 18]) {
+    const stops = w.query(a.zone.box, z).filter(f => f.tags.bus === 'yes' && contains(f.p[0], a.zone.p));
+    assert.deepEqual(stops.map(f => f.id).sort(), official);
+  }
   const gateStop = arrival.platforms.find(f => f.id.endsWith('/gateway-bus'));
   const hallStop = arrival.platforms.find(f => f.id.endsWith('/bus'));
   for (const [p, q] of [

@@ -89,6 +89,9 @@ function vergePoint(corridors, f, a, q, t, side, setback, shifts, paths, tree = 
 }
 const platformShifts = [0, -5, 5, -11, 11, -17, 17];
 export function busPlatforms(w, f, towns, box, corridors, append, sidewalks) {
+  // Airport approaches have their own platforms and footpaths. An urban
+  // verge stop here could land on an apron or alongside a runway.
+  if (f.airportId) return;
   if (!['primary', 'secondary', 'tertiary'].includes(f.tags.highway) || f.tags.bridge || f.tags.tunnel) return;
   const near = pad(box, 8);
   if (!hits(f.box, near)) return;
