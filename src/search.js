@@ -57,7 +57,8 @@ const searchAliases = {
   park: 'parks|green space',
   school: 'schools|education',
   hospital: 'hospitals',
-  ferry_terminal: 'ferry|ferry terminal',
+  ferry_terminal: 'ferry|ferries|ferry terminal|passenger ferry',
+  landing_stage: 'landing stage|inactive ferry|unserved pier|harbour pier',
   parking: 'car park|car parks|parking lot',
   place_of_worship: 'church|churches|temple|shrine|mosque',
   all: 'all places|businesses|all businesses|nearby|poi'
@@ -102,6 +103,8 @@ const friendlyTypes = {
   doctors: 'Doctor’s office',
   shoes: 'Shoe shop',
   station: 'Station',
+  landing_stage: 'Landing stage · no passenger service',
+  ferry_terminal: 'Passenger ferry terminal',
   all: 'All places',
   shop: 'Shops'
 };
@@ -180,7 +183,7 @@ export function nearby(world, origin, query = '', options = {}) {
       const type =
         f.landmark ||
         t.shop ||
-        t.amenity ||
+        (t.amenity === 'ferry_terminal' && t.ferry === 'no' ? 'landing_stage' : t.amenity) ||
         t.tourism ||
         (t.aeroway === 'aerodrome' ? 'aerodrome' : t.landuse === 'military' ? 'military' : null) ||
         (t.railway === 'station' ? 'station' : t.leisure === 'park' ? 'park' : null);

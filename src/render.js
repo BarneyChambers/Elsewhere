@@ -1040,7 +1040,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
       const q = project(f.p[0]);
       ctx.beginPath();
       ctx.arc(...q, 3, 0, Math.PI * 2);
-      ctx.fillStyle = t.man_made ? '#555' : '#1489b2';
+      ctx.fillStyle = t.man_made || t.ferry === 'no' ? '#555' : '#1489b2';
       ctx.fill();
       ctx.strokeStyle = '#fff';
       ctx.lineWidth = 1;

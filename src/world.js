@@ -477,7 +477,8 @@ export class World {
     const out = [],
       world = this;
     let atlas;
-    let basins = [];
+    let basins = [],
+      ferries = [];
     // A fixture may shift along the verge to clear a gate or path just
     // outside this crop. Keep those approaches until placement is complete.
     const fixtures = z >= 18 && !opts.roadsOnly && !opts.poisOnly ? { box: pad(b, 24), paths: [] } : null;
@@ -540,7 +541,10 @@ export class World {
         )
           return;
       }
-      if (t.place === 'city' && z >= 6) {
+      if (t.amenity === 'ferry_terminal') {
+        const served = ferries.some(g => dist2(f.p[0], g.p[0]) < 0.001 || dist2(f.p[0], g.p.at(-1)) < 0.001);
+        out.push({ ...f, tags: { ...t, public_transport: 'platform', ferry: served ? 'yes' : 'no' } });
+      } else if (t.place === 'city' && z >= 6) {
         const { tags, countryId, countryName, provinceId } = civicPlace(world, {
           t: 0,
           p: f.p[0],
@@ -624,8 +628,16 @@ export class World {
       for (const f of sheets(this, b, z, opts.display ? 'display' : null, atlas, z < 8)) append(f);
     if (!opts.roadsOnly && !opts.poisOnly && z <= 13) for (const f of politicalMap(this, b, z)) append(f);
     for (const f of waters) append(f);
+    if (z >= 8 && !opts.roadsOnly) {
+      // The two small headland harbours can serve a regional port. A
+      // search cropped to either deck needs the same full sailing horizon.
+      const reach = pad(b, 55300);
+      const ports = regional.concat(coastalPlaces(this).filter(t => t.t > 0 && t.port && inside(t.p, reach)));
+      if (!opts.poisOnly || ports.some(t => t.port && inside(t.p, pad(b, 4500))))
+        ferries = passengerFerries(this, ports, b);
+    }
     if (z >= 8 && !opts.poisOnly && !opts.roadsOnly) {
-      for (const f of passengerFerries(this, regional, b)) append(f);
+      for (const f of ferries) append(f);
       for (const f of summits(this, b, z)) append(f);
       const development = p => [
         ...findSites(this, centerBox(p, 19000), 1).filter(t => t.t === 1),

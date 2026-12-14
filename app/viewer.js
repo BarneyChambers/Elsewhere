@@ -1237,18 +1237,21 @@ function inspectFeature(f, back = null, selection = null) {
   $('tag-group').hidden = false;
   showSurvey(profile, selection, f);
   const nation = f.tags.place === 'country' && f.capital;
-  $('kind').textContent = nation
-    ? 'Capital · ' + nation.name + ' · ' + nation.population.toLocaleString('en-GB') + ' people'
-    : f.tags.capital === 'yes'
-      ? 'National capital · ' + f.countryName
-      : landmark
-        ? categoryLabel(f.landmark) + ' · ' + f.city
-        : river
-          ? (river.intermittent ? 'Intermittent ' + river.water : word(river.water)) +
-            ' · ' +
-            measure(river.metres) +
-            ' section'
-          : description + ' · generated feature';
+  $('kind').textContent =
+    f.tags.amenity === 'ferry_terminal'
+      ? categoryLabel(f.tags.ferry === 'no' ? 'landing_stage' : 'ferry_terminal')
+      : nation
+        ? 'Capital · ' + nation.name + ' · ' + nation.population.toLocaleString('en-GB') + ' people'
+        : f.tags.capital === 'yes'
+          ? 'National capital · ' + f.countryName
+          : landmark
+            ? categoryLabel(f.landmark) + ' · ' + f.city
+            : river
+              ? (river.intermittent ? 'Intermittent ' + river.water : word(river.water)) +
+                ' · ' +
+                measure(river.metres) +
+                ' section'
+              : description + ' · generated feature';
   $('illustration').hidden = !landmark;
   $('tag-group').open = !landmark && !profile;
   if (landmark) {
