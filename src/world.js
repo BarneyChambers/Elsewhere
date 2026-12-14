@@ -767,6 +767,10 @@ export class World {
       else if (z >= 14) constraints.push(...detailedSea);
       corridors = corridorIndex(constraints, corridorBox, z < 12 ? 590 : 92, p => land(this, ...p) > 0);
       if (gradeAccess) corridors.gradeAccess = gradeAccess;
+      // A street beside a railway may have a usable pavement on just one
+      // side. Generate the same paths as the map, only on failed approaches.
+      if (detailed)
+        corridors.frontagePaths = p => streetDetails(this, cut, towns, centerBox(p, 12), 16, null, corridors);
       // A park in the middle of a trip needs the same bank geometry as its
       // detailed map, even when the endpoints are in other districts.
       if (z >= 14 || walkAccess)

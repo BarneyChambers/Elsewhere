@@ -702,6 +702,45 @@ function placeGate(corridors, gate, front, u, width, onLand) {
   }
 }
 
+// At a parallel railway the carriageway can be inside the rail setback.
+// Stop at a real public pavement between the door and the road instead.
+// Verify a dry connection on that same segment to an at-grade street.
+function pavementGate(corridors, gate, front, onLand) {
+  if (
+    !corridors.frontagePaths ||
+    !corridors.test(
+      bounds([gate]),
+      g =>
+        g.f?.tags.railway === 'rail' && !g.f.tags.bridge && !g.f.tags.tunnel && segDist2(gate, g.a, g.b) < 4.6 ** 2
+    )
+  )
+    return;
+  const dry = p => !onLand || onLand(p),
+    grade = corridors.gradeAccess;
+  for (const road of corridors.frontagePaths(gate)) {
+    if (road.tags.footway !== 'sidewalk' || !groundStreet(road.tags) || road.tags.access === 'customers') continue;
+    for (let i = 1; i < road.p.length; i++) {
+      const a = road.p[i - 1],
+        b = road.p[i],
+        hit = intersection(gate, front, a, b);
+      if (!hit || dist2(hit.p, front) < 0.2 ** 2 || !dry(hit.p) || !clearGate(corridors, hit.p, front, false))
+        continue;
+      const box = pad(bounds([hit.p]), 140);
+      const joined = g => {
+        const t = g.f?.tags;
+        if (!groundStreet(t) || t.access === 'customers' || t.highway === 'track' || t.highway === 'service')
+          return false;
+        const side = intersection(a, b, g.a, g.b);
+        return (
+          side && dist2(hit.p, side.p) <= 140 ** 2 && dry(side.p) && clearGate(corridors, hit.p, side.p, false)
+        );
+      };
+      if (corridors.test(box, g => !grade?.changed.has(g.f?.id) && joined(g)) || grade?.parts.test(box, joined))
+        return { path: [hit.p, front], road };
+    }
+  }
+}
+
 // Look for real gaps in the completed frontage. A shared courtyard may
 // move toward its entrance on a deep plot, without removing a home or
 // changing street numbers to make room.
@@ -1190,8 +1229,11 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
       out.push(point(fid + '/door', origin, door, { detail: customer ? 17 : 18 }));
       const approach = setback > 4.5 && lr() < (terraced ? 0.38 : 0.74);
       const drive = approach && !terraced && !flats && setback > 6 && lr() < 0.76 && !customer;
-      const entry = placeGate(corridors, roadPt, origin, u, w, onLand);
-      const isDrive = industry ? loadingDrive(corridors, site, entry, onLand) : drive;
+      let entry = placeGate(corridors, roadPt, origin, u, w, onLand);
+      if (!entry && !industry) entry = pavementGate(corridors, roadPt, origin, onLand);
+      const isDrive = industry
+        ? loadingDrive(corridors, site, entry, onLand)
+        : drive && entry?.road.tags.footway !== 'sidewalk';
       if (sites) {
         site.id = fid;
         site.interval = lot.interval;
