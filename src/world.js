@@ -28,7 +28,7 @@ import { populateMetro, metroLayout, cityExamples, metroLandmarks } from './metr
 import { makeGeography, coastalWater } from './geography.js';
 import { sheets, land, protectedAreas } from './terrain.js';
 import { civicPlace, politicalMap, countryAt, countriesIn, regionalSeas } from './politics.js';
-import { makeBasin, rivers, watercourseAt, riverProfile, traceRiver, terrainAt } from './drainage.js';
+import { makeBasin, rivers, waterfalls, watercourseAt, riverProfile, traceRiver, terrainAt } from './drainage.js';
 import { contextAt, supportsMeadow } from './landscape.js';
 import {
   site,
@@ -130,6 +130,7 @@ export class World {
       hillCorridors: 16,
       atlasRoads: 1200,
       hydro: 950,
+      brooks: 110,
       atlasSheets: 1440,
       atlasChannels: 2300,
       sheets: 620,
@@ -551,6 +552,7 @@ export class World {
           !t.railway &&
           !t.man_made &&
           t.natural !== 'peak' &&
+          t.waterway !== 'waterfall' &&
           t.highway !== 'turning_circle'
         )
           return;
@@ -650,6 +652,7 @@ export class World {
       for (const f of sheets(this, b, z, opts.display ? 'display' : null, atlas, z < 8)) append(f);
     if (!opts.roadsOnly && !opts.poisOnly && z <= 13) for (const f of politicalMap(this, b, z)) append(f);
     for (const f of waters) append(f);
+    if (z >= 11 && !opts.roadsOnly && !opts.poisOnly) for (const f of waterfalls(this, b, z)) append(f);
     if (z >= 8 && !opts.roadsOnly) {
       // The two small headland harbours can serve a regional port. A
       // search cropped to either deck needs the same full sailing horizon.

@@ -1,6 +1,6 @@
 // Site observations for planning and play. All distances are in metres.
 // A resource is a relative potential in [0,1], not an inventory to spend.
-import { add, clamp, dir, noise } from './math.js';
+import { add, clamp, dir } from './math.js';
 import { coastNear, coastalWater, continentalField } from './geography.js';
 import { terrainAt, valleyWater, drainageBasin } from './drainage.js';
 import { habitatAt } from './habitat.js';
@@ -22,17 +22,7 @@ function shoreExposure(w, p) {
   return { metres: shore.d, exposure: fetch / 63 };
 }
 
-// Broad rock units govern drainage, available stone and clay. Fluvial
-// deposits overlie those units on the low banks of perennial streams.
-export function parentMaterial(w, x, y, height) {
-  const fold = noise(w.s + 7856, (x + 0.43 * y) / 97000, (y - 0.43 * x) / 234000);
-  const stratum = noise(w.s + 7857, x / 78300, y / 110000);
-  if (height > 1010 && fold > 0.51 && stratum > 0.18) return 'basalt';
-  if (height > 1530 || fold < -0.54) return 'granite';
-  if (stratum < -0.29) return 'limestone';
-  if (stratum > 0.4) return 'sandstone';
-  return 'shale';
-}
+import { parentMaterial, permeability } from './material.js';
 
 // Unoccupied urban parcels use the same rainfall and soil clearance as
 // fields. Dry banks can still support managed grass if irrigation is viable.
@@ -60,12 +50,7 @@ function landSystem(rock, env, height, slope, coast, channel) {
   const floodRisk = Math.max(fluvial, storm, marsh);
   const alluvium = clamp(1 - water / 1380) * clamp(1 - rise / 24) * clamp(1 - slope / 0.09);
   const depth = clamp(1.08 - slope * 3.7 - clamp((height - 1100) / 2400) * 0.58);
-  const drainage = clamp(
-    { granite: 0.39, limestone: 0.78, basalt: 0.49, shale: 0.31, sandstone: 0.76 }[rock] +
-      1.34 * slope -
-      0.34 * floodRisk -
-      0.18 * alluvium
-  );
+  const drainage = clamp(permeability(rock) + 1.34 * slope - 0.34 * floodRisk - 0.18 * alluvium);
   const soil =
     heat < 0.14
       ? 'frozen'

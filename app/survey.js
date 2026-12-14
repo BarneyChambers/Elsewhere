@@ -160,9 +160,14 @@ function showSurvey(profile, selection, f) {
         return;
       }
       // Keep exact local bends at all zooms. The chart uses fewer points.
-      path ??= trace.sections.flatMap(s => lookupWorld.riverProfile(s.id).points.map(q => q.p));
+      path ??= trace.sections.flatMap(s =>
+        lookupWorld
+          .riverProfile(s.id)
+          .points.slice(s.startIndex || 0)
+          .map(q => q.p)
+      );
       riverLine = { kind: 'line', tags: {}, p: path };
-      const count = trace.sections.reduce((n, s) => n + s.tributaries.length, 0);
+      const count = trace.sections.reduce((n, s) => n + s.tributaries.length + (s.laterals?.length || 0), 0);
       const target = trace.receiver === 'ocean' ? 'Coast' : trace.receiver ? word(trace.receiver) : 'Trace limit';
       $('kind').textContent =
         (trace.headwater ? 'Source' : 'Start') + ' to ' + target.toLowerCase() + ' · ' + measure(trace.metres);

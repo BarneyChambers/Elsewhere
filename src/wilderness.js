@@ -64,8 +64,13 @@ const frames = [
   [10700, 6500]
 ];
 export function wildernessDestinations(w) {
-  const tours = forestSurvey(w, 0);
-  return tours.length ? tours : forestSurvey(w, 1);
+  // Some seeds have a high share of coast, ice or inhabited valleys.
+  // Extend the search only after a whole draw fails. Keep earlier picks.
+  for (let pass = 0; pass < 4; pass++) {
+    const tours = forestSurvey(w, pass);
+    if (tours.length) return tours;
+  }
+  return [];
 }
 function forestSurvey(w, pass) {
   const tours = [];

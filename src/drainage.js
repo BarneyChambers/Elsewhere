@@ -2,6 +2,7 @@
 // chooses one lower neighbour. The world has no global extent to flood-fill,
 // so upstream contributions are integrated over a bounded drainage distance.
 import {
+  centerBox,
   TAU,
   gridHash,
   hashInt,
@@ -32,9 +33,11 @@ import {
 } from './math.js';
 import { continentalField, coastalWater } from './geography.js';
 import { climatePoint, naturalTerrain } from './relief.js';
-import { languageAt } from './languages.js';
+import { languageAt, bisectRegion } from './languages.js';
 import { placeName } from './names.js';
 
+import { highlandIsolation } from './habitat.js';
+import { makeTributaries, tributaryRadius, indexTributaries, visitTributaries } from './headwaters.js';
 const reachSize = 17100;
 const channelKey = (i, j) =>
   Math.abs(i) < 33554432 && Math.abs(j) < 33554432 ? (i + 33554432) * 67108864 + j + 33554432 : i + '/' + j;
@@ -158,7 +161,8 @@ function junction(w, i, j) {
     const source = clamp((a.wet - 0.142) * 1.48) * clamp((a.heat - 0.014) * 11);
     let runoff = source * (0.24 + 1.16 * roll(s, 5)) * (1 + clamp((a.height - 900) / 1380) * 0.42);
     if (stem?.order === 0) runoff += 16;
-    return { i, j, key, p, s, shore, head, level, wet: a.wet, heat: a.heat, runoff, stem };
+    const forest = !stem && a.heat > 0.018 && highlandIsolation(w, x, y, a) > 0.57;
+    return { i, j, key, p, s, shore, head, level, wet: a.wet, heat: a.heat, runoff, stem, forest };
   });
 }
 // Both sides of a quadrilateral agree on its diagonal, including the
@@ -561,7 +565,85 @@ function atlasRivers(w, b, z, box) {
   }
   return [...found.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
+
+function tributaryDomain(w, n) {
+  if (n.territory) return n.territory;
+  const [x, y] = n.p,
+    r = tributaryRadius;
+  let ring = [
+    [x - r, y - r],
+    [x + r, y - r],
+    [x + r, y + r],
+    [x - r, y + r]
+  ];
+  const peers = [];
+  for (let j = n.j - 3; j <= n.j + 3; j++)
+    for (let i = n.i - 3; i <= n.i + 3; i++) {
+      if (i === n.i && j === n.j) continue;
+      const other = junction(w, i, j);
+      if (dist2(other.p, n.p) > (r * 2) ** 2) continue;
+      peers.push(other);
+      ring = bisectRegion(ring, n.p, other.p);
+    }
+  // The line remains inside the convex cell except for its short join
+  // from the last mesh point onto the true surface of the trunk river.
+  return (n.territory = { box: pad(bounds(ring), 430), peers });
+}
+
+// Survey mountain catchments only in the belt where settlement is sparse.
+function tributaryPlan(w, n) {
+  if (!n.forest) return null;
+  return w.brooks.get(n.key, () => {
+    const { box, peers } = tributaryDomain(w, n);
+    const streams = mainRivers(w, pad(box, 200), 12);
+    const sources = streams.filter(f => f.kind === 'line' && !f.tags.intermittent).map(f => riverProfile(w, f.id));
+    if (!sources.length) return indexTributaries([]);
+    return indexTributaries(
+      makeTributaries(
+        w,
+        n,
+        peers,
+        sources,
+        streams.filter(f => f.surface === 'basin')
+      )
+    );
+  });
+}
+
+function tributaryList(w, b) {
+  const { axis, side } = w.basin;
+  const corners = [
+    [b[0], b[1]],
+    [b[0], b[3]],
+    [b[2], b[1]],
+    [b[2], b[3]]
+  ];
+  const range = bounds(corners.map(p => [dot(p, side) / reachSize, dot(p, axis) / reachSize]));
+  const box = pad(b, tributaryRadius + 1000),
+    out = [];
+  for (let j = Math.ceil(range[1] - 2.1); j <= Math.floor(range[3] + 2.1); j++) {
+    for (let i = Math.ceil(range[0] - 2.1); i <= Math.floor(range[2] + 2.1); i++) {
+      const n = junction(w, i, j);
+      if (!n.forest || !inside(n.p, box) || !hits(tributaryDomain(w, n).box, b)) continue;
+      for (const record of tributaryPlan(w, n).records) if (hits(b, record.f.box)) out.push(record);
+    }
+  }
+  return out;
+}
+export function waterfalls(w, b, z) {
+  if (z < 11) return [];
+  const falls = [];
+  for (const { waterfall } of tributaryList(w, b))
+    if (waterfall && waterfall.detail <= z && hits(waterfall.box, b)) falls.push(waterfall);
+  return falls;
+}
 export function rivers(w, b, z) {
+  const out = mainRivers(w, b, z);
+  if (z >= 11) for (const { f } of tributaryList(w, pad(b, 100))) if (f.detail <= z) out.push(f);
+  return out;
+}
+
+function mainRivers(w, b, z) {
   const { axis, side } = w.basin;
   const box = bounds(
     [
@@ -572,7 +654,8 @@ export function rivers(w, b, z) {
     ].map(p => [dot(p, side), dot(p, axis)])
   );
   if (z < 6) return atlasRivers(w, b, z, box);
-  const step = z >= 12 ? 30 : z >= 10 ? 150 : z >= 9 ? 380 : z >= 8 ? 850 : 1750,
+  // From z11 a branch may meet any surveyed vertex. The banks appear at z12.
+  const step = z >= 11 ? 30 : z >= 10 ? 150 : z >= 9 ? 380 : z >= 8 ? 850 : 1750,
     out = [];
   const near =
     Math.abs(box[0] + box[2]) < box[2] - box[0] + 240000 && Math.abs(box[1] + box[3]) < box[3] - box[1] + 211000;
@@ -587,12 +670,12 @@ export function rivers(w, b, z) {
       if (!dest && !inside(n.p, pad(b, 2100))) continue;
       if (riverRank(w, n) > z) continue;
       const fs = w.hydro.get(i + '/' + j + '/' + step, () => reach(w, n, step));
-      for (const f of fs) if (hits(pad(f.box, 120), b)) out.push(f);
+      for (const f of fs) if ((z >= 12 || f.surface !== 'river') && hits(pad(f.box, 120), b)) out.push(f);
     }
   }
   return out;
 }
-function nearbyChannels(w, p, visit, extra = 0) {
+function nearbyChannels(w, p, visit, extra = 0, visitBrooks = null) {
   const { axis, side } = w.basin;
   const x = dot(p, side) / reachSize,
     y = dot(p, axis) / reachSize;
@@ -600,6 +683,13 @@ function nearbyChannels(w, p, visit, extra = 0) {
   for (let j = Math.ceil(y - span); j <= Math.floor(y + span); j++)
     for (let i = Math.ceil(x - span); i <= Math.floor(x + span); i++) {
       const n = junction(w, i, j);
+      if (
+        visitBrooks &&
+        n.forest &&
+        dist2(p, n.p) < (tributaryRadius + 520 + extra) ** 2 &&
+        inside(p, pad(tributaryDomain(w, n).box, extra || 180))
+      )
+        visitBrooks(tributaryPlan(w, n));
       if (n.shore < 0) continue;
       const q = downstream(w, n);
       if (!q) {
@@ -743,7 +833,39 @@ function flowingFraction(w, q, course) {
   return Math.max(0.55, 1 - (lake.radius * 1.3) / course.length);
 }
 
+function brookRecord(w, id) {
+  const match = /^(brook\/(-?\d{1,8})\/(-?\d{1,8})\/\d{1,6})(\/fall)?$/.exec(id);
+  if (!match) return null;
+  const record = tributaryPlan(w, junction(w, +match[2], +match[3]))?.byId.get(match[1]);
+  return record && (!match[4] || record.waterfall) ? record : null;
+}
+
+function brookProfile(w, id) {
+  const record = brookRecord(w, id);
+  if (!record) return null;
+  const { f, elevations } = record;
+  let metres = 0;
+  const points = f.p.map((p, i) => {
+    if (i) metres += dist(p, f.p[i - 1]);
+    const sample = { p: p.slice(), metres, elevation: elevations[i], width: f.width };
+    if (record.lip === i || (record.lip >= 0 && record.lip + 1 === i)) sample.waterfall = record.waterfall.id;
+    return sample;
+  });
+  return {
+    id: f.id,
+    water: 'stream',
+    name: f.tags.name,
+    intermittent: false,
+    drainsTo: f.drainsTo,
+    joinIndex: f.joinIndex,
+    metres,
+    fall: elevations[0] - elevations.at(-1),
+    points
+  };
+}
+
 export function riverProfile(w, id) {
+  if (typeof id === 'string' && id.startsWith('brook/')) return brookProfile(w, id);
   const match = typeof id === 'string' && /^river\/(-?\d{1,8})\/(-?\d{1,8})(?:\/banks)?$/.exec(id);
   if (!match) return null;
   const i = Number(match[1]),
@@ -785,6 +907,35 @@ function incomingReaches(w, node) {
 }
 const reachId = n => 'river/' + n.i + '/' + n.j;
 
+// Fine branches meet other branches at a junction, or meet a surveyed
+// vertex partway down a larger river. Preserve that entry on the itinerary.
+function traceState(w, id) {
+  if (id.startsWith('brook/')) {
+    const { feeders, f } = brookRecord(w, id);
+    return { upstream: feeders, runoff: f.runoff };
+  }
+  const [, i, j] = id.split('/');
+  const node = junction(w, +i, +j);
+  return { upstream: incomingReaches(w, node).map(reachId), runoff: volume(w, node) };
+}
+
+// Start-of-reach tributaries retain their original contract. A lateral
+// feeder joins a specific vertex farther along the river. Return these
+// separately, excluding everything upriver of the chosen entry point.
+function sideChannels(w, current, entry, previous) {
+  if (current.intermittent || !current.id.startsWith('river/')) return [];
+  const inlets = [];
+  for (const { f } of tributaryList(w, bounds(current.points.map(q => q.p)))) {
+    if (f.drainsTo !== current.id || f.id === previous?.id || f.joinIndex < entry) continue;
+    inlets.push({
+      id: f.id,
+      index: f.joinIndex,
+      metres: current.points[f.joinIndex].metres - current.points[entry].metres
+    });
+  }
+  return inlets.sort((a, b) => a.index - b.index);
+}
+
 // The headwater follows the largest mapped contribution upstream of the
 // selected reach. Downstream we follow the exported drainsTo chain exactly.
 // Omit spacing for a compact itinerary. A sampled trace includes both
@@ -795,39 +946,47 @@ export function traceRiver(w, id, { limit = 128, spacing = 0 } = {}) {
   if (!Number.isInteger(limit) || limit < 1 || limit > 256) throw new RangeError('Expected 1 to 256 reaches');
   const selected = riverProfile(w, id);
   if (!selected) return null;
-  const [, i, j] = selected.id.split('/');
-  const start = junction(w, +i, +j);
-  let source = start;
-  let upstream = 1;
-  while (upstream < limit) {
-    const parent = incomingReaches(w, source)[0];
-    if (!parent) break;
-    source = parent;
-    upstream++;
+  let source = selected.id;
+  let head = traceState(w, source);
+  for (let i = 1; i < limit && head.upstream.length; i++) {
+    source = head.upstream[0];
+    head = traceState(w, source);
   }
-  const headwater = !incomingReaches(w, source).length;
+  const headwater = !head.upstream.length;
   const sections = [],
     samples = spacing ? [] : null;
-  let metres = 0;
-  let node = source;
+  let metres = 0,
+    currentId = source,
+    startIndex = 0;
   for (let k = 0; k < limit; k++) {
-    const current = node.key === start.key ? selected : riverProfile(w, reachId(node));
+    const current = currentId === selected.id ? selected : riverProfile(w, currentId);
     if (!current) break;
-    const { id, name, points, drainsTo, intermittent, water, fall } = current;
-    const from = points[0],
+    const { id, name, points, drainsTo, intermittent, water } = current;
+    const from = points[startIndex],
       to = points.at(-1);
     const previous = sections.at(-1);
-    if (previous && previous.drainsTo !== id) break;
-    const tributaries = incomingReaches(w, node)
-      .map(reachId)
-      .filter(value => value !== previous?.id);
+    if (!from || (previous && previous.drainsTo !== id)) break;
+    const state = k ? traceState(w, id) : head;
+    const tributaries = startIndex ? [] : state.upstream.filter(value => value !== previous?.id);
+    const laterals = sideChannels(w, current, startIndex, previous);
     if (samples) {
-      for (const q of points) {
-        const distance = q.metres + metres;
-        if (samples.length && q !== to && distance - samples.at(-1).metres < spacing) continue;
+      const joins = laterals.length ? new Set(laterals.map(s => s.index)) : null;
+      for (let i = startIndex; i < points.length; i++) {
+        const q = points[i],
+          distance = metres + (q.metres - from.metres);
+        if (samples.length && i === startIndex) continue;
+        if (
+          samples.length &&
+          q !== to &&
+          !q.waterfall &&
+          !joins?.has(i) &&
+          distance - samples.at(-1).metres < spacing
+        )
+          continue;
         samples.push({ ...q, p: q.p.slice(), metres: distance, section: k });
       }
     }
+    const length = current.metres - from.metres;
     sections.push({
       id,
       name,
@@ -835,19 +994,21 @@ export function traceRiver(w, id, { limit = 128, spacing = 0 } = {}) {
       intermittent,
       drainsTo,
       tributaries,
-      runoff: volume(w, node),
+      ...(laterals.length ? { laterals } : {}),
+      runoff: state.runoff,
       from: from.p,
       to: to.p,
       startLevel: from.elevation,
       endLevel: to.elevation,
       offset: metres,
-      metres: current.metres,
-      fall
+      metres: length,
+      fall: from.elevation - to.elevation,
+      ...(startIndex ? { startIndex } : {})
     });
-    metres += current.metres;
-    if (!drainsTo?.startsWith('river/')) break;
-    node = downstream(w, node);
-    if (!node) break;
+    metres += length;
+    if (!drainsTo?.startsWith('river/') && !drainsTo?.startsWith('brook/')) break;
+    startIndex = current.joinIndex || 0;
+    currentId = drainsTo;
   }
   if (!sections.length) return null;
   const last = sections.at(-1);
@@ -874,7 +1035,8 @@ export function traceRiver(w, id, { limit = 128, spacing = 0 } = {}) {
 export function drainageBasin(w, p, channel) {
   let node = null;
   if (channel) {
-    const [, i, j] = channel.id.split('/');
+    const reach = channel.id.startsWith('brook/') ? brookRecord(w, channel.id).receiver : channel.id;
+    const [, i, j] = reach.split('/');
     node = junction(w, +i, +j);
   } else {
     const x = Math.round(dot(p, w.basin.side) / reachSize),
@@ -891,7 +1053,7 @@ export function drainageBasin(w, p, channel) {
       }
     if (node.shore < 0) return null;
   }
-  let first = null;
+  let first = channel?.id.startsWith('brook/') ? channel.id : null;
   for (let k = 0; k < 128; k++) {
     const next = downstream(w, node);
     const id = next ? reachId(node) : 'basin/' + node.i + '/' + node.j;
@@ -916,11 +1078,11 @@ function sampleWater(w, x, y, ground, margin = bankMargin) {
     closest = Infinity,
     floor = 0,
     ceiling = Infinity;
-  function consider(gap, bankDistance, elevation, water, id, n) {
+  function consider(gap, bankDistance, elevation, water, id, n, flankRange = range) {
     if (ground && bankDistance > 0) {
       const d = bankDistance;
       // The constraint weakens continuously towards its outer edge.
-      const flank = 0.145 + (0.087 * d) / Math.max(1, range - d);
+      const flank = 0.145 + (0.087 * d) / Math.max(1, flankRange - d);
       ceiling = Math.min(ceiling, elevation + d * flank);
       // Banks just outside the water rise slightly before the floodplain
       // is free to descend toward a separate valley.
@@ -929,7 +1091,7 @@ function sampleWater(w, x, y, ground, margin = bankMargin) {
     if (gap >= closest || bankDistance > margin) return;
     closest = gap;
     result = { id, water, elevation, bankDistance };
-    if (margin > bankMargin) result.intermittent = seasonalFlow(n, water === 'lake', volume(w, n));
+    if (margin > bankMargin) result.intermittent = n ? seasonalFlow(n, water === 'lake', volume(w, n)) : false;
   }
   nearbyChannels(
     w,
@@ -964,7 +1126,8 @@ function sampleWater(w, x, y, ground, margin = bankMargin) {
         n
       );
     },
-    ground || margin > bankMargin ? range : 0
+    ground || margin > bankMargin ? range : 0,
+    plan => visitTributaries(plan, p, ground ? 400 : margin, consider)
   );
   if (ground)
     ground.elevation = floor <= ceiling ? clamp(ground.elevation, floor, ceiling) : (floor + ceiling) * 0.5;

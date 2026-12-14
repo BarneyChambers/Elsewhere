@@ -26,6 +26,8 @@ const core = [
   'geography',
   'relief',
   'habitat',
+  'material',
+  'headwaters',
   'drainage',
   'landscape',
   'terrain',

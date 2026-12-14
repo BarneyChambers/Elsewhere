@@ -12,6 +12,8 @@ const { chromium } = require('playwright');
   try {
     for (const [seed, width, height, x, y, z] of [
       ['Survey-d0d10597', 1440, 900, -1380901.05, 3218973.3, 11.6],
+      ['Jacaranda', 1440, 900, -6819810.56, -948928.52, 15.45],
+      ['Jacaranda', 390, 760, -6819810.56, -948928.52, 15.45],
       ['barney', 390, 760, null, null, 13.3],
       ['Halcyon', 320, 618, null, null, 13.3]
     ]) {
@@ -24,7 +26,12 @@ const { chromium } = require('playwright');
       page.setDefaultTimeout(25000);
       const { World } = await import('../src/index.js');
       const w = new World(seed),
-        reach = seed.startsWith('Survey') ? 'river/178/-103' : 'river/0/0';
+        reach =
+          seed === 'Jacaranda'
+            ? 'brook/-236/326/4824/fall'
+            : seed.startsWith('Survey')
+              ? 'river/178/-103'
+              : 'river/0/0';
       const r = w.riverProfile(reach),
         [cx, cy] = x === null ? r.points[120].p : [x, y];
       const fragment = '#seed=' + seed + '&x=' + cx.toFixed(2) + '&y=' + cy.toFixed(2) + '&z=' + z;
@@ -34,7 +41,9 @@ const { chromium } = require('playwright');
       const snap = async id => {
         await wait();
         await page.evaluate(() => document.fonts.ready);
-        await page.screenshot({ path: path.join(dir, seed + '-' + id + '.png') });
+        await page.screenshot({
+          path: path.join(dir, seed + (seed === 'Jacaranda' ? '-' + width : '') + '-' + id + '.png')
+        });
       };
       await wait();
       const rect = await loc('map').boundingBox();
@@ -43,6 +52,10 @@ const { chromium } = require('playwright');
       await snap('original');
       await loc('trace-river').waitFor({ timeout: 4000 });
       const itinerary = w.traceRiver(reach);
+      if (seed === 'Jacaranda') {
+        assert.match(await loc('kind').innerText(), /Waterfall · 17 m drop/);
+        assert.ok(itinerary.sections.some(s => s.startIndex > 0));
+      }
       const startCamera = page.url().split('#')[1];
       const before = await loc('river-distance').textContent();
       await loc('trace-river').click();

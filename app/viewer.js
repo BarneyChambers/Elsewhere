@@ -1296,7 +1296,11 @@ function inspectFeature(f, back = null, selection = null) {
           : landmark
             ? categoryLabel(f.landmark) + ' · ' + f.city
             : river
-              ? (river.intermittent ? 'Intermittent ' + river.water : word(river.water)) +
+              ? (f.tags.waterway === 'waterfall'
+                  ? 'Waterfall · ' + f.tags.height + ' m drop'
+                  : river.intermittent
+                    ? 'Intermittent ' + river.water
+                    : word(river.water)) +
                 ' · ' +
                 measure(river.metres) +
                 ' section'

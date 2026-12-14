@@ -453,7 +453,7 @@ function enabledOnMap(f, layers) {
   }
   if (f.kind === 'area' && !t.building && (t.aeroway || t['disused:aeroway'])) return layers.land !== false;
   if (f.kind !== 'point') return true;
-  if (t.place) return true;
+  if (t.place || t.waterway === 'waterfall') return true;
   if (t.natural === 'tree') return layers.land !== false;
   if (t.natural === 'peak') return layers.land !== false && layers.terrain !== false;
   if (
@@ -496,6 +496,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
     labels = [],
     addresses = [],
     summitLabels = [],
+    fallLabels = [],
     reserves = [],
     airways = [],
     waterLanes = [],
@@ -632,7 +633,8 @@ export function renderMap(ctx, features, camera, opts = {}) {
     } else if (t.natural === 'tree') trees.push(f);
     else if (t.natural === 'peak') {
       if (layers.land !== false && layers.terrain !== false) summitLabels.push(f);
-    } else if (t.barrier === 'gate' && f.posts) gates.push(f);
+    } else if (t.waterway === 'waterfall') fallLabels.push(f);
+    else if (t.barrier === 'gate' && f.posts) gates.push(f);
     else if (t.railway === 'buffer_stop') buffers.push(f);
     else if (t.highway === 'turning_circle') turns.push(f);
     else if (t.highway === 'motorway_junction') junctions.push(f);
@@ -896,12 +898,13 @@ export function renderMap(ctx, features, camera, opts = {}) {
         : [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.4, 0.8, 1.4, 2, 2.5, 3, 3.5, 4, 4.5, 5];
     const regional = z < 12;
     const group = rivers.filter(f => f.tags.waterway === type);
-    const color = regional ? '#84bed7' : C['water-color'];
+    const small = type === 'stream' && z < 13;
+    const color = small ? '#60adcf' : regional ? '#84bed7' : C['water-color'];
     for (const scale of regional ? [0.8, 1.32, 1.91] : [1]) {
       const fs = group.filter(
         f => !f.tags.intermittent && (!regional || (f.width < 18 ? 0.8 : f.width < 51 ? 1.32 : 1.91) === scale)
       );
-      stroke(fs, color, ws[zoom] * scale);
+      stroke(fs, color, small ? Math.max(z < 12 ? 0.82 : 1, ws[zoom] * scale) : ws[zoom] * scale);
     }
     stroke(
       group.filter(f => f.tags.intermittent),
@@ -1218,6 +1221,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
       addresses,
       facilities,
       summitLabels,
+      fallLabels,
       reserves,
       project,
       px,
@@ -1323,6 +1327,7 @@ function drawLabels(
     addresses,
     facilities,
     summitLabels,
+    fallLabels,
     reserves,
     project,
     px,
@@ -1623,6 +1628,46 @@ function drawLabels(
     if ((air && z < 10.8) || !reserve(x, yy, width, sz, 3)) continue;
     label(text, x, yy, air ? '#1371ad' : former ? '#716f63' : gate ? '#485d88' : '#a14d52', 3.2, '#ffffffe8');
     if (f.aviation || gate) placeLabels?.push({ feature: f, box: centerBox([x, yy], width * 0.5, sz * 0.6) });
+  }
+  // Keep the lip selectable even when the adjacent channel is only a hairline.
+  fallLabels.sort((a, b) => b.tags.height - a.tags.height);
+  for (const f of fallLabels) {
+    const [x, y] = project(f.p[0]);
+    if (!inside([x, y], view)) continue;
+    const size = z < 12 ? 10 : 11;
+    textStyle(size, 550, true);
+    const name = f.tags.name,
+      drop = f.tags.height + ' m',
+      width = Math.max(ctx.measureText(name).width, ctx.measureText(drop).width);
+    const full = z >= 13,
+      height = full ? size * 3.6 : size * 2.4,
+      centre = y + (full ? 11 : 6);
+    if (!reserve(x, centre, width, height, z < 12 ? 12 : 5)) continue;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = '#16759e';
+    ctx.strokeStyle = '#f9fcff';
+    ctx.beginPath();
+    ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.lineCap = 'round';
+    for (let k = 0; k < 3; k++) {
+      ctx.moveTo(-3.6 + 1.1 * k, -0.2 - 1.5 * k);
+      ctx.quadraticCurveTo(-1 + 2 * k, -0.2 - 1.5 * k, -1 + 2 * k, 1.3 - 1.5 * k);
+      ctx.lineTo(-1 + 2 * k, 3.1 - 0.45 * k);
+    }
+    ctx.lineWidth = 1.05;
+    ctx.stroke();
+    ctx.restore();
+    label(name, x, y + size + 4, '#17638c', 3.1);
+    if (full) {
+      textStyle(size - 1);
+      label(drop, x, y + size * 2.1 + 4, '#17638c', 3);
+    }
+    placeLabels?.push({ feature: f, box: centerBox([x, centre], Math.max(8, width * 0.5), height * 0.5) });
   }
   summitLabels.sort((a, b) => b.tags.ele - a.tags.ele);
   const regionalPeaks = [];

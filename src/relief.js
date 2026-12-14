@@ -427,6 +427,32 @@ const mountainNames = {
     ' Awan| Angin| Merah| Putih| Elang| Bulan| Selatan| Cahaya| Emas| Batu| Rimba| Langit| Kabut| Harapan'
   ]
 };
+// Use the geographic roots of the mountain vocabulary. A feature noun
+// precedes or follows the local descriptor according to the language.
+const cascadePatterns = {
+  en: '@ Falls',
+  fr: 'Cascade@',
+  de: '@fall',
+  es: 'Cascada@',
+  sv: '@fallet',
+  ja: '@の滝',
+  zh: '@瀑布',
+  hi: '@ जलप्रपात',
+  ar: 'شلال@',
+  bn: '@ জলপ্রপাত',
+  pt: 'Cachoeira@',
+  id: 'Air Terjun@',
+  ur: 'آبشارِ@',
+  ru: 'Водопад@',
+  tr: '@ Şelalesi',
+  it: 'Cascata@'
+};
+export function cascadeName(code, seed) {
+  const pattern = cascadePatterns[code];
+  const words = mountainNames[code][pattern.startsWith('@') ? 0 : 1];
+  return pattern.replace('@', pick(words.split('|'), seed, 37));
+}
+
 function summitName(code, seed) {
   const [head, tail] = mountainNames[code];
   return pick(head.split('|'), seed, 46) + pick(tail.split('|'), seed, 41);

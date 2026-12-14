@@ -67,9 +67,10 @@ test('the wilderness list locates real peaks, survives cache order and screens t
   assert.deepEqual(warm.wildernessDestinations(), cold);
   assert.deepEqual(warm.query(b, 16), before);
 });
-test('a crowded initial sample can find its second group without changing geography', () => {
-  const w = new World('Watershed-36');
-  const [spot] = w.wildernessDestinations();
-  assert.ok(spot);
-  assert.ok(w.query(centerBox(spot.peak, 150), 12).some(f => f.id === spot.peakId));
-});
+for (const seed of ['Watershed-36', 'RangeAudit-54'])
+  test('a crowded initial sample finds a later group without changing geography in ' + seed, () => {
+    const w = new World(seed);
+    const [spot] = w.wildernessDestinations();
+    assert.ok(spot);
+    assert.ok(w.query(centerBox(spot.peak, 150), 12).some(f => f.id === spot.peakId));
+  });
