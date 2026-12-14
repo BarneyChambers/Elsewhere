@@ -287,8 +287,10 @@ function civic(b, town, corridors, out, detail) {
       )
     )
       return;
-    if (!ps.some((a, j) => intersection(a, ps[(j + 1) % ps.length], q, lerp(q, junction, 0.99))))
+    if (!ps.some((a, j) => intersection(a, ps[(j + 1) % ps.length], q, lerp(q, junction, 0.99)))) {
       out.push(line(id + '/walk' + idx, [junction, q], tags));
+      if (kind === 'school') out.push(point(id + '/main/door', q, { entrance: 'main' }, { detail: 17 }));
+    }
   };
   const path = { highway: 'footway', surface: 'paving_stones' };
   if (park) {
@@ -365,8 +367,12 @@ function civic(b, town, corridors, out, detail) {
         'building:levels': '2'
       };
     } else tags = { building: school ? 'school' : 'hospital', 'building:levels': school ? '2' : '4' };
+    // The front wall, paved approach and tagged school entrance share a
+    // single point. Preserve the wall vertex even in compact overviews.
+    const front = add(c, normal(u), -h * 0.5);
+    if (school && sides.length) ps2.splice(1, 0, front);
     out.push(polygon(id + '/main', ps2, tags));
-    if (sides.length) link(add(c, normal(u), -h * 0.5), 0, path);
+    if (sides.length) link(front, 0, path);
     if (!sport && A > 4000) {
       // Close part of the gap behind the school before reducing play space.
       for (const [scale, gap] of school
