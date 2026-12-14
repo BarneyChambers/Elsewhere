@@ -47,7 +47,7 @@ The follow-up uses commit `33ddb5f2` and viewer checksum `d77da3252897`. Each pa
 | --- | --- |
 | [![Reviewed 03-metro](03-metro.webp)](03-metro.webp) | [![Follow-up 03-metro](03-metro-after.webp)](03-metro-after.webp) |
 
-- [#56](https://github.com/BarneyChambers/Elsewhere/issues/56) Show the destination of D15 at rural zoom
+- [#56](https://github.com/BarneyChambers/Elsewhere/issues/56) Show the destination of D15 at rural zoom — D15 and N73 now end at selectable destination dots and labels at z11 and z11.33. Only Gökyurt is promoted in the original view. Local streets and ordinary hamlet labels still appear at z12.
 
 ## 04 · Гороград
 
@@ -59,7 +59,7 @@ The follow-up uses commit `33ddb5f2` and viewer checksum `d77da3252897`. Each pa
 | --- | --- |
 | [![Reviewed 04-village](04-village.webp)](04-village.webp) | [![Follow-up 04-village](04-village-after.webp)](04-village-after.webp) |
 
-- [#62](https://github.com/BarneyChambers/Elsewhere/issues/62) Extend farm access into large field systems
+- [#62](https://github.com/BarneyChambers/Elsewhere/issues/62) Extend farm access into large field systems — Cultivated field edges guide a through track and a short spur. Of 226 field centres, 72 are more than 1 km from a track, down from 148. The spur shares its junction with the original track.
 
 ## 05 · Yaylaorman
 
@@ -75,15 +75,16 @@ The follow-up uses commit `33ddb5f2` and viewer checksum `d77da3252897`. Each pa
 
 `#seed=Survey-2e9b09eb&x=232372&y=-219385&z=13.74`
 
-[Compare with Malvan on the Konkan coast](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#13.33/16.061/73.463) · 7.31 m/px · [#57](https://github.com/BarneyChambers/Elsewhere/issues/57) · [#58](https://github.com/BarneyChambers/Elsewhere/issues/58) · [#59](https://github.com/BarneyChambers/Elsewhere/issues/59)
+[Compare with Malvan on the Konkan coast](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#13.33/16.061/73.463) · 7.31 m/px · [#57](https://github.com/BarneyChambers/Elsewhere/issues/57) · [#58](https://github.com/BarneyChambers/Elsewhere/issues/58) · [#59](https://github.com/BarneyChambers/Elsewhere/issues/59) · [#75](https://github.com/BarneyChambers/Elsewhere/issues/75)
 
 | Reviewed | Follow-up |
 | --- | --- |
 | [![Reviewed 06-coast](06-coast.webp)](06-coast.webp) | [![Follow-up 06-coast](06-coast-after.webp)](06-coast-after.webp) |
 
-- [#57](https://github.com/BarneyChambers/Elsewhere/issues/57) Connect the coastal railway station to a public path
-- [#58](https://github.com/BarneyChambers/Elsewhere/issues/58) Start pier decks where footpaths meet the visible shore
-- [#59](https://github.com/BarneyChambers/Elsewhere/issues/59) Distinguish pedestrian and road crossings of railways
+- [#57](https://github.com/BarneyChambers/Elsewhere/issues/57) Connect the coastal railway station to a public path — The station search now leads to a platform beside the track. A 356.16 m walk reaches it with a 0.5 m snap limit. All 86 branch stations in 14 surveyed worlds were reachable, 15 by new paths.
+- [#58](https://github.com/BarneyChambers/Elsewhere/issues/58) Start pier decks where footpaths meet the visible shore — Five landings gained 0.37 to 2.98 m of deck. Each of the ten approaches now joins its pier on dry ground and retains its previous distance to the ferry within 2 cm.
+- [#59](https://github.com/BarneyChambers/Elsewhere/issues/59) Distinguish pedestrian and road crossings of railways — All eight pedestrian crossings in the station view use railway=crossing. All six vehicular crossings retain railway=level_crossing. The 120 m extract shares three correctly tagged nodes with their paths and tracks.
+- [#75](https://github.com/BarneyChambers/Elsewhere/issues/75) Retain the station when its location coincides with a level crossing — Across 24 worlds, all 150 station names and railway tags survived export. At 130 sites sharing a location with a level crossing, the ways still use the crossing node and the station has its own ID.
 
 ## 07 · Kvarnträsk
 
@@ -95,7 +96,7 @@ The follow-up uses commit `33ddb5f2` and viewer checksum `d77da3252897`. Each pa
 | --- | --- |
 | [![Reviewed 07-river](07-river.webp)](07-river.webp) | [![Follow-up 07-river](07-river-after.webp)](07-river-after.webp) |
 
-- [#57](https://github.com/BarneyChambers/Elsewhere/issues/57) Connect the coastal railway station to a public path
+- [#57](https://github.com/BarneyChambers/Elsewhere/issues/57) Connect the coastal railway station to a public path — The station search now leads to a platform beside the track. A 356.16 m walk reaches it with a 0.5 m snap limit. All 86 branch stations in 14 surveyed worlds were reachable, 15 by new paths.
 
 ## 08 · Planned avenues
 
@@ -117,7 +118,7 @@ The follow-up uses commit `33ddb5f2` and viewer checksum `d77da3252897`. Each pa
 | --- | --- |
 | [![Reviewed 09-landmark](09-landmark.webp)](09-landmark.webp) | [![Follow-up 09-landmark](09-landmark-after.webp)](09-landmark-after.webp) |
 
-- [#63](https://github.com/BarneyChambers/Elsewhere/issues/63) Give formal residences a distinct garden entrance
+- [#63](https://github.com/BarneyChambers/Elsewhere/issues/63) Give formal residences a distinct garden entrance — The residence now has a gate 20.52 m inside the private drive. Across 101 estates, 65 gained gates and 130 hedge segments cleared the paths, trees, beds and garden edges. The other 36 kept open frontages.
 
 ## 10 · تل الشمس
 
@@ -129,4 +130,4 @@ The follow-up uses commit `33ddb5f2` and viewer checksum `d77da3252897`. Each pa
 | --- | --- |
 | [![Reviewed 10-street](10-street.webp)](10-street.webp) | [![Follow-up 10-street](10-street-after.webp)](10-street-after.webp) |
 
-- [#58](https://github.com/BarneyChambers/Elsewhere/issues/58) Start pier decks where footpaths meet the visible shore
+- [#58](https://github.com/BarneyChambers/Elsewhere/issues/58) Start pier decks where footpaths meet the visible shore — Five landings gained 0.37 to 2.98 m of deck. Each of the ten approaches now joins its pier on dry ground and retains its previous distance to the ferry within 2 cm.

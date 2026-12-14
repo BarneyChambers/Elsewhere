@@ -1,0 +1,115 @@
+{
+  "original": "1c77fe50",
+  "views": [
+    {
+      "issue": 65,
+      "name": "Waterfront access",
+      "file": "shore-access",
+      "seed": "Survey-063b2abc",
+      "x": 12384303.47,
+      "y": -2095532.78,
+      "z": 18.48,
+      "match": "Corner Brook Harbour",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.52/48.9565/-57.947"
+    },
+    {
+      "issue": 66,
+      "name": "Islet road",
+      "file": "islet-road",
+      "seed": "Survey-11ebd6b4",
+      "x": 15134050.76,
+      "y": 18017037.54,
+      "z": 17.18,
+      "match": "Little Qingdao and the coast",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.52/36.05335/120.3183"
+    },
+    {
+      "issue": 67,
+      "name": "Terminal parking",
+      "file": "airport-aisles",
+      "seed": "Survey-4a26e6c3",
+      "x": 23712.6,
+      "y": -12864.52,
+      "z": 17.35,
+      "match": "Short Stay Car Park 5, Heathrow",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.31/51.47114/-0.49008"
+    },
+    {
+      "issue": 68,
+      "name": "Museum garden",
+      "file": "museum-path",
+      "seed": "Survey-297319e3",
+      "x": -909.94,
+      "y": -1033.97,
+      "z": 17.22,
+      "match": "Forecourt of Tokyo National Museum",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.57/35.71883/139.7765"
+    },
+    {
+      "issue": 69,
+      "name": "Corner paths",
+      "file": "cycle-corner",
+      "seed": "Survey-4f069efc",
+      "x": 500.41,
+      "y": 197.44,
+      "z": 18.48,
+      "match": "La Cañada in downtown Córdoba",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.9/-31.417/-64.191"
+    },
+    {
+      "issue": 70,
+      "name": "Mountain line",
+      "file": "mountain-rail",
+      "seed": "Survey-e2aaec5f",
+      "x": 6396174,
+      "y": 3563848,
+      "z": 13.62,
+      "match": "Bernina line, Alp Grüm to Poschiavo",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#12.73/46.362/10.024"
+    },
+    {
+      "issue": 71,
+      "name": "Quay boundary",
+      "file": "pier-edge",
+      "seed": "Survey-df32731b",
+      "x": -130104,
+      "y": 266818,
+      "z": 17.45,
+      "match": "South Asia Pakistan Terminals quay, Karachi",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.96/24.79491/66.98586"
+    },
+    {
+      "issue": 72,
+      "name": "Port equipment",
+      "file": "working-port",
+      "seed": "Survey-df32731b",
+      "x": -129917,
+      "y": 267093,
+      "z": 16.12,
+      "match": "South Asia Pakistan Terminals, Karachi",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.63/24.7984/66.9868"
+    },
+    {
+      "issue": 73,
+      "name": "Inner block",
+      "file": "block-interior",
+      "seed": "Survey-79d76cfd",
+      "x": 379.82,
+      "y": 795.2,
+      "z": 17.31,
+      "match": "Kamo River and lanes near Ponto-chō, Kyoto",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.67/35.0067/135.7712"
+    },
+    {
+      "issue": 74,
+      "name": "Riverside path",
+      "file": "river-walk",
+      "seed": "Survey-79d76cfd",
+      "x": 48.66,
+      "y": 867.66,
+      "z": 17.55,
+      "match": "Kamo River near Sanjō Bridge",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.91/35.0067/135.7712"
+    }
+  ]
+}

@@ -20,17 +20,22 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 `#seed=Survey-e2aaec5f&x=6317154&y=3580347&z=9.6`
 
-[Compare with Upper Engadine and the Bernina range](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#8.71/46.433/9.862) · 128.86 m/px
+[Compare with Upper Engadine and the Bernina range](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#8.71/46.433/9.862) · 128.86 m/px · [#70](https://github.com/BarneyChambers/Elsewhere/issues/70)
 
 [![Generated 02-biome](02-biome.webp)](02-biome.webp)
+
+- [#70](https://github.com/BarneyChambers/Elsewhere/issues/70) Fit mountain railways to passes and valleys
 
 ## 03 · مراد بستی
 
 `#seed=Survey-df32731b&x=-135375&y=273131&z=10.03`
 
-[Compare with Karachi’s urban coast](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#9.54/24.89/67.04) · 95.65 m/px
+[Compare with Karachi’s urban coast](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#9.54/24.89/67.04) · 95.65 m/px · [#71](https://github.com/BarneyChambers/Elsewhere/issues/71) · [#72](https://github.com/BarneyChambers/Elsewhere/issues/72)
 
 [![Generated 03-metro](03-metro.webp)](03-metro.webp)
+
+- [#71](https://github.com/BarneyChambers/Elsewhere/issues/71) Keep freight piers clear of waterfront buildings and streets
+- [#72](https://github.com/BarneyChambers/Elsewhere/issues/72) Give working quays distinct equipment and circulation
 
 ## 04 · Rosa de los Olivos
 
@@ -44,46 +49,63 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 `#seed=Survey-063b2abc&x=12385454&y=-2095776&z=13.77`
 
-[Compare with Corner Brook, Newfoundland](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#12.81/48.9545/-57.941) · 7.16 m/px
+[Compare with Corner Brook, Newfoundland](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#12.81/48.9545/-57.941) · 7.16 m/px · [#65](https://github.com/BarneyChambers/Elsewhere/issues/65)
 
 [![Generated 05-town](05-town.webp)](05-town.webp)
+
+- [#65](https://github.com/BarneyChambers/Elsewhere/issues/65) Reconnect the dry waterfront approach at Dunley
 
 ## 06 · 西峰
 
 `#seed=Survey-11ebd6b4&x=15133593&y=18017448&z=15`
 
-[Compare with Qingdao waterfront and marina](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.34/36.06/120.3993) · 3.05 m/px
+[Compare with Qingdao waterfront and marina](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.34/36.06/120.3993) · 3.05 m/px · [#66](https://github.com/BarneyChambers/Elsewhere/issues/66)
 
 [![Generated 06-coast](06-coast.webp)](06-coast.webp)
+
+- [#66](https://github.com/BarneyChambers/Elsewhere/issues/66) Remove the isolated 48 m road on the islet at 西峰
 
 ## 07 · Monkcastle Airport
 
 `#seed=Survey-4a26e6c3&x=24439&y=-13719&z=15.01`
 
-[Compare with Heathrow, central terminal area and parallel runways](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#13.97/51.4703/-0.4543) · 3.03 m/px
+[Compare with Heathrow, central terminal area and parallel runways](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#13.97/51.4703/-0.4543) · 3.03 m/px · [#67](https://github.com/BarneyChambers/Elsewhere/issues/67)
 
 [![Generated 07-airport](07-airport.webp)](07-airport.webp)
+
+- [#67](https://github.com/BarneyChambers/Elsewhere/issues/67) Give large terminal car parks connected aisles and walking access
 
 ## 08 · Planned avenues
 
 `#seed=Survey-79d76cfd&x=109&y=792&z=17.31`
 
-[Compare with Kamo River south of Sanjō, Kyoto](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.67/35.0067/135.7712) · 0.62 m/px
+[Compare with Kamo River south of Sanjō, Kyoto](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.67/35.0067/135.7712) · 0.62 m/px · [#73](https://github.com/BarneyChambers/Elsewhere/issues/73) · [#74](https://github.com/BarneyChambers/Elsewhere/issues/74)
 
 [![Generated 08-ward](08-ward.webp)](08-ward.webp)
+
+- [#73](https://github.com/BarneyChambers/Elsewhere/issues/73) Give deep urban blocks usable interiors
+- [#74](https://github.com/BarneyChambers/Elsewhere/issues/74) Provide continuous walks on suitable urban riverbanks
 
 ## 09 · 明野博物館
 
 `#seed=Survey-297319e3&x=-801&y=-960&z=17.22`
 
-[Compare with Tokyo National Museum, Ueno Park](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.57/35.71883/139.7765) · 0.66 m/px
+[Compare with Tokyo National Museum, Ueno Park](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.57/35.71883/139.7765) · 0.66 m/px · [#68](https://github.com/BarneyChambers/Elsewhere/issues/68) · [#73](https://github.com/BarneyChambers/Elsewhere/issues/73) · [#74](https://github.com/BarneyChambers/Elsewhere/issues/74)
 
 [![Generated 09-landmark](09-landmark.webp)](09-landmark.webp)
+
+- [#68](https://github.com/BarneyChambers/Elsewhere/issues/68) Share the museum entrance walk before its fountain branches
+- [#73](https://github.com/BarneyChambers/Elsewhere/issues/73) Give deep urban blocks usable interiors
+- [#74](https://github.com/BarneyChambers/Elsewhere/issues/74) Provide continuous walks on suitable urban riverbanks
 
 ## 10 · Rosa de la Sierra
 
 `#seed=Survey-4f069efc&x=174&y=351&z=17.34`
 
-[Compare with La Cañada and central Córdoba, Argentina](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.76/-31.417/-64.191) · 0.60 m/px
+[Compare with La Cañada and central Córdoba, Argentina](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.76/-31.417/-64.191) · 0.60 m/px · [#69](https://github.com/BarneyChambers/Elsewhere/issues/69) · [#73](https://github.com/BarneyChambers/Elsewhere/issues/73) · [#74](https://github.com/BarneyChambers/Elsewhere/issues/74)
 
 [![Generated 10-street](10-street.webp)](10-street.webp)
+
+- [#69](https://github.com/BarneyChambers/Elsewhere/issues/69) Join compatible cycle paths at the same corner
+- [#73](https://github.com/BarneyChambers/Elsewhere/issues/73) Give deep urban blocks usable interiors
+- [#74](https://github.com/BarneyChambers/Elsewhere/issues/74) Provide continuous walks on suitable urban riverbanks
