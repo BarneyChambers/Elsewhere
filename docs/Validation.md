@@ -96,6 +96,12 @@ Run `node tools/basin-audit.mjs` to compare terrain, habitat, the detailed shore
 
 To check another location, pass the seed and world coordinates. For example, `node tools/basin-audit.mjs Survey-54a97865 7363678.5 6692714.63` inspects the lake on the left. Copy X and Y from the map. The tool estimates the surface area of enclosed pools. It checks the sea-level field, which excludes river channels and lakes generated separately by the drainage system. A search limit or an unclear rim leaves the result open. Even a long continuous passage cannot establish whether water reaches the ocean somewhere beyond the search area.
 
+## Can a car turn onto the wrong slip road?
+
+Starting a route at the tip of a ramp loses the direction of arrival. The original audit reached the other end of all 692 ramps across 65 seeds. Moving the start and end inside the connecting segments exposed [a wrong-side turn](https://github.com/BarneyChambers/Elsewhere/issues/91) on each ramp. At `90299d0` the route planner allowed 346 incorrect exits and 346 incorrect merges. The immediate turns measured 172–176°. Each had a valid approach on the other side.
+
+`node tools/interchange-audit.mjs 60 --turns` tries both approaches at each ramp and reports the two results separately. A direct movement must agree with the local direction of travel. A driver approaching from the other side has to take a detour or find no route within that window. The diagnostic exits with a failure while any invalid direct turn remains.
+
 ## Regression checks
 
 ```sh
