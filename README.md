@@ -76,6 +76,10 @@ These are two landmarks from the seed `Halcyon`. Change the seed to get new name
 
 [Compare six neighbourhoods at the same scale](docs/Neighbourhoods.md). Look for the narrow brick terraces, the deep open courts and the long shaded porches. The same gallery compares street lengths and junctions in twelve town centres before and after the street redesign.
 
+### Drive a mountain pass
+
+Choose **Places → Mountain roads** and follow a hairpin up the hillside. Click a road and move the elevation marker to see where the route climbs. [Compare the same valleys and villages before and after the change](docs/Mountain-roads.md).
+
 ### Follow the water downhill
 
 ![The selected Bengali river and its interactive water-level profile](docs/images/river.webp)
