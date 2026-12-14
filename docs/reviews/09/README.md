@@ -1,0 +1,89 @@
+# Map review 09
+
+[All reviews](../) · [Issue tracker](https://github.com/BarneyChambers/Elsewhere/issues)
+
+Captured on 2026-12-14 at 11:45 UTC using a 1280 × 820 browser window. A repeatable random draw selects a different location at each of ten scales or settings. The review uses the same seed and camera for follow-up images.
+
+Use the camera fragment after the filename in the address bar of the offline viewer. Coordinates are game metres and the last value is zoom. The OpenMapTiles links give the approximate equivalent ground scale at the chosen latitude. Compare land use, connectivity and which details are legible at that scale. The fictional and real areas have different histories and local conditions.
+
+All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://openmaptiles.org/) references use data by [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and are hosted by the project.
+
+## 01 · Rivania
+
+`#seed=Survey-518a4411&x=-21909426&y=-22208387&z=4.22`
+
+[Compare with Fennoscandia and the Barents Sea](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#2.59/65.6/25.8) · 5366.03 m/px
+
+[![Generated 01-world](01-world.webp)](01-world.webp)
+
+## 02 · واحة الصباح
+
+`#seed=Survey-cae8c268&x=21079066&y=2045189&z=6.94`
+
+[Compare with Kuwait City and the Persian Gulf](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#6.39/29.37/47.98) · 814.43 m/px
+
+[![Generated 02-capital](02-capital.webp)](02-capital.webp)
+
+## 03 · تلة الزيتون
+
+`#seed=Survey-304be2ab&x=-108051&y=276396&z=10.81`
+
+[Compare with Tokyo Bay and Yokohama](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#10.16/35.551/139.751) · 55.70 m/px
+
+[![Generated 03-metro](03-metro.webp)](03-metro.webp)
+
+## 04 · روضة الواحة
+
+`#seed=Survey-6b656c76&x=2964010&y=-10185318&z=13.55`
+
+[Compare with Saint-Bresson and the Vosges foothills, France](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#12.62/47.875/6.499) · 8.34 m/px
+
+[![Generated 04-village](04-village.webp)](04-village.webp)
+
+## 05 · Chamont
+
+`#seed=Survey-69b9c19b&x=10564960&y=-8984602&z=13.97`
+
+[Compare with Albertville and the Isere valley, France](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#13.1/45.675/6.39) · 6.23 m/px
+
+[![Generated 05-town](05-town.webp)](05-town.webp)
+
+## 06 · 丰水
+
+`#seed=Survey-5dc759cf&x=3584652&y=-12483109&z=12.75`
+
+[Compare with Eutin and the Holstein lakes, Germany](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#11.63/54.139/10.619) · 14.52 m/px
+
+[![Generated 06-coast](06-coast.webp)](06-coast.webp)
+
+## 07 · Flughafen Freudenlingen
+
+`#seed=Survey-537bb8c4&x=27028&y=13221&z=15.29`
+
+[Compare with Munich Airport, Germany](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.35/48.3531/11.785) · 2.50 m/px
+
+[![Generated 07-airport](07-airport.webp)](07-airport.webp)
+
+## 08 · Mixed neighbourhood
+
+`#seed=Survey-c6bf5220&x=-502&y=8798&z=17.05`
+
+[Compare with Beitou district, Taipei](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.55/25.135/121.505) · 0.74 m/px
+
+[![Generated 08-ward](08-ward.webp)](08-ward.webp)
+
+## 09 · 景谷咖啡馆
+
+`#seed=Survey-c9877a4f&x=-21627300&y=19979878&z=17.98`
+
+[Compare with Zhongxi District, Tainan](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.51/22.9922/120.2019) · 0.39 m/px
+
+[![Generated 09-shopping](09-shopping.webp)](09-shopping.webp)
+
+## 10 · Aşağıdere
+
+`#seed=Survey-9e645b76&x=-186564&y=218569&z=18.64`
+
+[Compare with Alsancak, Izmir](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.93/38.433/27.143) · 0.24 m/px
+
+[![Generated 10-street](10-street.webp)](10-street.webp)
