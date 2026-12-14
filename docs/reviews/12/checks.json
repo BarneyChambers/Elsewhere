@@ -1,0 +1,165 @@
+{
+  "revision": "49e056b26939ddaa7ca437c884f3440908c7222d",
+  "round": 12,
+  "continuity": {
+    "review": {
+      "views": 10,
+      "seeds": 10,
+      "pan": {
+        "checked": 10653,
+        "active": 10,
+        "flagged": 0,
+        "conflicts": 0
+      },
+      "zoom": {
+        "checked": 5314,
+        "active": 9,
+        "flagged": 0,
+        "conflicts": 0
+      }
+    },
+    "replay": {
+      "views": 112,
+      "seeds": 90,
+      "pan": {
+        "checked": 92671,
+        "active": 112,
+        "flagged": 0,
+        "conflicts": 0
+      },
+      "zoom": {
+        "checked": 42264,
+        "active": 107,
+        "flagged": 0,
+        "conflicts": 0
+      }
+    },
+    "fresh": {
+      "views": 30,
+      "seeds": 30,
+      "pan": {
+        "checked": 42106,
+        "active": 30,
+        "flagged": 0,
+        "conflicts": 0
+      },
+      "zoom": {
+        "checked": 15057,
+        "active": 30,
+        "flagged": 0,
+        "conflicts": 0
+      }
+    }
+  },
+  "conflicts": [],
+  "fixed": {
+    "seeds": 24,
+    "sites": 119,
+    "metrics": {
+      "residentialDoor": {
+        "sites": 117,
+        "affected": 0,
+        "total": 77841,
+        "flagged": 0,
+        "examples": []
+      },
+      "schoolDoor": {
+        "sites": 66,
+        "affected": 0,
+        "total": 78,
+        "flagged": 0,
+        "examples": []
+      },
+      "tree": {
+        "sites": 114,
+        "affected": 0,
+        "total": 4560,
+        "flagged": 0,
+        "examples": []
+      },
+      "marina": {
+        "sites": 47,
+        "affected": 0,
+        "total": 47,
+        "flagged": 0,
+        "examples": []
+      },
+      "tallVillage": {
+        "sites": 24,
+        "affected": 0,
+        "total": 24,
+        "flagged": 0,
+        "examples": []
+      },
+      "station": {
+        "sites": 23,
+        "affected": 0,
+        "total": 23,
+        "flagged": 0,
+        "examples": []
+      },
+      "sharedTrack": {
+        "sites": 27,
+        "affected": 0,
+        "total": 190,
+        "flagged": 0,
+        "examples": []
+      }
+    }
+  },
+  "rotating": {
+    "seeds": 20,
+    "sites": 99,
+    "metrics": {
+      "residentialDoor": {
+        "sites": 95,
+        "affected": 0,
+        "total": 62383,
+        "flagged": 0,
+        "examples": []
+      },
+      "schoolDoor": {
+        "sites": 59,
+        "affected": 0,
+        "total": 67,
+        "flagged": 0,
+        "examples": []
+      },
+      "tree": {
+        "sites": 92,
+        "affected": 0,
+        "total": 3851,
+        "flagged": 0,
+        "examples": []
+      },
+      "marina": {
+        "sites": 40,
+        "affected": 0,
+        "total": 40,
+        "flagged": 0,
+        "examples": []
+      },
+      "tallVillage": {
+        "sites": 20,
+        "affected": 0,
+        "total": 20,
+        "flagged": 0,
+        "examples": []
+      },
+      "station": {
+        "sites": 19,
+        "affected": 0,
+        "total": 19,
+        "flagged": 0,
+        "examples": []
+      },
+      "sharedTrack": {
+        "sites": 25,
+        "affected": 0,
+        "total": 130,
+        "flagged": 0,
+        "examples": []
+      }
+    }
+  }
+}
