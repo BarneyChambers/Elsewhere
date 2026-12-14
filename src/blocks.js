@@ -16,6 +16,7 @@ import {
   dir,
   lerp,
   hashInt,
+  roll,
   random,
   contains,
   bounds,
@@ -572,6 +573,31 @@ function sharedCourt(b, fronts, taken, corridors, out, detail, convex, onLand) {
   }
   return false;
 }
+// Keep the footprint and lot-specific draws. A wide plot in a small
+// village is often a pair of houses, especially away from the main road.
+function villageHome(tags, town, block, seed, width, main, terraced) {
+  const demand = clamp((town.population - 175) / 900);
+  const activity = clamp(
+    0.48 * clamp(1 - block.density) +
+      (main ? 0.28 : 0) +
+      (block.layout === 'grid' ? 0.15 : 0) +
+      (['market', 'harbour', 'terraces'].includes(town.form) ? 0.14 : 0)
+  );
+  const pressure = demand * activity;
+  if (tags.building === 'apartments') {
+    if (roll(seed, 683) < pressure * 0.52) {
+      tags['building:levels'] = roll(seed, 684) < pressure ? '3' : '2';
+      return;
+    }
+    tags.building = terraced ? 'house' : width >= 14 && roll(seed, 685) < 0.54 ? 'semidetached_house' : 'detached';
+    if (terraced) tags.house = 'terraced';
+  }
+  if (+tags['building:levels'] > 2) {
+    tags['building:levels'] =
+      roll(seed, 686) < pressure * 0.13 ? '3' : roll(seed, 687) < 0.32 + activity * 0.48 ? '2' : '1';
+  }
+}
+
 // Place frontages along the actual edges of the block. Corner lots compete
 // for area by deterministic priority and are tested against the whole block.
 export function develop(b, town, corridors, detail = 19) {
@@ -733,6 +759,7 @@ export function develop(b, town, corridors, detail = 19) {
         'roof:shape': industry || office || town.k === 3 ? 'flat' : lr.pick(['gabled', 'hipped', 'gabled'])
       };
       if (terraced && building === 'house') tags.house = 'terraced';
+      if (town.t === 2 && kind === 'residential') villageHome(tags, town, b, seed, w, main, terraced);
       if (road.tags.name) {
         tags['addr:street'] = road.tags.name;
         const frontage = road.numbering?.path || road.from ? roadPt : origin;
