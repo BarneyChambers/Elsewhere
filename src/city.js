@@ -429,6 +429,9 @@ function emitStreet(town, choice, plan, base, type, seedKey, endStreet, latticeK
     f.turningHead = path.at(-1);
     if (!blocked) plan.push(walk);
   }
+  // The overview keeps the actual street on either end of a cut. These
+  // references live only for the current ward and never enter a map tile.
+  if (town.parents) town.parents.set(f, [fromA ? sideA : null, fromB ? sideB : null]);
   plan.push(f);
   for (let i = 0; i < cut.length - 1; i++) {
     left.push(cut.length - 2 - i === split ? walk : f);

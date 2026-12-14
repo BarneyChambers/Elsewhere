@@ -453,8 +453,10 @@ export function renderMap(ctx, features, camera, opts = {}) {
       if (t.amenity === 'place_of_worship' || (t.amenity === 'parking' && z >= 16)) pois.push(f);
       if (t.water === 'lake' && z >= 12) labels.push(f);
     } else if (f.kind === 'line') {
-      if (t.highway) group(roads, (t.bridge ? 'b' : 'g') + t.highway, f);
-      else if (t.railway === 'subway') subways.push(f);
+      if (t.highway) {
+        const support = z < 12 && (f.overviewLink || f.bank) && t.highway !== 'tertiary';
+        group(roads, support ? 'overview' : (t.bridge ? 'b' : 'g') + t.highway, f);
+      } else if (t.railway === 'subway') subways.push(f);
       else if (t.railway) rail.push(f);
       else if (t.waterway) rivers.push(f);
       else if (t.boundary) boundaries.push(f);
@@ -727,6 +729,8 @@ export function renderMap(ctx, features, camera, opts = {}) {
     ctx.lineCap = 'round';
   }
   if (layers.roads !== false && z >= 11) stroke(subways, '#70707080', z >= 14 ? 1.3 : 0.82, [5, 4]);
+  if (layers.roads !== false && z < 12)
+    stroke(roads.overview, '#b5b4b3', 0.55 * 2 ** ((z - Math.floor(z)) * 0.58));
   if (layers.roads !== false)
     for (const level of ['g', 'b']) {
       for (const type of ['track', 'path', 'footway', 'cycleway']) {

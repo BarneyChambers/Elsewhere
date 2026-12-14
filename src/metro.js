@@ -48,7 +48,7 @@ import { rivers, riverEdge } from './drainage.js';
 import { dryParts, dryCorridors, trimShore, waterfront } from './coast.js';
 import { metroGround, fringeValue, buildingDemand, settlementCover } from './growth.js';
 import { transport, anchors, findSites } from './network.js';
-import { segments, faces } from './topology.js';
+import { segments, faces, splitBridges, lakesideStreets } from './topology.js';
 import { parcelate, districtPlan } from './city.js';
 
 function metroCurve(a, b, s, factor = 0.114) {
@@ -391,7 +391,7 @@ function metroSubdivision(w, t, model) {
         if (!green) parcelate({ ...zone, minimumCutArea: 142000, visitPlot }, d.face, [], [], d.id);
       }
     );
-    return { parcels, banks, wet, corridors, landmarks };
+    return { parcels, banks, wet, corridors, landmarks, basins: water.filter(f => f.surface === 'basin') };
   });
 }
 // A face can use a local grid, a rotated housing estate or an older irregular
@@ -429,6 +429,60 @@ function wardZone(t, district, model) {
   zone.reserved = district.reserved;
   return { zone, green, hub, relative, strength, A, n };
 }
+function crossesWideRiver(way, wet) {
+  return wet.test(
+    pad(way.box, 82),
+    g =>
+      g.f.width > 17 &&
+      way.p.some(
+        (p, j) =>
+          segDist2(p, g.a, g.b) < (g.f.widths[g.i] * 0.5 + 2) ** 2 ||
+          (j && intersection(way.p[j - 1], p, g.a, g.b))
+      )
+  );
+}
+
+function overviewCollectors(ways, parents, subdivision) {
+  // Parents are emitted before their children. Reject unsupported descendants
+  // first, then work back from each collector to retain just its dependencies.
+  const available = new Set(),
+    selected = new Set(),
+    junctions = new Set();
+  const connected = p => p && (!parents.has(p) || available.has(p));
+  for (const f of ways) {
+    const ends = parents.get(f);
+    if (!ends || !(ends.every(connected) || (f.turningHead && ends.some(connected)))) continue;
+    if (subdivision.basins.length && lakesideStreets([f], subdivision.basins)[0] !== f) continue;
+    available.add(f);
+  }
+  for (let i = ways.length - 1; i >= 0; i--) {
+    const f = ways[i];
+    if (!available.has(f) || (f.tags.highway !== 'tertiary' && !selected.has(f))) continue;
+    selected.add(f);
+    for (const p of parents.get(f)) {
+      if (!p) continue;
+      junctions.add(p.id);
+      if (available.has(p)) selected.add(p);
+    }
+  }
+  const plan = [];
+  for (const f of ways) {
+    if (!selected.has(f)) continue;
+    if (f.tags.highway === 'tertiary') {
+      plan.push(f);
+      continue;
+    }
+    // Match the detailed bridge spans at minor watercourses, keeping each
+    // supporting street's real type and access restrictions.
+    const water = new Set();
+    for (const g of subdivision.wet.query(f.box))
+      if (g.f.width <= 17 && f.p.some((p, j) => j && intersection(f.p[j - 1], p, g.a, g.b))) water.add(g.f);
+    const links = water.size ? splitBridges([f], [...water], f.box, []) : [f];
+    for (const link of links) plan.push({ ...link, overviewLink: true });
+  }
+  return { plan, junctions: [...junctions] };
+}
+
 function ward(w, t, district, model, subdivision, overview = false) {
   const cache = overview ? w.avenues : w.wards;
   return cache.get(district.id, () => {
@@ -454,20 +508,19 @@ function ward(w, t, district, model, subdivision, overview = false) {
       // This retains the real collectors, parks and commercial centres in the
       // regional drawing without allocating every individual house parcel.
       zone.minimumCutArea = 179000;
+      zone.parents = new Map();
       if (strength < 0.973 && A > zone.minimumCutArea) parcelate(zone, face, plan, blocks, id);
       for (const f of plan) {
         const mid = f.p[Math.floor(f.p.length / 2)];
         if (model.ground.score(mid) > 1 || f.tags.highway === 'service') continue;
-        if (bay && f.p.some(p => land(w, ...p) < 0.004)) continue;
-        if (
-          subdivision.wet.test(
-            pad(f.box, 80),
-            g => g.f.width > 17 && f.p.some((p, j) => j && intersection(f.p[j - 1], p, g.a, g.b))
-          )
-        )
-          continue;
+        if (bay) {
+          const pieces = dryParts(w, f.p, 0.004, 55, true);
+          if (pieces.length !== 1 || pieces[0][0] !== f.p[0] || pieces[0].at(-1) !== f.p.at(-1)) continue;
+        }
+        if (crossesWideRiver(f, subdivision.wet)) continue;
         extra.push(f);
       }
+      const collectors = overviewCollectors(extra, zone.parents, subdivision);
       if (A > 8000 && A < 440000 && strength < 0.83) {
         const near = hub && dist2(hub.p, c) < (hub.level < 2 ? 740 : 430) ** 2;
         const style =
@@ -478,7 +531,7 @@ function ward(w, t, district, model, subdivision, overview = false) {
               : null;
         if (style) extra.push(polygon(id + '/district-use', face.ps, { landuse: style }, { surface: 'ward' }));
       }
-      return { plan: [], blocks, extra };
+      return { ...collectors, blocks, extra };
     }
     parcelate(zone, face, plan, blocks, id);
     const sites = {};
@@ -516,24 +569,12 @@ function ward(w, t, district, model, subdivision, overview = false) {
       if (hub && dist2(hub.p, b.c) < 232 ** 2 && b.kind === 'residential')
         b.kind = roll(b.s, 19) < 0.49 ? 'commercial' : 'retail';
     }
-    let streets = trimLocalStreets(plan, blocks, extra).filter(
-      f =>
-        !subdivision.wet.test(
-          pad(f.box, 82),
-          g =>
-            g.f.width > 17 &&
-            f.p.some(
-              (p, j) =>
-                segDist2(p, g.a, g.b) < (g.f.widths[g.i] * 0.5 + 2) ** 2 ||
-                (j && intersection(f.p[j - 1], p, g.a, g.b))
-            )
-        )
-    );
+    let streets = trimLocalStreets(plan, blocks, extra).filter(f => !crossesWideRiver(f, subdivision.wet));
     if (bay && land(w, ...c) < 0.19) streets = dryCorridors(w, streets, 55, true);
     return { plan: streets, blocks, extra };
   });
 }
-export function populateMetro(w, t, b, z, streets, plans, append) {
+export function populateMetro(w, t, b, z, streets, plans, append, junctionRoads) {
   if (z < 8) {
     if (hits(centerBox(t.p, 36000), b))
       for (const f of settlementCover(w, t, metroGround(w, t), null, z)) append(f);
@@ -567,15 +608,17 @@ export function populateMetro(w, t, b, z, streets, plans, append) {
             if (z >= f.detail && hits(around, f.box)) streets.push(f);
           } else append(f);
         }
-  if (z >= 12) for (const f of subdivision.banks) if (hits(f.box, around)) streets.push(f);
+  for (const f of subdivision.banks) if (hits(f.box, around)) streets.push(f);
   if (z < 13) {
     for (const district of subdivision.parcels)
       if (hits(district.box, near)) {
         const summary = ward(w, t, district, m, subdivision, true);
+        if (junctionRoads && summary.junctions) for (const id of summary.junctions) junctionRoads.add(id);
         for (const f of summary.extra) {
           if (f.kind === 'area') append(f);
-          else if ((z >= 12 || f.tags.highway === 'tertiary') && hits(f.box, near)) streets.push(f);
+          else if (z >= 12 && hits(f.box, near)) streets.push(f);
         }
+        if (z < 12) for (const f of summary.plan) if (hits(f.box, near)) streets.push(f);
       }
     return;
   }

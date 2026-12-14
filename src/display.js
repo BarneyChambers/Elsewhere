@@ -147,9 +147,10 @@ export function* streetMatches(batch, test) {
 }
 export function displayQuery(w, b, z) {
   const blocks = z >= 14 && z < 16 ? [] : null;
+  const junctionRoads = z >= 10 && z < 12 ? new Set() : null;
   let fs;
   try {
-    fs = w.query(b, z, { display: true, compact: blocks });
+    fs = w.query(b, z, { display: true, compact: blocks, junctionRoads });
   } finally {
     if (blocks) w.displayBlocks.trim();
   }
@@ -157,6 +158,8 @@ export function displayQuery(w, b, z) {
     const tolerance = (100000 / 2 ** z) * 0.42;
     fs = fs.map(f => {
       if (f.kind !== 'line' || f.p.length < 5) return f;
+      // An interior bend may be a side street's exact point of attachment.
+      if (junctionRoads?.has(f.source || f.id)) return f;
       const p = simplify(f.p, tolerance);
       return p.length >= 2 ? { ...f, p } : f;
     });

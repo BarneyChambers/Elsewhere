@@ -483,7 +483,7 @@ export class World {
         for (const f of anchors(this, t))
           if (f.kind === 'point') append(f);
           else streets.push(f);
-        populateMetro(this, t, b, z, streets, plans, append);
+        populateMetro(this, t, b, z, streets, plans, append, opts.junctionRoads);
         continue;
       }
       if (!inside(t.p, pad(b, 1.6 * t.r + 600))) continue;
