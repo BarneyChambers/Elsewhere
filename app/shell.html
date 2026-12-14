@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Elsewhere · Procedural atlas</title>
+<meta name="theme-color" content="#134f46">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23076655'/%3E%3Cpath d='M5 10l7-4 8 4 7-4v16l-7 4-8-4-7 4z' fill='%23eaffe9'/%3E%3C/svg%3E">
+<style>/*CSS*/</style>
+</head>
+<body>
+<header id="toolbar">
+  <button class="brand" id="brand" aria-label="Return to starting city" title="Return to starting city">
+    <svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true">
+      <path fill="#185a4f" d="M1 9 12 3v25L1 34z"/>
+      <path fill="#48ab82" d="m12 3 12 5v25l-12-5z"/>
+      <path fill="#0b695b" d="m24 8 11-6v25l-11 6z"/>
+      <path fill="none" stroke="white" stroke-linecap="round" stroke-width="2.2" d="M2 25c6-11 14-4 17-9s5-6 14-6"/>
+      <circle cx="19" cy="16" r="3.7" fill="#fff"/><circle cx="19" cy="16" r="1.7" fill="#155e4f"/>
+    </svg><span>Elsewhere</span>
+  </button>
+  <span class="divider"></span>
+  <form id="seed-form" autocomplete="off">
+    <label for="seed">Seed</label><input id="seed" value="Halcyon" aria-label="World seed" spellcheck="false" maxlength="80">
+    <button class="icon" type="submit" id="apply" aria-label="Generate this seed" title="Generate this seed (Enter)" hidden data-icon="enter"></button>
+    <button class="icon" type="button" id="random" aria-label="Random seed" title="Random seed (R)" data-icon="dice"></button>
+  </form>
+  <nav>
+    <button data-panel="places" aria-label="Places" title="Explore places (P)"><i data-icon="compass"></i><span>Places</span></button>
+    <button data-panel="layers" aria-label="Layers" title="Map layers (L)"><i data-icon="layers"></i><span>Layers</span></button>
+    <button class="accent" data-panel="export" aria-label="Export" title="Export a map or game data (E)"><i data-icon="download"></i><span>Export</span></button>
+  </nav>
+</header>
+<main id="viewport">
+  <canvas id="map" aria-label="Procedural world map. Drag to move, use the wheel to zoom and click features to inspect." tabindex="0"></canvas>
+  <div id="progress" hidden></div>
+  <div id="tools" class="stack">
+    <div class="floating">
+      <button id="plus" data-icon="plus" aria-label="Zoom in" title="Zoom in (+)"></button>
+      <button id="minus" data-icon="minus" aria-label="Zoom out" title="Zoom out (−)"></button>
+      <button id="home" data-icon="home" aria-label="Starting city" title="Starting city (Home)"></button>
+    </div>
+    <div class="floating">
+      <button id="route" data-icon="route" aria-label="Find a driving route" title="Find a driving route (D)"></button>
+      <button id="link" data-icon="link" aria-label="Copy view link" title="Copy a link to this view"></button>
+      <button id="clean" data-icon="expand" aria-label="Hide controls" title="Map only (M)"></button>
+    </div>
+  </div>
+  <button id="restore" class="floating" data-icon="collapse" aria-label="Show controls" title="Show controls (M)" hidden></button>
+  <section id="places" class="panel" hidden>
+    <div class="heading"><h2>Places</h2><button class="close icon" aria-label="Close places" data-icon="x"></button></div>
+    <div class="search"><i data-icon="search"></i><input type="search" id="search" autocomplete="off" placeholder="Town, street or shop type" aria-label="Search places"></div>
+    <div id="place-modes" role="group" aria-label="Browse places">
+      <button data-mode="explore" aria-pressed="true">Explore</button>
+      <button data-mode="nearby" aria-pressed="false">Nearby</button>
+      <button data-mode="biomes" aria-pressed="false">Biomes</button>
+      <button data-mode="languages" aria-pressed="false">Languages</button>
+    </div>
+    <div id="nearby-options" hidden>
+      <div class="row"><label for="radius">From map centre</label><select id="radius" aria-label="Search radius"><option value="500">500 m</option><option value="1000">1 km</option><option value="2500" selected>2.5 km</option><option value="5000">5 km</option></select></div>
+      <div id="categories"></div>
+    </div>
+    <div id="place-list" aria-live="polite"></div>
+    <form id="jump">
+      <div class="eyebrow">Go to world coordinates</div>
+      <div class="row">
+        <label>X<input type="number" id="east" step="any" aria-label="East in metres" required></label>
+        <label>Y<input type="number" id="south" step="any" aria-label="South in metres" required></label>
+        <button class="small" type="submit">Go</button>
+      </div>
+      <small>Metres east and south of the starting city</small>
+    </form>
+  </section>
+  <section id="layers" class="panel" hidden>
+    <div class="heading"><h2>Map layers</h2><button class="close icon" aria-label="Close layers" data-icon="x"></button></div>
+    <div id="toggles"></div>
+    <div class="rule"></div>
+    <div class="eyebrow">Map key</div><div id="legend"></div>
+    <button class="text-button" id="reset-layers">Show all layers</button>
+  </section>
+  <section id="export" class="panel" hidden>
+    <div class="heading"><h2>Export map</h2><button class="close icon" aria-label="Close export" data-icon="x"></button></div>
+    <label class="eyebrow" for="format">File format</label>
+    <select id="format">
+      <option value="osm">OpenStreetMap XML (.osm)</option>
+      <option value="geojson">GeoJSON (.geojson)</option>
+      <option value="game">Game features (.json)</option>
+      <option value="streets">Driving graph (.json)</option>
+      <option value="png">Map image (.png)</option>
+    </select>
+    <div id="crop">
+      <label class="eyebrow" for="extent">Area around centre</label>
+      <select id="extent">
+        <option value="1000">1 × 1 km</option>
+        <option value="2000" selected>2 × 2 km</option>
+        <option value="4000">4 × 4 km</option>
+        <option value="view">Current viewport</option>
+      </select>
+    </div>
+    <div id="description"></div>
+    <button id="save" class="accent wide"><i data-icon="download"></i><span>Download</span></button>
+  </section>
+  <section id="help" class="panel" hidden>
+    <div class="heading"><h2>Exploring Elsewhere</h2><button class="close icon" aria-label="Close help" data-icon="x"></button></div>
+    <p>Choose a seed and press Enter to make a world. Returning to the same seed restores the same geography.</p>
+    <ul>
+      <li>Drag or use the arrow keys to pan.</li>
+      <li>Scroll, pinch or double-click to zoom.</li>
+      <li>Open Places to explore regions or find nearby cafés, shops and services.</li>
+      <li>Click a feature to see its tags.</li>
+      <li>Choose two roads in route mode to test a drive.</li>
+    </ul>
+    <div class="eyebrow">Shortcuts</div>
+    <div id="shortcuts"></div>
+    <p>All geography is fictional. The browser draws a selection of <a href="https://github.com/openstreetmap-carto/openstreetmap-carto" target="_blank" rel="noopener">OpenStreetMap Carto</a> styles. No map server is required.</p>
+    <small>Elsewhere 1.1 · local JavaScript generator</small>
+  </section>
+  <section id="inspect" class="panel" hidden>
+    <div class="heading"><h2 id="picked">Feature</h2><button class="close icon" aria-label="Close feature" data-icon="x"></button></div>
+    <div id="kind"></div>
+    <dl id="tags"></dl>
+    <button id="return-results" class="wide small" hidden>Back to results</button>
+    <button id="centre" class="wide small">Centre on feature</button>
+  </section>
+  <div id="directions" class="floating" hidden><i data-icon="route"></i><span></span><button id="reset-route" aria-label="Start a new route" data-icon="reset"></button><button id="cancel-route" aria-label="Exit route mode" data-icon="x"></button></div>
+  <div id="notice" role="status" hidden></div>
+  <div id="scale"><span></span><b></b></div>
+  <div id="location" class="floating">
+    <i data-icon="pin"></i><span id="district"></span><button id="language" title="Explore language regions" aria-label="Explore language regions"></button><button id="biome" aria-label="Explore biomes"><i></i><span></span></button><span id="where"></span>
+    <span id="zoom"></span><button data-panel="help" aria-label="Keyboard shortcuts and help" title="Help (?)" data-icon="help"></button>
+  </div>
+  <div id="attribution">Fictional geography · <a href="https://github.com/openstreetmap-carto/openstreetmap-carto" rel="noopener" target="_blank">OpenStreetMap Carto</a></div>
+</main>
+<script>/*APP*/</script>
+<!--NOTICES-->
+</body>
+</html>

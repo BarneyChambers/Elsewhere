@@ -1,0 +1,224 @@
+import {languageAt,languageCell,languages,languageList,languageRegions} from './languages.js';
+import {hash,roll,LRU,dist,dist2,bounds,lerp,inside,hits,pad,centerBox,point,clamp,add,sub,normal,unit,key} from './math.js';
+import {terrainAt,terrainRaster,biomeDestinations} from './relief.js';
+import {nearby} from './search.js';
+import {coastalPlaces,coastBelt,waterfront} from './coast.js';
+import {populateMetro,metroLayout} from './metro.js';
+import {makeGeography} from './geography.js';
+import {makeBasin,sheets,rivers,borders,regionAt} from './terrain.js';
+import {site,findSites,regionalCities,footprint,transport,anchors,pitches} from './network.js';
+import {planTown} from './city.js';
+import {corridorIndex,develop,zone} from './blocks.js';
+import {countryside} from './country.js';
+import {splitBridges} from './topology.js';
+import {streetDetails} from './detail.js';
+import {profiles,placeName} from './names.js';
+
+// Split long corridors on fixed world vertices before detecting spans. A bridge
+// anywhere on a section is then visible to every query touching that section.
+function sections(f){
+  if(f.box[2]-f.box[0]<5350&&f.box[3]-f.box[1]<5350)return [f];
+  const out=[];let start=0,d=0;
+  for(let i=1;i<f.p.length;i++){
+    d+=dist(f.p[i-1],f.p[i]);
+    if(d>=4050||i===f.p.length-1){
+      const ps=f.p.slice(start,i+1);
+      out.push({...f,id:f.id+':'+start,p:ps,box:bounds(ps),parent:f.id});
+      start=i;d=0;
+    }
+  }
+  return out;
+}
+export const VERSION='1.1.0';
+export const metersPerPixel=z=>100000/2**z;
+export const chunkSize=z=>Math.pow(2,Math.max(8,25-Math.floor(z)));
+export function createWorld(seed='Halcyon',options={}){return new World(seed,options)}
+export class World {
+  constructor(seed='Halcyon',options={}){
+    this.seed=String(seed);this.s=hash(this.seed);
+    this.earth=makeGeography(this.s);
+    this.oceanName=placeName(1,this.s+52)+' Ocean';this.straitName=placeName(2,this.s+174)+' Sea';this.basin=makeBasin(this);this.version=VERSION;
+    const cache=clamp(options.cacheScale??1,.04,5);
+    for(const [id,n] of Object.entries({relief:342,formations:26,places:19800,conurbations:9,shorelines:40,subdivisions:3,wards:280,shapes:1400,routes:5800,hydro:950,sheets:620,towns:83,blocks:2800,fields:1350}))
+      this[id]=new LRU(Math.ceil(n*cache));
+  }
+  clear(){for(const v of Object.values(this))if(v instanceof LRU)v.map.clear()}
+  get home(){return site(this,0,0,0)}
+  region(x,y){
+    if(dist2([x,y],this.earth.bay.p)<35500**2)return 'Pacific coast';
+    if(dist2([x,y],this.earth.ocean.p)<1400000**2)return 'Open ocean';
+    return profiles[regionAt(this,[x,y]).k].name;
+  }
+  languageAt(x,y){
+    if(!Number.isFinite(x)||!Number.isFinite(y))throw new TypeError('Expected world coordinates');
+    return languages[languageAt(this,[x,y])];
+  }
+  languageRegions(b,z=7){return languageRegions(this,b,z)}
+  languageDestinations(){
+    if(this._languageDestinations)return this._languageDestinations;
+    const chosen=new Map(),consider=t=>{
+      if(!t)return;
+      const lang=languages[t.l];
+      if(chosen.has(lang.code))return;
+      chosen.set(lang.code,{name:t.name,region:lang.name+' · '+lang.native,p:t.p,k:t.k,l:t.l,language:lang,z:t.metro?13.91:15.2,icon:'town'});
+    };
+    consider(this.home);
+    for(const t of coastalPlaces(this))if(t.metro)consider(t);
+    const done=()=>chosen.size===languageList.length;
+    const pitch=pitches[0];
+    // Search a bounded number of regional anchors and prove every jump by
+    // locating an actual generated city in the requested language.
+    for(let r=1;r<=25&&!done();r++){
+      for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){
+        if(Math.max(Math.abs(i),Math.abs(j))!==r)continue;
+        const cell=languageCell(this,i,j),code=languages[cell.l].code;
+        if(chosen.has(code))continue;
+        const [x,y]=cell.anchor.map(u=>Math.round(u/pitch));
+        for(const [dx,dy] of [[0,0],[0,-1],[0,1],[1,0],[-1,0],[1,-1],[1,1],[-1,-1],[-1,1]]){
+          if(chosen.has(code))break;
+          consider(site(this,0,x+dx,y+dy));
+        }
+      }
+    }
+    return this._languageDestinations=Array.from(chosen.values()).sort((a,b)=>a.language.name.localeCompare(b.language.name,'en'));
+  }
+  terrainAt(x,y){return terrainAt(this,x,y)}
+  biomeDestinations(){return this._biomeDestinations??=biomeDestinations(this)}
+  terrainRaster(b,z){return terrainRaster(this,b,z)}
+  nearby(origin,query,options){return nearby(this,origin,query,options)}
+  placesIn(b,t=2){return findSites(this,b,t)}
+  // Non-iterative jumps. Each destination is a real site in this seed.
+  destinations(){
+    if(this._destinations)return this._destinations;
+    const e=this.earth,home=this.home,coast=coastalPlaces(this);
+    const bay=coast.find(a=>a.metro),port=coast.find(a=>a.port&&a.head)||coast.find(a=>a.head);
+    const mega=(t,title)=>({name:t.name,region:title+' · '+(t.population/1e6).toFixed(1)+'M',p:t.p,k:t.k,z:10.88,icon:t.coast?'water':'town',type:t.form});
+    const out=[mega(home,'River metropolis')];
+    if(bay)out.push(mega(bay,'Bay megacity'));
+    out.push({name:(port?.name||'Seaside')+' Coast',region:'Seaside towns on a headland',p:e.head.at(-2050,0),k:2,z:12.84,icon:'water',type:'headland'});
+    if(port)out.push({name:port.name,region:'Working harbour',p:port.coast.shore,k:port.k,z:15.12,icon:'water',type:'port'});
+    out.push({name:this.straitName,region:'Peninsula & offshore islands',p:e.cape.at(0,e.cape.len*.55),k:2,z:6.02,icon:'water',type:'peninsula'});
+    out.push({name:this.oceanName,region:'Open ocean & continental shelves',p:e.ocean.p,k:2,z:4.94,icon:'water',type:'ocean'});
+    const seen=new Set();
+    for(let r=1;r<=13&&seen.size<6;r++){
+      for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){
+        if(Math.max(Math.abs(i),Math.abs(j))!==r)continue;
+        const a=site(this,0,i,j);
+        if(!a||seen.has(a.k)||a.metro)continue;
+        seen.add(a.k);
+        out.push({name:a.name,region:profiles[a.k].name,p:a.p,k:a.k,z:15.4,icon:'town',type:'town'});
+      }
+    }
+    const v=findSites(this,centerBox([0,0],46000)).filter(t=>t.t===2).sort((a,b)=>dist2(a.p,[0,0])-dist2(b.p,[0,0]))[0];
+    if(v)out.push({name:v.name,region:'Countryside',p:v.p,k:v.k,z:14.1,icon:'tree',type:'country'});
+    return this._destinations=out;
+  }
+  chunk(i,j,zoom=16){
+    if(!Number.isSafeInteger(i)||!Number.isSafeInteger(j))throw new TypeError('Chunk coordinates must be integers');
+    const n=chunkSize(zoom),bounds=[i*n,j*n,(i+1)*n,(j+1)*n];
+    return {id:[this.version,encodeURIComponent(this.seed),zoom,i,j].join('/'),bounds,features:this.query(bounds,zoom)};
+  }
+  query(b,zoom=16,opts={}){
+    if(!Array.isArray(b)||b.length!==4||!b.every(Number.isFinite)||b[2]<=b[0]||b[3]<=b[1])throw new RangeError('Expected [west,north,east,south] in metres, with south positive');
+    if(!Number.isFinite(zoom))throw new RangeError('Zoom must be finite');
+    const z=clamp(Math.floor(zoom),4,20),maxSize=z>=14?33800:z>=12?131000:z>=10?545000:z>=8?2200000:z>=6?8560000:34800000;
+    if(Math.max(b[2]-b[0],b[3]-b[1])>maxSize||b.some(x=>Math.abs(x)>2**40))throw new RangeError('Query a smaller window or coarser zoom');
+    const out=[];
+    function append(f){
+      if(!f||f.detail>z||!hits(f.box,b))return;
+      const t=f.tags;
+      if(opts.poisOnly&&!(t.amenity||t.shop||t.tourism||t.railway==='station'||t.leisure==='park'))return;
+      if(opts.display){
+        if(z<15&&f.kind==='point'&&!t.place&&!t.railway&&!t.man_made)return;
+        if(z<16&&t.shop)return;
+        if(z<8&&f.kind==='line'&&(t.railway||['tertiary','residential'].includes(t.highway)))return;
+      }
+      out.push(f);
+    }
+    const e=this.earth;
+    if(z<=8){
+      append(point('sea/'+this.s,e.ocean.p,{place:'sea',name:this.oceanName}));
+      append(point('coast-name/'+this.s,e.cape.at(-447000,e.cape.len*.6),{place:'sea',name:this.straitName}));
+    }
+    if(z<6){
+      for(const f of sheets(this,b,z,opts.display&&z<9?'sea':null))append(f);
+      for(const t of regionalCities(this,b,z))append(point(t.id,t.p,t.tags,{region:t.k}));
+      return out;
+    }
+    const tier=z>=10?2:z>=8?1:0;
+    const surroundings=pad(b,z>=12?13100:z>=10?6900:4900);
+    const towns=findSites(this,pad(b,6600),tier);
+    const seenSites=new Set(towns.map(t=>t.id));
+    for(const m of findSites(this,pad(b,55300),0))if(m.metro&&!seenSites.has(m.id))towns.push(m);
+    const waters=rivers(this,surroundings,z),trunks=transport(this,surroundings,tier);
+    if(z>=10&&inside(e.head.p,pad(b,22500)))for(const f of coastBelt(this)){
+      if(f.kind==='line')trunks.push(f);else append(f);
+    }
+    if(z>=8)for(const t of towns)if(t.metro){
+      for(const f of metroLayout(this,t).network)if(hits(surroundings,f.box))trunks.push(f);
+    }
+    const streets=trunks.slice(),plans=[];
+    if(!opts.poisOnly)for(const f of sheets(this,b,z,opts.display&&z<9?'sea':null))append(f);
+    if(z<=13)for(const f of borders(this,b,z))append(f);
+    for(const f of waters)append(f);
+    for(const t of towns){
+      if(t.metro){
+        for(const f of anchors(this,t))if(f.kind==='point')append(f);else streets.push(f);
+        populateMetro(this,t,b,z,streets,plans,append);continue;
+      }
+      if(!inside(t.p,pad(b,1.6*t.r+600)))continue;
+      if(t.coast&&z>=11)for(const f of waterfront(this,t)){
+        if(f.tags.highway){trunks.push(f);streets.push(f)}else append(f);
+      }
+      const fp=footprint(this,t,z<12);
+      if(z<12)append(fp);
+      for(const f of anchors(this,t)){
+        if(f.kind==='line')streets.push(f);else append(f);
+      }
+      if(z>=12&&hits(pad(fp.box,250),b)){
+        const town=this.towns.get(t.id,()=>planTown(this,t,trunks,waters));
+        for(const f of town.plan)streets.push(f);
+        for(const f of town.extra)append(f);
+        plans.push([t,town]);
+      }
+    }
+    const corridorBox=pad(b,2100),local=z>=10?streets.filter(f=>hits(f.box,corridorBox)):[];
+    if(z>=10){
+      const constraints=local.filter(f=>f.tags.tunnel!=='yes').concat(waters.filter(f=>f.tags.waterway&&hits(f.box,corridorBox)));
+      const corridors=corridorIndex(constraints,corridorBox,z<12?590:92);
+      if(!opts.poisOnly)for(const f of countryside(this,b,z,towns,local,corridors))append(f);
+      for(const [t,town] of plans){
+        for(const block of town.blocks)if(hits(block.box,b)){
+          append(zone(block,t));
+          if(z>=14){
+            const fs=this.blocks.get(block.id,()=>develop(block,t,corridors));
+            for(const f of fs)append(f);
+          }
+        }
+      }
+    }
+    if(opts.poisOnly)return out;
+    if(z>=12){
+      const visible=pad(b,230);
+      const ways=local.filter(f=>hits(f.box,visible)).flatMap(sections).filter(f=>hits(f.box,visible));
+      const motorways=trunks.filter(f=>f.tags.highway==='motorway').flatMap(sections);
+      const cut=splitBridges(ways,waters,pad(b,9200),motorways);
+      if(z>=16)for(const f of streetDetails(this,cut,towns,b,z))append(f);
+      for(const f of cut){
+        append(f);
+        if(z>=15&&f.tags.highway&&['secondary','primary','tertiary'].includes(f.tags.highway)&&!f.tags.bridge){
+          for(let i=1;i<f.p.length;i++){
+            const a=f.p[i-1],q=f.p[i];
+            if(!hits(bounds([a,q]),b))continue;
+            const s=hash(key(a)+'bus',this.s);
+            if(roll(s,1)>Math.min(.54,dist(a,q)/633))continue;
+            const pos=add(lerp(a,q,.45),normal(unit(sub(q,a))),7.7);
+            if(!towns.some(t=>dist(t.p,pos)<(t.metro?22700:t.r*.93)))continue;
+            append(point('stop/'+key(pos),pos,{highway:'bus_stop',public_transport:'platform',bus:'yes',name:f.tags.name||f.tags.ref||'Bus'}));
+          }
+        }
+      }
+    }else for(const f of streets)append(f);
+    return out;
+  }
+}

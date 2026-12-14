@@ -1,0 +1,220 @@
+import {metroOverlap} from './growth.js';
+import {namingStyle,languages,languageRoads} from './languages.js';
+import '../vendor/delaunator.min.js';
+import {coastalPlaces,trimShore} from './coast.js';
+import {coastNear} from './geography.js';
+import {add,sub,dist,dist2,dot,normal,dir,unit,area,TAU,inside,hits,pad,clamp,bounds,point,line,polygon,gridHash,roll,hash,noise,random,lerp,smooth,simplify,eachCell} from './math.js';
+import {profiles,placeName,streetName} from './names.js';
+import {land,regionAt,riverProximity} from './terrain.js';
+
+export const pitches=[53400,15700,4180];
+export const maxR=[6100,2240,720];
+function makeSite(w,t,i,j){
+  const s=gridHash(w.s+397*t,i,j),rnd=random(s),d=pitches[t],id='p'+t+'/'+i+'/'+j;
+  const home=!t&&!i&&!j;
+  let p=home?[0,0]:[(i+rnd(-.393,.393))*d,(j+rnd(-.393,.393))*d];
+  const k=regionAt(w,p).k;
+  if(t>0&&rnd()<(k===4?.29:t===1?.075:.15))return null;
+  let r=t===0?(home?rnd(2570,3470):rnd(1700,3740)):t===1?rnd(595,1370):rnd(129,425);
+  let coast=null;
+  const prominence=roll(s,134);
+  // A sparse, ranked subset of the real city candidates. No preferred rows.
+  let metro=home||(!t&&prominence<.0034&&Math.max(Math.abs(i),Math.abs(j))>=3);
+  if(metro&&!home)for(let x=i-2;x<=i+2;x++)for(let y=j-2;y<=j+2;y++)
+    if(roll(gridHash(w.s,x,y),134)<prominence)metro=false;
+  if(!home){
+    if(!metro&&t<2&&roll(s,408)<.82)coast=coastNear(w,p,t===0?17500:5550);
+    if(coast)p=add(coast.shore,coast.u,-Math.min(t===0?388:156,r*.22));
+    if(land(w,...p)<(coast?.0001:.014))return null;
+    if(metro&&land(w,...p)<.235)return null;
+    for(const q of coastalPlaces(w)){
+      if(q.metro&&metroOverlap(w,q,p,r))return null;
+      if(q.head&&dist(q.p,p)<(metro?34200:1.56*(q.r+r)))return null;
+    }
+    if(!t&&!metro&&prominence>=.0034){
+      // Only ask for higher-priority parents. The dependency is strictly
+      // acyclic even when a large city and a regular one share a catchment.
+      for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){
+        if((a===i&&b===j)||(a||b)&&roll(gridHash(w.s,a,b),134)>=.0034)continue;
+        const parent=site(w,0,a,b);
+        if(parent?.metro&&metroOverlap(w,parent,p,r))return null;
+      }
+    }
+    if(!coast)
+    for(let a=0;a<12;a++){
+      const v=dir(a*TAU/12);
+      for(let j=1;j<=3;j++)if(land(w,...add(p,v,1.47*r*j/3))<.012)r*=.59;
+    }
+    if(r<(t===0?670:t===1?330:110))return null;
+    if(t!==0)for(let t2=0;t2<t;t2++){
+      const x=Math.round(p[0]/pitches[t2]),y=Math.round(p[1]/pitches[t2]);
+      for(let a=x-1;a<=x+1;a++)for(let b=y-1;b<=y+1;b++){
+        const parent=site(w,t2,a,b);
+        if(parent&&(parent.metro?metroOverlap(w,parent,p,r):dist(p,parent.p)<1.54*(r+parent.r)))return null;
+      }
+    }
+    if(riverProximity(w,p)<115)return null;
+  }
+  const capital=metro||prominence<.115;
+  const l=namingStyle(w,p,k),name=placeName(l,s);
+  const population=metro?Math.round(8770000+roll(s,12)*5240000):Math.round((Math.PI*r*r/1e6)*(t===0?rnd(3400,8600):t===1?rnd(1900,5100):rnd(580,2400)));
+  const tags={place:['city','town',population>175?'village':'hamlet'][t],population:String(population),name};
+  tags['name:'+languages[l].code]=name;
+  if(!t&&capital)tags.capital='4';
+  const form=metro?'metro':coast?'harbour':k===5?'grid':['market','valley','riverside','grid','market','radial','terraces','valley','crossroads'][Math.floor(roll(s,93)*9)];
+  const angle=coast?Math.atan2(coast.u[1],coast.u[0])+Math.PI*.5:rnd(0,TAU);
+  const rotation=coast||form==='valley'?angle:profiles[k].grid>.8?rnd(-.21,.21):rnd(0,1.57);
+  const stop=coast?add(p,coast.u,-r*.36):add(p,dir(angle+.9),r*(k===5?.43:.268));
+  const interchange=coast?add(p,coast.u,-r*1.29):add(p,dir(angle+3.12),r*(metro?3.65:1.26));
+  const count=[13,8,1][t],radius=t===0?r*rnd(.037,.075):t===1?r*.085:0;
+  let rim=Array.from({length:count},(_,m)=>add(p,dir(rotation+m*TAU/count),radius*rnd(.73,1.15)));
+  if(form!=='radial'&&t<2){
+    const u=dir(rotation),v=normal(u),step=metro?1080:r*(form==='valley'?.317:.196);
+    rim=[-1,-.42,0,.47,1].map((n,i)=>add(add(p,u,n*step),v,i===2?0:step*rnd(-.18,.18)));
+  }
+  return {id,s,t,k,l,r,p,tags,name,angle,rotation,rim,stop,interchange,population,metro,extent:metro?34800:r*1.52,form,coast,port:!!coast&&t===0};
+}
+export function site(w,t,i,j){return w.places.get(t+':'+i+':'+j,()=>makeSite(w,t,i,j))}
+export function findSites(w,b,maxTier=2) {
+  const out=coastalPlaces(w).filter(q=>q.t<=maxTier&&inside(q.p,b));
+  for(let tier=0;tier<=maxTier;tier++)eachCell(pad(b,pitches[tier]*1.1),pitches[tier],(i,j)=>{
+    const a=site(w,tier,i,j);
+    if(a&&inside(a.p,b))out.push(a);
+  });
+  return out;
+}
+// Filter by the same seed and significance used by makeSite before doing
+// detailed coastal work. Every overview label is an actual settlement.
+export function regionalCities(w,b,z){
+  const selected=coastalPlaces(w).filter(a=>a.metro&&inside(a.p,b)),pitch=pitches[0];
+  const threshold=z<=4?.0058:.022;
+  eachCell(pad(b,pitch),pitch,(i,j)=>{
+    if((i||j)&&roll(gridHash(w.s,i,j),134)>=threshold)return;
+    const a=site(w,0,i,j);
+    if(a&&inside(a.p,b))selected.push(a);
+  });
+  return selected;
+}
+export function footprint(w,a,overview=false){
+  return w.shapes.get(overview&&a.coast?a.id+'-overview':a.id,()=>{
+    const {s,r,p}=a,rnd=random(s+8324),n=a.t===2?18:44;
+    const long=a.form==='valley'?1.52:a.coast?1.28:rnd(1.06,1.29),amp=rnd(.18,.36);
+    const ps=Array.from({length:n},(_,i)=>{
+      const t=TAU*i/n,v=dir(t+a.angle),u=dir(t);
+      const l=r*(.982+amp*noise(s+1,u[0]*2,u[1]*2)+.18*noise(s+4,u[0]*6,u[1]*6)+rnd(-.087,.083))*(1+(long-1)*Math.cos(t*2));
+      return add(p,v,Math.min(l,r*1.49));
+    });
+    const raw=smooth(ps,1,true),ring=a.coast&&!overview?trimShore(w,raw,p):raw;
+    return polygon(a.id+'/land',ring.length>=3?ring:raw,{landuse:'residential'},{town:a.id});
+  });
+}
+function nearRing(a,q){
+  return a.rim.reduce((b,p)=>dist2(q,p)<dist2(q,b)?p:b,a.rim[0]);
+}
+function curveRoad(a,b,s,scale,fast){
+  const l=dist(a,b),u=unit(sub(b,a)),v=normal(u);
+  const count=Math.ceil(l/(fast?1260:435));
+  const bend=(t,f,m,n)=>noise(s+n,t*l/f,.42)*m;
+  const ps=[a];
+  for(let i=1;i<count;i++){
+    const t=i/count,f=Math.min(1,Math.min(t,1-t)*6);
+    const off=(bend(t,Math.max(2000,.56*l),l*.091,3)+bend(t,3900,415,6)+bend(t,1300,199,13)+bend(t,520,98,22))*scale;
+    ps.push(add(lerp(a,b,t),v,f*off));
+  }
+  ps.push(b);
+  return simplify(smooth(ps,2),fast?8:2);
+}
+function edgesNear(w,b,t) {
+  // A bounded circumcircle test: every accepted edge has a finite witness.
+  // Include that entire neighbourhood even if the requested view ends mid-road.
+  const d=pitches[t],sites=findSites(w,pad(b,3.55*d),t),out=new Map();
+  if(sites.length<3)return [];
+  const {triangles}=globalThis.Delaunator.from(sites,a=>a.p[0],a=>a.p[1]);
+  for(let i=0;i<triangles.length;i+=3){
+    const A=sites[triangles[i]],B=sites[triangles[i+1]],C=sites[triangles[i+2]];
+    const a=dist(B.p,C.p),bb=dist(A.p,C.p),c=dist(A.p,B.p);
+    const rad=a*bb*c/(4*Math.abs(area([A.p,B.p,C.p])));
+    if(rad>1.054*d)continue;
+    for(let j=0;j<3;j++){
+      let x=sites[triangles[i+j]],y=sites[triangles[i+(j+1)%3]],o=sites[triangles[i+(j+2)%3]];
+      if(x.t!==t&&y.t!==t)continue;
+      if(x.id>y.id)[x,y]=[y,x];
+      if(!hits(pad(bounds([x.p,y.p]),.52*d),b))continue;
+      const id=x.id+'~'+y.id;
+      if(!out.has(id))out.set(id,{x,y,s:hash(id,w.s),id,longest:false});
+      const item=out.get(id);
+      if(dist(x.p,y.p)>Math.max(dist(o.p,y.p),dist(o.p,x.p))*1.045)item.longest=true;
+    }
+  }
+  return [...out.values()].filter(r=>dist(r.x.p,r.y.p)<1.86*d&&(!r.longest||roll(r.s,8)<[.27,.24,.097][t]));
+}
+// A bypass approaches the same side of a town tangentially from both
+// directions. Long-distance links then curve out towards the next settlement.
+function approach(town,target,rail) {
+  const hub=rail?town.stop:town.interchange,axis=sub(hub,town.p),out=unit(axis),to=unit(sub(target,hub));
+  const sign=dot(normal(out),to)<0?-1:1,u=normal(out);
+  if(rail){
+    const d=town.r;
+    return [hub,add(hub,u,d*.11*sign),add(add(hub,u,d*.28*sign),to,d*.09),add(add(hub,u,d*.44*sign),to,d*.32)];
+  }
+  const phi=Math.acos(clamp(dot(out,unit(sub(target,town.p))),-1,1));
+  const turn=Math.max(.06,phi-1.2),n=Math.ceil(turn/.24);
+  const list=[hub],r=dist(hub,town.p),start=Math.atan2(out[1],out[0]);
+  for(let i=1;i<=n;i++){
+    const a=start+turn*sign*i/n;
+    list.push(add(town.p,dir(a),r*(1+.04*Math.sin(i*Math.PI/n))));
+  }
+  const a=normal(dir(start+turn*sign)),p=list.at(-1);
+  list.push(add(p,a,sign*r*.25),add(add(p,a,sign*r*.4),to,r*.55));
+  return list;
+}
+function through(x,y,s,rail=false){
+  const start=approach(x,y.p,rail),end=approach(y,x.p,rail);
+  const trunk=curveRoad(start.at(-1),end.at(-1),s,rail?.49:.61,true);
+  return simplify(smooth([...start,...trunk.slice(1,-1),...end.reverse()],2),rail?2.7:5.5);
+}
+function routePair(w,{id,x,y,s},t) {
+  const rnd=random(s),result=[],pr=languageRoads(x.l,profiles);
+  const isFast=t===0&&rnd()<.49,rail=t===0&&rnd()<.63;
+  const type=t===0?(isFast?'motorway':rnd()<.58?'trunk':'primary'):t===1?(rnd()<.41?'primary':'secondary'):rnd()<.41?'tertiary':'unclassified';
+  const start=isFast?x.interchange:nearRing(x,y.p),end=isFast?y.interchange:nearRing(y,x.p);
+  const path=isFast?through(x,y,s):curveRoad(start,end,s,[.76,1,1][t],false);
+  // Do not build speculative sea bridges. Sample intermediate points as well.
+  for(let i=1;i<path.length;i++){
+    const n=Math.ceil(dist(path[i-1],path[i])/390);
+    for(let j=0;j<n;j++)if(land(w,...lerp(path[i-1],path[i],j/n))<.003)return [];
+  }
+  const ref=(isFast?pr.motor:pr.road)+rnd.int(1,t===0?99:t===1?499:998);
+  const tags={highway:type,surface:'asphalt',lanes:t===0&&isFast?'4':'2',maxspeed:String(t===0?isFast?120:100:t===1?80:60)};
+  if(type!=='unclassified')tags.ref=ref;
+  if(!isFast)tags.name=streetName(x.l,s,true,x.l===y.l?y.name:'');
+  else tags.oneway='no';
+  result.push(line(id,path,tags,{tier:t,from:x.id,to:y.id}));
+  if(rail){
+    const p=through(x,y,s+3854,true);
+    if(p.every(a=>land(w,...a)>.014))
+      result.push(line(id+'/rail',p,{railway:'rail',usage:'main',gauge:'1435',electrified:'contact_line',name:x.name+' – '+y.name},{tier:0,from:x.id,to:y.id}));
+  }
+  if(isFast)for(const town of [x,y]){
+    const p=nearRing(town,town.interchange);
+    result.push(line(town.id+'/access',curveRoad(p,town.interchange,town.s,.38,false),
+      {highway:'primary',name:streetName(town.l,town.s,true),maxspeed:'70',lanes:'2',surface:'asphalt'},{tier:1}));
+  }
+  return result;
+}
+export function transport(w,b,maxTier=2) {
+  const map=new Map();
+  for(let t=0;t<=maxTier;t++){
+    for(const edge of edgesNear(w,b,t)){
+      const paths=w.routes.get(edge.id,()=>routePair(w,edge,t));
+      for(const f of paths)if(hits(f.box,b))map.set(f.id,f);
+    }
+  }
+  return [...map.values()].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+}
+export function anchors(w,town) {
+  const a=town,out=[point(a.id,a.p,a.tags,{region:a.k})];
+  if(a.t<2)out.push(line(a.id+'/inner',a.form==='radial'?a.rim.concat([a.rim[0]]):a.rim,
+    {highway:a.t?'residential':'tertiary',name:streetName(a.l,a.s+100,true),maxspeed:'30',surface:'asphalt'},{tier:2}));
+  return out;
+}

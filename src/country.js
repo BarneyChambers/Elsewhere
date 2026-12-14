@@ -1,0 +1,95 @@
+import {namingStyle} from './languages.js';
+import {lerp,add,sub,dir,normal,unit,dist,dist2,clamp,noise,random,roll,hash,gridHash,TAU,area,centroid,bounds,pad,hits,rectangle,eachCell,smooth,polygon,point,line} from './math.js';
+import {regionAt,wood,land} from './terrain.js';
+import {profiles,placeName} from './names.js';
+import {clearOfCorridors} from './blocks.js';
+
+function fields(w,i,j){
+  const unitSize=899;
+  const vertex=(x,y)=>{
+    const dx=(noise(w.s+870,x*.37,y*.37)*.8+.22*noise(w.s+871,x,y));
+    const dy=(noise(w.s+885,x*.37,y*.37)*.8+.22*noise(w.s+887,x,y));
+    return [(x+dx)*unitSize,(y+dy)*unitSize];
+  };
+  const ps=[vertex(i,j),vertex(i+1,j),vertex(i+1,j+1),vertex(i,j+1)];
+  const c=centroid(ps),k=regionAt(w,c).k,s=gridHash(w.s+1013,i,j),r=random(s),id='field/'+i+'/'+j;
+  if(land(w,...c)<-.087||area(ps)<110000)return [];
+  const out=[],green=noise(w.s+380,c[0]/4100,c[1]/4100)>.25;
+  function split(p,depth,token){
+    const a=area(p);
+    if(a<0)return;
+    if(a<r(31000,112000)||depth>5){
+      const m=centroid(p);
+      if(wood(w,...m,k)>.09||land(w,...m)<-.01)return;
+      const f=r(),profile=profiles[k];
+      let use=f<profile.orchard?(k===3&&r()<.58?'vineyard':'orchard'):f<(green?.52:.21)+profile.orchard?'meadow':'farmland';
+      if(k===4&&f<.17)use='forest';
+      const ratio=1-Math.min(.1,r(1.8,7)/Math.sqrt(a));
+      const ring=p.map(q=>lerp(m,q,ratio));
+      out.push(polygon(id+token,ring,{landuse:use},{surface:'field'}));
+      if(f>.938&&a>15000)out.push(line(id+token+'/hedge',ring.slice(0,2),{barrier:'hedge'},{detail:15}));
+      return;
+    }
+    if(dist(p[0],p[1])+dist(p[2],p[3])<dist(p[1],p[2])+dist(p[3],p[0]))p=[p[1],p[2],p[3],p[0]];
+    const t=r(.31,.69),a1=lerp(p[0],p[1],t),b1=lerp(p[3],p[2],clamp(t+r(-.19,.19),.26,.74));
+    split([p[0],a1,b1,p[3]],depth+1,token+'a');
+    split([a1,p[1],p[2],b1],depth+1,token+'b');
+  }
+  split(ps,0,'');
+  if(out.length&&roll(s,617)<.34)
+    out.push(line(id+'/track',ps.slice(0,3),{highway:'track',tracktype:'grade3',surface:'ground'},{detail:13}));
+  return out;
+}
+export function countryside(w,b,z,towns,roads,corridors){
+  const out=[];
+  const inTown=p=>towns.some(t=>dist2(p,t.p)<(t.metro?24700:t.r*1.47+90)**2);
+  if(z>=12)eachCell(pad(b,1040),899,(i,j)=>{
+    const items=w.fields.get(i+'/'+j,()=>fields(w,i,j));
+    for(const f of items)if((!f.detail||f.detail<=z)&&hits(f.box,b)){
+      const c=centroid(f.p);
+      if(towns.some(t=>t.t<2&&dist2(c,t.p)<(t.metro?9580:t.r*.47)**2))continue;
+      if(f.kind==='line'&&(inTown(c)||!clearOfCorridors(f.p,f.box,corridors)))continue;
+      out.push(f);
+    }
+  });
+  // Isolated water bodies have their own island rings. Larger, more frequent
+  // lakes are characteristic of the northern region.
+  if(z>=10)eachCell(pad(b,1700),3320,(i,j)=>{
+    const s=gridHash(w.s+889,i,j),r=random(s);
+    const c=[(i+r(.1,.9))*3320,(j+r(.1,.9))*3320],k=regionAt(w,c).k;
+    if(r()>(k===4?.76:.25)||land(w,...c)<.062||inTown(c))return;
+    const size=(k===4?690:389)*r(.21,1),aspect=r(.19,.8),rot=r(0,TAU);
+    const u=dir(rot),v=normal(u);
+    const ps=smooth(Array.from({length:29},(_,j)=>{
+      const a=j*TAU/29,t=r(.62,1.18);
+      return add(add(c,u,Math.cos(a)*size*t),v,size*aspect*t*Math.sin(a));
+    }),1,true);
+    const box=bounds(ps);
+    if(!hits(box,b)||!clearOfCorridors(ps,box,corridors))return;
+    const tags={natural:'water',water:size<145?'pond':'lake'};
+    if(size>235)tags.name=placeName(namingStyle(w,c,k),s);
+    const extra=size>320&&r()<.42?{holes:[smooth(rectangle(add(c,u,size*.34),u,size*.23,size*aspect*.29),2,true)]}:null;
+    out.push(polygon('pond/'+i+'/'+j,ps,tags,extra));
+  });
+  if(z<14)return out;
+  for(const rd of roads){
+    if(rd.approach||rd.id.includes('/artery'))continue;
+    if(!['unclassified','tertiary','secondary','primary'].includes(rd.tags.highway))continue;
+    let d=0;
+    for(let i=1;i<rd.p.length;i++){
+      const a=rd.p[i-1],q=rd.p[i],l=dist(a,q),s=hash(rd.id+'/'+i,w.s),r=random(s);
+      d+=l;
+      if(r()>l/522||!hits(pad(bounds([a,q]),146),b))continue;
+      const p=lerp(a,q,r(.17,.83)),u=unit(sub(q,a)),n=normal(u),sign=r()<.5?1:-1,c=add(p,n,r(39,70)*sign);
+      if(inTown(c)||land(w,...c)<.011)continue;
+      const id=rd.id+'/farm'+i,yard=rectangle(c,u,67,48),box=bounds(yard);
+      if(!clearOfCorridors(yard,box,corridors))continue;
+      out.push(polygon(id,yard,{landuse:'farmyard'}));
+      out.push(polygon(id+'/house',rectangle(add(c,u,-17),u,17,12),{building:'farm','building:levels':'2','addr:street':rd.tags.name,'addr:housenumber':String(Math.round(d/16)+1)}));
+      out.push(polygon(id+'/barn',rectangle(add(c,u,16),u,21,33),{building:'barn'}));
+      out.push(line(id+'/drive',[p,c],{highway:'service',service:'driveway',access:'private',surface:'gravel'}));
+      if(z>=16)for(let o=0;o<8;o++)out.push(point(id+'/t'+o,add(add(c,u,r(-32,32)),n,20*sign),{natural:'tree'}));
+    }
+  }
+  return out;
+}

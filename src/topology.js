@@ -1,0 +1,182 @@
+import {sub,dist,dist2,dot,normal,unit,area,intersection,pad,bounds,hits,Grid,key,line,point,along,segDist2} from './math.js';
+
+export function segments(fs,step=130,limit=null){
+  const grid=new Grid(step),all=[];
+  for(const f of fs){
+    let d=0;
+    for(let i=1;i<f.p.length;i++){
+      const a=f.p[i-1],b=f.p[i],size=dist(a,b);
+      if(size>.00001){
+        const box=bounds([a,b]);
+        if(!limit||hits(box,limit)){
+          const item={a,b,box,d,size,i,f};
+          all.push(item);
+          grid.add(box,item);
+        }
+      }
+      d+=size;
+    }
+  }
+  return {grid,all};
+}
+function crosses(f,g){
+  if((f.tags.tunnel==='yes'||g.tags.tunnel==='yes')&&(f.tags.layer||'0')!==(g.tags.layer||'0'))return false;
+  if(f.tags.waterway||g.tags.waterway)return !!(f.tags.waterway&&g.tags.waterway);
+  if(f.tags.railway||g.tags.railway)return true;
+  if(f.tags.highway==='motorway'||g.tags.highway==='motorway'){
+    return f.tags.highway==='motorway'&&g.tags.highway==='motorway';
+  }
+  return true;
+}
+// Node a set of lines without changing their direction, identities or input arrays.
+export function nodeLines(lines,{planar=false,limit=null,spacers=[]}={}){
+  const splits=new Map(),crossings=[],grid=new Grid(planar?230:83);
+  function push(s,t,p){
+    if(t<1e-8||t>1-1e-8)return;
+    let buckets=splits.get(s.f);
+    if(!buckets){buckets=[];splits.set(s.f,buckets)}
+    (buckets[s.i]??=[]).push([t,p]);
+  }
+  for(const f of lines){
+    for(let i=1;i<f.p.length;i++){
+      const a=f.p[i-1],b=f.p[i],box=bounds([a,b]);
+      if((limit&&!hits(box,limit))||dist2(a,b)<1e-11)continue;
+      const s={a,b,box,f,i};
+      for(const g of grid.query(box)){
+        if((f===g.f&&i-g.i<=1)||!hits(g.box,box))continue;
+        const hit=intersection(a,b,g.a,g.b);
+        if(!hit)continue;
+        const {t,u,p}=hit;
+        if(!planar){
+          if(!crosses(f,g.f))continue;
+          const endpoint=t<1e-7||t>1-1e-7||u<1e-7||u>1-1e-7;
+          if(!endpoint&&(f.tags.layer||'0')!==(g.f.tags.layer||'0'))continue;
+          if((f.tags.highway&&g.f.tags.railway)||(g.f.tags.highway&&f.tags.railway))
+            crossings.push(point('crossing/'+key(p),p,{railway:'level_crossing'}));
+        }
+        push(s,t,p);push(g,u,p);
+      }
+      grid.add(box,s);
+    }
+  }
+  for(const p of spacers){
+    for(const s of grid.query(pad(bounds([p]),.02)))if(segDist2(p,s.a,s.b)<.0001){
+      const t=dist(s.a,p)/dist(s.a,s.b);
+      push(s,t,p);
+    }
+  }
+  const noded=lines.map(f=>{
+    const s=splits.get(f);if(!s)return f;
+    const ps=[f.p[0]];
+    for(let i=1;i<f.p.length;i++){
+      if(s[i])for(const [,p] of s[i].sort((a,b)=>a[0]-b[0]))if(dist2(p,ps.at(-1))>1e-7)ps.push(p);
+      if(dist2(f.p[i],ps.at(-1))>1e-7)ps.push(f.p[i]);
+    }
+    return {...f,p:ps};
+  });
+  return {lines:noded,crossings};
+}
+// Half-edge walk. A bounded face has positive area in screen coordinates.
+export function faces(lines,limit) {
+  const split=nodeLines(lines,{planar:true,limit}).lines;
+  const vertices=new Map(),edges=[],seen=new Set();
+  const vertex=p=>{
+    const id=key(p,100);
+    if(!vertices.has(id))vertices.set(id,{id,p,out:[]});
+    return vertices.get(id);
+  };
+  for(const f of split)for(let i=1;i<f.p.length;i++){
+    const p=f.p[i-1],q=f.p[i];
+    if(limit&&!hits(bounds([p,q]),limit))continue;
+    const a=vertex(p),b=vertex(q),k=a.id<b.id?a.id+'|'+b.id:b.id+'|'+a.id;
+    if(a===b||seen.has(k))continue;
+    seen.add(k);
+    const fw={a,b,f},bw={a:b,b:a,f};
+    fw.rev=bw;bw.rev=fw;
+    a.out.push(fw);b.out.push(bw);edges.push(fw,bw);
+  }
+  // Prune spurs before walking so an unconnected branch cannot make a slit.
+  const open=Array.from(vertices.values()).filter(v=>v.out.length===1);
+  for(const a of open){
+    if(a.out.length!==1)continue;
+    const e=a.out.pop();e.done=e.rev.done=true;
+    const b=e.b;b.out.splice(b.out.indexOf(e.rev),1);
+    if(b.out.length===1)open.push(b);
+  }
+  for(const a of vertices.values()){
+    for(const e of a.out)e.angle=Math.atan2(e.b.p[1]-a.p[1],e.b.p[0]-a.p[0]);
+    a.out.sort((a,b)=>a.angle-b.angle).forEach((e,i)=>{e.index=i});
+  }
+  const out=[];
+  for(const start of edges)if(!start.done) {
+    let cur=start;
+    const ps=[],roads=[];
+    do{
+      cur.done=true;
+      ps.push(cur.a.p);roads.push(cur.f);
+      const choices=cur.b.out;
+      cur=choices[(cur.rev.index+choices.length-1)%choices.length];
+    }while(!cur.done);
+    if(cur===start&&ps.length>=3&&area(ps)>50)out.push({ps,roads});
+  }
+  return out;
+}
+function subpath(ps,cum,a,b) {
+  const path=[along(ps,a)];
+  for(let k=1;k<ps.length;k++)if(cum[k]>a+.0001&&cum[k]<b-.0001)path.push(ps[k]);
+  path.push(along(ps,b));
+  return path;
+}
+export function spanRanges(roads,rivers,limit,motorways) {
+  const barriers=rivers.filter(f=>f.tags.waterway).concat(motorways||roads.filter(f=>f.tags.highway==='motorway'));
+  const spans=new Map(),hydro=segments(barriers,195,limit);
+  for(const f of roads){
+    if(f.tags.tunnel==='yes')continue;
+    let d=0;
+    const ranges=[];
+    for(let i=1;i<f.p.length;i++){
+      const a=f.p[i-1],b=f.p[i],box=bounds([a,b]),l=dist(a,b);
+      if(!limit||hits(limit,box))for(const s of hydro.grid.query(box)){
+        if(!hits(s.box,box)||s.f===f)continue;
+        const hit=intersection(a,b,s.a,s.b);
+        if(!hit)continue;
+        const motorway=!!s.f.tags.highway;
+        if(motorway&&(f.tags.highway==='motorway'||dist(hit.p,f.p[0])<1||dist(hit.p,f.p.at(-1))<1))continue;
+        const width=motorway?24:s.f.widths?s.f.widths[s.i]:Number(s.f.tags.width||8);
+        const sin=Math.max(.17,Math.abs(dot(normal(unit(sub(a,b))),unit(sub(s.a,s.b)))));
+        const half=(width*.5+5)/sin+4,m=d+hit.t*l;
+        ranges.push([m-half,m+half]);
+      }
+      d+=l;
+    }
+    if(!ranges.length)continue;
+    const merged=[];
+    for(const [a,b] of ranges.sort((p,q)=>p[0]-q[0])){
+      const last=merged.at(-1);
+      if(last&&a<last[1]+7)last[1]=Math.max(last[1],Math.min(b,d));
+      else merged.push([Math.max(a,0),Math.min(b,d)]);
+    }
+    spans.set(f,merged);
+  }
+  return spans;
+}
+// Keep a single physical way in the source. Split just the deck for the
+// bridge overlay or a topology export, preserving the two shared approaches.
+export function splitBridges(roads,rivers,limit=null,motorways=null) {
+  const spans=spanRanges(roads,rivers,limit,motorways),out=[];
+  for(const f of roads){
+    if(!spans.has(f)){out.push(f);continue}
+    const parts=spans.get(f),cum=[0];
+    for(let i=1;i<f.p.length;i++)cum.push(cum[i-1]+dist(f.p[i-1],f.p[i]));
+    let prev=0;
+    const emit=(a,b,deck)=>{
+      if(b-a<.003)return;
+      const extra=deck?{bridge:'yes',layer:'1'}:{};
+      const id=f.id+(deck?'/bridge/':'/part/')+Math.round(a*1000);
+      out.push(line(id,subpath(f.p,cum,a,b),{...f.tags,...extra},{source:f.id,tier:f.tier}));
+    };
+    for(const [a,b] of parts){emit(prev,a,false);emit(a,b,true);prev=b}
+    emit(prev,cum.at(-1),false);
+  }
+  return out;
+}

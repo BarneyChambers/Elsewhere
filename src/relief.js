@@ -1,0 +1,124 @@
+// Climate fields are evaluated in world metres. The raster uses one shared
+// sample grid for each resolution and a one-sample halo for slope shading.
+import {clamp,noise,gridHash,roll,eachCell,mix} from './math.js';
+import {continentalField,capeAxis} from './geography.js';
+export const biomePalette={
+  ice:['Permanent ice','#fcfdff'],alpine:['Alpine rock','#e1deda'],tundra:['Tundra','#dce4dc'],
+  taiga:['Boreal forest','#a4d7c8'],forest:['Temperate forest','#9ad6af'],grass:['Grassland','#cce9c7'],
+  steppe:['Steppe','#e7e5ce'],desert:['Desert','#f5e8d4'],dunes:['Sand desert','#f8efdF'],
+  savanna:['Savanna','#e4e8bc'],rainforest:['Rainforest','#87d5b3'],scrub:['Dry scrub','#e5e7d2'],
+  upland:['Highland','#c7d9ba'],wetland:['Wet lowland','#abe2d4'],ocean:['Open water','#95cfe0']
+};
+const biomeRGB=Object.fromEntries(Object.entries(biomePalette).map(([k,[,hex]])=>[k,[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16))]));
+function easeRange(lo,hi,x){const u=clamp((x-lo)/(hi-lo));return u*u*(3-2*u)}
+function climatePoint(w,x,y,out){
+  const s=w.s;
+  const continental=noise(s+1937,x/2680000,y/1640000);
+  const lat=(y+continental*741000+noise(s+127,x/912000,y/606000)*187000)/2920000;
+  // Sun belts wander longitudinally and have no polar map boundary.
+  const summer=Math.sin(lat),warm=.533+.429*summer;
+  const broad=noise(s+8807,x/1340000,y/921000),regional=noise(s+8808,x/348000,y/193000);
+  const wx=x+noise(s+159,x/340000,y/400000)*99400+noise(s+196,x/92500,y/118000)*20300;
+  const wy=y+noise(s+163,y/445000,x/450000)*114900+noise(s+199,x/135000,y/83000)*25500;
+  const ux=wx+.57*wy,vy=wy-.57*wx;
+  let belt=1-easeRange(.037,.447,Math.abs(noise(s+208,ux/742000,vy/1430000)));
+  belt*=easeRange(-.48,.45,noise(s+894,x/1140000,y/1020000));
+  const e=w.earth.cape,dx=x-e.p[0],dy=y-e.p[1];
+  if(Math.abs(dx)<1980000&&Math.abs(dy)<1810000){
+    const u=dx*e.u[0]+dy*e.u[1],v=dx*e.v[0]+dy*e.v[1];
+    if(v> -210000&&v<e.len+75000){
+      const spine=capeAxis(e,clamp(v,0,e.len))+regional*e.w*.29;
+      const cross=Math.abs(u-spine)/e.w;
+      belt=Math.max(belt,(1-easeRange(.015,.9,cross))*.82*easeRange(-209000,0,v)*(1-easeRange(e.len-20000,e.len+75000,v)));
+    }
+  }
+  const fold=1-Math.abs(noise(s+210,ux/100200,vy/213000));
+  const ridge=1-Math.abs(noise(s+211,ux/30700,vy/78000));
+  const crease=1-Math.abs(noise(s+219,ux/7600,vy/17000));
+  const fine=noise(s+273,x/3540,y/3890);
+  const ramp=Math.max(0,.255+.38*broad+.27*regional);
+  let h=76+940*ramp*ramp+(.75+regional*.26)*belt*(371+2320*fold*fold+1450*ridge*ridge*ridge+665*crease*crease*crease*crease);
+  h+=57*crease+36*fine;
+  const home=easeRange(46000,277000,Math.sqrt(x*x+y*y));
+  const bp=w.earth.bay.p;
+  const bay=easeRange(28000,110000,Math.sqrt((x-bp[0])**2+(y-bp[1])**2));
+  h=mix(112+47*fine+69*ridge,h,home*bay);
+  const wind=noise(s+1209,wx/716000,wy/831000),rain=noise(s+1210,wx/103000,wy/88500);
+  const subtropical=Math.exp(-(((summer-.56)/.285)**2));
+  let wet=.553+.308*wind-.235*subtropical+.195*continental+.147*regional+.092*rain+
+    .064*noise(s+1211,wx/25700,wy/33100)+.044*fine+Math.min(h/18000,.12);
+  wet=mix(.62+rain*.116,wet,home*bay);
+  const heat=warm-h/6500+regional*.058+fine*.024+.037*rain;
+  const forest=wet+.106*noise(s+871,wx/33700,wy/39000)+.045*ridge+.031*fine;
+  const biome=heat<.046?'ice':h>1960&&heat<.283||h>3070?'alpine':
+    heat<.153?'tundra':heat<.323?(forest>.379?'taiga':'steppe'):
+    wet<.151?'dunes':wet<.245?'desert':wet<.318?'scrub':
+    forest<.44?'steppe':h>1780?'upland':heat>.707&&forest<.56?'savanna':
+    forest>.77&&heat>.687?'rainforest':h<167&&wet>.778?'wetland':forest>.644?'forest':'grass';
+  out.height=h;out.heat=heat;out.wet=wet;out.forest=forest;out.biome=biome;out.fine=fine;
+  return out;
+}
+export function terrainAt(w,x,y){
+  if(!Number.isFinite(x)||!Number.isFinite(y))throw new TypeError('Expected world coordinates');
+  const a=climatePoint(w,x,y,{}),shore=continentalField(w,x,y),biome=shore<0?'ocean':a.biome;
+  return {biome,name:biomePalette[biome][0],color:biomePalette[biome][1],elevation:shore<0?0:Math.round(a.height*easeRange(0,.043,shore)),moisture:clamp(a.wet),temperature:clamp(a.heat),ocean:shore<0};
+}
+const RELIEF_SIZE=96;
+function reliefBlock(w,i,j,step){
+  const n=RELIEF_SIZE,rgba=new Uint8ClampedArray(n*n*4),heights=new Float64Array(n+1),a={};
+  for(let y=-1;y<n;y++){
+    let last=0;
+    for(let x=-1;x<n;x++){
+      climatePoint(w,(i*n+x+.5)*step,(j*n+y+.5)*step,a);
+      const h=a.height,above=heights[x+1],left=last;heights[x+1]=h;last=h;
+      if(x<0||y<0)continue;
+      const rgb=biomeRGB[a.biome],k=(y*n+x)*4;
+      const illumination=clamp((h*2-above-left)/(280+step*.144),-1,1);
+      const snow=a.biome==='ice',flora=['forest','rainforest','taiga','grass'].includes(a.biome);
+      const shade=illumination*(snow?10:16)+a.fine*3-(flora?clamp((a.forest-.653)*36,-5,10):0);
+      // Slightly desaturate high snow fields. Keep the large plain regions calm.
+      rgba[k]=rgb[0]+shade;rgba[k+1]=rgb[1]+shade;rgba[k+2]=rgb[2]+shade;rgba[k+3]=255;
+    }
+  }
+  return rgba;
+}
+export function terrainRaster(w,b,z){
+  if(!Number.isFinite(z)||!Array.isArray(b)||b.length!==4||!b.every(Number.isFinite)||b[0]>=b[2]||b[1]>=b[3])throw new RangeError('Invalid relief window');
+  if(z>=14)return null;
+  const level=clamp(Math.floor(z),4,13),n=RELIEF_SIZE;
+  let step=100000/2**level*(level<7?1.68:level<10?1.95:3.32);
+  while((b[2]-b[0])*(b[3]-b[1])/(step*step)>2500000)step*=1.5;
+  const l=Math.floor(b[0]/step)-1,t=Math.floor(b[1]/step)-1;
+  const width=Math.ceil(b[2]/step)-l+1,height=Math.ceil(b[3]/step)-t+1;
+  if(!(width>0&&height>0)||width*height>5e6)throw new RangeError('Invalid relief window');
+  const data=new Uint8ClampedArray(width*height*4);
+  eachCell([l,t,l+width-1,t+height-1],n,(i,j)=>{
+    const block=w.relief.get(step+'/'+i+'/'+j,()=>reliefBlock(w,i,j,step));
+    const x0=Math.max(i*n,l),x1=Math.min(i*n+n,l+width),y0=Math.max(j*n,t),y1=Math.min(j*n+n,t+height);
+    for(let y=y0;y<y1;y++){
+      const p=(y-j*n)*n+x0-i*n;
+      data.set(block.subarray(p*4,(p+x1-x0)*4),((y-t)*width+x0-l)*4);
+    }
+  });
+  return {x:l*step,y:t*step,step,width,height,data};
+}
+// Pick representative places within continuous stretches of each biome.
+// A sparse seeded walk keeps the index independent from the camera or cache.
+export function biomeDestinations(w){
+  const examples=new Map();
+  const ocean=terrainAt(w,...w.earth.ocean.p);
+  examples.set('ocean',{...ocean,p:w.earth.ocean.p,quality:15,z:4.94});
+  for(let n=0;n<4200;n++){
+    const a=n*2.39996322973,h=gridHash(w.s+113,n,2);
+    const r=(n+1)**.59*58300,p=[r*Math.cos(a)+roll(h,37)*32500,r*Math.sin(a)+roll(h,46)*32500];
+    if(continentalField(w,...p)<.025)continue;
+    const t=terrainAt(w,...p),old=examples.get(t.biome);
+    if(old?.quality>=9.5)continue;
+    let quality=2-r/5000000;
+    for(const d of [21700,69000])for(const [x,y] of [[0,d],[0,-d],[d,0],[-d,0]]){
+      if(terrainAt(w,p[0]+x,p[1]+y).biome===t.biome)quality++;
+    }
+    if(!old||quality>old.quality)examples.set(t.biome,{...t,p,quality,z:t.biome==='ice'?5.21:t.biome==='alpine'?7.29:6.49});
+  }
+  return Array.from(examples.values()).sort((a,b)=>a.name.localeCompare(b.name,'en'));
+}

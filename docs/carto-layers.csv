@@ -1,0 +1,82 @@
+Order,Carto layer ID,Geometry,Min zoom in MML,Max zoom in MML,Data tables,SQL source
+1,landcover-low-zoom,polygon,5,9,planet_osm_polygon,project.mml#L59
+2,landcover,polygon,10,,planet_osm_polygon,project.mml#L88
+3,landcover-line,linestring,14,,planet_osm_line,project.mml#L147
+4,icesheet-poly,polygon,5,,icesheet_polygons,project.mml#L160
+5,water-lines-low-zoom,linestring,8,11,planet_osm_line,project.mml#L172
+6,water-lines,linestring,12,,planet_osm_line,project.mml#L189
+7,water-areas,polygon,0,,planet_osm_polygon,project.mml#L225
+8,ocean-lz,polygon,,9,simplified_water_polygons,project.mml#L254
+9,ocean,polygon,10,,water_polygons,project.mml#L266
+10,landcover-area-symbols,polygon,9,,planet_osm_polygon,project.mml#L278
+11,icesheet-outlines,linestring,5,,icesheet_outlines,project.mml#L310
+12,marinas-area,polygon,14,,planet_osm_polygon,project.mml#L323
+13,water-barriers-poly,polygon,13,,planet_osm_polygon,project.mml#L336
+14,water-barriers-line,linestring,13,,planet_osm_line,project.mml#L350
+15,water-barriers-point,point,17,,planet_osm_point,project.mml#L364
+16,piers-poly,polygon,12,,planet_osm_polygon,project.mml#L378
+17,piers-line,linestring,12,,planet_osm_line,project.mml#L399
+18,bridge,polygon,12,,planet_osm_polygon,project.mml#L420
+19,buildings,polygon,14,,planet_osm_polygon,project.mml#L433
+20,tunnels,linestring,10,,"carto_line_widths, planet_osm_line",project.mml#L456
+21,leisure-track,linestring,16,,planet_osm_line,project.mml#L561
+22,landuse-overlay,polygon,8,,planet_osm_polygon,project.mml#L576
+23,barriers,linestring,15,,"planet_osm_line, planet_osm_polygon",project.mml#L594
+24,cliffs,linestring,13,,planet_osm_line,project.mml#L636
+25,ferry-routes,linestring,8,,planet_osm_line,project.mml#L652
+26,turning-circle-casing,linestring,15,,"carto_line_widths, planet_osm_line, planet_osm_point",project.mml#L666
+27,highway-area-casing,polygon,14,,planet_osm_polygon,project.mml#L712
+28,roads-casing,linestring,12,,"carto_line_widths, planet_osm_line, planet_osm_point",project.mml#L738
+29,highway-area-fill,polygon,14,,planet_osm_polygon,project.mml#L973
+30,roads-fill,linestring,10,,"carto_line_widths, planet_osm_line, planet_osm_point",project.mml#L1003
+31,turning-circle-fill,point,15,,"carto_line_widths, planet_osm_line, planet_osm_point",project.mml#L1013
+32,roads-low-zoom,linestring,6,9,"carto_line_widths, planet_osm_roads",project.mml#L1021
+33,bridges,linestring,10,,"carto_line_widths, planet_osm_line",project.mml#L1057
+34,aeroways,linestring,11,,"carto_line_widths, planet_osm_line",project.mml#L1189
+35,waterslide,linestring,16,,planet_osm_line,project.mml#L1226
+36,roller-coaster-gap-fill,linestring,15,,"carto_line_widths, planet_osm_line",project.mml#L1241
+37,roller-coaster,linestring,15,,"carto_line_widths, planet_osm_line",project.mml#L1260
+38,aerialways,linestring,12,,planet_osm_line,project.mml#L1283
+39,street-lamps,point,19,,planet_osm_point,project.mml#L1314
+40,entrances,point,18,,planet_osm_point,project.mml#L1328
+41,golf-line,linestring,16,,planet_osm_line,project.mml#L1347
+42,admin-low-zoom,linestring,4,7,planet_osm_roads,project.mml#L1361
+43,admin-mid-zoom,linestring,8,12,planet_osm_roads,project.mml#L1380
+44,admin-high-zoom,linestring,13,,planet_osm_roads,project.mml#L1399
+45,power-minorline,linestring,16,,planet_osm_line,project.mml#L1418
+46,power-line,linestring,14,,planet_osm_line,project.mml#L1431
+47,tourism-boundary,polygon,10,,planet_osm_polygon,project.mml#L1444
+48,protected-areas,polygon,8,,planet_osm_polygon,project.mml#L1460
+49,trees,polygon,16,,"planet_osm_line, planet_osm_point",project.mml#L1481
+50,country-names,point,2,,planet_osm_polygon,project.mml#L1502
+51,capital-names,point,3,15,planet_osm_point,project.mml#L1531
+52,state-names,point,4,,planet_osm_polygon,project.mml#L1553
+53,placenames-medium,point,4,15,planet_osm_point,project.mml#L1577
+54,placenames-small,point,12,,planet_osm_point,project.mml#L1623
+55,stations,point,12,,"planet_osm_point, planet_osm_polygon",project.mml#L1657
+56,junctions,point,12,,"planet_osm_point, planet_osm_polygon",project.mml#L1714
+57,bridge-text,point,12,,planet_osm_polygon,project.mml#L1829
+58,county-names,point,8,,planet_osm_polygon,project.mml#L1849
+59,amenity-points,point,10,,"carto_pois, planet_osm_point, planet_osm_polygon",project.mml#L1874
+60,amenity-line,linestring,16,,planet_osm_line,project.mml#L2101
+61,railway-crossings,point,14,,"planet_osm_line, planet_osm_point",project.mml#L2122
+62,power-towers,point,14,,planet_osm_point,project.mml#L2163
+63,roads-text-ref-low-zoom,linestring,10,12,planet_osm_roads,project.mml#L2184
+64,roads-text-ref,linestring,13,,planet_osm_line,project.mml#L2233
+65,roads-area-text-name,point,15,,planet_osm_polygon,project.mml#L2287
+66,roads-text-name,linestring,13,,planet_osm_line,project.mml#L2311
+67,paths-text-name,linestring,15,,planet_osm_line,project.mml#L2347
+68,railways-text-name,linestring,11,,planet_osm_line,project.mml#L2371
+69,roads-text-ref-minor,linestring,15,,planet_osm_line,project.mml#L2410
+70,text-poly-low-zoom,point,4,9,planet_osm_polygon,project.mml#L2457
+71,text-line,linestring,15,,planet_osm_line,project.mml#L2496
+72,text-point,point,10,,"carto_pois, planet_osm_point, planet_osm_polygon",project.mml#L2523
+73,building-text,point,14,,planet_osm_polygon,project.mml#L2533
+74,interpolation,linestring,17,,planet_osm_line,project.mml#L2553
+75,addresses,point,17,,"planet_osm_point, planet_osm_polygon",project.mml#L2566
+76,water-lines-text,linestring,13,,planet_osm_line,project.mml#L2599
+77,ferry-routes-text,linestring,13,,planet_osm_line,project.mml#L2628
+78,admin-text,linestring,11,,planet_osm_polygon,project.mml#L2644
+79,protected-areas-text,linestring,13,,planet_osm_polygon,project.mml#L2666
+80,amenity-low-priority,point,14,,"planet_osm_point, planet_osm_polygon",project.mml#L2686
+81,text-low-priority,point,17,,"planet_osm_point, planet_osm_polygon",project.mml#L2750

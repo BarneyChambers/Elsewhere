@@ -1,0 +1,23 @@
+# Regenerate with node tools/build.mjs
+/Elsewhere.html
+/dist/
+/exports/
+/qa/
+/coverage/
+/artifacts/
+node_modules/
+__pycache__/
+.venv/
+*.pyc
+*.log
+*.osm
+*.pbf
+*.geojson
+*.osm.gz
+.env
+.env.*
+.DS_Store
+Thumbs.db
+# Keep high-resolution regression captures out of the source checkout.
+/samples/
+

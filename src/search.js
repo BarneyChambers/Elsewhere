@@ -1,0 +1,67 @@
+// Category search is local to a game world. No external places API is used.
+import {centerBox,dist2,centroid} from './math.js';
+
+const searchAliases={
+  cafe:'café|cafes|cafés|coffee|coffee shop|coffee shops|coffeehouse|espresso|kaffee|kaffeehaus|caffè|kafe|kahve|кофейня|кафе|咖啡店|カフェ|مقهى|कैफ़े|ক্যাফে|کیفے',
+  restaurant:'restaurants|dining|eatery|restaurante|restaurantes|ristorante|restoran|ресторан|餐厅|饭店|レストラン|مطعم|रेस्तरां|রেস্তোরাঁ|ریستوران',
+  weapons:'gun shop|gun shops|gun store|gun stores|guns|gunsmith|firearms|weapons shop',
+  food:'eat|food and drink|places to eat',fast_food:'fast food|takeaway|takeaways|take out',
+  ice_cream:'ice cream|gelato',bar:'bars|cocktail bar',pub:'pubs|tavern|inn',
+  bakery:'bakeries|baker|bread|boulangerie|bäckerei|panadería|padaria|panetteria',
+  supermarket:'supermarkets|grocery|groceries|grocery store|super market|supermercado',
+  convenience:'convenience store|corner shop|minimart|mini mart|corner store',
+  clothes:'clothing|clothing store|fashion',books:'bookshop|bookstore|book shop|book store',
+  jewelry:'jewellery|jeweller|jewelers',bicycle:'bike|bikes|bike shop|bicycle shop',
+  hairdresser:'barber|hairdressers|barbershop|hair salon',greengrocer:'produce|greengrocers',
+  electronics:'electronics shop|computer shop',beauty:'salon|beauty salon',gift:'gifts|gift shop',
+  shoes:'shoe store|shoe shop',florist:'flowers|flower shop',optician:'opticians|glasses',
+  laundry:'laundromat|laundrette',butcher:'butchers|butcher shop',deli:'delicatessen',
+  pharmacy:'chemist|chemists|pharmacies|drugstore|apotheke|pharmacie|farmacia|аптека|药店|薬局',
+  doctors:'doctor|clinic|medical',dentist:'dental|dentists',bank:'banks|banking',
+  post_office:'post|post office|post offices',hotel:'hotels|lodging|accommodation',
+  shop:'shops|store|stores|retail|shopping|all shops',station:'rail|railway station|train station|subway|metro|stations',
+  park:'parks|green space',school:'schools|education',hospital:'hospitals',ferry_terminal:'ferry|ferry terminal',
+  parking:'car park|car parks|parking lot',place_of_worship:'church|churches|temple|shrine|mosque',
+  all:'all places|businesses|all businesses|nearby|poi'
+};
+export function searchText(value){
+  return String(value??'').trim().toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[-_\s]+/g,' ');
+}
+const categoryIndex=new Map();
+for(const [key,aliases] of Object.entries(searchAliases)){
+  for(const term of [key,...aliases.split('|')])categoryIndex.set(searchText(term),key);
+}
+export function categoryOf(query){
+  const value=searchText(query).replace(/^(shop|amenity|tourism|leisure|railway)\s*=\s*/,'').replace(/\s+(near me|nearby)$/,'');
+  return categoryIndex.get(value)||categoryIndex.get(value.replace(/s$/,''))||null;
+}
+const friendlyTypes={weapons:'Gun shop',cafe:'Café',convenience:'Convenience store',clothes:'Clothes shop',books:'Bookshop',bicycle:'Bicycle shop',gift:'Gift shop',doctors:'Doctor’s office',shoes:'Shoe shop',station:'Station',all:'All places',shop:'Shops'};
+export function categoryLabel(type){
+  return friendlyTypes[type]||String(type||'place').replaceAll('_',' ').replace(/^./,c=>c.toUpperCase());
+}
+const foodKinds=new Set(['restaurant','fast_food','cafe','pub','bar','bakery','deli','ice_cream']);
+// Expand only until the requested number of neighbours is present in a full
+// circle. A lower-detail map can therefore find businesses in unloaded blocks.
+export function nearby(world,origin,query='',options={}){
+  const radius=options.radius??2500,limit=options.limit??12;
+  if(!Array.isArray(origin)||origin.length!==2||!origin.every(Number.isFinite))throw new TypeError('Expected [x,y] in game metres');
+  if(!Number.isFinite(radius)||radius<=0||radius>5000||!Number.isInteger(limit)||limit<1||limit>250)throw new RangeError('Radius must be in (0,5000] metres and limit in [1,250]');
+  const term=searchText(query),category=categoryOf(term),matches=[];
+  const seen=new Set();
+  for(let r=Math.min(radius,360);;r=Math.min(radius,r*2.6)){
+    for(const f of world.query(centerBox(origin,r+4),14,{poisOnly:true})){
+      const t=f.tags;
+      const type=t.shop||t.amenity||t.tourism||(t.railway==='station'?'station':t.leisure==='park'?'park':null);
+      if(!type||f.kind==='line'||seen.has(f.id))continue;
+      if(category==='shop'?!t.shop:category==='food'?!foodKinds.has(type):
+        category&&category!=='all'?type!==category:category!=='all'&&term&&!searchText(t.name).includes(term)&&!searchText(t.cuisine).split(';').includes(term))continue;
+      const p=f.kind==='point'?f.p[0]:centroid(f.p);
+      const d2=dist2(p,origin);
+      if(!Number.isFinite(d2)||d2>r*r)continue;
+      seen.add(f.id);
+      matches.push({id:f.id,type,name:t.name||categoryLabel(type),p,distance:Math.sqrt(d2),feature:f});
+    }
+    if(matches.length>=limit||r===radius)break;
+  }
+  return matches.sort((a,b)=>a.distance-b.distance||(a.id<b.id?-1:a.id>b.id?1:0)).slice(0,limit);
+}

@@ -1,0 +1,13 @@
+{
+  "name": "elsewhere-atlas",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.js",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "node --test tests/world.test.js",
+    "export": "node tools/export.mjs"
+  },
+  "engines": { "node": ">=20" }
+}
