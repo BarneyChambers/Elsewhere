@@ -684,15 +684,15 @@ export function parcelate(town, face, plan, blocks, root, branch = '', orientati
   const block = { ps, roads, c, box: bounds(ps), id: base, s, A, density, kind, axis, layout: style };
   blocks.push(block);
 }
-// Resolve branch stops against the connected public network before building
+// Resolve passenger stops against the connected public network before building
 // footprints are assigned. A shop entrance or detached street isn't access.
-function branchPlatform(w, town, roads, approaches, waters, extra) {
-  const id = town.id + '/halt',
-    belt = coastBelt(w);
-  const stop = belt.find(f => f.id === id);
+function passengerPlatform(w, town, roads, approaches, waters, extra, station) {
+  const belt = station ? approaches : coastBelt(w);
+  const stop = station || belt.find(f => f.id === town.id + '/halt');
   if (!stop || ['private', 'no'].includes(stop.tags.access)) return;
-  const s = stop.p[0];
-  const ways = [...roads.plan, ...approaches, ...roads.shore].filter(
+  const id = stop.id,
+    s = stop.p[0];
+  const ways = [...roads.plan, ...approaches, ...(roads.shore || [])].filter(
     f =>
       f.tags.highway &&
       !['private', 'customers', 'no'].includes(f.tags.access) &&
@@ -702,7 +702,7 @@ function branchPlatform(w, town, roads, approaches, waters, extra) {
   );
   const { nodes } = roadGraph([...new Map(ways.map(f => [f.id, f])).values()], { mode: 'walk' });
   let root,
-    near = 25 ** 2;
+    near = station ? Math.max(25, town.r * 0.21) ** 2 : 25 ** 2;
   for (const n of nodes) {
     const d = dist2(n.p, town.p);
     if (d < near) {
@@ -723,24 +723,37 @@ function branchPlatform(w, town, roads, approaches, waters, extra) {
       queue.push(nodes[j]);
       const p = nearest(s, n.p, nodes[j].p),
         d = dist(s, p);
-      if (d < 0.1) return; // already on a public street
+      if (station && d < 6) continue;
+      if (d < 0.1) return; // branch halt already on a public street
       if (d < 120) candidates.push({ p, d });
     }
   }
-  if (!candidates.length) return;
+  if (!candidates.length || (station && seen.size < 6)) return;
   const b = pad(bounds([s]), 122),
     water = sheets(w, b, 14, 'sea').concat(waters.filter(f => f.surface === 'basin' && hits(f.box, b)));
   const barriers = segments(
-    [...belt.filter(f => f.tags.railway === 'rail'), ...waters.filter(f => f.tags.waterway)],
+    [
+      ...belt.filter(f => f.tags.railway === 'rail' || (station && f.tags.highway?.startsWith('motorway'))),
+      ...waters.filter(f => f.tags.waterway)
+    ],
     120,
     b
   ).all;
+  const track = station && barriers.find(g => g.f.tags.railway && segDist2(s, g.a, g.b) < 0.01);
+  if (station && !track) return;
+  const side = track && normal(unit(sub(track.b, track.a)));
   for (const { p, d } of candidates.sort((a, b) => a.d - b.d)) {
-    const entrance = d > 6 ? add(s, unit(sub(p, s)), 5) : p;
+    // A station building can serve trains in either direction. Place the
+    // boarding point beside the mainline on the side of the public walk.
+    const entrance = side
+      ? add(s, side, dot(side, sub(p, s)) < 0 ? -5 : 5)
+      : d > 6
+        ? add(s, unit(sub(p, s)), 5)
+        : p;
     const ps = [p, entrance];
     if (
       barriers.some(g => {
-        const r = g.f.tags.railway ? 3 : (g.f.widths?.[g.i] || g.f.width || 8) / 2 + 1;
+        const r = g.f.tags.railway ? 3 : g.f.tags.highway ? 14 : (g.f.widths?.[g.i] || g.f.width || 8) / 2 + 1;
         return (
           intersection(p, entrance, g.a, g.b) ||
           Math.min(
@@ -954,15 +967,15 @@ export function planTown(w, town, transport, waters) {
         }
       }
   }
+  let station;
   if (regional.some(f => f.tags.railway && (f.to === town.id || f.from === town.id))) {
-    extra.push(
-      point(town.id + '/station', town.stop, {
-        railway: 'station',
-        public_transport: 'station',
-        train: 'yes',
-        name: facilityName(town.l, town.s, 'station', town.name)
-      })
-    );
+    station = point(town.id + '/station', town.stop, {
+      railway: 'station',
+      public_transport: 'station',
+      train: 'yes',
+      name: facilityName(town.l, town.s, 'station', town.name)
+    });
+    extra.push(station);
   }
   // Only the established avenues cross navigable water. Independent
   // residential cuts are not allowed to create bridges by accident.
@@ -1002,8 +1015,8 @@ export function planTown(w, town, transport, waters) {
   // A simplified town boundary can extend a little past the analytic
   // shore. Keep the existing junction vertices when trimming its streets.
   const roads = shore ? coastalStreets(w, finished, approaches, shore) : { plan: finished };
-  if (town.head && shore) {
-    const platform = branchPlatform(w, town, roads, approaches, waters, extra);
+  if (station || (town.head && shore)) {
+    const platform = passengerPlatform(w, town, roads, approaches, waters, extra, station);
     if (platform) {
       roads.platform = platform;
       extra.push(platform);

@@ -166,7 +166,9 @@ export function nearby(world, origin, query = '', options = {}) {
   }
   const seen = new Set();
   for (let r = Math.min(radius, 360); ; r = Math.min(radius, r * 2.6)) {
-    for (const f of world.query(centerBox(origin, r + 4), 14, { poisOnly: true })) {
+    // A station marker is on the rail, up to six metres from its public
+    // boarding point. Include the marker before testing the true distance.
+    for (const f of world.query(centerBox(origin, r + 6), 14, { poisOnly: true })) {
       const t = f.tags;
       if (f.site && !f.landmark) continue;
       const type =
