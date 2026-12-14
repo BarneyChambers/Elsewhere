@@ -53,7 +53,7 @@ function sections(f) {
   }
   return out;
 }
-export const VERSION = '1.3.0';
+export const VERSION = '1.4.0';
 export const metersPerPixel = z => 100000 / 2 ** z;
 export const chunkSize = z => Math.pow(2, Math.max(8, 25 - Math.floor(z)));
 export function createWorld(seed = 'Halcyon', options = {}) {
