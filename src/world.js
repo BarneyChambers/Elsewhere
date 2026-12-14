@@ -647,7 +647,8 @@ export class World {
         : [];
     // Parking aisles and storefront walks are dead ends. Only the endpoint
     // blocks need their lots generated, even on intercity routes.
-    const access = opts.roadsOnly && z >= 13 && opts.accessPoints?.map(p => centerBox(p, 35));
+    const access =
+      opts.roadsOnly && z >= 13 && (opts.accessPoints?.map(p => centerBox(p, 35)) || (opts.walkAccess && []));
     const walkAccess = access && opts.walkAccess;
     const mainlines = passages.length
       ? local.filter(f => f.tags.railway === 'rail' && f.tags.usage === 'main')
@@ -665,7 +666,8 @@ export class World {
       const farmEnds = walkAccess && access.filter((_, i) => mayReachFarm(towns, opts.accessPoints[i]));
       const neighbourhoods =
         access && access.map(box => pad(box, farmEnds && farmEnds.includes(box) ? 2100 : 680));
-      const relevant = f => !access || neighbourhoods.some(box => hits(f.box, box));
+      const relevant = f =>
+        !access || (walkAccess && f.tags.railway === 'rail') || neighbourhoods.some(box => hits(f.box, box));
       const constraints = local
         .filter(f => f.tags.tunnel !== 'yes' && relevant(f))
         .concat(
@@ -711,6 +713,12 @@ export class World {
       for (const [t, town] of plans) {
         for (const block of town.blocks)
           if (block.kind !== 'landmark' && hits(block.box, fixtures?.box || b)) {
+            // Public paths can shorten the middle of a walk. Generate just
+            // the links along the trip, leaving private lots and planting out.
+            if (walkAccess && block.kind === 'park') {
+              for (const f of develop(block, t, corridors, 13, this)) append(f);
+              continue;
+            }
             if (
               access &&
               (!access.some(box => hits(block.box, box)) ||

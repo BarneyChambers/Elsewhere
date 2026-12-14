@@ -317,6 +317,7 @@ function civic(b, town, corridors, out, detail) {
     if (!sides.length) return;
     const e = sides[idx % sides.length],
       junction = lerp(e.a, e.b, 0.5);
+    if (park && (e.f.tags.foot === 'no' || ['no', 'private', 'customers'].includes(e.f.tags.access))) return;
     if (sport) {
       const entry = curbAt(junction, unit(sub(e.b, e.a)), corridors);
       if (
@@ -350,6 +351,7 @@ function civic(b, town, corridors, out, detail) {
   if (sport) return recreation(b, sides, corridors, out, link, path);
   if (park) {
     for (let j = 0; j < Math.min(sides.length, 4); j++) link(c, j, path);
+    if (detail < 14) return;
     const w = Math.sqrt(A);
     const parkBoundary = outline(b);
     const walks = out.filter(f => f.tags.highway === 'footway');
