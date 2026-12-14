@@ -384,6 +384,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
     zebras = [],
     marine = [],
     quayRoads = [],
+    cranes = [],
     subways = [],
     places = [],
     pois = [],
@@ -457,6 +458,10 @@ export function renderMap(ctx, features, camera, opts = {}) {
       if (f.kind === 'point' || layers.buildings === false) continue;
     }
     if (f.surface === 'stone' && layers.buildings === false) continue;
+    if (t.man_made === 'crane') {
+      if (layers.pois !== false && z >= 14) cranes.push(f);
+      continue;
+    }
     if (
       (!f.landmark && t.man_made) ||
       t.natural === 'beach' ||
@@ -943,6 +948,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
       stroke(quayRoads, paint.color, paint.w - 2 * paint.edge);
     }
   }
+  for (const f of cranes) drawQuayCrane(ctx, project(f.p[0]), z);
   if (z >= 16 && layers.land !== false) {
     const size = clamp(1.87 * px, 1.55, 14.5);
     ctx.fillStyle = '#98c784a8';
@@ -1032,6 +1038,31 @@ export function renderMap(ctx, features, camera, opts = {}) {
     });
   ctx.restore();
 }
+function drawQuayCrane(ctx, [x, y], z) {
+  const s = clamp(0.64 + (z - 14) * 0.145, 0.64, 1.36);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(s, s);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-5, 4);
+  ctx.lineTo(1, 4);
+  ctx.moveTo(-2, 4);
+  ctx.lineTo(-2, -4);
+  ctx.lineTo(4, -2);
+  ctx.lineTo(-5, -2);
+  ctx.moveTo(4, -2);
+  ctx.lineTo(4, 1.5);
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 3.25;
+  ctx.stroke();
+  ctx.strokeStyle = '#515d68';
+  ctx.lineWidth = 1.45;
+  ctx.stroke();
+  ctx.restore();
+}
+
 // Direction follows the way geometry, including bends and westbound streets
 // whose names are rotated independently for readability.
 function drawDirections(ctx, roads, px, project, w, h, reserve) {

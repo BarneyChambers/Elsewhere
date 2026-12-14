@@ -35,7 +35,7 @@ import { segments } from './topology.js';
 import { roadGraph } from './path.js';
 import { rightOfWay } from './blocks.js';
 import { placeName, streetName, distinctName } from './names.js';
-import { ringExterior, booleanRings } from './geometry.js';
+import { ringExterior, booleanRings, insetRing } from './geometry.js';
 import { sheets, land } from './terrain.js';
 
 // Use only the coastline to shape the settlement. An isolated pond touching
@@ -562,6 +562,74 @@ function pierJoint(w, end, root) {
   }
   return dist(dry, root) > 0.001 ? dry : root;
 }
+// Short berths and some open yards need just the central access road.
+// On a working berth the service lane sits behind its loading positions.
+function berthEquipment(w, deck, road, u, width) {
+  const [, root, tip] = road.p,
+    run = dist(root, tip),
+    r = random(hash(deck.id, w.s));
+  if (run < 275 || r() < 0.2) return [];
+  const sign = r() < 0.5 ? -1 : 1,
+    side = normal(u).map(c => c * sign);
+  const edge = width / 2 - r(11, 16),
+    lane = edge - r(13, 19);
+  const start = Math.max(105, width * 0.77),
+    finish = run - 24,
+    span = finish - start;
+  const count = Math.max(1, Math.min(5, Math.floor(span / r(95, 132))));
+  const at = (s, d = 0) => add(add(root, u, s), side, d);
+  const type = count === 1 ? 'floor-mounted_crane' : 'portal_crane';
+  const cranes = [];
+  for (let i = 0; i < count; i++) {
+    const station = start + ((i + 0.5) * span) / count;
+    cranes.push(
+      point(
+        deck.id + '/crane' + i,
+        at(station, edge),
+        {
+          man_made: 'crane',
+          'crane:type': type,
+          'crane:mobile': 'no',
+          access: 'private',
+          height: String(Math.round(r(22, 44)))
+        },
+        { detail: 14, quay: deck.id }
+      )
+    );
+  }
+  const ps =
+    count === 1
+      ? [at(start + span / 2), at(start + span / 2, lane)]
+      : [
+          at(start),
+          at(start, lane - 8),
+          at(start + 8, lane),
+          at(finish - 8, lane),
+          at(finish, lane - 8),
+          at(finish)
+        ];
+  // Test the entire lane in the actual trimmed deck. On a narrow inlet,
+  // even a pair of interior vertices can straddle an exposed gap.
+  const safe = insetRing(deck.p, 7);
+  if (
+    !safe ||
+    !cranes.every(f => contains(f.p[0], safe)) ||
+    ps.some(
+      (p, i) => !contains(p, safe) || (i && safe.some((q, j) => intersection(ps[i - 1], p, safe.at(j - 1), q)))
+    )
+  )
+    return [];
+  road.p.splice(2, 0, ...(count === 1 ? [ps[0]] : [ps[0], ps.at(-1)]));
+  return [
+    line(
+      road.id + '/loading',
+      ps,
+      { highway: 'service', access: 'private', surface: 'concrete' },
+      { quay: deck.id, detail: 14 }
+    ),
+    ...cranes
+  ];
+}
 // A long freight pier can span several sea tiles. Clipping against each
 // tile in isolation leaves millimetre gaps at their shared edges. Build
 // one dry mask first, then retain the connected deck at the shore.
@@ -604,7 +672,7 @@ function freightQuay(w, id, suffix, shore, u, width, depth, approaches) {
       },
       { quay: deck.id }
     );
-    return [deck, road];
+    return [deck, road, ...berthEquipment(w, deck, road, u, width)];
   }
   return [];
 }
