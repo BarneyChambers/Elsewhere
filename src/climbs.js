@@ -335,7 +335,7 @@ export function climbRoad(w, ps, seed, first, last, coast, validate) {
 // Sample the neighbourhood itself. A high, level plateau still supports
 // regular blocks. A hillside needs long streets across the fall line.
 export function hillside(w, town) {
-  if (!town.t || town.coast || town.r < 140) return;
+  if (town.metro || town.coast || town.r < 140) return;
   // At a coastal escarpment the uncut regional ridge can sit more
   // than a kilometre above the actual town. Use the same shore taper
   // as the map, over most of the settlement instead of one short bank.
@@ -353,12 +353,40 @@ export function hillside(w, town) {
   // reach a ridge. A terrace needs one sustained direction of ascent.
   const g = gradient(p, Math.min(236, r * 0.56)),
     m = Math.hypot(...g);
-  if (m < 0.057) return;
+  // A single bank can be as wide as a village. Only change a city's
+  // district plan if the slope through its centre is unusually strong.
+  if (m < (town.t ? 0.057 : 0.11)) return;
   const outer = gradient(p, d);
   if (Math.hypot(...outer) < 0.057 || dot(g, outer) <= 0) return;
   const up = unit(g),
     across = normal(up);
-  return { height, up, across, grade: m };
+  return { height, up, across, grade: m, gradient: !town.t ? gradient : undefined };
+}
+
+// At city scale a terrace can cross several side valleys. Try nearby
+// headings against the next piece of ground instead of following the
+// centre's gradient past a spur where the local fall line has reversed.
+function terraceTurn(line, side, step, at, up, x, height) {
+  const last = side < 0 ? line.course[0] : line.course.at(-1);
+  const current = height(last);
+  let best = Infinity,
+    result = line.y;
+  for (let j = -3; j <= 3; j++) {
+    const turn = j * step * 0.33;
+    const next = line.y + turn;
+    const target = height(add(at, up, next));
+    const delta = Math.abs(target - current - side * step * line.tilt);
+    const cost =
+      delta +
+      Math.abs(turn - line.turn) * 0.08 +
+      Math.abs(next - line.base) * 0.016 +
+      Math.abs(target - line.h - x * line.tilt) * 0.055;
+    if (cost < best) {
+      result = next;
+      best = cost;
+    }
+  }
+  return result;
 }
 
 function hillClip(path, shape, streets) {
@@ -436,6 +464,10 @@ export function hillStreets(town, shape, roads) {
         at = add(p, across, x);
       for (const line of paths) {
         const y = line.y;
+        if (!town.t) {
+          line.next = terraceTurn(line, side, step, at, up, x, height);
+          continue;
+        }
         const error = (line.h + x * line.tilt - height(add(at, up, y))) / grade;
         line.next =
           y + clamp(0.41 * line.turn + error * 0.48 - 0.026 * (y - line.base), -0.93 * step, 0.93 * step);
@@ -473,6 +505,20 @@ export function hillStreets(town, shape, roads) {
 
 export function hillGrade(cut, hill) {
   const height = hill.height;
+  // A street can have equally high ends on opposite sides of a ravine.
+  // Inspect the interior of long city cuts before accepting the junctions.
+  if (hill.gradient) {
+    const l = length(cut),
+      parts = Math.max(1, Math.ceil(l / 100));
+    let h = height(cut[0]),
+      high = 0;
+    for (let j = 1; j <= parts; j++) {
+      const next = height(along(cut, (l * j) / parts));
+      high = Math.max(high, Math.abs(next - h) / Math.max(25, l / parts));
+      h = next;
+    }
+    return high;
+  }
   let peak = 0,
     run = 0,
     h = height(cut[0]);

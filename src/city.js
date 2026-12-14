@@ -711,12 +711,20 @@ export function parcelate(
   ) {
     let choice, chosen;
     const offset = grid ? dot(sub(ps[0], grid.anchor), axis) + span.l : 0;
-    for (let test = 0; test < 5; test++) {
+    const uphill = town.hill?.gradient;
+    let ascent;
+    for (let test = 0; test < (uphill ? 10 : 5); test++) {
       const tilt = style === 'historic' ? 0.26 : style === 'garden' ? 0.207 : (1 - pattern) * 0.158;
       let u =
         test < 3 ? unit(add(axis, normal(axis), rnd(-tilt, tilt))) : test === 3 ? axial(ps, axis) : normal(axis);
       let ratio = style === 'historic' ? rnd(0.264, 0.736) : rnd(0.34, 0.66),
         latticeKey = null;
+      // Fall back to contour cuts if the usual block directions run into
+      // a steep bank. The division axis is perpendicular to the street.
+      if (test >= 5) {
+        ascent ??= unit(uphill(c, Math.min(150, Math.sqrt(A) * 0.5)));
+        u = unit(add(ascent, normal(ascent), rnd(-0.48, 0.48)));
+      }
       if (grid && test < 3) {
         u = axis;
         const index = Math.round((offset + span.w * 0.5) / step) + (test === 1 ? -1 : test === 2 ? 1 : 0);
@@ -738,7 +746,7 @@ export function parcelate(
       );
       if (trial && town.hill) {
         const slope = hillGrade(trial.cut, town.hill);
-        if (slope > 0.182) continue;
+        if (slope > (uphill ? 0.22 : 0.182)) continue;
         trial.q -= Math.max(0, slope - 0.044) * 4.5;
       }
       if (trial && (!choice || trial.q > choice.q) && !blockedCut(town, trial)) {
@@ -1030,7 +1038,12 @@ export function planTown(w, town, transport, waters) {
       continue;
     const id = town.id + '/b' + hash(key(c)).toString(36);
     const planForm = hill
-      ? { rotation: Math.atan2(hill.up[1], hill.up[0]), pattern: 0.09, layout: 'garden', scale: 1.31 }
+      ? {
+          rotation: Math.atan2(hill.up[1], hill.up[0]),
+          pattern: 0.09,
+          layout: !town.t && dist(center, town.p) < town.r * 0.68 ? 'terraces' : 'garden',
+          scale: town.t ? 1.31 : 1.01
+        }
       : districtPlan(town, center, null, dist(center, town.p) / town.r);
     const zone = { ...town, ...planForm, blockScale: planForm.scale, parents, streetNames, tracks };
     if (candidates) candidates.push({ face, id, zone, c: center });
@@ -1088,7 +1101,8 @@ export function planTown(w, town, transport, waters) {
     // small gridded towns where a fixed-width corridor filled the whole rim.
     const edge =
       town.t === 2 ? 1.46 : Math.max(0.52, (town.t === 1 ? 0.73 : 0.802) + rough + (connected ? 0.48 : 0));
-    if (b.density > edge) {
+    const bluff = hill?.gradient && b.density > 0.52 && !connected && Math.hypot(...hill.gradient(b.c, 94)) > 0.31;
+    if (b.density > edge || bluff) {
       b.fringe = 1;
       b.kind = roll(b.s, 806) < 0.67 ? 'open' : 'meadow';
     } else {
