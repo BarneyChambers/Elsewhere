@@ -157,6 +157,10 @@ export function zone(b, town) {
       tag.landuse = kind;
   }
   if (['park', 'school', 'hospital'].includes(kind)) tag.name = facilityName(town.l, s, kind, town.name);
+  if (kind === 'industrial' && b.product) {
+    tag.industrial = 'factory';
+    tag.product = b.product;
+  }
   return polygon(id + '/use', outline(b), tag);
 }
 // Keep the original lot datum on either side of an agricultural drive.

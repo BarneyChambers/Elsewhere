@@ -23,6 +23,7 @@ import {
   overlaps,
   pad,
   bounds,
+  centerBox,
   hits,
   intersection,
   segDist2,
@@ -45,7 +46,7 @@ import {
 import { Heap, roadGraph } from './path.js';
 import { land, sheets } from './terrain.js';
 import { profiles, streetName, facilityName, distinctName, gridStreetName, streetRegister } from './names.js';
-import { footprint, anchors, townGrid } from './network.js';
+import { footprint, anchors, townGrid, findSites } from './network.js';
 import { riverEdge } from './drainage.js';
 import { faces, segments, nodeLines } from './topology.js';
 import { finishSpines, trimTownEnds, townOutskirts, pruneVacantStreets, retireEmptyEnds } from './fringe.js';
@@ -1069,6 +1070,91 @@ function villageLane(w, town, shape, roads) {
     return lane;
   }
 }
+// Rural works need both a local input and a way of moving it. Supply is
+// scored once per village, never per building. Nearby places contribute
+// only when an actual regional road links them to this settlement.
+function villageCapacity(w, town, trunks, blocks) {
+  const { resources: r, access } = w.contextAt(...town.p);
+  const supplies = [
+    ['crops', 'flour', r.crops],
+    ['pasture', 'cheese', r.pasture * (0.65 + 0.35 * r.freshWater)],
+    ['timber', 'lumber', r.timber],
+    ['stone', 'stone', r.stone],
+    ['clay', 'bricks', r.clay * (0.65 + 0.35 * r.freshWater)],
+    ['marine', 'fish', town.coast ? r.marine : 0]
+  ];
+  const [resource, product, supply] = supplies.sort((a, b) => b[2] - a[2])[0];
+  const links = new Map();
+  for (const f of trunks) {
+    const peer = f.from === town.id ? f.to : f.to === town.id ? f.from : null;
+    const value = freightAccess[f.tags.highway];
+    if (peer && value) links.set(peer, Math.max(value, links.get(peer) || 0));
+  }
+  let catchment = 0;
+  const freight = Math.max(0, ...links.values());
+  if (freight) {
+    for (const peer of findSites(w, centerBox(town.p, 12500))) {
+      const weight = links.get(peer.id);
+      if (weight)
+        catchment += Math.min(2200, peer.population) * weight * Math.max(0, 1 - dist(town.p, peer.p) / 12500);
+    }
+  }
+  let employers = 0,
+    developed = 0;
+  for (const b of blocks) {
+    if (b.kind === 'residential' || b.kind === 'industrial') developed += b.A;
+    if (b.kind === 'commercial' || b.kind === 'retail') employers += b.A / 600;
+    if (b.kind === 'school' || b.kind === 'hospital') employers += 6;
+  }
+  // Estimates reserve sites and yards. They describe the capacity of
+  // these premises, not an observed workforce or an OSM population tag.
+  const processor = supply >= 0.57 && freight >= 0.6 && catchment >= 150 && access > 0.45;
+  const local = town.population * (0.027 + 0.062 * supply);
+  const regional = processor ? Math.min(town.population * 0.14, catchment * 0.06) * supply : 0;
+  const jobBudget = Math.max(
+    0,
+    Math.floor((local + regional) * access * (0.35 + 0.65 * freight) - employers * 0.3)
+  );
+  const areaBudget = Math.min(jobBudget * 620, developed * (processor ? 0.32 : 0.16));
+  return {
+    resource,
+    product: processor ? product : null,
+    freight,
+    catchment: Math.round(catchment),
+    jobBudget,
+    areaBudget,
+    area: 0,
+    jobs: 0
+  };
+}
+const freightAccess = { trunk: 1, primary: 1, secondary: 0.87, tertiary: 0.68, unclassified: 0.31 };
+function villageWorks(w, town, trunks, blocks) {
+  const sites = blocks.filter(b => b.kind === 'industrial');
+  if (!sites.length) return;
+  const budget = villageCapacity(w, town, trunks, blocks);
+  const priority = b => Math.max(0, ...b.roads.map(f => freightAccess[f.tags.highway] || 0));
+  const unused = [];
+  // Prefer frontage on the freight corridor. An unreachable block cannot
+  // justify an industrial estate just because the regional field peaks.
+  for (const b of sites.sort((a, b) => priority(b) - priority(a) || a.A - b.A)) {
+    if (!priority(b) || budget.area + b.A > budget.areaBudget) {
+      unused.push(b);
+      continue;
+    }
+    budget.area += b.A;
+    if (budget.product) b.product = budget.product;
+  }
+  budget.jobs = Math.ceil(budget.area / 620);
+  let housing = blocks.reduce((s, b) => s + (b.kind === 'residential' ? b.A : 0), 0);
+  for (const b of unused.sort((a, b) => a.density - b.density)) {
+    if (housing < town.population * 290) {
+      b.kind = 'residential';
+      housing += b.A;
+    } else b.kind = 'open';
+  }
+  return budget;
+}
+
 // The planning unit is the whole settlement. A viewport never chooses the road
 // orientation or the recursion depth, so adjacent requests see identical blocks.
 export function planTown(w, town, transport, waters) {
@@ -1331,5 +1417,6 @@ export function planTown(w, town, transport, waters) {
       blocks,
       town
     );
-  return { ...roads, blocks, extra, landmarks };
+  const industry = town.t === 2 ? villageWorks(w, town, regional, blocks) : undefined;
+  return { ...roads, blocks, extra, landmarks, industry };
 }
