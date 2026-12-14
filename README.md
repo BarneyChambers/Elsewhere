@@ -204,7 +204,7 @@ To inspect the changes offline, open [docs/reviews/index.html](docs/reviews/inde
 
 **For a game release**, [check the production plan](docs/Readiness.md) and run `node tools/readiness.mjs`. It tracks the evidence for saved worlds, reachable destinations, regional variety, frame times and data compatibility.
 
-The [realism audit and roadmap](docs/Realism.md) compares all 16 OpenMapTiles layer families, with examples of missing details and nine areas to improve. [See the measured tag inventory](docs/feature-inventory.json).
+The [realism audit and roadmap](docs/Realism.md) compares all 16 OpenMapTiles layer families, with examples of missing details and nine areas to improve. [Compare repeated layouts in 56 worlds](docs/variety/) or [see the measured tag inventory](docs/feature-inventory.json).
 
 The [validation report](docs/Validation.md) compares Northwick with six real-world sampling windows. Across [twelve generated city centres](docs/Validation.md#street-spacing-across-twelve-city-centres), median street length fell from 18.52 to 15.29 km per km². Three still have denser street networks than the busiest of the four urban reference areas.
 

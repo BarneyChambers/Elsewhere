@@ -1,0 +1,313 @@
+{
+  "generator": "a742a00abcce79e6cf8f39c576216bbe33e13b9d7561df37af4b614d068d0c51",
+  "controls": {
+    "windows": 119,
+    "seeds": 24,
+    "footprints": 104589,
+    "buildings": {
+      "apartments": {
+        "L": 9006,
+        "rectangle": 6317,
+        "T": 2516,
+        "U": 2150
+      },
+      "retail": {
+        "rectangle": 11315,
+        "T": 2362,
+        "L": 4773,
+        "U": 2317
+      },
+      "shed": {
+        "rectangle": 307
+      },
+      "terraced": {
+        "L": 20173,
+        "rectangle": 12470,
+        "U": 1124,
+        "T": 539,
+        "other": 271
+      },
+      "detached": {
+        "rectangle": 5320,
+        "L": 5553,
+        "T": 2602,
+        "U": 416
+      },
+      "school": {
+        "rectangle": 71
+      },
+      "house": {
+        "L": 1779,
+        "rectangle": 2000,
+        "T": 807,
+        "U": 212
+      },
+      "semidetached_house": {
+        "L": 862,
+        "T": 410,
+        "rectangle": 1005,
+        "U": 92
+      },
+      "commercial": {
+        "T": 819,
+        "rectangle": 3218,
+        "L": 1550,
+        "U": 804,
+        "courtyard": 274
+      },
+      "temple": {
+        "rectangle": 4
+      },
+      "farm": {
+        "rectangle": 37
+      },
+      "barn": {
+        "rectangle": 36
+      },
+      "warehouse": {
+        "rectangle": 195,
+        "T": 57,
+        "L": 70,
+        "U": 37
+      },
+      "industrial": {
+        "rectangle": 373,
+        "L": 159,
+        "U": 78,
+        "T": 71
+      },
+      "church": {
+        "rectangle": 26
+      },
+      "mosque": {
+        "rectangle": 10
+      },
+      "hospital": {
+        "rectangle": 2
+      }
+    },
+    "worshipRatios": {
+      "2.38": 40
+    },
+    "parkPaths": {
+      "0": 2,
+      "2": 3,
+      "3": 9,
+      "4": 170
+    },
+    "multiplePaths": 182,
+    "straightHubs": 182,
+    "farmyards": {
+      "house+barn+shed": 23,
+      "house+barn+shed+store": 4,
+      "house+barn": 8
+    },
+    "urban": {
+      "windows": 24,
+      "tenants": {
+        "min": 0,
+        "median": 269,
+        "max": 796,
+        "sum": 7888
+      },
+      "types": {
+        "min": 0,
+        "median": 30,
+        "max": 31,
+        "sum": 688
+      },
+      "counts": {
+        "0": 1,
+        "28": 3,
+        "29": 4,
+        "30": 8,
+        "31": 8
+      },
+      "catalogue": [
+        "bakery",
+        "bank",
+        "bar",
+        "beauty",
+        "bicycle",
+        "books",
+        "butcher",
+        "cafe",
+        "clothes",
+        "convenience",
+        "deli",
+        "dentist",
+        "doctors",
+        "electronics",
+        "fast_food",
+        "florist",
+        "gift",
+        "greengrocer",
+        "hairdresser",
+        "hotel",
+        "ice_cream",
+        "jewelry",
+        "laundry",
+        "optician",
+        "pharmacy",
+        "post_office",
+        "pub",
+        "restaurant",
+        "shoes",
+        "supermarket",
+        "weapons"
+      ]
+    }
+  },
+  "fresh": {
+    "seeds": 32,
+    "urban": {
+      "windows": 32,
+      "tenants": {
+        "min": 152,
+        "median": 264,
+        "max": 654,
+        "sum": 9074
+      },
+      "types": {
+        "min": 27,
+        "median": 30,
+        "max": 31,
+        "sum": 957
+      },
+      "counts": {
+        "27": 1,
+        "28": 5,
+        "29": 2,
+        "30": 12,
+        "31": 12
+      },
+      "catalogue": [
+        "bakery",
+        "bank",
+        "bar",
+        "beauty",
+        "bicycle",
+        "books",
+        "butcher",
+        "cafe",
+        "clothes",
+        "convenience",
+        "deli",
+        "dentist",
+        "doctors",
+        "electronics",
+        "fast_food",
+        "florist",
+        "gift",
+        "greengrocer",
+        "hairdresser",
+        "hotel",
+        "ice_cream",
+        "jewelry",
+        "laundry",
+        "optician",
+        "pharmacy",
+        "post_office",
+        "pub",
+        "restaurant",
+        "shoes",
+        "supermarket",
+        "weapons"
+      ]
+    },
+    "mix": {
+      "nonempty": 32,
+      "observed": {
+        "pairs": 496,
+        "meanOverlap": 0.8288668171781708,
+        "meanJaccard": 0.937463370291957,
+        "mostRestaurants": 32
+      },
+      "shuffled": {
+        "meanJaccard": {
+          "p05": 0.9134514059400317,
+          "p50": 0.9264182718594951,
+          "p95": 0.9392583594760476
+        },
+        "meanOverlap": {
+          "p05": 0.8212600559960077,
+          "p50": 0.828366919390318,
+          "p95": 0.8359655402268229
+        },
+        "mostRestaurants": {
+          "p05": 32,
+          "p50": 32,
+          "p95": 32
+        }
+      }
+    },
+    "cuisines": {
+      "local": 313,
+      "asian": 359,
+      "regional": 381,
+      "pizza": 330,
+      "indian": 326,
+      "italian": 305
+    },
+    "marinas": {
+      "2/1/1/5": 95,
+      "no basin": 1
+    },
+    "paired": {
+      "monument/museum/observation_tower/opera_house/palace/residence": 32
+    },
+    "landmarks": {
+      "palace": {
+        "32/1/9/1": 9,
+        "32/1/11/2": 7,
+        "32/0/9/1": 10,
+        "32/0/11/2": 6
+      },
+      "residence": {
+        "38/0/7/1": 32
+      },
+      "opera_house": {
+        "37/0/4/2": 32
+      },
+      "observation_tower": {
+        "1/0/4/0": 6,
+        "1/0/5/0": 26
+      },
+      "museum": {
+        "28/2/7/2": 29,
+        "28/2/6/2": 3
+      },
+      "monument": {
+        "8/0/8/4": 32
+      }
+    },
+    "aviation": {
+      "international/parallel/radial/1": 4,
+      "airstrip/single/none/0": 13,
+      "cargo/single/none/0": 15,
+      "international/staggered_parallel/pier/1": 4,
+      "international/staggered_parallel/pier/2": 1,
+      "airstrip/remnant/none/0": 7,
+      "heliport/pads/none/0": 12,
+      "international/intersecting/pier/1": 1,
+      "airstrip/intersecting/none/0": 4,
+      "international/triple_parallel/pier/2": 1,
+      "airstrip/open_v/none/0": 2,
+      "international/parallel/finger/1": 3,
+      "international/open_v/finger/1": 3,
+      "international/open_v/radial/1": 3,
+      "international/staggered_parallel/linear/1": 2,
+      "international/parallel/linear/1": 2,
+      "international/open_v/pier/1": 1,
+      "international/staggered_parallel/finger/1": 1,
+      "international/intersecting/finger/1": 1,
+      "international/staggered_parallel/radial/1": 2,
+      "international/open_v/finger/2": 1,
+      "international/parallel/pier/1": 1,
+      "international/triple_parallel/radial/2": 1
+    },
+    "restricted": {
+      "1/0": 32
+    }
+  }
+}
