@@ -16,7 +16,7 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [![Generated 01-world](01-world.webp)](01-world.webp)
 
-- [#151](https://github.com/BarneyChambers/Elsewhere/issues/151) Retain small islands under atlas city markers
+- [#151](https://github.com/BarneyChambers/Elsewhere/issues/151) Retain small islands under atlas city markers — Island checks found zero markers in the sea, down from nine in the public query and three on the displayed map. Eight dry locations stayed fixed at zooms 4 through 8, and five uninhabited islands remained visible.
 
 ## 02 · Alpine rock
 

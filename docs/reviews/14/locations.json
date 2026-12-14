@@ -1,0 +1,433 @@
+{
+  "round": 14,
+  "captured": "2026-12-14T16:45:17.953Z",
+  "viewport": [
+    1280,
+    820
+  ],
+  "initialBundleSHA256": "ed82581aeadea9c7cd81c8b1a31c48c5a0d20877e7dcd65bb633e27e3d579878",
+  "picks": [
+    {
+      "slug": "01-world",
+      "category": "world",
+      "seed": "Survey-5a3c394a",
+      "name": "Open water",
+      "type": "untargeted",
+      "x": -17405830,
+      "y": -22685052,
+      "z": 4.69,
+      "camera": "#seed=Survey-5a3c394a&x=-17405830&y=-22685052&z=4.69",
+      "mpp": 3874.086562309332,
+      "terrain": "Open water",
+      "language": "sv",
+      "site": {
+        "x": -17586640,
+        "y": -22777021
+      },
+      "fallback": null,
+      "offsetMetres": 202855.99094185015,
+      "bearingRadians": 0.47054386768382117,
+      "maximumOffset": 520000,
+      "biome": "ocean",
+      "elevation": 0,
+      "water": true,
+      "ocean": true,
+      "reference": {
+        "slug": "01-world",
+        "name": "Barents Sea and northern Scandinavia",
+        "lat": 72.3,
+        "lon": 24.4,
+        "z": 2.62,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#2.62/72.3/24.4",
+        "mpp": 3871.024982313258,
+        "nominalScaleOffsetPercent": -0.079
+      },
+      "issues": [
+        161
+      ]
+    },
+    {
+      "slug": "02-biome",
+      "category": "biome",
+      "seed": "Survey-30e5e8e6",
+      "name": "Grassland",
+      "type": "grass",
+      "x": -47318,
+      "y": -159873,
+      "z": 9.1,
+      "camera": "#seed=Survey-30e5e8e6&x=-47318&y=-159873&z=9.1",
+      "mpp": 182.23300615953275,
+      "terrain": "Grassland",
+      "language": "ar",
+      "site": {
+        "x": -65624.95254281095,
+        "y": -157312.7664651461,
+        "z": 6.49
+      },
+      "fallback": null,
+      "offsetMetres": 18485.11041778552,
+      "bearingRadians": 6.144222346851178,
+      "maximumOffset": 43800,
+      "biome": "grass",
+      "elevation": 154,
+      "water": false,
+      "ocean": false,
+      "reference": {
+        "slug": "02-biome",
+        "name": "Northern Tunisia and the Medjerda Valley",
+        "lat": 36.65,
+        "lon": 9.2,
+        "z": 8.43,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#8.43/36.65/9.2",
+        "mpp": 182.0773746503312,
+        "nominalScaleOffsetPercent": -0.085
+      },
+      "issues": [
+        162
+      ]
+    },
+    {
+      "slug": "03-metro",
+      "category": "metro",
+      "seed": "Survey-d4365750",
+      "name": "Eastby",
+      "type": "bay",
+      "x": -209849,
+      "y": 202994,
+      "z": 11.58,
+      "camera": "#seed=Survey-d4365750&x=-209849&y=202994&z=11.58",
+      "mpp": 32.66424694302031,
+      "terrain": "Grassland",
+      "language": "en",
+      "site": {
+        "x": -201240.41336311318,
+        "y": 201329.9587859741,
+        "z": 10.88,
+        "region": "Bay megacity · 14.3M"
+      },
+      "fallback": null,
+      "offsetMetres": 8767.941437233885,
+      "bearingRadians": 2.9506371367239845,
+      "maximumOffset": 13300,
+      "biome": "grass",
+      "elevation": 87,
+      "water": false,
+      "ocean": false,
+      "reference": {
+        "slug": "03-metro",
+        "name": "Brighton and the Sussex coast",
+        "lat": 50.848,
+        "lon": -0.19,
+        "z": 10.56,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#10.56/50.848/-0.19",
+        "mpp": 32.7354054684097,
+        "nominalScaleOffsetPercent": 0.218
+      },
+      "issues": [
+        163
+      ]
+    },
+    {
+      "slug": "04-village",
+      "category": "village",
+      "seed": "Survey-d0b1ae84",
+      "name": "माधवपथ",
+      "type": "crossroads",
+      "x": -2264753,
+      "y": -18080719,
+      "z": 14.76,
+      "camera": "#seed=Survey-d0b1ae84&x=-2264753&y=-18080719&z=14.76",
+      "mpp": 3.6041035810227373,
+      "terrain": "Grassland",
+      "language": "hi",
+      "site": {
+        "id": "p2/-542/-4326",
+        "draws": 6,
+        "x": -2265163.785607922,
+        "y": -18081102.287991256,
+        "region": "River lowlands"
+      },
+      "fallback": null,
+      "offsetMetres": 561.8313803237146,
+      "bearingRadians": 0.7497971241757521,
+      "maximumOffset": 1470,
+      "biome": "grass",
+      "elevation": 224,
+      "water": false,
+      "ocean": false,
+      "reference": {
+        "slug": "04-village",
+        "name": "Village crossroads near Ujjain",
+        "lat": 23.2106,
+        "lon": 75.9079,
+        "z": 14.28,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.28/23.2106/75.9079",
+        "mpp": 3.6160999978268507,
+        "nominalScaleOffsetPercent": 0.333
+      },
+      "issues": [
+        164
+      ]
+    },
+    {
+      "slug": "05-town",
+      "category": "town",
+      "seed": "Survey-c2bc4733",
+      "name": "Valle del Bosco",
+      "type": "crossroads",
+      "x": 616492,
+      "y": 7014854,
+      "z": 15.51,
+      "camera": "#seed=Survey-c2bc4733&x=616492&y=7014854&z=15.51",
+      "mpp": 2.1430128108795126,
+      "terrain": "Grassland",
+      "language": "it",
+      "site": {
+        "id": "p1/39/447",
+        "draws": 11,
+        "x": 615835.8682595559,
+        "y": 7015458.780085173,
+        "region": "Central uplands"
+      },
+      "fallback": null,
+      "offsetMetres": 892.3383955880195,
+      "bearingRadians": 5.53899739106348,
+      "maximumOffset": 1230,
+      "biome": "grass",
+      "elevation": 214,
+      "water": false,
+      "ocean": false,
+      "reference": {
+        "slug": "05-town",
+        "name": "San Giorgio di Piano, Emilia-Romagna",
+        "lat": 44.65,
+        "lon": 11.374,
+        "z": 14.67,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.67/44.65/11.374",
+        "mpp": 2.1360702443216333,
+        "nominalScaleOffsetPercent": -0.324
+      },
+      "issues": [
+        165
+      ]
+    },
+    {
+      "slug": "06-coast",
+      "category": "coast",
+      "seed": "Survey-adca1a3a",
+      "name": "Collina della Torre",
+      "type": "port",
+      "x": 291184,
+      "y": -75237,
+      "z": 15.13,
+      "camera": "#seed=Survey-adca1a3a&x=291184&y=-75237&z=15.13",
+      "mpp": 2.7887922675457766,
+      "terrain": "Open water",
+      "language": "it",
+      "site": {
+        "x": 290982.9467247073,
+        "y": -74996.74179873057,
+        "z": 15.12,
+        "region": "Working harbour",
+        "offshore": [
+          290971.9635017251,
+          -75035.20436251567
+        ]
+      },
+      "fallback": null,
+      "offsetMetres": 313.2832947719012,
+      "bearingRadians": 5.409667766850694,
+      "maximumOffset": 466,
+      "biome": "ocean",
+      "elevation": 0,
+      "water": true,
+      "ocean": true,
+      "reference": {
+        "slug": "06-coast",
+        "name": "Cattolica marina, Adriatic coast",
+        "lat": 43.968,
+        "lon": 12.757,
+        "z": 14.3,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.3/43.968/12.757",
+        "mpp": 2.7928203831109695,
+        "nominalScaleOffsetPercent": 0.144
+      },
+      "issues": [
+        166
+      ]
+    },
+    {
+      "slug": "07-station",
+      "category": "station",
+      "seed": "Survey-9845da68",
+      "name": "Campo della Valle",
+      "type": "station",
+      "x": 9596,
+      "y": -8898,
+      "z": 15.91,
+      "camera": "#seed=Survey-9845da68&x=9596&y=-8898&z=15.91",
+      "mpp": 1.6241000098470455,
+      "terrain": "Grassland",
+      "language": "it",
+      "site": {
+        "id": "p0/0/0/metro/transit5.0/stop90",
+        "x": 9498.153395737769,
+        "y": -8919.531961432911
+      },
+      "fallback": null,
+      "offsetMetres": 100.18774041167941,
+      "bearingRadians": 0.21419297755960953,
+      "maximumOffset": 150,
+      "biome": "grass",
+      "elevation": 203,
+      "water": false,
+      "ocean": false,
+      "reference": {
+        "slug": "07-station",
+        "name": "Porta Romana district, Milan",
+        "lat": 45.4512,
+        "lon": 9.2023,
+        "z": 15.05,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.05/45.4512/9.2023",
+        "mpp": 1.6186024987925187,
+        "nominalScaleOffsetPercent": -0.338
+      },
+      "issues": [
+        167
+      ]
+    },
+    {
+      "slug": "08-ward",
+      "category": "ward",
+      "seed": "Survey-ad0c9d70",
+      "name": "Planned avenues",
+      "type": "grid",
+      "x": -58760,
+      "y": 288494,
+      "z": 17.03,
+      "camera": "#seed=Survey-ad0c9d70&x=-58760&y=288494&z=17.03",
+      "mpp": 0.7472383862204942,
+      "terrain": "Grassland",
+      "language": "de",
+      "site": {
+        "x": -58697.08864850737,
+        "y": 288840.2475819344,
+        "z": 15.96
+      },
+      "fallback": null,
+      "offsetMetres": 351.9165045036044,
+      "bearingRadians": 4.531716709690485,
+      "maximumOffset": 410,
+      "biome": "grass",
+      "elevation": 122,
+      "water": false,
+      "ocean": false,
+      "reference": {
+        "slug": "08-ward",
+        "name": "Berlin Mitte, Alexanderplatz",
+        "lat": 52.522,
+        "lon": 13.4107,
+        "z": 15.96,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.96/52.522/13.4107",
+        "mpp": 0.7471275298183016,
+        "nominalScaleOffsetPercent": -0.015
+      },
+      "issues": [
+        168
+      ]
+    },
+    {
+      "slug": "09-landmark",
+      "category": "landmark",
+      "seed": "Survey-1a9d7786",
+      "name": "本丘公邸",
+      "type": "residence",
+      "x": -900,
+      "y": 2281,
+      "z": 16.57,
+      "camera": "#seed=Survey-1a9d7786&x=-900&y=2281&z=16.57",
+      "mpp": 1.0278576483655473,
+      "terrain": "Grassland",
+      "language": "ja",
+      "site": {
+        "id": "p0/0/0/landmark/residence",
+        "x": -764.7176213375584,
+        "y": 2329.813369151588,
+        "z": 17.655988445846997
+      },
+      "fallback": null,
+      "offsetMetres": 143.8195639838247,
+      "bearingRadians": 3.48695027012292,
+      "maximumOffset": 159,
+      "biome": "grass",
+      "elevation": 158,
+      "water": false,
+      "ocean": false,
+      "reference": {
+        "slug": "09-landmark",
+        "name": "Tokyo, Akasaka State Guest House",
+        "lat": 35.6799,
+        "lon": 139.7283,
+        "z": 15.92,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.92/35.6799/139.7283",
+        "mpp": 1.0254544138131756,
+        "nominalScaleOffsetPercent": -0.234
+      },
+      "issues": [
+        169
+      ]
+    },
+    {
+      "slug": "10-street",
+      "category": "street",
+      "seed": "Survey-6e0e91da",
+      "name": "Cerro Blanco",
+      "type": "radial",
+      "x": 10614409,
+      "y": 1228375,
+      "z": 17.11,
+      "camera": "#seed=Survey-6e0e91da&x=10614409&y=1228375&z=17.11",
+      "mpp": 0.7069305892107934,
+      "terrain": "Steppe",
+      "language": "es",
+      "site": {
+        "id": "p0/199/23",
+        "draws": 5,
+        "x": 10614372.987613684,
+        "y": 1228557.589003304,
+        "region": "Northern lakes"
+      },
+      "fallback": null,
+      "offsetMetres": 186.10651814420504,
+      "bearingRadians": 4.908392308909593,
+      "maximumOffset": 427,
+      "biome": "steppe",
+      "elevation": 153,
+      "water": false,
+      "ocean": false,
+      "reference": {
+        "slug": "10-street",
+        "name": "Madrid, Plaza de Manuel Becerra",
+        "lat": 40.42803,
+        "lon": -3.66854,
+        "z": 16.36,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.36/40.42803/-3.66854",
+        "mpp": 0.7083760442123043,
+        "nominalScaleOffsetPercent": 0.204
+      },
+      "issues": [
+        170
+      ]
+    }
+  ]
+}
