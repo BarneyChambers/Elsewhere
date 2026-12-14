@@ -73,8 +73,10 @@ export class World {
     for (const [id, n] of Object.entries({
       expressways: 48,
       drainage: 38500,
-      cultures: 720,
-      countries: 720,
+      // At zoom 4 even a small pan used to evict the first visible tiles
+      // before finishing a wide screen. Keep one atlas view plus its edges.
+      cultures: 1680,
+      countries: 1500,
       provinces: 130,
       frontiers: 5600,
       peaks: 6200,
@@ -82,7 +84,7 @@ export class World {
       urbanCover: 21,
       avenues: 4700,
       campuses: 84,
-      relief: 342,
+      relief: 420,
       formations: 26,
       places: 19800,
       conurbations: 9,
@@ -92,6 +94,7 @@ export class World {
       shapes: 1400,
       routes: 5800,
       hydro: 950,
+      atlasSheets: 1440,
       sheets: 620,
       towns: 83,
       blocks: 2800,
@@ -467,7 +470,7 @@ export class World {
       );
     }
     if (z < 6) {
-      for (const f of sheets(this, b, z, opts.display && z < 9 ? 'sea' : null)) append(f);
+      for (const f of sheets(this, b, z, opts.display ? 'sea' : null)) append(f);
       if (!opts.poisOnly && !opts.roadsOnly) {
         const map = politicalMap(this, b, z);
         const capitals = new Set();

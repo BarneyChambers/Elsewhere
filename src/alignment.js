@@ -1,12 +1,12 @@
 // Resolve difficult links inside a finite strip around their endpoints.
 // Fixed station spacing and a seed-local offset keep adjacent queries in sync.
 import { add, sub, normal, unit, lerp, dist, simplify, smooth, clamp, noise, dot, length } from './math.js';
-import { continentalField } from './geography.js';
+import { shoreMarginAt } from './geography.js';
 import { climatePoint, passHeight } from './relief.js';
 
 function assessLine(w, points, slopes) {
   let previous = points[0],
-    shore = continentalField(w, ...previous);
+    shore = shoreMarginAt(w, previous);
   if (shore <= 0) return null;
   let shoreMargin = shore,
     reach = 0,
@@ -19,13 +19,12 @@ function assessLine(w, points, slopes) {
       n = Math.ceil(dist(a, b) / 340);
     for (let j = 1; j <= n; j++) {
       const p = j === n ? b : lerp(a, b, j / n),
-        next = continentalField(w, ...p);
+        next = shoreMarginAt(w, p);
       if (next <= 0.00012) return null;
       const length = dist(p, previous);
       if (Math.min(shore, next) < 0.035) {
         const steps = Math.ceil(length / 39);
-        for (let h = 1; h < steps; h++)
-          if (continentalField(w, ...lerp(previous, p, h / steps)) < 0.00033) return null;
+        for (let h = 1; h < steps; h++) if (shoreMarginAt(w, lerp(previous, p, h / steps)) < 0.00033) return null;
       }
       shoreMargin = Math.min(shoreMargin, next);
       shore = next;
@@ -60,30 +59,35 @@ function planStrip(w, start, end, seed, t, coast) {
     const mid = lerp(start, end, i / n),
       row = [];
     const spread = Math.min(slots, 2 * i, 2 * (n - i));
+    let low = 0;
     for (let k = -spread; k <= spread; k++) {
       const off = i === n ? 0 : (k + 0.31 * noise(seed + 509, i * 0.863, k * 0.419)) * delta;
       const p = i === n ? end : add(mid, v, off);
-      const shore = coast ? continentalField(w, ...p) : 1;
+      const shore = coast ? shoreMarginAt(w, p) : 1;
       if (shore <= 0.00012) continue;
       const h = climatePoint(w, ...p, null);
       let parent = null,
         cost = Infinity,
         bend = 0;
-      for (const q of prev) {
-        if (Math.abs(k - q.k) > 2) continue;
+      // Rows are sorted and may have gaps where a site fell in the sea.
+      // Only the five slots centred on this one can lead to it.
+      while (low < prev.length && prev[low].k < k - 2) low++;
+      for (let at = low; at < prev.length; at++) {
+        const q = prev[at];
+        if (q.k > k + 2) break;
         const length = dist(p, q.p),
           rise = Math.abs(h - q.h);
         const slope = rise / length;
         const turn = ((k - q.k) * delta) / step;
-        let score =
+        const score =
           q.cost +
           length +
           rise * 0.85 +
-          length * Math.min(4, 77 * Math.max(0, slope - 0.065) ** 1.55) +
+          length * (slope <= 0.065 ? 0 : slope >= 0.22 ? 4 : Math.min(4, 77 * (slope - 0.065) ** 1.55)) +
           Math.abs(turn - q.bend) * step * 0.078 +
           (Math.abs(off) / width) * step * 0.025;
         if (score >= cost) continue;
-        if (coast && continentalField(w, ...lerp(q.p, p, 0.5)) <= 0.00033) continue;
+        if (coast && shoreMarginAt(w, lerp(q.p, p, 0.5)) <= 0.00033) continue;
         cost = score;
         parent = q;
         bend = turn;

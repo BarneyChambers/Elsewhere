@@ -24,7 +24,7 @@ From a checkout, build with **Node.js 20 or later**.
 node tools/build.mjs
 ```
 
-Open **Elsewhere.html** in a browser. The file contains the engine, viewer, web worker, fonts and symbols. You can copy it to another computer and run it offline without a server, an API key or an install step.
+Open **Elsewhere.html** in a browser. The file contains the engine, viewer, background workers, fonts and symbols. You can copy it to another computer and run it offline without a server, an API key or an install step.
 
 | Try this | What to look for |
 | :-- | :-- |
@@ -84,7 +84,7 @@ The search runs against the generated world, including streets beyond the screen
 1. **Start with the land.** A seed controls continuous fields for coastlines, relief, moisture and temperature. The engine samples them wherever the player looks. At a distance, country names and capitals help you find your bearings. Their borders follow a separate layer of geography.
 2. **Place the population.** The regional network connects settlements at different scales. Large cities grow around several centres and transit stops. Neighbouring towns can merge into the outskirts.
 3. **Build a neighbourhood.** Roads and riverbanks enclose districts. The generator divides these into blocks, assigns land uses and fits buildings to street frontages. Demand falls toward the countryside.
-4. **Ask for a view.** A browser worker generates only the requested area and level of detail. Canvas draws the layers, then places labels where they fit. Game code can query the same world without loading the viewer.
+4. **Ask for a view.** A browser worker generates the requested area and level of detail. On wide views a second worker can shade the terrain at the same time. Canvas draws the layers, then places labels where they fit. Game code can query the same world without loading the viewer.
 
 [Read the generation guide](docs/OSM-and-generation.md) for the stages, zoom levels, source files and limitations. The [Carto inventory](docs/carto-layers.csv) indexes the upstream style layer by layer.
 
@@ -149,7 +149,7 @@ The [performance notes](docs/Performance.md) explain how to measure a cold start
 | Directory | What lives here |
 | :-- | :-- |
 | [src](src/) | Seeded geography, regional networks, urban growth, search, rendering and exports |
-| [app](app/) | Browser interface, map controls and background worker |
+| [app](app/) | Browser interface, map controls and background workers |
 | [tools](tools/) | Offline packer, exporter, benchmark, font and style tooling |
 | [tests](tests/) | Generator tests, browser checks and independent geometry validation |
 | [docs](docs/) | [Generation guide](docs/OSM-and-generation.md), [checks](docs/Validation.md), [reviews](docs/reviews/) and screenshots |

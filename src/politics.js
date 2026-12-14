@@ -32,7 +32,7 @@ import {
 } from './languages.js';
 import { countryName } from './country-names.js';
 import { placeName } from './names.js';
-import { continentalField } from './geography.js';
+import { continentalField, shoreMarginAt } from './geography.js';
 import { pitches, site } from './network.js';
 import { coastalPlaces } from './coast.js';
 
@@ -159,14 +159,14 @@ function coastPieces(w, ps, id, level, step) {
   const out = [];
   let path = [],
     start = ps[0],
-    value = continentalField(w, ...start),
+    value = shoreMarginAt(w, start),
     station = 0;
   // Keep all original junctions and dry endpoints. The extra collinear
   // samples used to locate a shore are only needed during clipping.
   function finishSpan() {
     if (path.length > station + 2) {
       const end = path.at(-1);
-      if (continentalField(w, ...lerp(path[station], end, 0.5)) > 0) {
+      if (shoreMarginAt(w, lerp(path[station], end, 0.5)) > 0) {
         path.length = station + 1;
         path.push(end);
       }
@@ -201,7 +201,7 @@ function coastPieces(w, ps, id, level, step) {
       return;
     }
     const mid = lerp(a, b, 0.5),
-      m = continentalField(w, ...mid);
+      m = shoreMarginAt(w, mid);
     const allDry = h > 0 && v > 0 && m > 0,
       allWet = h <= 0 && v <= 0 && m <= 0;
     if (allDry || allWet) {
@@ -220,7 +220,7 @@ function coastPieces(w, ps, id, level, step) {
   }
   for (let i = 1; i < ps.length; i++) {
     const p = ps[i],
-      h = continentalField(w, ...p);
+      h = shoreMarginAt(w, p);
     trace(start, value, p, h);
     finishSpan();
     start = p;

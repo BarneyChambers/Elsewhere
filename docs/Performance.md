@@ -16,11 +16,36 @@ For Chrome measurements, make Playwright available to Node and install Chrome. T
 ```sh
 node tools/browser-benchmark.cjs
 node tests/viewport.cjs
+node tests/terrain-worker.cjs
 ```
 
 The browser benchmark opens a fresh local file and moves 140 screen pixels three times. The optional arguments are a screenshot path prefix, viewport width and height, seed, zoom, X and Y. `preview` and `first` measure from navigation. `workerMs` starts when a full-detail job leaves the viewer and includes transfer back. `paintMs` ends two animation frames after the response, including time waiting for a frame.
 
 The Node test measures generation and relief from an empty cache, a structured clone with transferable buffers and a 100-pixel move. `pan` includes generation and relief. `panTransfer` is the additional cost of sending the moved window. Times are milliseconds and each column is a separate median. Retained memory estimates use the difference in heap and array buffers after repeated garbage collections. Browser canvases, GPU allocations and peak memory are outside that figure. Omit memory comparisons when running without `--expose-gc`.
+
+## Wide maps and regional views
+
+At zoom levels below 14, browsers reporting at least four logical processors can compute relief in a second worker. The main worker receives the raster over a channel unique to the camera and sends one complete frame to the viewer. If the browser cannot start the helper, the map worker also computes relief. A new seed retires both workers. The optional browser test checks this with an interrupted request, a mismatched seed, a blocked helper and a simulated worker error.
+
+The atlas keeps a separate cache for broad coastline tiles. In a 3,434 × 1,279 view a 140-pixel pan used to regenerate all 663 tiles. The first move now reuses 646. On the same camera, a single pan also reused 815 language cells. The caches are bounded and released by `world.clear()`. The noise function holds 16 KiB of reusable corner values per JavaScript runtime. A cache hit requires both the field seed and exact lattice cell coordinates.
+
+The following Chrome timings are medians from three fresh loads and nine 140-pixel pans per camera. Both builds used the same machine and viewport, alternating the run order. The baseline is `a310198`. Each measurement ends two animation frames after the map arrives.
+
+| Camera | First view before | First view after | Pan before | Pan after |
+| --- | ---: | ---: | ---: | ---: |
+| Halcyon, zoom 4 | 1,440 ms | 995 ms | 148 ms | 104 ms |
+| Alpine region, zoom 8.07 | 2,297 ms | 1,629 ms | 235 ms | 182 ms |
+| Wide barney coast, zoom 4 | 3,951 ms | 2,504 ms | 1,043 ms | 575 ms |
+
+In the last run, 123 pixels differed across six before and after screenshot pairs, including small antialiasing differences. The wide pan still spends hundreds of milliseconds drawing and transferring the map. The terrain raster bytes matched in the single-worker and parallel browser checks. IDs, geometry and tags matched in 84 engine queries across 28 cameras, including both archived reviews.
+
+Run these cameras from the repository root. Times vary with CPU, browser and screen size.
+
+```sh
+node tools/browser-benchmark.cjs "" 1440 930 Halcyon 4 8832886 -1924215
+node tools/browser-benchmark.cjs "" 1280 820 Survey-b44b0f74 8.07 1339889 7457016
+node tools/browser-benchmark.cjs "" 3434 1279 barney 4 1005340 -444561
+```
 
 ## A dense bay in version 1.2
 

@@ -85,6 +85,7 @@ function writeLink() {
 readLink();
 let lookupWorld,
   worker,
+  terrainWorker,
   shot,
   extraShot,
   pending,
@@ -464,9 +465,35 @@ function loadNext() {
   latest = null;
   clearTimeout(spinTimer);
   spinTimer = setTimeout(() => ($('progress').hidden = false), 180);
+  // At wide zooms the relief raster can take as long as all the features.
+  // Start both in the page's origin so the offline file works in Chrome too.
+  if (pending.z < 14 && terrainWorker !== null && navigator.hardwareConcurrency >= 4) {
+    try {
+      if (!terrainWorker) {
+        const helper = new Worker(workersURL, { name: 'Elsewhere terrain' });
+        terrainWorker = helper;
+        helper.onerror = helper.onmessageerror = event => {
+          event.preventDefault();
+          if (terrainWorker !== helper) return;
+          helper.terminate();
+          terrainWorker = null;
+          if (pending) worker.postMessage({ cmd: 'cancelTerrain', id: pending.id });
+        };
+      }
+      const { port1, port2 } = new MessageChannel();
+      terrainWorker.postMessage({ ...pending, cmd: 'terrain' }, [port2]);
+      worker.postMessage(pending, [port1]);
+      return;
+    } catch {
+      terrainWorker?.terminate();
+      terrainWorker = null;
+    }
+  }
   worker.postMessage(pending);
 }
 function createWorker() {
+  terrainWorker?.terminate();
+  terrainWorker = undefined;
   if (worker) worker.terminate();
   clearTimeout(spinTimer);
   $('progress').hidden = true;

@@ -68,20 +68,38 @@ export function random(s) {
   r.pick = a => a[Math.floor(r() * a.length)];
   return r;
 }
-export function noise(s, x, y) {
-  const i = Math.floor(x),
-    j = Math.floor(y);
-  x -= i;
-  y -= j;
-  x = x * x * (3 - 2 * x);
-  y = y * y * (3 - 2 * y);
-  // Factor the two axes out of the four corner hashes. Keep high bits for
-  // coordinates on either side of the origin and beyond a 32-bit period.
+// Nearby samples of one field usually share the same four lattice values.
+// Index by the field seed, then check the complete cell and seed on every hit.
+// A collision or a different world can only evict an entry. No rounding is
+// applied to the input coordinates, including on multi-billion metre pans.
+const noiseCells = new Float64Array(256 * 8).fill(NaN);
+function fillNoiseCell(k, s, i, j) {
   const a = s ^ Math.imul(i, 0x9e3779b9) ^ Math.imul(Math.floor(i / 4294967296), 0x1b873593);
   const b = s ^ Math.imul(i + 1, 0x9e3779b9) ^ Math.imul(Math.floor((i + 1) / 4294967296), 0x1b873593);
   const c = Math.imul(j, 0x85ebca6b) ^ Math.imul(Math.floor(j / 4294967296), 0x27d4eb2d);
   const d = Math.imul(j + 1, 0x85ebca6b) ^ Math.imul(Math.floor((j + 1) / 4294967296), 0x27d4eb2d);
-  return mix(mix(hashInt(a ^ c), hashInt(b ^ c), x), mix(hashInt(a ^ d), hashInt(b ^ d), x), y) / 2147483648 - 1;
+  noiseCells[k] = s;
+  noiseCells[k + 1] = i;
+  noiseCells[k + 2] = j;
+  noiseCells[k + 3] = hashInt(a ^ c);
+  noiseCells[k + 4] = hashInt(b ^ c);
+  noiseCells[k + 5] = hashInt(a ^ d);
+  noiseCells[k + 6] = hashInt(b ^ d);
+}
+export function noise(s, x, y) {
+  const i = Math.floor(x),
+    j = Math.floor(y),
+    k = (s & 255) << 3;
+  if (noiseCells[k] !== s || noiseCells[k + 1] !== i || noiseCells[k + 2] !== j) fillNoiseCell(k, s, i, j);
+  x -= i;
+  y -= j;
+  x = x * x * (3 - 2 * x);
+  y = y * y * (3 - 2 * y);
+  return (
+    mix(mix(noiseCells[k + 3], noiseCells[k + 4], x), mix(noiseCells[k + 5], noiseCells[k + 6], x), y) /
+      2147483648 -
+    1
+  );
 }
 export function area(ps) {
   let n = 0;

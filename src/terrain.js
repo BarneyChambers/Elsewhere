@@ -209,10 +209,13 @@ export function sheets(w, b, z, only = null) {
                   : z >= 5
                     ? 10300
                     : 20000;
+  // A view of an ocean can span a thousand simple polygons. Keep these
+  // separate so that panning never expands the cache for detailed land cover.
+  const cache = only === 'sea' && z < 8 ? w.atlasSheets : w.sheets;
   const out = [];
   eachCell(b, step * 32, (x, y) => {
     for (const t of only ? [only] : ['sea', 'cover']) {
-      const list = w.sheets.get(t + x + '/' + y + '/' + step, () => fieldSheet(w, x, y, step, t));
+      const list = cache.get(t + x + '/' + y + '/' + step, () => fieldSheet(w, x, y, step, t));
       for (const f of list) if (hits(f.box, b)) out.push(f);
     }
   });

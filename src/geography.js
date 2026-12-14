@@ -102,12 +102,16 @@ export function oceanSection(w, y) {
   const swing = 1680000 * noise(s + 1097, y / 3180000, 1.15) + 951000 * noise(s + 1098, y / 1620000, 3);
   const meander = 367000 * noise(s + 1099, y / 813000, 2.32) + 193000 * noise(s + 1100, y / 461000, 4.18);
   const centre = open * swing + meander * (0.28 + 0.72 * open);
+  const inner = o.w * (1 - 0.275 * t * t);
+  if (Math.abs(t) <= 0.31) return { centre, width: inner };
   const throat =
     395000 + 555000 * (noise(s + 1102, y / 1120000, 1.12) + 1) + 283000 * noise(s + 1103, y / 611000, 1.1);
-  const width = mix(o.w * (1 - 0.275 * t * t), Math.max(340000, throat), easing((Math.abs(t) - 0.31) / 0.68));
+  const width = mix(inner, Math.max(340000, throat), easing((Math.abs(t) - 0.31) / 0.68));
   return { centre, width };
 }
-export function continentalField(w, x, y) {
+// Threshold queries only use comparisons within ±0.085 of the shore.
+// Full height and contour queries still evaluate the complete field.
+function continentalSample(w, x, y, thresholdOnly) {
   const s = w.s,
     e = w.earth,
     r2 = x * x + y * y;
@@ -182,9 +186,15 @@ export function continentalField(w, x, y) {
   const coarse =
     0.204 * noise(s + 3, x / 302000 + 3.1, y / 302000 + 2.3) +
     0.143 * noise(s + 6, (x - y * 0.35) / 116000, (y + x * 0.35) / 116000);
+  const broadShore = 0.102 * noise(s + 13, x / 41500, y / 41500) + 0.071 * noise(s + 16, x / 14200, y / 14200);
+  // The remaining four octaves can move the result by at most 0.069.
+  // Keep the complete evaluation inside each local or ocean blend.
+  if (thresholdOnly && channel >= 703000 && ridge <= 0 && dh >= 85200 ** 2 && db >= 177000 ** 2) {
+    const rough = m + coarse + broadShore;
+    if (Math.abs(rough) > 0.155) return rough;
+  }
   const shoreDetail =
-    0.102 * noise(s + 13, x / 41500, y / 41500) +
-    0.071 * noise(s + 16, x / 14200, y / 14200) +
+    broadShore +
     0.037 * noise(s + 18, x / 4150, y / 4150) +
     0.019 * noise(s + 22, x / 1370, y / 1370) +
     0.009 * noise(s + 28, x / 370, y / 370) +
@@ -222,6 +232,12 @@ export function continentalField(w, x, y) {
   if (db < 177000 ** 2)
     v = mix(v, clamp(bayDistance(w, x, y) / 34000, -0.87, 0.96), 1 - easing((Math.sqrt(db) - 46200) / 130800));
   return v;
+}
+export function continentalField(w, x, y) {
+  return continentalSample(w, x, y, false);
+}
+export function shoreMarginAt(w, p) {
+  return continentalSample(w, p[0], p[1], true);
 }
 // Find the first dry-to-wet crossing on a ray. Used for promenades, headlands,
 // fishing villages and harbour structures independently of the display zoom.
