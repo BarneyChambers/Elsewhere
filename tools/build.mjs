@@ -3,7 +3,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { Script } from 'node:vm';
-import * as publicAPI from '../src/index.js';
+import { syncIdentity } from './identity.mjs';
+syncIdentity();
+const publicAPI = await import('../src/index.js');
 const base = fileURLToPath(new URL('../', import.meta.url));
 // Git may check out text files with different line endings on Windows.
 // Normalise before embedding scripts and notices so review hashes agree.
@@ -16,6 +18,7 @@ const vendor = ['delaunator.min', 'clipper']
   .map(n => read('vendor/' + n + '.js').replace(/^\/\/# sourceMappingURL=.*$/gm, ''))
   .join('\n;\n');
 const core = [
+  'revision',
   'math',
   'geometry',
   'languages',
@@ -47,6 +50,7 @@ const core = [
   'search',
   'facilities',
   'world',
+  'saves',
   'export',
   'path'
 ]
@@ -67,8 +71,26 @@ for (const [filename, source] of [
 ])
   new Script('"use strict"; {\n' + core + '\n' + source + '\n}', { filename: filename + '-declarations.js' });
 const api = Object.keys(publicAPI).join(',');
+const credits = [
+  'delaunator.LICENSE',
+  'Clipper.BSL.txt',
+  'jsbn.LICENSE',
+  'noto-sans.OFL.txt',
+  'noto-script-fonts.OFL.txt',
+  'Carto.LICENSE.txt'
+]
+  .map(name => read('vendor/' + name))
+  .join('\n');
+const viewerTemplate = read('app/shell.html').replace(
+  '<!--NOTICES-->',
+  () => '<!--\n' + credits.replaceAll('--', '–') + '\n-->'
+);
 const bundle =
   '(()=>{\n' +
+  'const viewerTemplate=' +
+  JSON.stringify(viewerTemplate).replaceAll('<', '\\u003c') +
+  ';\n' +
+  'const viewerScript=document.currentScript.textContent, viewerStyle=document.querySelector("style").textContent;\n' +
   engine +
   '\n' +
   render +
@@ -88,19 +110,8 @@ for (const name of ['noto-sans', 'noto-ext', 'noto-cyr', 'noto-ar', 'noto-hi', '
     '@' + name + '@',
     'data:font/woff2;base64,' + readFileSync(join(base, 'vendor/' + name + '.woff2')).toString('base64')
   );
-const credits = [
-  'delaunator.LICENSE',
-  'Clipper.BSL.txt',
-  'jsbn.LICENSE',
-  'noto-sans.OFL.txt',
-  'noto-script-fonts.OFL.txt',
-  'Carto.LICENSE.txt'
-]
-  .map(name => read('vendor/' + name))
-  .join('\n');
-const page = read('app/shell.html')
+const page = viewerTemplate
   .replace('/*CSS*/', () => css)
-  .replace('/*APP*/', () => bundle.replaceAll('</script>', '<\\/script>'))
-  .replace('<!--NOTICES-->', () => '<!--\n' + credits.replaceAll('--', '–') + '\n-->');
+  .replace('/*APP*/', () => bundle.replaceAll('</script>', '<\\/script>'));
 writeFileSync(join(base, 'Elsewhere.html'), page);
 console.log('Elsewhere.html ·', Math.ceil(Buffer.byteLength(page) / 1024), 'KiB · no network dependencies');

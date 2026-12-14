@@ -169,6 +169,8 @@ const { pathToFileURL } = require('node:url');
     await go('Export');
     await wait(180);
     await snap('export');
+    const generatorId = await page.evaluate(() => Elsewhere.GENERATOR_ID);
+    assert.match(generatorId, /^[0-9a-f]{64}$/);
     for (const fmt of ['osm', 'geojson', 'game', 'streets', 'png']) {
       await page.locator('#format').selectOption(fmt);
       if (fmt !== 'png') await page.locator('#extent').selectOption('1000');
@@ -180,9 +182,13 @@ const { pathToFileURL } = require('node:url');
       const size = fs.statSync(file).size;
       assert(size > 10000);
       console.log(fmt, size, 'bytes');
-      if (fmt === 'osm') assert.match(fs.readFileSync(file, 'utf8'), /upload="never"/);
+      if (fmt === 'osm') {
+        const xml = fs.readFileSync(file, 'utf8');
+        assert.match(xml, /upload="never"/);
+        assert.ok(xml.includes('build ' + generatorId + ' '));
+      }
       if (['game', 'geojson', 'streets'].includes(fmt))
-        assert(Object.keys(JSON.parse(fs.readFileSync(file, 'utf8'))).length);
+        assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).generatorId, generatorId);
     }
     await key('Escape');
     await go('Random seed');

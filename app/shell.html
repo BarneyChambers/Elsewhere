@@ -99,6 +99,17 @@
     </div>
     <div id="description"></div>
     <button id="save" class="accent wide"><i data-icon="download"></i><span>Download</span></button>
+    <div id="world-files">
+      <div class="row"><h3>World saves</h3><span id="world-version"></span></div>
+      <p>Keep the seed, camera and layers. A portable copy includes this generator so it still works after updates.</p>
+      <button id="save-html" class="wide"><i data-icon="globe"></i>Save portable HTML</button>
+      <div id="world-actions">
+        <button id="save-json">Save JSON</button>
+        <button id="open-json">Open JSON</button>
+      </div>
+      <input id="world-file" type="file" accept=".json,application/json" aria-label="Choose a world save" hidden>
+      <p id="world-error" role="alert" hidden></p>
+    </div>
   </section>
   <section id="help" class="panel" hidden>
     <div class="heading"><h2>Exploring Elsewhere</h2><button class="close icon" aria-label="Close help" data-icon="x"></button></div>
@@ -113,7 +124,7 @@
     <div class="eyebrow">Shortcuts</div>
     <div id="shortcuts"></div>
     <p>All geography is fictional. The browser draws a selection of <a href="https://github.com/openstreetmap-carto/openstreetmap-carto" target="_blank" rel="noopener">OpenStreetMap Carto</a> styles. No map server is required.</p>
-    <small>Elsewhere 1.1 · local JavaScript generator</small>
+    <small id="version-label"></small>
   </section>
   <section id="inspect" class="panel" hidden>
     <div class="heading"><h2 id="picked">Feature</h2><button class="close icon" aria-label="Close feature" data-icon="x"></button></div>
@@ -172,6 +183,7 @@
   </div>
   <div id="attribution">Fictional geography · <a href="https://github.com/openstreetmap-carto/openstreetmap-carto" rel="noopener" target="_blank">OpenStreetMap Carto</a></div>
 </main>
+<script id="world-state" type="application/json">null</script>
 <script>/*APP*/</script>
 <!--NOTICES-->
 </body>

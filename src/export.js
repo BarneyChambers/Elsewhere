@@ -219,7 +219,16 @@ export function extract(world, b, { zoom = 19, anchor = ANCHOR, origin = boxMid(
   const byId = new Map(attachEntrances(other).map(f => [f.id, f]));
   for (const f of lines.concat(crossings)) byId.set(f.id, f);
   const features = Array.from(byId.values()).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  return { version: VERSION, seed: world.seed, bounds: b, origin, anchor, zoom, features };
+  return {
+    version: VERSION,
+    generatorId: world.generatorId,
+    seed: world.seed,
+    bounds: b,
+    origin,
+    anchor,
+    zoom,
+    features
+  };
 }
 // Both geographic formats use the same 10^-7 degree grid. Near the edge of
 // an extract a valid polygon can fold back on itself after rounding. Clean
@@ -324,6 +333,7 @@ export function toGeoJSON(bundle) {
   return {
     type: 'FeatureCollection',
     generator: 'Elsewhere ' + bundle.version,
+    generatorId: bundle.generatorId,
     synthetic: true,
     seed: bundle.seed,
     origin: bundle.origin,
@@ -538,6 +548,7 @@ export function toOSM(bundle) {
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<osm version="0.6" generator="Elsewhere ' +
       bundle.version +
+      (bundle.generatorId ? ' build ' + xmlEscape(bundle.generatorId) : '') +
       ' synthetic game data" upload="never" download="never">',
     '<bounds minlat="' +
       y1.toFixed(7) +

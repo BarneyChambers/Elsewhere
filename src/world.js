@@ -1,3 +1,4 @@
+import { GENERATOR_ID } from './revision.js';
 import { DisplayCache } from './display.js';
 import { landmarkProgramme } from './landmarks.js';
 import { facilitiesIn, facilitiesFor, facilityReservations } from './facilities.js';
@@ -83,6 +84,7 @@ export class World {
     this.straitName = placeName(2, this.s + 174) + ' Sea';
     this.basin = makeBasin(this);
     this.version = VERSION;
+    this.generatorId = GENERATOR_ID;
     const cache = clamp(options.cacheScale ?? 1, 0.04, 5);
     this.displayBlocks = new DisplayCache(cache);
     for (const [id, n] of Object.entries({

@@ -14,7 +14,8 @@ const glyphs = {
   compass: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Zm-6-4-2.6 5.4L8 16l2.6-5.4z',
   home: 'm3 10 9-7 9 7M5 9v11h5v-6h4v6h5V9',
   link: 'M10 13a5 5 0 0 0 7.1 0l3-3A5 5 0 0 0 13 3l-1.8 1.8m2.8 6.2a5 5 0 0 0-7.1 0l-3 3A5 5 0 0 0 11 21l1.8-1.8',
-  drive: 'M3 10l2.6-6h12.8l2.6 6M3 10h18a1 1 0 0 1 1 1v6H2v-6a1 1 0 0 1 1-1ZM5 13.5h2m10 0h2M4 17v2.5h3V17m10 0v2.5h3V17',
+  drive:
+    'M3 10l2.6-6h12.8l2.6 6M3 10h18a1 1 0 0 1 1 1v6H2v-6a1 1 0 0 1 1-1ZM5 13.5h2m10 0h2M4 17v2.5h3V17m10 0v2.5h3V17',
   walk: 'M15 4a1.7 1.7 0 1 1-3.4 0A1.7 1.7 0 1 1 15 4ZM5.5 12.5l1-3.5 5-2 2.5 1 2 3.5 3.5 1M12 7.5l-1.5 6 4.5 3 1 5M10.5 14l-1.8 4-4 3',
   route:
     'M8 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm14 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM8 6h9a3 3 0 1 1 0 6H7a3 3 0 1 0 0 6h9',
@@ -53,7 +54,7 @@ const map = $('map'),
   vp = $('viewport'),
   ctx = map.getContext('2d', { alpha: false });
 const state = { seed: 'Halcyon', x: 0, y: -165, z: 15.65 };
-const layers = {
+const defaultLayers = {
   languages: false,
   boundaries: true,
   terrain: true,
@@ -64,6 +65,8 @@ const layers = {
   pois: true,
   labels: true
 };
+const layers = { ...defaultLayers };
+let worldProgress = null;
 const reduced = window.matchMedia('(prefers-reduced-motion:reduce)').matches;
 const ratio = () => Math.min(window.devicePixelRatio || 1, 2);
 let cameraHash;
@@ -605,9 +608,12 @@ function jumpTo(x, y, z) {
   requestPaint();
   schedule(0, true);
 }
-function loadSeed(seed, reset = true) {
+function loadSeed(seed, reset = true, progress) {
   lastUpdate = 0;
-  state.seed = seed.trim() || 'Halcyon';
+  const next = seed.trim() || 'Halcyon';
+  if (progress !== undefined || lookupWorld?.seed !== next) worldProgress = progress ?? null;
+  fileError(null);
+  state.seed = next;
   $('seed').value = state.seed;
   $('apply').hidden = true;
   lookupWorld = new World(state.seed, { cacheScale: 0.3 });
@@ -1377,7 +1383,7 @@ function download(blob, format) {
   a.download =
     'Elsewhere-' +
     name +
-    (format === 'streets' ? '-roads' : '') +
+    (format === 'streets' ? '-roads' : format === 'json' || format === 'html' ? '-world' : '') +
     '.' +
     (['game', 'streets'].includes(format) ? 'json' : format);
   document.body.append(a);
@@ -1386,6 +1392,61 @@ function download(blob, format) {
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
   notify('Ready · ' + a.download);
 }
+// Recreate a fresh document using the original viewer, styles and licences.
+// Only the inert state field varies. Never serialize the live interface.
+function portableCopy(text) {
+  const safe = text.replaceAll('<', '\\u003c');
+  const html = viewerTemplate
+    .replace('/*CSS*/', () => viewerStyle)
+    .replace('>null</script>', () => '>' + safe + '</script>')
+    .replace('/*APP*/', () => viewerScript);
+  return new Blob([html], { type: 'text/html;charset=utf-8' });
+}
+function restoreView(data) {
+  Object.assign(state, data.camera, { seed: data.seed });
+  Object.assign(layers, defaultLayers, data.layers);
+  for (const box of all('#toggles input')) box.checked = layers[box.name];
+}
+function fileError(error) {
+  $('world-error').hidden = !error;
+  $('world-error').textContent = error?.message || '';
+  if (error && active === 'export') $('world-error').scrollIntoView({ block: 'nearest' });
+}
+async function worldFile(command, file) {
+  const source = lookupWorld;
+  const buttons = all('#world-files button');
+  for (const b of buttons) b.disabled = true;
+  fileError(null);
+  try {
+    if (command === 'open') {
+      if (!file || file.size > MAX_SAVE_BYTES) throw new Error('Choose a world save no larger than 8 MiB.');
+      const data = await readWorldSave(await file.text());
+      if (lookupWorld !== source) return;
+      restoreView(data);
+      loadSeed(data.seed, false, data.progress);
+      notify('Restored ' + data.seed);
+      document.querySelector('[data-panel="export"]').focus();
+      return;
+    }
+    const text = await saveWorld(source, { camera: state, layers, progress: worldProgress });
+    if (lookupWorld !== source) return;
+    download(command === 'html' ? portableCopy(text) : new Blob([text], { type: 'application/json' }), command);
+  } catch (error) {
+    if (lookupWorld === source) fileError(error);
+  } finally {
+    for (const b of buttons) b.disabled = false;
+    $('world-file').value = '';
+  }
+}
+$('save-html').onclick = () => worldFile('html');
+$('save-json').onclick = () => worldFile('json');
+$('open-json').onclick = () => $('world-file').click();
+$('world-file').onchange = e => {
+  const file = e.target.files[0];
+  if (file) worldFile('open', file);
+};
+$('world-version').textContent = VERSION + ' · ' + GENERATOR_ID.slice(0, 8);
+$('version-label').textContent = 'Elsewhere ' + VERSION + ' · local JavaScript generator';
 function saveMap() {
   const fmt = $('format').value;
   if (fmt === 'png') {
@@ -1655,19 +1716,38 @@ window.addEventListener('hashchange', () => {
   readLink();
   loadSeed(state.seed, false);
 });
-buildToggles();
-loadSeed(state.seed, false);
-resize();
-Promise.all([
-  document.fonts.load('14px "Noto Sans"', 'Mā港町春节नमस्ते বাংলা العربية اردو Русский'),
-  document.fonts.load('600 16px "Noto Sans"'),
-  loadSymbols()
-])
-  .catch(console.warn)
-  .finally(() => {
-    readyFonts = true;
-    schedule(0, true);
-  });
+async function startViewer() {
+  let failure;
+  const saved = $('world-state').textContent;
+  if (saved !== 'null') {
+    try {
+      const data = await readWorldSave(saved);
+      restoreView(data);
+      if (location.hash) readLink();
+      if (data.seed === state.seed.trim()) worldProgress = data.progress;
+    } catch (error) {
+      failure = error;
+    }
+  }
+  buildToggles();
+  loadSeed(state.seed, false, worldProgress);
+  if (failure) {
+    panel('export');
+    fileError(failure);
+  }
+  resize();
+  Promise.all([
+    document.fonts.load('14px "Noto Sans"', 'Mā港町春节नमस्ते বাংলা العربية اردو Русский'),
+    document.fonts.load('600 16px "Noto Sans"'),
+    loadSymbols()
+  ])
+    .catch(console.warn)
+    .finally(() => {
+      readyFonts = true;
+      schedule(0, true);
+    });
+}
+startViewer();
 function clearNearby() {
   clearTimeout(nearbyTimer);
   nearbyId = 0;

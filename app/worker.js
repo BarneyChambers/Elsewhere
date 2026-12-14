@@ -53,6 +53,8 @@ self.onmessage = async ({ data: q, ports }) => {
               ? JSON.stringify({
                   units: 'm',
                   seed: q.seed,
+                  version: model.version,
+                  generatorId: model.generatorId,
                   bounds: q.bounds,
                   ...roadGraph(model.features, { noded: true })
                 })
