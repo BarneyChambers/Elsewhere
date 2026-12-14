@@ -34,7 +34,7 @@ import {
   segDist2,
   Grid
 } from './math.js';
-import { profiles, facilityName } from './names.js';
+import { profiles, facilityName, venueName } from './names.js';
 
 const realWidths = {
   motorway_link: 6,
@@ -1211,12 +1211,11 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
           const { key, type, cuisine } = occupant;
           // Work through the whole block in stable lot order, including stores
           // hidden at this zoom. Search, exports and nested views must all agree.
-          let name = facilityName(town.l, seed, type, town.name);
-          for (let n = 1; n <= 8 && venueNames.has(name); n++)
-            name = facilityName(town.l, hashInt(seed + n * 2654435769), type, town.name);
+          const name = venueName(town, seed, occupant, center, venueNames, tags['addr:street']);
           venueNames.add(name);
           if (detail < 16 && key === 'shop') break;
           const business = { [key]: type, name, opening_hours: businessHours(type, seed) };
+          if (occupant.brand) business.brand = occupant.brand;
           for (const address of ['addr:street', 'addr:housenumber', 'addr:city'])
             if (tags[address]) business[address] = tags[address];
           if (cuisine) business.cuisine = cuisine;

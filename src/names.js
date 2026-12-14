@@ -381,6 +381,111 @@ const branches = [
   '@ Postanesi',
   'Ufficio postale @'
 ];
+// Short trade names have a preferred part of each neighbourhood. Rank them
+// from the venue coordinate, so a shop across a block or tile boundary has
+// the same priority when it is the only visible shop. Distinct branches
+// with an explicit brand bypass this choice.
+function localTradePriority(name, p) {
+  const s = hash(name);
+  const dx = p[0] / 820 - roll(s, 44),
+    dy = p[1] / 820 - roll(s, 45);
+  return (dx - Math.round(dx)) ** 2 + (dy - Math.round(dy)) ** 2 < 0.033;
+}
+const diningSigns = {
+  0: [
+    'Restaurant ',
+    'Pizzeria ',
+    'Osteria ',
+    'Restaurant asiatique ',
+    'Cuisine indienne ',
+    'Bistrot ',
+    'Auberge '
+  ],
+  1: ['Gasthaus ', 'Pizzeria ', 'Trattoria ', 'Asia Haus ', 'Indisches Restaurant ', 'Landgasthof ', 'Wirtshaus '],
+  2: [' Kitchen', ' Pizza', ' Trattoria', ' Asian Kitchen', ' Curry House', ' Table', ' Grill'],
+  3: ['Restaurante ', 'Pizzería ', 'Trattoria ', 'Cocina Asiática ', 'Restaurante Indio ', 'Mesón ', 'Casa '],
+  4: ['Restaurang ', 'Pizzeria ', 'Trattoria ', 'Asiatisk restaurang ', 'Indisk restaurang ', 'Värdshus ', 'Kök '],
+  6: ['食堂', 'ピザ', 'イタリア料理店', 'アジア料理店', 'インド料理店', '郷土料理店', 'ごはん処'],
+  7: ['餐厅', '披萨', '意式餐厅', '餐厅', '印度餐厅', '地方菜馆', '家常菜馆'],
+  8: [' भोजनालय', ' पिज़्ज़ा', ' इटालियन किचन', ' एशियन किचन', ' भोजनालय', ' ढाबा', ' रसोई'],
+  9: ['مطعم ', 'بيتزا ', 'مطعم إيطالي ', 'مطعم آسيوي ', 'مطعم هندي ', 'مطبخ ', 'دار '],
+  10: [
+    ' রেস্তোরাঁ',
+    ' পিৎজা',
+    ' ইতালীয় রেস্তোরাঁ',
+    ' এশীয় রেস্তোরাঁ',
+    ' ভারতীয় রেস্তোরাঁ',
+    ' খাবার ঘর',
+    ' রান্নাঘর'
+  ],
+  11: [
+    'Restaurante ',
+    'Pizzaria ',
+    'Trattoria ',
+    'Cozinha Asiática ',
+    'Restaurante Indiano ',
+    'Cozinha ',
+    'Cantina '
+  ],
+  12: ['Warung ', 'Pizza ', 'Trattoria ', 'Dapur Asia ', 'Restoran India ', 'Rumah Makan ', 'Dapur '],
+  13: [
+    ' ریستوران',
+    ' پیزا',
+    ' اطالوی ریستوران',
+    ' ایشیائی ریستوران',
+    ' بھارتی ریستوران',
+    ' ڈھابا',
+    ' باورچی خانہ'
+  ],
+  14: ['Ресторан ', 'Пиццерия ', 'Траттория ', 'Азиатское кафе ', 'Индийский ресторан ', 'Трактир ', 'Столовая '],
+  15: [' Lokantası', ' Pizza', ' İtalyan Mutfağı', ' Asya Mutfağı', ' Hint Mutfağı', ' Sofrası', ' Mutfağı'],
+  16: [
+    'Trattoria ',
+    'Pizzeria ',
+    'Ristorante ',
+    'Ristorante asiatico ',
+    'Ristorante indiano ',
+    'Osteria ',
+    'Locanda '
+  ]
+};
+const cuisines = ['restaurant', 'pizza', 'italian', 'asian', 'indian', 'regional', 'local'];
+const shopSigns = {
+  cafe: ['咖啡馆', '咖啡', '咖啡屋', '咖啡社'],
+  convenience: ['便利店', '便民店', '小超市', '社区超市'],
+  hairdresser: ['理发店', '美发店', '发艺', '发廊']
+};
+export function venueName(town, seed, occupant, p, used, street) {
+  const { type, cuisine, brand } = occupant;
+  if (brand) return brand;
+  const l = town.l;
+  let name;
+  for (let n = 0; n <= 12; n++) {
+    const s = n ? hashInt(seed + n * 2654435769) : seed;
+    name = facilityName(l, s, type, town.name);
+    let houseCuisine = false;
+    if (type === 'restaurant' && cuisine) {
+      const patterns = diningSigns[l === 5 ? 2 : l],
+        i = cuisines.indexOf(cuisine);
+      if (i > 0) {
+        houseCuisine = patterns[0] === patterns[i];
+        name = name.replace(patterns[0], patterns[i]);
+      }
+    } else if (l === 7 && shopSigns[type]) {
+      const terms = shopSigns[type];
+      name = name.replace(terms[0], pick(terms, street ? hash(street) : s, 47));
+    }
+    if (used.has(name)) continue;
+    // Keep the small stock of short brand names local. Other premises draw
+    // on the wider place vocabulary and independent proprietors.
+    const common =
+      l < 6
+        ? roll(s, 18) < 0.17 || (['bar', 'pub', 'restaurant', 'fast_food'].includes(type) && roll(s, 3) < 0.1)
+        : roll(s, 8) < ([11, 16].includes(l) ? 0.3 : 0.11);
+    if (!common || houseCuisine || localTradePriority(name, p) || n === 12) break;
+  }
+  return name;
+}
 export function facilityName(k, s, type, town) {
   if (type === 'post_office') return placePhrase(k, branches[k], placeName(k, hashInt(s)));
   if (k >= 6) return localFacility(k, s, type, town);
