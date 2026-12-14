@@ -150,3 +150,29 @@ These extra views use `d6a94a3`. Compare the station detail with [HarbourFront i
 
 - Waterfront `#seed=barney&x=48780&y=294130&z=13.19`
 - Station `#seed=barney&x=48198.72&y=294104.08&z=15.45`
+
+## Checking long blocks
+
+The waterfront investigation led to three additional locations. Each large block sits beside a railway, an expressway or both. At Sumber Mas the surrounding 370-metre square had no buildings or subway entrance. The railway aligns with the edge of the empty residential strip in seed `Twelve`. In seed `Grid8`, the school grounds covered over a square kilometre.
+
+On build `4ea69b8` we checked 27 × 27 km windows centred on the main and coastal cities of twelve seeds. Among planned blocks intersecting those windows, ten were larger than 1 km² after excluding parks, woodland and landmark sites. Six of twelve coastal views contained such blocks. The twelve inland views contained none. These are sample counts, not a world-wide estimate.
+
+The sample used `barney`, `Halcyon`, `Survey-951a746e`, `Survey-8dfade37`, `Survey-7db42ee9`, `Orion`, `Survey-bff20ace`, `Mara`, `Talus-05`, `Delta-4`, `Grid8` and `Twelve`.
+
+### Sumber Mas
+
+`#seed=Survey-8dfade37&x=-25626.6&y=320965.23&z=14.6`
+
+[![Sumber Mas](check-sumber.webp)](check-sumber.webp)
+
+### Housing between two railway lines
+
+`#seed=Twelve&x=-26218&y=319763&z=14.57`
+
+[![Housing between two railway lines](check-residential.webp)](check-residential.webp)
+
+### School and adjacent park
+
+`#seed=Grid8&x=-4701&y=302750&z=15.04`
+
+[![School and adjacent park](check-school.webp)](check-school.webp)
