@@ -1376,8 +1376,10 @@ function drawLabels(
   if (z >= 12) pathLabels(rivers, true);
   const priorities = { station: 14, entrance: 13, hospital: 12, pharmacy: 10, bus_stop: 8, parking: 4, bench: 1 };
   const minimumZoom = { station: 12, entrance: 17, bench: 18 };
+  const exits = new Map();
   const ordered = pois.map(f => {
     const marker = poiSymbol(f.tags);
+    if (f.stationId && marker[0] === 'entrance' && z >= minimumZoom.entrance) exits.set(f.stationId, here(f));
     return [f, f.tags.amenity === 'place_of_worship' ? 12 : priorities[marker[0]] || 5, marker];
   });
   ordered.sort((a, b) => b[1] - a[1] || hash(a[0].id) - hash(b[0].id));
@@ -1418,8 +1420,17 @@ function drawLabels(
       const fs = z > 18 ? 11 : 10;
       textStyle(fs, 400);
       const ww = ctx.measureText(name).width;
-      for (const sign of [1, -1]) {
-        const cy = y + sign * (size * 0.5 + fs * 0.5 + (z < 16 ? 11 : 6));
+      // Prefer a label above the station if its lower position would hide
+      // the street entrance. The original position remains a fallback.
+      const dy = size * 0.5 + fs * 0.5 + (z < 16 ? 11 : 6);
+      const exit = ico === 'station' && exits.get(f.id);
+      const above =
+        exit &&
+        inside(exit, view) &&
+        Math.abs(exit[0] - x) < ww / 2 + 11 &&
+        Math.abs(exit[1] - y - dy) < fs / 2 + 11;
+      for (const sign of above ? [-1, 1] : [1, -1]) {
+        const cy = y + sign * dy;
         if (reserve(x, cy, ww, fs, 0.9)) {
           label(name, x, cy, f.tags.shop ? C['shop-text'] : col, 2.4, '#ffffffe6');
           break;

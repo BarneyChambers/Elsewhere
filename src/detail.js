@@ -13,6 +13,8 @@ import {
   key,
   contains,
   segDist2,
+  nearest,
+  centerBox,
   inside,
   hits,
   pad,
@@ -23,7 +25,7 @@ import {
   point,
   line
 } from './math.js';
-import { corridorIndex, rightOfWay } from './blocks.js';
+import { corridorIndex, develop, rightOfWay } from './blocks.js';
 const rank = {
   trunk: 5,
   primary: 4,
@@ -90,6 +92,78 @@ export function busPlatforms(w, f, towns, box, corridors, append) {
       })
     );
   }
+}
+// Subways stay on their tracks at layer -2. Choose a distinct surface
+// entrance on a public path or the pedestrian verge of a nearby street.
+export const entranceRadius = 170;
+function clearStationApproach(w, p, plans, corridors) {
+  if (!clearVerge(p, corridors)) return false;
+  const box = centerBox(p, 2);
+  // Check just the adjoining plots, even when a tight crop excludes the
+  // station itself. Candidate selection must not depend on visible houses.
+  for (const [town, plan] of plans)
+    for (const b of plan.blocks) {
+      if (b.kind === 'landmark' || !hits(b.box, box)) continue;
+      const fs = w.blocks.get(b.id, () => develop(b, town, corridors));
+      for (const f of fs) {
+        if (!hits(f.box, box)) continue;
+        if (f.tags.building && contains(p, f.p)) return false;
+        if (
+          f.kind === 'line' &&
+          (f.tags.access === 'private' || f.tags.highway === 'service') &&
+          f.p.slice(1).some((q, i) => segDist2(p, q, f.p[i]) < 1.5 ** 2)
+        )
+          return false;
+      }
+    }
+  return true;
+}
+export function subwayEntrance(w, station, roads, corridors, plans) {
+  const centre = station.p[0],
+    near = centerBox(centre, entranceRadius + 8);
+  const candidates = [];
+  for (const road of roads) {
+    const tags = road.tags;
+    if (
+      !hits(road.box, near) ||
+      tags.bridge ||
+      tags.tunnel ||
+      tags.access === 'private' ||
+      tags.man_made ||
+      road.site
+    )
+      continue;
+    const path = tags.highway === 'footway';
+    if (!path && (!rank[tags.highway] || rank[tags.highway] >= 5)) continue;
+    for (let i = 1; i < road.p.length; i++) {
+      const a = road.p[i - 1],
+        q = road.p[i],
+        d = dist(a, q);
+      if (d < 5 || segDist2(centre, a, q) > (entranceRadius + 8) ** 2) continue;
+      const projection = dist(a, nearest(centre, a, q));
+      const verge = normal(unit(sub(q, a)));
+      for (const shift of [0, -22, 22, -9, 9, -36, 36]) {
+        const t = (projection + shift) / d;
+        if (t < 0 || t > 1) continue;
+        const base = lerp(a, q, t);
+        for (const side of path ? [0] : [-1, 1]) {
+          const p = add(base, verge, side * Math.max(1.8, rightOfWay(road) - 0.43));
+          const metres = dist(centre, p);
+          if (metres < 18 || metres > entranceRadius) continue;
+          candidates.push({ p, cost: metres + (path ? 0 : 9) });
+        }
+      }
+    }
+  }
+  candidates.sort((a, b) => a.cost - b.cost || a.p[0] - b.p[0] || a.p[1] - b.p[1]);
+  const best = candidates.find(c => clearStationApproach(w, c.p, plans, corridors));
+  if (best)
+    return point(
+      station.id + '/entrance',
+      best.p,
+      { railway: 'subway_entrance', ref: station.tags.ref, layer: '0' },
+      { stationId: station.id, detail: 17 }
+    );
 }
 const fixtureShifts = [0, -4, 4, -8, 8];
 export function streetDetails(w, roads, towns, box, z, fixtures) {

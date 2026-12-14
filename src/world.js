@@ -31,7 +31,7 @@ import { planTown } from './city.js';
 import { corridorIndex, develop, zone } from './blocks.js';
 import { countryside } from './country.js';
 import { splitBridges, lakesideStreets } from './topology.js';
-import { streetDetails, busPlatforms } from './detail.js';
+import { streetDetails, busPlatforms, entranceRadius, subwayEntrance } from './detail.js';
 import { profiles, placeName } from './names.js';
 
 // Split long corridors on fixed world vertices before detecting spans. A bridge
@@ -486,6 +486,8 @@ export class World {
     for (const m of findSites(this, pad(b, 55300), 0)) if (m.metro && !seenSites.has(m.id)) towns.push(m);
     const waters = rivers(this, surroundings, z),
       trunks = transport(this, surroundings, tier, !opts.display || z >= 8);
+    const stationBox = z >= 17 && !opts.poisOnly && !opts.roadsOnly ? pad(b, entranceRadius) : null;
+    const subways = [];
     basins = waters.filter(f => f.surface === 'basin' && hits(f.box, surroundings));
     if (z >= 10 && inside(e.head.p, pad(b, 22500)))
       for (const f of coastBelt(this)) {
@@ -495,8 +497,15 @@ export class World {
     if (z >= 8)
       for (const t of towns)
         if (t.metro) {
-          for (const f of metroLayout(this, t).network) if (hits(surroundings, f.box)) trunks.push(f);
+          const layout = metroLayout(this, t);
+          for (const f of layout.network) if (hits(surroundings, f.box)) trunks.push(f);
+          if (stationBox)
+            for (const f of layout.stops)
+              if (f.tags.station === 'subway' && inside(f.p[0], stationBox)) subways.push(f);
         }
+    // Keep the opposite side of a subway station available when only its
+    // entrance lies in this crop. Ward and section buffers surround this box.
+    const streetBox = subways.length ? stationBox : b;
     const sites = z >= 9 ? facilitiesIn(this, pad(b, 1850)) : [];
     for (const campus of sites) {
       for (const f of campus.features) append(f);
@@ -516,7 +525,7 @@ export class World {
         for (const f of anchors(this, t))
           if (f.kind === 'point') append(f);
           else streets.push(f);
-        populateMetro(this, t, b, z, streets, plans, append, opts.junctionRoads);
+        populateMetro(this, t, streetBox, z, streets, plans, append, opts.junctionRoads);
         continue;
       }
       if (!inside(t.p, pad(b, 1.6 * t.r + 600))) continue;
@@ -600,13 +609,14 @@ export class World {
     }
     if (opts.poisOnly) return out;
     if (z >= 12) {
-      const visible = pad(b, 230);
+      const visible = pad(streetBox, 230);
       const ways = local
         .filter(f => hits(f.box, visible))
         .flatMap(sections)
         .filter(f => hits(f.box, visible));
       const motorways = trunks.filter(f => f.tags.highway === 'motorway').flatMap(sections);
       const cut = splitBridges(ways, waters, pad(b, 9200), motorways);
+      for (const station of subways) append(subwayEntrance(this, station, cut, corridors, plans));
       if (z >= 14)
         for (const f of ways)
           if (f.turningHead && dist2(f.turningHead, f.p.at(-1)) < 0.01)
