@@ -704,7 +704,7 @@ function placeGate(corridors, gate, front, u, width, onLand) {
 // Look for real gaps in the completed frontage. A shared courtyard may
 // move toward its entrance on a deep plot, without removing a home or
 // changing street numbers to make room.
-function sharedCourt(b, fronts, taken, corridors, out, detail, convex, onLand) {
+function sharedCourt(b, town, fronts, taken, corridors, out, detail, convex, onLand) {
   const { ps, c } = b,
     gaps = [],
     r = random(b.s + 85241);
@@ -777,6 +777,7 @@ function sharedCourt(b, fronts, taken, corridors, out, detail, convex, onLand) {
         );
       });
       if (!clear) break;
+      let addressRoad = curb.street;
       // Preserve the garden and the wing at a bridge abutment. Only the
       // short approach across the verge needs to move down to street level.
       if (corridors.gradeAccess?.changed.has(curb.street.id)) {
@@ -791,6 +792,7 @@ function sharedCourt(b, fronts, taken, corridors, out, detail, convex, onLand) {
           });
           if (!safe) break;
           passage.splice(0, 1, ...entry.path);
+          if (entry.road.tags.name !== curb.street.tags.name) addressRoad = entry.road;
         }
       }
       const id = b.id + '/court';
@@ -803,8 +805,18 @@ function sharedCourt(b, fronts, taken, corridors, out, detail, convex, onLand) {
         const door = add(center, v, h / 2 - back);
         const ring = rectangle(add(door, v, back / 2), u, w * r(0.55, 0.84), back);
         ring.splice(1, 0, door);
+        // Count from the actual public mouth, even if the walk bends.
+        // Front doors already occupy the plain number and its A suffix.
+        const address = {};
+        if (addressRoad.tags.name) {
+          const number = frontageAddress(passage[0], addressRoad, sub(door, passage[0]), town);
+          address['addr:city'] = town.name;
+          address['addr:street'] = addressRoad.tags.name;
+          address['addr:housenumber'] = number.endsWith('A') ? number.slice(0, -1) + 'C' : number + 'B';
+        }
         out.push(
           polygon(id + '/wing', ring, {
+            ...address,
             building: 'apartments',
             'building:levels': String(r.int(2, 4)),
             'roof:shape': r.pick(['gabled', 'flat'])
@@ -1215,7 +1227,7 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
       break;
     }
   }
-  const court = fronts && sharedCourt(b, fronts, taken, corridors, out, detail, convex, onLand);
+  const court = fronts && sharedCourt(b, town, fronts, taken, corridors, out, detail, convex, onLand);
   if (!court && kind === 'residential' && A > 2900 && r() < 0.39) {
     rearGarden(b, taken, corridors, out, detail, convex, onLand);
   } else if (!court && contains(c, ps) && A > 2900) {
