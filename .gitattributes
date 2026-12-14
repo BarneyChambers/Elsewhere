@@ -1,6 +1,7 @@
 * text=auto eol=lf
 *.woff2 binary
 *.png binary
+*.webp binary
 *.gz binary
 vendor/clipper.js -text
 vendor/delaunator.min.js -text

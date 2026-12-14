@@ -127,6 +127,12 @@ node tools/export.mjs exports Halcyon 0 -165 3200 2600
 
 > **Fictional geography.** Exports place the local map at synthetic geographic coordinates. Never upload these features to OpenStreetMap. The interactive viewer interprets a selection of Carto styles. The optional [reference renderer](carto/) runs the upstream stylesheet separately.
 
+## What we check
+
+[Visual reviews](docs/reviews/) pair ten generated locations at a time with comparable OpenMapTiles views. Each includes the seed, camera and a link to the real place. [Open issues](https://github.com/BarneyChambers/Elsewhere/issues) track the differences that affect how the map looks or plays.
+
+The [performance notes](docs/Performance.md) explain how to measure a cold start, a pan and the time spent drawing a busy neighbourhood. They also cover checks for incomplete exports and stale views.
+
 ## Inside the repository
 
 | Directory | What lives here |
