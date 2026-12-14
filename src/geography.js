@@ -118,7 +118,7 @@ export function oceanSection(w, y) {
 // The same sample can also return a height limit in metres on dry land.
 // Headlands and the bay have their own metre-based distances, so the
 // inner stretches use a 1 in 8 or 1 in 10 rise from the waterline.
-function continentalSample(w, x, y, thresholdOnly, terrain = false) {
+function continentalSample(w, x, y, thresholdOnly, terrain = false, limit = Infinity) {
   const s = w.s,
     e = w.earth,
     r2 = x * x + y * y;
@@ -193,12 +193,18 @@ function continentalSample(w, x, y, thresholdOnly, terrain = false) {
   // Outside local blends, the remaining octaves can only move a sample
   // by 0.589, 0.242 and 0.069 at these successive cutoffs. Leave 0.085
   // for every threshold used by roads and shoreline checks.
-  const bounded = thresholdOnly && channel >= 703000 && ridge <= 0 && dh >= 85200 ** 2 && db >= 177000 ** 2;
+  const plain = channel >= 703000 && ridge <= 0 && dh >= 85200 ** 2 && db >= 177000 ** 2;
+  const bounded = thresholdOnly && plain;
+  // The coarsest coastal ceiling is 21,800 times the available rise.
+  // Its remaining noise amplitudes sum to 0.589, then 0.242. Once that
+  // lower bound clears the taper there is no need to sample tiny coves.
+  if (plain && terrain && m > 0.59 + limit / 21800) return limit;
   if (bounded && Math.abs(m) > 0.675) return m;
   const coarse =
     0.204 * noise(s + 3, x / 302000 + 3.1, y / 302000 + 2.3) +
     0.143 * noise(s + 6, (x - y * 0.35) / 116000, (y + x * 0.35) / 116000);
   if (bounded && Math.abs(m + coarse) > 0.328) return m + coarse;
+  if (plain && terrain && m + coarse > 0.243 + limit / 21800) return limit;
   const rise = 0.071 * noise(s + 16, x / 14200, y / 14200),
     broadShore = 0.102 * noise(s + 13, x / 41500, y / 41500) + rise;
   if (bounded && Math.abs(m + coarse + broadShore) > 0.155) return m + coarse + broadShore;
@@ -277,8 +283,8 @@ function continentalSample(w, x, y, thresholdOnly, terrain = false) {
   return (riseLimit * local) / mix(riseLimit, local, weight);
 }
 // Preserve the sign of the original shore. Negative values denote water.
-export function coastalCeiling(w, x, y) {
-  return continentalSample(w, x, y, false, true);
+export function coastalCeiling(w, x, y, limit) {
+  return continentalSample(w, x, y, false, true, limit);
 }
 export function continentalField(w, x, y) {
   return continentalSample(w, x, y, false);

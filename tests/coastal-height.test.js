@@ -6,6 +6,25 @@ import { naturalTerrain, passHeight } from '../src/relief.js';
 import { transport } from '../src/network.js';
 import { centerBox, dist, along, add, random } from '../src/math.js';
 
+test('early coastal bounds only skip detail above the effective terrain limit', () => {
+  const r = random(9205);
+  let shortcuts = 0;
+  for (const seed of ['Halcyon', 'Survey-e2aaec5f', 'Survey-b44b0f74', 'barney']) {
+    const w = new World(seed);
+    for (let i = 0; i < 1600; i++) {
+      const [x, y] = i < 800 ? [r(-50e6, 50e6), r(-50e6, 50e6)] : w.earth.bay.p.map(c => c + r(-250000, 250000));
+      const limit = r(35, 6000);
+      const exact = coastalCeiling(w, x, y);
+      const capped = coastalCeiling(w, x, y, limit);
+      if (exact === capped) continue;
+      shortcuts++;
+      assert.equal(capped, limit);
+      assert.ok(exact >= limit, seed + ' ' + x + ',' + y);
+    }
+  }
+  assert.ok(shortcuts > 0);
+});
+
 // Fixed locations from the original 500 m road surveys. Also survey the
 // current alignments so that a change in route cannot conceal a terrain bug.
 const coasts = [

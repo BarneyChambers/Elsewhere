@@ -179,13 +179,13 @@ export function passHeight(w, p, detail = true, coast = false, height = climateP
       ? channelRelief(w, x * 0.857 + y * 0.515, y * 0.857 - x * 0.515, clamp((height - 735) / 1480), 0)
       : 0;
   if (!coast) return height + relief;
-  const shore = coastalCeiling(w, x, y);
+  const shore = coastalCeiling(w, x, y, 1.35 * height);
   return shore <= 0 ? -1 : taper(height + relief, shore, height);
 }
 export function naturalTerrain(w, x, y) {
   if (!Number.isFinite(x) || !Number.isFinite(y)) throw new TypeError('Expected world coordinates');
   const a = climatePoint(w, x, y, {}),
-    shore = coastalCeiling(w, x, y),
+    shore = coastalCeiling(w, x, y, 1.35 * a.height),
     biome = shore < 0 ? (inPond(w, x, y) ? 'pond' : 'ocean') : a.biome;
   return {
     biome,

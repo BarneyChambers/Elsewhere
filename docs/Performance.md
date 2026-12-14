@@ -103,6 +103,12 @@ A comparison with `8865731` used the home and bay cities of 70 seeds. Network ge
 
 Run `node --test tests/rail-termini.test.js` to check that the smaller query still keeps each buffer clear of the full regional network.
 
+## Mountain passes
+
+The terrain sampler can skip small coastal features if even the lowest possible ceiling lies above the height needed for that slope. The full calculation remains available for coastlines and relief interpolation. A 200,000-point comparison with `4aae000` produced identical pass heights at both resolutions.
+
+The expensive test is a cold regional road and rail query at zoom 8.07 in Survey-b44b0f74, centred at (1,339,889, 7,457,016) in a 1,280 × 755 frame. In two batches alternating builds, median times fell from 959 to 822 ms and from 939 to 798 ms. All 49 railway lines retained their geometry, elevations and structures. The coastal region in Survey-e2aaec5f varied by about 4 ms in either direction.
+
 ## What the fast path preserves
 
 - Display zooms 14 and 15 store ordinary lot footprints and bounds as 64-bit coordinates with a dictionary for their fields. Each request sends a new buffer. The cache retains its own copy for the next movement.
