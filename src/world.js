@@ -104,6 +104,7 @@ export class World {
       routes: 5800,
       hydro: 950,
       atlasSheets: 1440,
+      atlasChannels: 2300,
       sheets: 620,
       poolRims: 256,
       waterBodies: 16384,
@@ -507,6 +508,7 @@ export class World {
       const cities = labels ? regionalCities(this, extent, z).filter(t => !seats.has(t.id)) : [];
       if (opts.display && labels) atlas = { sites: capitals.concat(cities), hidden: new Set() };
       for (const f of sheets(this, b, z, opts.display ? 'display' : null, atlas)) append(f);
+      if (labels) for (const f of rivers(this, b, z)) append(f);
       for (const f of map) append(f);
       for (const t of cities) append(point(t.id, t.p, t.tags, { region: t.k, regional: true }));
       return out;

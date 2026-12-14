@@ -481,6 +481,83 @@ function reach(w, n, step) {
   if (tags.name) water.name = tags.name;
   return [river, polygon(id + '/banks', banks, water, { surface: 'river' })];
 }
+// Atlas channels reuse the z6 curves. Follow a small, anchored sample
+// downstream from each region, then choose the longest real headwater
+// feeding it. The fixed search distance also bounds the query padding.
+const atlasSpan = 32;
+function atlasChannel(w, i, j) {
+  let stem = junction(w, i, j);
+  if (stem.shore < 0) return [];
+  for (let k = 0; k < 10; k++) {
+    const q = downstream(w, stem);
+    if (!q || q.shore < 0) break;
+    stem = q;
+  }
+  if (riverRank(w, stem) > 6) return [];
+  function upstream(n, left) {
+    let best = [];
+    if (left)
+      for (const a of inflow(w, n)) {
+        if (riverRank(w, a) > 6) continue;
+        const path = upstream(a, left - 1);
+        if (path.length > best.length) best = path;
+      }
+    best.push(n);
+    return best;
+  }
+  const nodes = upstream(stem, atlasSpan);
+  for (let k = 0; k < atlasSpan; k++) {
+    const q = downstream(w, nodes.at(-1));
+    if (!q || q.shore < 0) break;
+    nodes.push(q);
+  }
+  if (nodes.length < 10) return [];
+  const lines = [];
+  for (const n of nodes) {
+    const f = w.hydro.get(n.i + '/' + n.j + '/1750', () => reach(w, n, 1750))[0];
+    if (!f || (lines.length && lines.at(-1).drainsTo !== f.id)) break;
+    lines.push(f);
+    if (!f.drainsTo) break;
+  }
+  // Never cut a visible channel at the search limit or at a missing
+  // tributary. Its last reach ends on the coast or at a real lake.
+  return lines.length >= 10 && !lines.at(-1).drainsTo ? lines : [];
+}
+function atlasRivers(w, b, z, box) {
+  const found = new Map(),
+    stride = 32,
+    halo = atlasSpan + 14;
+  const ext = pad(
+    box.map(c => c / reachSize),
+    halo
+  );
+  const { side, axis } = w.basin;
+  const search = pad(b, (halo + stride / 2) * reachSize * Math.SQRT2);
+  const sparse = z < 5;
+  for (let j = Math.floor(ext[1] / stride); j <= Math.floor(ext[3] / stride); j++) {
+    for (let i = Math.floor(ext[0] / stride); i <= Math.floor(ext[2] / stride); i++) {
+      const p = add(add([0, 0], side, reachSize * stride * (i + 0.5)), axis, reachSize * stride * (j + 0.5));
+      if (!inside(p, search)) continue;
+      const list = w.atlasChannels.get((sparse ? 4 : 5) + '/' + i + '/' + j, () => {
+        const local = new Map(),
+          s = catchmentSeed(w, i, j);
+        // One sample at z4. Add four more at z5, always in different
+        // subcells. Keep the founding valley in the sample at both scales.
+        for (let k = !i && !j ? -1 : 0; k < (sparse ? 1 : 5); k++) {
+          const cell = (Math.floor(roll(s, 6013) * 8) + k * 5) % 8;
+          const x = k < 0 ? 0 : i * stride + (cell % 4) * 8 + Math.floor(roll(s, k * 2 + 6014) * 8);
+          const y = k < 0 ? 0 : j * stride + Math.floor(cell / 4) * 16 + Math.floor(roll(s, k * 2 + 6015) * 16);
+          const run = atlasChannel(w, x, y);
+          if (sparse && run.length < 16) continue;
+          for (const f of run) local.set(f.id, f);
+        }
+        return [...local.values()];
+      });
+      for (const f of list) if (hits(f.box, b)) found.set(f.id, f);
+    }
+  }
+  return [...found.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
 export function rivers(w, b, z) {
   const { axis, side } = w.basin;
   const box = bounds(
@@ -491,6 +568,7 @@ export function rivers(w, b, z) {
       [b[2], b[3]]
     ].map(p => [dot(p, side), dot(p, axis)])
   );
+  if (z < 6) return atlasRivers(w, b, z, box);
   const step = z >= 12 ? 30 : z >= 10 ? 150 : z >= 9 ? 380 : z >= 8 ? 850 : 1750,
     out = [];
   const near =

@@ -785,7 +785,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
   for (const type of ['river', 'stream']) {
     const ws =
       type === 'river'
-        ? [0, 0, 0, 0, 0, 0, 0.35, 0.55, 0.7, 1.2, 1.5, 1.8, 2.3, 3, 4.5, 6, 8, 10, 12, 13, 14]
+        ? [0, 0, 0, 0, 0.25, 0.32, 0.35, 0.55, 0.7, 1.2, 1.5, 1.8, 2.3, 3, 4.5, 6, 8, 10, 12, 13, 14]
         : [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.4, 0.8, 1.4, 2, 2.5, 3, 3.5, 4, 4.5, 5];
     const regional = z < 12;
     const group = rivers.filter(f => f.tags.waterway === type);
