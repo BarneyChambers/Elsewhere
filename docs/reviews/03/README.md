@@ -36,16 +36,17 @@ The follow-up uses commit `c1cf5306` and viewer checksum `f38769321712`. Each pa
 
 `#seed=Survey-951a746e&x=-52142&y=316848&z=10.53`
 
-[Compare with Odesa and the northwestern Black Sea](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#9.64/46.51/30.71) · 67.63 m/px · [#45](https://github.com/BarneyChambers/Elsewhere/issues/45) · [#49](https://github.com/BarneyChambers/Elsewhere/issues/49) · [#50](https://github.com/BarneyChambers/Elsewhere/issues/50) · [#51](https://github.com/BarneyChambers/Elsewhere/issues/51)
+[Compare with Odesa and the northwestern Black Sea](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#9.64/46.51/30.71) · 67.63 m/px · [#45](https://github.com/BarneyChambers/Elsewhere/issues/45) · [#49](https://github.com/BarneyChambers/Elsewhere/issues/49) · [#50](https://github.com/BarneyChambers/Elsewhere/issues/50) · [#51](https://github.com/BarneyChambers/Elsewhere/issues/51) · [#64](https://github.com/BarneyChambers/Elsewhere/issues/64)
 
 | Reviewed | Follow-up |
 | --- | --- |
 | [![Reviewed 03-metro](03-metro.webp)](03-metro.webp) | [![Follow-up 03-metro](03-metro-after.webp)](03-metro-after.webp) |
 
-- [#45](https://github.com/BarneyChambers/Elsewhere/issues/45) Plan dry continuations for roads clipped by the bay
-- [#49](https://github.com/BarneyChambers/Elsewhere/issues/49) Trim subway extensions and avoid isolated one-stop services
-- [#50](https://github.com/BarneyChambers/Elsewhere/issues/50) Keep independent subway tunnels separate in OSM exports
-- [#51](https://github.com/BarneyChambers/Elsewhere/issues/51) Resolve overlapping approaches to the same village
+- [#45](https://github.com/BarneyChambers/Elsewhere/issues/45) Plan dry continuations for roads clipped by the bay — All 192 coastal avenues in 24 bays now form continuous routes. All 384 ends connect to the centre. Both Р-41 and Р-6 carry through trips around the original inlets and avoid unmarked rail crossings.
+- [#49](https://github.com/BarneyChambers/Elsewhere/issues/49) Trim subway extensions and avoid isolated one-stop services — The first T3 tunnel now ends 91.53 m beyond the platform, down from 7,549.70 m. Across 48 cities all 273 retained subway sections serve at least two stations. All 5,104 retained stations and the surface rail lines matched the originals.
+- [#50](https://github.com/BarneyChambers/Elsewhere/issues/50) Keep independent subway tunnels separate in OSM exports — The 492 false subway junctions found across 48 cities are gone. Adjacent extracts now keep T2 and T3 separate even at coincident crop edges, while same-service tracks, explicit switches, stations and surface intersections still connect.
+- [#51](https://github.com/BarneyChambers/Elsewhere/issues/51) Resolve overlapping approaches to the same village — All 13 near-parallel pairs now share a road into town. No pair of the 84 remaining shared endpoints ran within 10 m after the first 100 m. Р-60 joins Р-41 roughly 1.34 km before Озероречье, with a three-way junction and a drivable path.
+- [#64](https://github.com/BarneyChambers/Elsewhere/issues/64) Reserve rail ends when a district is divided into streets
 
 ## 04 · Vila das Palmeiras
 
@@ -74,7 +75,7 @@ The follow-up uses commit `c1cf5306` and viewer checksum `f38769321712`. Each pa
 - [#38](https://github.com/BarneyChambers/Elsewhere/issues/38) Move zebra crossings out of junctions — Moved each reported crossing 12 m along its own street. The nearest other road centreline is now 11.42 m away in the river town and 13.94 m in the shopping district. All 77 crossings in five checked views cleared junctions.
 - [#40](https://github.com/BarneyChambers/Elsewhere/issues/40) Measure long road addresses from the local town — Regional roads now count from the local end. The three examples changed from 33523, 25446 and 18823 to 86, 39 and 6. All three districts have zero addresses above 2,000 in their 1.9 km samples.
 - [#42](https://github.com/BarneyChambers/Elsewhere/issues/42) Distinguish adjacent roads with duplicate addresses — The two Åkerby streets have separate names. Repeated full addresses in the four sample districts fell from 1,558 to 22 across 22,497 addressed buildings. No remaining repeats were within 200 m of one another in those windows.
-- [#48](https://github.com/BarneyChambers/Elsewhere/issues/48) Route across the street at paired pavements
+- [#48](https://github.com/BarneyChambers/Elsewhere/issues/48) Route across the street at paired pavements — The 1,285.73 m detour is now a direct 8.30 m walk. All 27 pairs of pavements connect at their marked street node in both the route graph and extract with 30 cm snapping, without adding any driving shortcuts.
 
 ## 06 · Заречинск
 
@@ -91,10 +92,10 @@ The follow-up uses commit `c1cf5306` and viewer checksum `f38769321712`. Each pa
 - [#32](https://github.com/BarneyChambers/Elsewhere/issues/32) Keep driveways on dry land — Checked three coastal squares, each 440 m across. All 147 retained approaches in the final build reached a road. Every corner of the 279 inspected footprints was on dry ground.
 - [#37](https://github.com/BarneyChambers/Elsewhere/issues/37) Keep benches and play areas clear of pedestrian paths — Retained 66 benches across four test areas with at least 2.2 m clearance. None of the 49 play areas intersected a path. The river town alone had 12 conflicts beforehand.
 - [#38](https://github.com/BarneyChambers/Elsewhere/issues/38) Move zebra crossings out of junctions — Moved each reported crossing 12 m along its own street. The nearest other road centreline is now 11.42 m away in the river town and 13.94 m in the shopping district. All 77 crossings in five checked views cleared junctions.
-- [#43](https://github.com/BarneyChambers/Elsewhere/issues/43) Remove overlapping harbour approaches and duplicate pavements
-- [#44](https://github.com/BarneyChambers/Elsewhere/issues/44) Keep buildings and playgrounds within the published campus
-- [#46](https://github.com/BarneyChambers/Elsewhere/issues/46) Refine small enclosed pools and classify them as inland water
-- [#48](https://github.com/BarneyChambers/Elsewhere/issues/48) Route across the street at paired pavements
+- [#43](https://github.com/BarneyChambers/Elsewhere/issues/43) Remove overlapping harbour approaches and duplicate pavements — Across 37 coastal towns, 6,620.25 m of duplicated road in 27 pairs fell to zero. Заречинск has one avenue with two pavements. Two partial approaches retained their uncovered 86.37 m and 224.22 m sections.
+- [#44](https://github.com/BarneyChambers/Elsewhere/issues/44) Keep buildings and playgrounds within the published campus — Kept all 283 school buildings in 296 coastal sites. Four were reduced to fit their grounds. All 145 playgrounds were retained and 84 additional yards now fit. Five walking routes reached school walls with 30 cm snapping.
+- [#46](https://github.com/BarneyChambers/Elsewhere/issues/46) Refine small enclosed pools and classify them as inland water — The four-corner 610 m² patch became a 66-point, 2,424.11 m² pond, within 0.3% of a one-metre contour. Checked a pond straddling a sheet edge, a real inlet and the OSM output.
+- [#48](https://github.com/BarneyChambers/Elsewhere/issues/48) Route across the street at paired pavements — The 1,285.73 m detour is now a direct 8.30 m walk. All 27 pairs of pavements connect at their marked street node in both the route graph and extract with 30 cm snapping, without adding any driving shortcuts.
 
 ## 07 · مطار حصن السدرة
 
@@ -108,7 +109,7 @@ The follow-up uses commit `c1cf5306` and viewer checksum `f38769321712`. Each pa
 
 - [#33](https://github.com/BarneyChambers/Elsewhere/issues/33) Eliminate a duplicate taxiway — Overlapping taxiway length fell from 229.995 m to zero in the generated and exported linework. The apron still connects all nine stands and both runways.
 - [#34](https://github.com/BarneyChambers/Elsewhere/issues/34) Connect buses to passenger entrances — A main entrance now joins the bus and forecourt. All six walking routes passed across two airports, and cars could not follow either footpath. The terminal outline and door share an OSM node.
-- [#52](https://github.com/BarneyChambers/Elsewhere/issues/52) Provide ground service roads to hangars
+- [#52](https://github.com/BarneyChambers/Elsewhere/issues/52) Provide ground service roads to hangars — All six hangars at both tested airports now have private service roads sharing a node with each rear entrance. Public routes still reach the car parks and stay off the service lanes.
 
 ## 08 · Old quarter
 
@@ -126,7 +127,7 @@ The follow-up uses commit `c1cf5306` and viewer checksum `f38769321712`. Each pa
 - [#38](https://github.com/BarneyChambers/Elsewhere/issues/38) Move zebra crossings out of junctions — Moved each reported crossing 12 m along its own street. The nearest other road centreline is now 11.42 m away in the river town and 13.94 m in the shopping district. All 77 crossings in five checked views cleared junctions.
 - [#40](https://github.com/BarneyChambers/Elsewhere/issues/40) Measure long road addresses from the local town — Regional roads now count from the local end. The three examples changed from 33523, 25446 and 18823 to 86, 39 and 6. All three districts have zero addresses above 2,000 in their 1.9 km samples.
 - [#42](https://github.com/BarneyChambers/Elsewhere/issues/42) Distinguish adjacent roads with duplicate addresses — The two Åkerby streets have separate names. Repeated full addresses in the four sample districts fell from 1,558 to 22 across 22,497 addressed buildings. No remaining repeats were within 200 m of one another in those windows.
-- [#48](https://github.com/BarneyChambers/Elsewhere/issues/48) Route across the street at paired pavements
+- [#48](https://github.com/BarneyChambers/Elsewhere/issues/48) Route across the street at paired pavements — The 1,285.73 m detour is now a direct 8.30 m walk. All 27 pairs of pavements connect at their marked street node in both the route graph and extract with 30 cm snapping, without adding any driving shortcuts.
 
 ## 09 · Kedai Kopi Tanjung Harapan
 
@@ -143,8 +144,8 @@ The follow-up uses commit `c1cf5306` and viewer checksum `f38769321712`. Each pa
 - [#38](https://github.com/BarneyChambers/Elsewhere/issues/38) Move zebra crossings out of junctions — Moved each reported crossing 12 m along its own street. The nearest other road centreline is now 11.42 m away in the river town and 13.94 m in the shopping district. All 77 crossings in five checked views cleared junctions.
 - [#40](https://github.com/BarneyChambers/Elsewhere/issues/40) Measure long road addresses from the local town — Regional roads now count from the local end. The three examples changed from 33523, 25446 and 18823 to 86, 39 and 6. All three districts have zero addresses above 2,000 in their 1.9 km samples.
 - [#42](https://github.com/BarneyChambers/Elsewhere/issues/42) Distinguish adjacent roads with duplicate addresses — The two Åkerby streets have separate names. Repeated full addresses in the four sample districts fell from 1,558 to 22 across 22,497 addressed buildings. No remaining repeats were within 200 m of one another in those windows.
-- [#47](https://github.com/BarneyChambers/Elsewhere/issues/47) Scale zebra markings to their painted road width
-- [#48](https://github.com/BarneyChambers/Elsewhere/issues/48) Route across the street at paired pavements
+- [#47](https://github.com/BarneyChambers/Elsewhere/issues/47) Scale zebra markings to their painted road width — Paint now spans 23.90 CSS pixels across the 27 px road at the original camera, up from 10.62. Checked 60 combinations of road width, zoom and display scale.
+- [#48](https://github.com/BarneyChambers/Elsewhere/issues/48) Route across the street at paired pavements — The 1,285.73 m detour is now a direct 8.30 m walk. All 27 pairs of pavements connect at their marked street node in both the route graph and extract with 30 cm snapping, without adding any driving shortcuts.
 
 ## 10 · Suka Utara
 
@@ -159,7 +160,7 @@ The follow-up uses commit `c1cf5306` and viewer checksum `f38769321712`. Each pa
 - [#36](https://github.com/BarneyChambers/Elsewhere/issues/36) Make customer entrances reachable on foot — All 382 premises in the three street views have customer approaches. All 376 checked home approaches remain private. A 289 m walk links the two sampled shop doors.
 - [#39](https://github.com/BarneyChambers/Elsewhere/issues/39) Give grid streets numeric addresses on both arms — The 185 addresses in Suka Utara are distinct and numeric. Across the 1.9 km square, numbers ending in A fell from 7,637 to 101 of 11,622. Riverbank and avenue numbering still permits suffixes.
 - [#42](https://github.com/BarneyChambers/Elsewhere/issues/42) Distinguish adjacent roads with duplicate addresses — The two Åkerby streets have separate names. Repeated full addresses in the four sample districts fell from 1,558 to 22 across 22,497 addressed buildings. No remaining repeats were within 200 m of one another in those windows.
-- [#48](https://github.com/BarneyChambers/Elsewhere/issues/48) Route across the street at paired pavements
+- [#48](https://github.com/BarneyChambers/Elsewhere/issues/48) Route across the street at paired pavements — The 1,285.73 m detour is now a direct 8.30 m walk. All 27 pairs of pavements connect at their marked street node in both the route graph and extract with 30 cm snapping, without adding any driving shortcuts.
 
 ## Street-level checks
 
@@ -207,6 +208,9 @@ These follow-up comparisons use the same build as the inset above. The previews 
 | [Subway junctions](check-underground.webp) | [Green and red lines, Prague](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.52/50.08/14.43) | A shared node between T2 and T3 lies at the map centre. The nearest station is 578 m away. Inspect the export to see the connection.<br>`#seed=Survey-951a746e&x=-62460.49&y=327295.68&z=16.51` |
 | [Shared approach](check-merge.webp) | [Roads at a suburban junction near Odesa](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.47/46.478/30.647) | Two arterial roads serving Озероречье travel within 10 m of one another for the last 208 m.<br>`#seed=Survey-951a746e&x=-23762.39&y=317561.86&z=16.36` |
 | [Service roads](check-hangars.webp) | [Malpensa apron and service roads](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.29/45.619/8.718) | Three hangars appear on this side of the airfield. The service road ends near the car park.<br>`#seed=Survey-60582809&x=20789&y=5562&z=16.16` |
+| [Railway terminus](rail-end.webp) | [Approach to Odesa-Holovna](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.31/46.46672/30.7406) | The last stretch of the railway overlaps a residential street at an angle of 5.16°.<br>`#seed=Survey-951a746e&x=-24343.07&y=313786.3&z=18.2` |
+
+A follow-up check in another seed found two crossings only 1.46 m apart. See the [town overview](rail-overview.webp) and [junction detail](rail-inset.webp) in `tidal-11` at `x=142011.56&y=298496.73&z=18.11`. Compare the [approach to Penzance](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.55/50.12176/-5.53266) at the scale of the overview.
 
 ### Repeat the checks
 
