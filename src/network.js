@@ -1,4 +1,4 @@
-import { motorwayLayout, motorwayFork } from './express.js';
+import { motorwayLayout, motorwayFork, terminalBend } from './express.js';
 import { Heap } from './path.js';
 import { climatePoint } from './relief.js';
 import { segments } from './topology.js';
@@ -515,16 +515,31 @@ function edgesNear(w, b, t) {
 // Determine incident links in a fixed neighbourhood. A viewport that sees
 // just one exit must agree with one which sees the whole metropolitan area.
 function expressPlan(w, town) {
-  if (!town.metro) return;
-  return w.expressways.get(town.id, () => {
-    const [x, y] = town.p,
-      near = edgesNear(w, [x, y, x, y], 0);
-    const neighbours = near
-      .filter(e => !e.ruralLink && roll(e.s, 1) < 0.49 && (e.x.id === town.id || e.y.id === town.id))
-      .map(e => (e.x.id === town.id ? e.y : e.x))
-      .sort((a, b) => (a.id < b.id ? -1 : 1));
-    return motorwayLayout(w, town, neighbours, curveRoad) || null;
+  // Gather the incident edges once for a group of towns. A short road
+  // crop must distinguish a two-arm terminal from an unseen third arm.
+  const span = 4 * pitches[0],
+    x = Math.floor(town.p[0] / span),
+    y = Math.floor(town.p[1] / span);
+  const plans = w.expressways.get('terminals/' + x + '/' + y, () => {
+    const adjacency = new Map();
+    const visit = (a, b) => {
+      if (!adjacency.has(a.id)) adjacency.set(a.id, { neighbours: [], gates: new Map() });
+      adjacency.get(a.id).neighbours.push(b);
+    };
+    for (const e of edgesNear(w, [x * span, y * span, (x + 1) * span, (y + 1) * span], 0)) {
+      if (e.ruralLink || roll(e.s, 1) >= 0.49) continue;
+      visit(e.x, e.y);
+      visit(e.y, e.x);
+    }
+    return adjacency;
   });
+  const plan = plans.get(town.id);
+  if (town.metro && plan && plan.neighbours.length > 1)
+    return w.expressways.get(town.id, () => {
+      plan.neighbours.sort((a, b) => (a.id < b.id ? -1 : 1));
+      return motorwayLayout(w, town, plan.neighbours, curveRoad) || plan;
+    });
+  return plan;
 }
 function approach(town, other, rail, plan, s) {
   const gate = plan?.gates.get(other.id);
@@ -722,20 +737,20 @@ function routePair(w, { id, x, y, s, ruralLink = false }, t, includeRail) {
         continue;
       }
       const p = nearRing(town, town.interchange);
-      result.push(
-        line(
-          town.id + '/access',
-          curveRoad(p, town.interchange, town.s, 0.38, false),
-          {
-            highway: 'primary',
-            name: streetName(town.l, town.s, true),
-            maxspeed: '70',
-            lanes: '2',
-            surface: 'asphalt'
-          },
-          { tier: 1 }
-        )
+      const access = line(
+        town.id + '/access',
+        curveRoad(p, town.interchange, town.s, 0.38, false),
+        {
+          highway: 'primary',
+          name: streetName(town.l, town.s, true),
+          maxspeed: '70',
+          lanes: '2',
+          surface: 'asphalt'
+        },
+        { tier: 1 }
       );
+      result.push(access);
+      if (layout?.neighbours?.length === 1) result.push(...terminalBend(w, result[0], town === x, access));
     }
   return result;
 }

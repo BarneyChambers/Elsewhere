@@ -5,6 +5,7 @@ import { World, metersPerPixel, roadGraph, pathfind } from '../src/index.js';
 import { inside, centerBox, length, along, unit, sub, dot } from '../src/math.js';
 import { transport } from '../src/network.js';
 import { staysDry } from '../src/alignment.js';
+import { surveyEnds } from './approach-survey.js';
 
 test('mountain passes reduce severe terrain changes without losing the original exits', () => {
   const w = new World('Survey-b44b0f74'),
@@ -17,7 +18,7 @@ test('mountain passes reduce severe terrain changes without losing the original 
     steps = 0;
   for (const f of roads) {
     const ps = f.p;
-    digest.update(JSON.stringify([f.id, ps[0], ps.at(-1)]));
+    digest.update(JSON.stringify([f.id, ...surveyEnds(w, f)]));
     assert.ok(staysDry(w, ps), f.id);
     if (f.detour)
       for (let i = 1; i < ps.length - 1; i++) {

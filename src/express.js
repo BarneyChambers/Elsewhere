@@ -287,6 +287,49 @@ export function motorwayLayout(w, t, others, curve) {
   return { gates, roads };
 }
 
+// Set back an end of the original survey without moving the road beyond
+// the first segment. Preserve both the parent identity and junction anchor.
+function setBackEnd(f, i, p) {
+  (f.terminal ??= {})[i] = f.p[i];
+  f.p = f.p.slice();
+  f.p[i] = p;
+  f.box = bounds(f.p);
+}
+export function terminalBend(w, branch, atStart, access) {
+  const i = atStart ? 0 : branch.p.length - 1,
+    corner = branch.p[i],
+    next = branch.p[atStart ? 1 : i - 1],
+    prev = access.p.at(-2);
+  const approach = unit(sub(prev, corner)),
+    outward = unit(sub(next, corner));
+  const turn = dot(approach, outward);
+  if (turn < -0.77) return [];
+  const gap = Math.min(28, dist(corner, prev) * 0.77, dist(corner, next) * 0.26);
+  if (gap < 7) return [];
+  const a = add(corner, approach, gap),
+    b = add(corner, outward, gap);
+  const end = add(corner, outward, Math.min(228, dist(corner, next) * 0.87));
+  const bend = [a];
+  for (let j = 1; j < 12; j++) {
+    const t = j / 12;
+    bend.push(lerp(lerp(a, corner, t), lerp(corner, b, t), t));
+  }
+  bend.push(b);
+  if (!staysDry(w, bend)) return [];
+  setBackEnd(access, access.p.length - 1, a);
+  setBackEnd(branch, i, end);
+  const tags = { ...branch.tags, highway: 'motorway_link' };
+  return [
+    line(
+      access.id + '/bend',
+      bend,
+      { ...tags, lanes: '2', maxspeed: turn > 0 ? '30' : '40' },
+      { tier: 0, parent: branch.id }
+    ),
+    line(access.id + '/taper', [b, end], { ...tags, maxspeed: '80' }, { tier: 0, parent: branch.id })
+  ];
+}
+
 // A third intercity approach meets the middle of the bypass. Retain both
 // through lanes and fan the branch into four directional carriageways.
 // The far-side pair crosses above the spine, clear of ordinary local bridges.

@@ -6,6 +6,7 @@ import { along, centerBox, inside, length, dist, segDist2, dot, sub, unit } from
 import { staysDry } from '../src/alignment.js';
 import { site, transport } from '../src/network.js';
 import { climatePoint, naturalTerrain } from '../src/relief.js';
+import { surveyEnds } from './approach-survey.js';
 
 function survey(seed, p, z) {
   const w = new World(seed),
@@ -63,7 +64,7 @@ test('regional passes reduce long steep climbs on the hillside and the public te
   const anchors = roads.filter(f => inside(f.p[0], b) || inside(f.p.at(-1), b));
   assert.equal(anchors.length, 130);
   assert.equal(
-    fingerprint(anchors.map(f => [f.id, f.p[0], f.p.at(-1), f.tags.highway, f.tags.ref])),
+    fingerprint(anchors.map(f => [f.id, ...surveyEnds(w, f), f.tags.highway, f.tags.ref])),
     '74e59f92f96473d6'
   );
   // Separating two overlapping grid streets moved one of the 260 ends.
