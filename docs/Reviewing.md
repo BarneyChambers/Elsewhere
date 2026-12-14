@@ -2,6 +2,16 @@
 
 [Browse the comparisons](reviews/) or open [the interactive gallery](reviews/index.html) in a local checkout. The divider shows two Elsewhere renders of the same location. **OpenMapTiles reference** opens the independently hosted real place. **Explore this view** loads your current version of Elsewhere, which may have changed since the comparison.
 
+## Look up a finding
+
+Use **Find a check** or press **/**. Search by number, place, seed or a phrase such as `bus platform`. Press Enter for the first match, or use the arrow keys to choose a different result. The gallery groups multiple reports of the same issue under its number.
+
+- **Close-up** opens an extra camera chosen to show a specific finding. For example, try `#46` to inspect an enclosed pool at street scale.
+- **Back to scene** returns to the wider sample and its other issues.
+- **Awaiting check** shows reports without a recorded result. The archive is a snapshot. Follow the issue link for current GitHub status.
+
+A link ending in `#03/06-coast/46` records the review, the original scene and the finding. It will open on the same detail in another checkout with those files.
+
 ## Reproduce a review
 
 From the root of the checkout, list the ten cameras for a review.
@@ -35,7 +45,9 @@ After the fix, repeat the same camera. Test an adjacent area, one zoom on either
 
 ## Update the gallery
 
-Each numbered folder in [reviews](reviews/) has a `locations.json` manifest, a Markdown report and ten original WebP screenshots. Add the follow-up images with the same filename suffixed by `-after` and record the follow-up revision. Rebuild the local catalogue and run the optional offline browser check.
+Each numbered folder in [reviews](reviews/) has a `locations.json` manifest, a Markdown report and ten original WebP screenshots. Add the follow-up images with the same filename suffixed by `-after` and record the follow-up revision. An optional [closeups.json](reviews/03/closeups.json) records individual diagnostic cameras and the source revision for their first images. To add a comparison, render the same 1280 × 820 camera, save the new WebP with the `-after` suffix and enter the new revision in that view's `revision` field.
+
+Rebuild the local catalogue and run the optional offline browser check.
 
 ```sh
 node tools/build-reviews.mjs

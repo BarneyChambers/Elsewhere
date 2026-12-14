@@ -98,7 +98,6 @@ header {
   font-size: 15px;
 }
 .launch {
-  margin-left: auto;
   gap: 4px;
   color: white;
   background: var(--accent);
@@ -363,16 +362,154 @@ p {
   color: var(--quiet);
   font-size: 13px;
 }
+.archive-hint {
+  margin-bottom: 15px;
+}
+#issues article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 16px;
+  padding: 14px 0;
+  border-top: 1px solid var(--rule);
+}
 #issues a {
-  display: flex;
+  display: grid;
+  grid-template-columns: 48px 1fr;
   gap: 10px;
-  padding: 5px 0;
-  font-weight: 500;
+  padding: 2px 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
   color: var(--ink);
 }
-#issues b {
+#issues article p {
+  grid-column: 1/-1;
+  padding-left: 58px;
+  max-width: 90ch;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+#issues b,
+#matches b {
   color: var(--accent);
-  min-width: 36px;
+  font-variant-numeric: tabular-nums;
+}
+#issues .pending,
+#matches .pending {
+  color: #945318;
+}
+#issues button,
+.return button {
+  color: var(--accent);
+  padding: 7px 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.return {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 16px;
+  scroll-margin-top: 14px;
+}
+#find-open {
+  margin-left: auto;
+  gap: 8px;
+  padding: 9px 13px;
+  font-weight: 600;
+}
+#finder {
+  color: var(--ink);
+  width: min(560px, 94vw);
+  padding: 20px;
+  border: 0;
+  border-radius: 14px;
+  box-shadow: 0 25px 75px #00251f33;
+  overflow: hidden;
+}
+#finder[open] {
+  display: flex;
+  flex-direction: column;
+  max-height: min(84dvh, 690px);
+}
+#finder::backdrop {
+  background: #0d27246b;
+}
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+.dialog-top,
+.status-line {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+}
+.dialog-top h2 {
+  text-transform: none;
+  font-size: 20px;
+  color: var(--ink);
+  letter-spacing: -0.3px;
+  margin: 0;
+}
+#find-close {
+  padding: 7px;
+}
+#term {
+  margin-top: 16px;
+  padding: 11px 12px;
+  width: 100%;
+  font-size: 16px;
+  border-radius: 8px;
+  border: 1px solid #b6cbc6;
+  color: var(--ink);
+  background: var(--paper);
+  cursor: text;
+}
+#term:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+.status-line {
+  padding: 12px 0;
+  color: var(--quiet);
+  font-size: 13px;
+}
+#matches {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  border-top: 1px solid var(--rule);
+  height: min(52dvh, 470px);
+}
+#matches button {
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  align-items: flex-start;
+  padding: 13px 10px;
+  border-radius: 4px;
+  gap: 10px;
+}
+#matches p {
+  padding: 14px 4px;
+}
+#matches button:focus-visible {
+  outline-offset: -3px;
+}
+#matches b {
+  min-width: 42px;
+}
+#matches strong {
+  font-weight: 600;
+}
+#matches em {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--quiet);
+  font-style: normal;
 }
 [hidden] {
   display: none !important;
@@ -454,9 +591,36 @@ p {
     font-size: 12px;
     padding: 9px 10px;
   }
-  .launch span {
+  .launch span,
+  #find-open span {
     display: none;
   }
+  #find-open {
+    padding: 9px;
+  }
+  #issues article {
+    column-gap: 8px;
+  }
+  #issues a {
+    grid-template-columns: 36px 1fr;
+  }
+  #issues article p {
+    padding-left: 0;
+    margin-top: 8px;
+  }
+  #finder {
+    padding: 14px;
+  }
+  #issues button {
+    padding: 7px 9px;
+  }
+  #matches button {
+    padding: 12px 5px;
+  }
+  #matches b {
+    min-width: 36px;
+  }
+
   .heading {
     margin-bottom: 13px;
   }
@@ -491,7 +655,7 @@ p {
     padding: 6px;
   }
 }
-@media (max-width: 360px) {
+@media (max-width: 435px) {
   .subtitle {
     display: none;
   }

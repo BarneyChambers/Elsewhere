@@ -1,0 +1,115 @@
+{
+  "original": "c1cf5306",
+  "views": [
+    {
+      "issue": 43,
+      "name": "Harbour approach",
+      "file": "coast-access",
+      "seed": "Survey-6b2d9feb",
+      "x": -21445586.78,
+      "y": 4040295.03,
+      "z": 16.9,
+      "match": "Port approach, Zelenogradsk",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.75/54.9605/20.4744"
+    },
+    {
+      "issue": 44,
+      "name": "School boundary",
+      "file": "school-close",
+      "seed": "coast-check-15",
+      "x": 1957403.25,
+      "y": -21205836.17,
+      "z": 19,
+      "match": "School grounds, Zelenogradsk",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.85/54.95768/20.478"
+    },
+    {
+      "issue": 45,
+      "name": "Coastal trunks",
+      "file": "check-bay-trunk",
+      "seed": "Survey-951a746e",
+      "x": -58794,
+      "y": 329866,
+      "z": 14.43,
+      "match": "Promenade des Anglais, Nice",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#13.61/43.6912/7.26045"
+    },
+    {
+      "issue": 46,
+      "name": "Enclosed water",
+      "file": "check-diamond",
+      "seed": "Survey-6b2d9feb",
+      "x": -21448752.93,
+      "y": 4039858.89,
+      "z": 18.56,
+      "match": "Pond and paths in Zelenogradsk",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.41/54.963/20.48932"
+    },
+    {
+      "issue": 47,
+      "name": "Zebra markings",
+      "file": "check-cross",
+      "seed": "Survey-a87bd493",
+      "x": -10253848.4,
+      "y": -16991250.59,
+      "z": 19,
+      "match": "Malioboro, Yogyakarta",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#18.63/-7.7955/110.3654"
+    },
+    {
+      "issue": 48,
+      "name": "Pedestrian routes",
+      "file": "check-walk",
+      "seed": "Survey-986148f6",
+      "x": 12641728.66,
+      "y": 5494413.8,
+      "z": 18.47,
+      "match": "Central Zagazig",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.9/30.5895/31.5031"
+    },
+    {
+      "issue": 49,
+      "name": "Subway termini",
+      "file": "check-tails",
+      "seed": "Survey-951a746e",
+      "x": -68760,
+      "y": 337012,
+      "z": 12.71,
+      "match": "South of Copenhagen, M1 approaching Vestamager",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#11.53/55.632/12.582"
+    },
+    {
+      "issue": 50,
+      "name": "Subway junctions",
+      "file": "check-underground",
+      "seed": "Survey-951a746e",
+      "x": -62460.49,
+      "y": 327295.68,
+      "z": 16.51,
+      "match": "Green and red lines, Prague",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.52/50.08/14.43"
+    },
+    {
+      "issue": 51,
+      "name": "Shared approach",
+      "file": "check-merge",
+      "seed": "Survey-951a746e",
+      "x": -23762.39,
+      "y": 317561.86,
+      "z": 16.36,
+      "match": "Roads at a suburban junction near Odesa",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.47/46.478/30.647"
+    },
+    {
+      "issue": 52,
+      "name": "Service roads",
+      "file": "check-hangars",
+      "seed": "Survey-60582809",
+      "x": 20789,
+      "y": 5562,
+      "z": 16.16,
+      "match": "Malpensa apron and service roads",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.29/45.619/8.718"
+    }
+  ]
+}

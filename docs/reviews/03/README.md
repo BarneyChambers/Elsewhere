@@ -36,11 +36,16 @@ The follow-up uses commit `c1cf5306` and viewer checksum `f38769321712`. Each pa
 
 `#seed=Survey-951a746e&x=-52142&y=316848&z=10.53`
 
-[Compare with Odesa and the northwestern Black Sea](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#9.64/46.51/30.71) · 67.63 m/px
+[Compare with Odesa and the northwestern Black Sea](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#9.64/46.51/30.71) · 67.63 m/px · [#45](https://github.com/BarneyChambers/Elsewhere/issues/45) · [#49](https://github.com/BarneyChambers/Elsewhere/issues/49) · [#50](https://github.com/BarneyChambers/Elsewhere/issues/50) · [#51](https://github.com/BarneyChambers/Elsewhere/issues/51)
 
 | Reviewed | Follow-up |
 | --- | --- |
 | [![Reviewed 03-metro](03-metro.webp)](03-metro.webp) | [![Follow-up 03-metro](03-metro-after.webp)](03-metro-after.webp) |
+
+- [#45](https://github.com/BarneyChambers/Elsewhere/issues/45) Plan dry continuations for roads clipped by the bay
+- [#49](https://github.com/BarneyChambers/Elsewhere/issues/49) Trim subway extensions and avoid isolated one-stop services
+- [#50](https://github.com/BarneyChambers/Elsewhere/issues/50) Keep independent subway tunnels separate in OSM exports
+- [#51](https://github.com/BarneyChambers/Elsewhere/issues/51) Resolve overlapping approaches to the same village
 
 ## 04 · Vila das Palmeiras
 
@@ -59,7 +64,7 @@ The follow-up uses commit `c1cf5306` and viewer checksum `f38769321712`. Each pa
 
 `#seed=Survey-986148f6&x=12642405&y=5494638&z=14.44`
 
-[Compare with Zagazig, Egypt, around the Bahr Mois canal](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#13.87/30.59/31.509) · 4.50 m/px · [#37](https://github.com/BarneyChambers/Elsewhere/issues/37) · [#38](https://github.com/BarneyChambers/Elsewhere/issues/38) · [#40](https://github.com/BarneyChambers/Elsewhere/issues/40) · [#42](https://github.com/BarneyChambers/Elsewhere/issues/42)
+[Compare with Zagazig, Egypt, around the Bahr Mois canal](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#13.87/30.59/31.509) · 4.50 m/px · [#37](https://github.com/BarneyChambers/Elsewhere/issues/37) · [#38](https://github.com/BarneyChambers/Elsewhere/issues/38) · [#40](https://github.com/BarneyChambers/Elsewhere/issues/40) · [#42](https://github.com/BarneyChambers/Elsewhere/issues/42) · [#48](https://github.com/BarneyChambers/Elsewhere/issues/48)
 
 | Reviewed | Follow-up |
 | --- | --- |
@@ -69,12 +74,13 @@ The follow-up uses commit `c1cf5306` and viewer checksum `f38769321712`. Each pa
 - [#38](https://github.com/BarneyChambers/Elsewhere/issues/38) Move zebra crossings out of junctions — Moved each reported crossing 12 m along its own street. The nearest other road centreline is now 11.42 m away in the river town and 13.94 m in the shopping district. All 77 crossings in five checked views cleared junctions.
 - [#40](https://github.com/BarneyChambers/Elsewhere/issues/40) Measure long road addresses from the local town — Regional roads now count from the local end. The three examples changed from 33523, 25446 and 18823 to 86, 39 and 6. All three districts have zero addresses above 2,000 in their 1.9 km samples.
 - [#42](https://github.com/BarneyChambers/Elsewhere/issues/42) Distinguish adjacent roads with duplicate addresses — The two Åkerby streets have separate names. Repeated full addresses in the four sample districts fell from 1,558 to 22 across 22,497 addressed buildings. No remaining repeats were within 200 m of one another in those windows.
+- [#48](https://github.com/BarneyChambers/Elsewhere/issues/48) Route across the street at paired pavements
 
 ## 06 · Заречинск
 
 `#seed=Survey-6b2d9feb&x=-21445557&y=4040572&z=14.01`
 
-[Compare with Zelenogradsk on the Baltic coast](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#12.86/54.958/20.482) · 6.06 m/px · [#30](https://github.com/BarneyChambers/Elsewhere/issues/30) · [#31](https://github.com/BarneyChambers/Elsewhere/issues/31) · [#32](https://github.com/BarneyChambers/Elsewhere/issues/32) · [#37](https://github.com/BarneyChambers/Elsewhere/issues/37) · [#38](https://github.com/BarneyChambers/Elsewhere/issues/38) · [#43](https://github.com/BarneyChambers/Elsewhere/issues/43) · [#44](https://github.com/BarneyChambers/Elsewhere/issues/44)
+[Compare with Zelenogradsk on the Baltic coast](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#12.86/54.958/20.482) · 6.06 m/px · [#30](https://github.com/BarneyChambers/Elsewhere/issues/30) · [#31](https://github.com/BarneyChambers/Elsewhere/issues/31) · [#32](https://github.com/BarneyChambers/Elsewhere/issues/32) · [#37](https://github.com/BarneyChambers/Elsewhere/issues/37) · [#38](https://github.com/BarneyChambers/Elsewhere/issues/38) · [#43](https://github.com/BarneyChambers/Elsewhere/issues/43) · [#44](https://github.com/BarneyChambers/Elsewhere/issues/44) · [#46](https://github.com/BarneyChambers/Elsewhere/issues/46) · [#48](https://github.com/BarneyChambers/Elsewhere/issues/48)
 
 | Reviewed | Follow-up |
 | --- | --- |
@@ -87,12 +93,14 @@ The follow-up uses commit `c1cf5306` and viewer checksum `f38769321712`. Each pa
 - [#38](https://github.com/BarneyChambers/Elsewhere/issues/38) Move zebra crossings out of junctions — Moved each reported crossing 12 m along its own street. The nearest other road centreline is now 11.42 m away in the river town and 13.94 m in the shopping district. All 77 crossings in five checked views cleared junctions.
 - [#43](https://github.com/BarneyChambers/Elsewhere/issues/43) Remove overlapping harbour approaches and duplicate pavements
 - [#44](https://github.com/BarneyChambers/Elsewhere/issues/44) Keep buildings and playgrounds within the published campus
+- [#46](https://github.com/BarneyChambers/Elsewhere/issues/46) Refine small enclosed pools and classify them as inland water
+- [#48](https://github.com/BarneyChambers/Elsewhere/issues/48) Route across the street at paired pavements
 
 ## 07 · مطار حصن السدرة
 
 `#seed=Survey-60582809&x=21588&y=6419&z=14.09`
 
-[Compare with Milan Malpensa twin runways and Terminal 1](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#13.22/45.63/8.723) · 5.73 m/px · [#33](https://github.com/BarneyChambers/Elsewhere/issues/33) · [#34](https://github.com/BarneyChambers/Elsewhere/issues/34)
+[Compare with Milan Malpensa twin runways and Terminal 1](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#13.22/45.63/8.723) · 5.73 m/px · [#33](https://github.com/BarneyChambers/Elsewhere/issues/33) · [#34](https://github.com/BarneyChambers/Elsewhere/issues/34) · [#52](https://github.com/BarneyChambers/Elsewhere/issues/52)
 
 | Reviewed | Follow-up |
 | --- | --- |
@@ -100,12 +108,13 @@ The follow-up uses commit `c1cf5306` and viewer checksum `f38769321712`. Each pa
 
 - [#33](https://github.com/BarneyChambers/Elsewhere/issues/33) Eliminate a duplicate taxiway — Overlapping taxiway length fell from 229.995 m to zero in the generated and exported linework. The apron still connects all nine stands and both runways.
 - [#34](https://github.com/BarneyChambers/Elsewhere/issues/34) Connect buses to passenger entrances — A main entrance now joins the bus and forecourt. All six walking routes passed across two airports, and cars could not follow either footpath. The terminal outline and door share an OSM node.
+- [#52](https://github.com/BarneyChambers/Elsewhere/issues/52) Provide ground service roads to hangars
 
 ## 08 · Old quarter
 
 `#seed=Survey-10e39129&x=-620&y=-381&z=16.86`
 
-[Compare with Malmö old town and the gardens of Kungsparken](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.68/55.604/12.9905) · 0.84 m/px · [#35](https://github.com/BarneyChambers/Elsewhere/issues/35) · [#36](https://github.com/BarneyChambers/Elsewhere/issues/36) · [#37](https://github.com/BarneyChambers/Elsewhere/issues/37) · [#38](https://github.com/BarneyChambers/Elsewhere/issues/38) · [#40](https://github.com/BarneyChambers/Elsewhere/issues/40) · [#42](https://github.com/BarneyChambers/Elsewhere/issues/42)
+[Compare with Malmö old town and the gardens of Kungsparken](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.68/55.604/12.9905) · 0.84 m/px · [#35](https://github.com/BarneyChambers/Elsewhere/issues/35) · [#36](https://github.com/BarneyChambers/Elsewhere/issues/36) · [#37](https://github.com/BarneyChambers/Elsewhere/issues/37) · [#38](https://github.com/BarneyChambers/Elsewhere/issues/38) · [#40](https://github.com/BarneyChambers/Elsewhere/issues/40) · [#42](https://github.com/BarneyChambers/Elsewhere/issues/42) · [#48](https://github.com/BarneyChambers/Elsewhere/issues/48)
 
 | Reviewed | Follow-up |
 | --- | --- |
@@ -117,12 +126,13 @@ The follow-up uses commit `c1cf5306` and viewer checksum `f38769321712`. Each pa
 - [#38](https://github.com/BarneyChambers/Elsewhere/issues/38) Move zebra crossings out of junctions — Moved each reported crossing 12 m along its own street. The nearest other road centreline is now 11.42 m away in the river town and 13.94 m in the shopping district. All 77 crossings in five checked views cleared junctions.
 - [#40](https://github.com/BarneyChambers/Elsewhere/issues/40) Measure long road addresses from the local town — Regional roads now count from the local end. The three examples changed from 33523, 25446 and 18823 to 86, 39 and 6. All three districts have zero addresses above 2,000 in their 1.9 km samples.
 - [#42](https://github.com/BarneyChambers/Elsewhere/issues/42) Distinguish adjacent roads with duplicate addresses — The two Åkerby streets have separate names. Repeated full addresses in the four sample districts fell from 1,558 to 22 across 22,497 addressed buildings. No remaining repeats were within 200 m of one another in those windows.
+- [#48](https://github.com/BarneyChambers/Elsewhere/issues/48) Route across the street at paired pavements
 
 ## 09 · Kedai Kopi Tanjung Harapan
 
 `#seed=Survey-a87bd493&x=-10254022&y=-16991204&z=17.49`
 
-[Compare with Jalan Malioboro commercial district, Yogyakarta](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.12/-7.7955/110.3654) · 0.54 m/px · [#36](https://github.com/BarneyChambers/Elsewhere/issues/36) · [#37](https://github.com/BarneyChambers/Elsewhere/issues/37) · [#38](https://github.com/BarneyChambers/Elsewhere/issues/38) · [#40](https://github.com/BarneyChambers/Elsewhere/issues/40) · [#42](https://github.com/BarneyChambers/Elsewhere/issues/42)
+[Compare with Jalan Malioboro commercial district, Yogyakarta](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.12/-7.7955/110.3654) · 0.54 m/px · [#36](https://github.com/BarneyChambers/Elsewhere/issues/36) · [#37](https://github.com/BarneyChambers/Elsewhere/issues/37) · [#38](https://github.com/BarneyChambers/Elsewhere/issues/38) · [#40](https://github.com/BarneyChambers/Elsewhere/issues/40) · [#42](https://github.com/BarneyChambers/Elsewhere/issues/42) · [#47](https://github.com/BarneyChambers/Elsewhere/issues/47) · [#48](https://github.com/BarneyChambers/Elsewhere/issues/48)
 
 | Reviewed | Follow-up |
 | --- | --- |
@@ -133,12 +143,14 @@ The follow-up uses commit `c1cf5306` and viewer checksum `f38769321712`. Each pa
 - [#38](https://github.com/BarneyChambers/Elsewhere/issues/38) Move zebra crossings out of junctions — Moved each reported crossing 12 m along its own street. The nearest other road centreline is now 11.42 m away in the river town and 13.94 m in the shopping district. All 77 crossings in five checked views cleared junctions.
 - [#40](https://github.com/BarneyChambers/Elsewhere/issues/40) Measure long road addresses from the local town — Regional roads now count from the local end. The three examples changed from 33523, 25446 and 18823 to 86, 39 and 6. All three districts have zero addresses above 2,000 in their 1.9 km samples.
 - [#42](https://github.com/BarneyChambers/Elsewhere/issues/42) Distinguish adjacent roads with duplicate addresses — The two Åkerby streets have separate names. Repeated full addresses in the four sample districts fell from 1,558 to 22 across 22,497 addressed buildings. No remaining repeats were within 200 m of one another in those windows.
+- [#47](https://github.com/BarneyChambers/Elsewhere/issues/47) Scale zebra markings to their painted road width
+- [#48](https://github.com/BarneyChambers/Elsewhere/issues/48) Route across the street at paired pavements
 
 ## 10 · Suka Utara
 
 `#seed=Survey-8dfade37&x=-18216&y=327378&z=18.87`
 
-[Compare with Pasar Baru shopping lanes, Jakarta](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#18.51/-6.1652/106.8341) · 0.21 m/px · [#36](https://github.com/BarneyChambers/Elsewhere/issues/36) · [#39](https://github.com/BarneyChambers/Elsewhere/issues/39) · [#42](https://github.com/BarneyChambers/Elsewhere/issues/42)
+[Compare with Pasar Baru shopping lanes, Jakarta](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#18.51/-6.1652/106.8341) · 0.21 m/px · [#36](https://github.com/BarneyChambers/Elsewhere/issues/36) · [#39](https://github.com/BarneyChambers/Elsewhere/issues/39) · [#42](https://github.com/BarneyChambers/Elsewhere/issues/42) · [#48](https://github.com/BarneyChambers/Elsewhere/issues/48)
 
 | Reviewed | Follow-up |
 | --- | --- |
@@ -147,6 +159,7 @@ The follow-up uses commit `c1cf5306` and viewer checksum `f38769321712`. Each pa
 - [#36](https://github.com/BarneyChambers/Elsewhere/issues/36) Make customer entrances reachable on foot — All 382 premises in the three street views have customer approaches. All 376 checked home approaches remain private. A 289 m walk links the two sampled shop doors.
 - [#39](https://github.com/BarneyChambers/Elsewhere/issues/39) Give grid streets numeric addresses on both arms — The 185 addresses in Suka Utara are distinct and numeric. Across the 1.9 km square, numbers ending in A fell from 7,637 to 101 of 11,622. Riverbank and avenue numbering still permits suffixes.
 - [#42](https://github.com/BarneyChambers/Elsewhere/issues/42) Distinguish adjacent roads with duplicate addresses — The two Åkerby streets have separate names. Repeated full addresses in the four sample districts fell from 1,558 to 22 across 22,497 addressed buildings. No remaining repeats were within 200 m of one another in those windows.
+- [#48](https://github.com/BarneyChambers/Elsewhere/issues/48) Route across the street at paired pavements
 
 ## Street-level checks
 

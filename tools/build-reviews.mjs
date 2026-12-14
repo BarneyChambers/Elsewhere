@@ -14,10 +14,17 @@ for (const id of readdirSync(root)
   );
   if (+id !== round || picks.length !== 10 || String(viewport) !== '1280,820')
     throw Error('Unexpected review ' + id);
-  const notes = {};
+  const notes = {},
+    results = {},
+    closeups = {};
   for (const line of readFileSync(join(folder, 'README.md'), 'utf8').split(/\r?\n/)) {
     const match = line.match(/^- \[#(\d+)\]\([^)]+\) (.+)$/);
-    if (match) notes[match[1]] = match[2].split(' — ', 1)[0];
+    if (!match) continue;
+    const [, number, description] = match;
+    const [title, ...outcome] = description.split(' — ');
+    if (notes[number] && notes[number] !== title) throw Error('Conflicting issue titles for #' + number);
+    notes[number] = title;
+    if (outcome.length) results[number] = outcome.join(' — ');
   }
   const scenes = picks.map(({ slug, name, category, camera, seed, z, mpp, reference, issues }) => {
     if (
@@ -49,7 +56,47 @@ for (const id of readdirSync(root)
     };
   });
   if (new Set(scenes.map(s => s.slug)).size !== 10) throw Error('Duplicate scene in ' + id);
-  rounds.push({ id, captured, revision: followUp?.commit?.slice(0, 8), scenes, notes });
+  const closeFile = join(folder, 'closeups.json');
+  if (existsSync(closeFile)) {
+    const { original, views } = JSON.parse(readFileSync(closeFile, 'utf8'));
+    for (const { issue, file, name, seed, x, y, z, match, url, revision } of views) {
+      const address = new URL(url);
+      const [zoom, lat, lon] = address.hash.slice(1).split('/').map(Number);
+      if (
+        !scenes.some(s => s.issues.includes(issue)) ||
+        closeups[issue] ||
+        !/^[a-z][a-z0-9-]*$/.test(file) ||
+        !name ||
+        !seed ||
+        !match ||
+        ![x, y, z, zoom, lat, lon].every(Number.isFinite) ||
+        z < 4 ||
+        z > 19 ||
+        address.origin !== 'https://openmaptiles.org' ||
+        address.searchParams.has('key') ||
+        !existsSync(join(folder, file + '.webp')) ||
+        (revision && !existsSync(join(folder, file + '-after.webp')))
+      )
+        throw Error('Invalid close-up for issue ' + issue);
+      const scale = 100000 / 2 ** z;
+      const ground = (40075016.686 * Math.cos((lat * Math.PI) / 180)) / (512 * 2 ** zoom);
+      if (Math.abs(ground / scale - 1) > 0.025) throw Error('Inconsistent reference scale for issue ' + issue);
+      closeups[issue] = {
+        file,
+        name,
+        seed,
+        z,
+        original,
+        revision,
+        camera: '#seed=' + encodeURIComponent(seed) + '&x=' + x + '&y=' + y + '&z=' + z,
+        match,
+        url,
+        scale: scale.toFixed(2),
+        ground: ground.toFixed(2)
+      };
+    }
+  }
+  rounds.push({ id, captured, revision: followUp?.commit?.slice(0, 8), scenes, notes, results, closeups });
 }
 if (!rounds.length) throw Error('Missing review data');
 const path = join(root, 'catalog.js');

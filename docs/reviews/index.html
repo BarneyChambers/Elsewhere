@@ -21,8 +21,24 @@
     </svg>Elsewhere
   </a>
   <span class="subtitle">Field reviews</span>
+  <button id="find-open" aria-label="Find a check" aria-haspopup="dialog" title="Find a check (/)">
+    <svg width="17" height="17" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.8"/><path d="m13 13 4.5 4.5"/></svg>
+    <span>Find a check</span>
+  </button>
   <a class="launch" id="launch" target="_blank" rel="noopener">Explore <span>this view</span><svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16 16 4M5 4h11v11"/></svg></a>
 </header>
+<dialog id="finder" aria-labelledby="find-title">
+  <div class="dialog-top">
+    <h2 id="find-title">Find a check</h2>
+    <button id="find-close" aria-label="Close search"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10m0-10L5 15"/></svg></button>
+  </div>
+  <input type="search" id="term" autocomplete="off" aria-label="Search by issue, place, seed or topic" placeholder="Issue, place, seed or topic" autofocus>
+  <div class="status-line">
+    <span id="hits" role="status"></span>
+    <label class="filter"><input type="checkbox" id="awaiting">Awaiting check</label>
+  </div>
+  <div id="matches"></div>
+</dialog>
 <noscript>Enable JavaScript for the interactive viewer or open a numbered folder to view the screenshots directly.</noscript>
 <div class="layout">
   <aside>
@@ -34,6 +50,10 @@
     <nav id="list" aria-label="Reviewed locations"></nav>
   </aside>
   <main>
+    <div class="return" id="return" hidden>
+      <button id="back">← Back to scene</button>
+      <a id="ticket" target="_blank" rel="noopener"></a>
+    </div>
     <div class="heading">
       <div class="description" aria-live="polite">
         <small id="type"></small>
@@ -67,6 +87,7 @@
     </section>
     <section class="details">
       <h2>GitHub issues</h2>
+      <p class="archive-hint">Results are saved with the review. Open an issue for its current status.</p>
       <div id="issues"></div>
     </section>
   </main>
