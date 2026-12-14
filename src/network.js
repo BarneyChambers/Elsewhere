@@ -8,7 +8,7 @@ import { metroOverlap, metroGround } from './growth.js';
 import { namingStyle, languages, languageRoads } from './languages.js';
 import '../vendor/delaunator.min.js';
 import { coastalPlaces, dryCorridors, dryParts, trimShore, waterfront } from './coast.js';
-import { coastNear } from './geography.js';
+import { coastNear, coastalWater } from './geography.js';
 import {
   add,
   sub,
@@ -42,7 +42,7 @@ import {
   eachCell,
   Grid
 } from './math.js';
-import { profiles, placeName, streetName } from './names.js';
+import { profiles, placeName, streetName, waterNameKind } from './names.js';
 import { land, regionAt, sheets } from './terrain.js';
 import { riverProximity } from './drainage.js';
 
@@ -51,9 +51,27 @@ export const pitches = [53400, 15700, 4180];
 // to break a tie. Major centres and earlier rounds have priority. A latent
 // (unsettled) slot may reserve a name but cannot make placement order matter.
 const nameDistances = [192000, 48500, 12400];
-function settlementName(w, t, i, j, l, s, p) {
+function settlementName(w, t, i, j, l, s, p, harbour) {
   const original = placeName(l, s);
-  if (!t && !i && !j) return original;
+  const home = !t && !i && !j;
+  // Only look up water for candidate names with a geographic qualifier.
+  // Reuse the site's actual harbour or take a bounded look around its centre.
+  const range = [3600, 1800, 850][t];
+  let shore, lake, river;
+  function suitable(name) {
+    const kind = waterNameKind(l, name);
+    if (!kind) return true;
+    if (kind === 'river') return (river ??= riverProximity(w, p, 'river')) <= range;
+    if (shore === undefined) {
+      const near = harbour || coastNear(w, p, range);
+      shore = near ? coastalWater(w, ...add(near.shore, near.u, 170)) : null;
+    }
+    if (kind === 'sea') return shore === 'ocean';
+    if (kind !== 'lake' && shore === 'ocean') return true;
+    if (shore === 'lake' || (lake ??= riverProximity(w, p, 'lake')) <= range) return true;
+    return kind === 'port' && (river ??= riverProximity(w, p, 'river')) < 500;
+  }
+  if (home && suitable(original)) return original;
   const radius = nameDistances[t],
     rank = roll(s, 134);
   const coast = coastalPlaces(w);
@@ -84,12 +102,12 @@ function settlementName(w, t, i, j, l, s, p) {
     }
     return false;
   }
-  if (!taken(original, 0)) return original;
-  for (let n = 1; n < 6; n++) {
+  if (suitable(original) && !taken(original, 0)) return original;
+  for (let n = 1; n <= 24; n++) {
     const name = proposal(s, n);
-    if (!taken(name, n)) return name;
+    if (suitable(name) && (home || n >= 6 || !taken(name, n))) return name;
   }
-  return proposal(s, 6);
+  return original;
 }
 export function townGrid(form, rnd) {
   return form === 'grid' || form === 'seaside' || (form === 'harbour' && rnd() < 0.52);
@@ -205,7 +223,7 @@ function makeSite(w, t, i, j) {
   }
   const prominent = !t && (metro || prominence < 0.115);
   const l = namingStyle(w, p, k),
-    name = settlementName(w, t, i, j, l, s, p);
+    name = settlementName(w, t, i, j, l, s, p, coast);
   const population = metro
     ? Math.round(8770000 + roll(s, 12) * 5240000)
     : Math.round(

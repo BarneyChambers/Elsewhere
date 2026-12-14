@@ -197,6 +197,44 @@ export function placeName(k, s) {
     return a + ' ' + b[0].toUpperCase() + b.slice(1);
   return a + (a.at(-1) === b[0] ? b.slice(1) : b);
 }
+// Match the geographic words the place lexicons actually emit. For example
+// "Mar" stands alone in Spanish, whereas "María" is a personal name.
+// Ambiguous roots (e.g. Urdu given names) need no shoreline constraint.
+const waterTerms = [
+  { river: /-sur-Lys$/ },
+  { lake: /see$/ },
+  { port: /port$/, sea: /mouth$/ },
+  {
+    sea: /(?:^| )(?:Mar|Costa)(?: |$)/,
+    shore: /^Playa /,
+    port: /^(?:Port|Puerto) /,
+    river: /(?:^| )(?:Río|Arroyo)(?: |$)/
+  },
+  { port: /hamn$/, shore: /^Strand|strand$/, lake: /^Sjö|sjö$/ },
+  { shore: /(?:Beach|[Bb]ay)$/, port: /(?:[Pp]ort|Harbor)$/, lake: /^Lake|[Ll]ake$/, river: /^River|River$/ },
+  { sea: /^海/, shore: /[浜浦]$/, river: /川/ },
+  { sea: /海/, port: /港$/, shore: /湾$/, lake: /湖$/, river: /[河江]/ },
+  { river: /^नदी/ },
+  { sea: / البحر$/ },
+  { river: /^নদী/ },
+  {
+    sea: / Mar$/,
+    shore: /(?:^| )Praia(?: |$)/,
+    port: /^Porto /,
+    lake: /(?:^| )Lagoa(?: |$)/,
+    river: /(?:^| )Rio(?: |$)/
+  },
+  { shore: /^Teluk /, river: /^Sungai / },
+  {},
+  { lake: /^Озер/, river: /^Речн/ },
+  { sea: /^Deniz/, lake: /^Göl|göl$/ },
+  { sea: /^Costa | (?:Mare|Marina)$|^Marina /, port: /^Porto /, lake: /^Lago | Lago$/ }
+];
+export function waterNameKind(l, name) {
+  const terms = waterTerms[l];
+  for (const k in terms) if (terms[k].test(name)) return k;
+}
+
 // For a finite group generated together, reserve names in the group's stable
 // order. A station and the neighbourhood it creates can share one name.
 export function distinctName(l, s, used) {

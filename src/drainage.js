@@ -612,13 +612,15 @@ function nearbyChannels(w, p, visit, extra = 0) {
       visit(n, q, watercourse(w, n));
     }
 }
-export function riverProximity(w, p) {
+export function riverProximity(w, p, kind = null) {
   let best = Infinity;
   nearbyChannels(w, p, (n, q, f) => {
     if (!q) {
+      if (kind === 'river') return;
       best = Math.min(best, dist(p, n.p) - clamp(80 + Math.sqrt(volume(w, n)) * 146, 120, 1380) * 1.37);
       return;
     }
+    if (kind === 'lake') return;
     const count = Math.max(1, Math.ceil((f.length * f.end) / 167));
     const path = (f.sample ??= Array.from({ length: count + 1 }, (_, k) => f.pos((f.end * k) / count)));
     for (let k = 1; k < path.length; k++) best = Math.min(best, Math.sqrt(segDist2(p, path[k - 1], path[k])));
