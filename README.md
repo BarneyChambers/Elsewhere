@@ -29,12 +29,13 @@ Open **Elsewhere.html** in a browser. The file contains the engine, viewer, web 
 | Try this | What to look for |
 | :-- | :-- |
 | **P** → Explore | Jump from the starting metropolis to a harbour, a peninsula or the open ocean. |
+| **P** → Explore → Countries & capitals | Search by country, capital or language, then visit the city. |
 | **P** → Explore → Landmarks | Visit a palace, observation tower, official residence, museum, opera house or memorial. |
 | **P** → Explore → Neighbourhoods | Compare older streets, planned avenues, terraced housing and garden suburbs. |
 | **P** → Biomes | Visit a landscape and look for changes in farms, forests and settlements. |
 | **P** → Nearby | Search for cafés, bakeries or pharmacies. Pick a result to inspect the generated feature. |
 | **P** → Languages | Show the language overlay or jump to a city in any of 16 languages. |
-| **L** → Layers | Separate buildings, transport, greenery and labels. Toggle the terrain colours. |
+| **L** → Layers | Toggle borders, terrain colours, transport, greenery, buildings and labels. |
 | **D** → Pick two points | Trace a driving route across the local street network. |
 | **R** · **Home** · **M** · **E** | Roll a new seed, return to the starting city, hide the controls or export the view. |
 
@@ -80,7 +81,7 @@ The search runs against the generated world, including streets beyond the screen
 
 ![An exploded illustration showing terrain, settlement networks, street blocks and gameplay features](docs/images/layers.svg)
 
-1. **Start with the land.** A seed controls continuous fields for coastlines, relief, moisture and temperature. The engine samples them wherever the player looks.
+1. **Start with the land.** A seed controls continuous fields for coastlines, relief, moisture and temperature. The engine samples them wherever the player looks. At a distance, country names and capitals help you find your bearings. Their borders follow a separate layer of geography.
 2. **Place the population.** The regional network connects settlements at different scales. Large cities grow around several centres and transit stops. Neighbouring towns can merge into the outskirts.
 3. **Build a neighbourhood.** Roads and riverbanks enclose districts. The generator divides these into blocks, assigns land uses and fits buildings to street frontages. Demand falls toward the countryside.
 4. **Ask for a view.** A browser worker generates only the requested area and level of detail. Canvas draws the layers, then places labels where they fit. Game code can query the same world without loading the viewer.
@@ -92,6 +93,9 @@ import { createWorld, route } from './src/index.js';
 
 const world = createWorld('Halcyon');
 const player = [0, 0];
+const country = world.countryAt(...player);
+if (country) console.log(country.name, country.capital.name);
+
 const [cafe] = world.nearby(player, 'cafe', { radius: 1200, limit: 1 });
 
 if (cafe) {
@@ -105,6 +109,7 @@ console.log(chunk.id, buildings.length);
 ```
 
 - **World space** uses metres. X increases eastward and Y increases southward. The origin is the starting city.
+- **Countries** have a stable ID, a label position and one capital chosen from actual cities. `world.countryAt(x, y)` returns `null` at sea or in a region with no eligible city. `world.countriesIn(bounds)` returns regions with a label or a capital in the window.
 - **Streaming** uses integer chunk indices, including negative ones. Features crossing a boundary can appear in both chunks. Deduplicate by feature ID.
 - **Saves** should keep the seed, generator version, coordinates and player changes. Upgrades can change names and geometry.
 - **Detail** depends on zoom. Use an overview for long journeys and request small windows at street level. Routes are computed within a local window and can return `null`.

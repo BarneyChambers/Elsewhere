@@ -800,13 +800,19 @@ export function renderMap(ctx, features, camera, opts = {}) {
       ctx.stroke();
     }
   }
-  for (const level of ['4', '2']) {
-    const list = boundaries.filter(f => f.tags.admin_level === level);
-    if (level === '2') {
-      stroke(list, '#975e952b', z < 8 ? 3.6 : 6);
-      stroke(list, '#8d618bd4', z < 8 ? 1 : 1.9, [9, 3, 2, 3]);
-    } else stroke(list, '#9c709d99', 1.2, [6, 4]);
-  }
+  if (layers.boundaries !== false && !layers.languages)
+    for (const level of ['4', '2']) {
+      const list = boundaries.filter(f => f.tags.admin_level === level);
+      if (level === '2') {
+        stroke(list, z < 7 ? '#fffdfda6' : '#975e952b', z < 7 ? 2.3 : 4.2);
+        stroke(
+          list,
+          z < 7 ? '#745b77db' : '#895a89cd',
+          z < 6 ? 0.88 : z < 8 ? 1.18 : 1.66,
+          z < 6 ? [] : [9, 3, 2, 3]
+        );
+      } else stroke(list, '#896182ab', z < 9 ? 0.85 : 1.16, [5, 3]);
+    }
   paint(sea, 'water');
   for (const f of marine) {
     const t = f.tags;
@@ -895,6 +901,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
   if (opts.captureBase) opts.captureBase(ctx.canvas);
   if (layers.labels !== false)
     drawLabels(ctx, {
+      placeLabels: opts.placeLabels,
       landmarks,
       places,
       roads,
@@ -971,6 +978,7 @@ function drawDirections(ctx, roads, px, project, w, h, reserve) {
 function drawLabels(
   ctx,
   {
+    placeLabels,
     landmarks,
     places,
     roads,
@@ -1028,7 +1036,8 @@ function drawLabels(
   }
   const labelledPlaces = new Map();
   const rank = {
-    language: 11,
+    language: 12,
+    country: 11,
     sea: 10,
     state: 9,
     city: 8,
@@ -1038,20 +1047,34 @@ function drawLabels(
     neighbourhood: 3,
     hamlet: 1
   };
+  const priority = f => (f.tags.capital === 'yes' ? 10.5 : f.tags.capital === '4' ? 8.5 : rank[f.tags.place]);
   places.sort(
-    (a, b) => rank[b.tags.place] - rank[a.tags.place] || Number(b.tags.population) - Number(a.tags.population)
+    (a, b) => priority(b) - priority(a) || Number(b.tags.population || 0) - Number(a.tags.population || 0)
   );
   for (const f of places) {
     const { place: k, name, capital } = f.tags,
       [x, y] = project(f.p[0]);
     const [min, max, size, weight] = {
       language: [4, 10.1, z < 7 ? 14 : 16, 700],
+      country: [4, 7.65, z < 5 ? 16 : z < 7 ? 18 : 19, 700],
       sea: [4, 9, 16, 450],
       state: [4, 9, 12, 500],
       city: [
-        capital ? 4 : 6,
+        capital || f.regional ? 4 : 6,
         17,
-        Number(f.tags.population) > 5000000 ? (z >= 10 ? 20 : 16) : z < 8 ? 12 : z < 11 ? 14 : 16,
+        z < 6
+          ? capital === 'yes'
+            ? 12
+            : 11
+          : Number(f.tags.population) > 5000000
+            ? z >= 10
+              ? 20
+              : 16
+            : z < 8
+              ? 12
+              : z < 11
+                ? 14
+                : 16,
         capital ? 650 : 550
       ],
       town: [8, 17, z < 10 ? 11 : 14, 500],
@@ -1061,7 +1084,7 @@ function drawLabels(
       hamlet: [12, 17, z < 14 ? 10 : 12, 400]
     }[k];
     if (z < min || z >= max || !inside([x, y], view)) continue;
-    if (layers.languages && z < 9 && k === 'state') continue;
+    if ((layers.languages || layers.boundaries === false) && (k === 'state' || k === 'country')) continue;
     // At 1:1,400,000 only the larger market towns compete with cities.
     // Introduce smaller towns gradually while approaching local scale.
     if (k === 'town' && z < 10 && Number(f.tags.population) < 21000 * ((10 - z) / 2) ** 1.7) continue;
@@ -1069,36 +1092,71 @@ function drawLabels(
     // give the more significant centre priority when both labels are close.
     const prior = labelledPlaces.get(name);
     if (prior?.some(p => (p[0] - x) ** 2 + (p[1] - y) ** 2 < (z < 9 ? 530 : 275) ** 2)) continue;
-    const dot = z < 9 && k !== 'state' && k !== 'sea' && k !== 'language',
+    const dot = z < 9 && k !== 'country' && k !== 'state' && k !== 'sea' && k !== 'language',
       secondary = k === 'suburb' || k === 'neighbourhood';
     textStyle(size, weight, k === 'state' || k === 'sea');
     const W = ctx.measureText(name).width;
-    const yy = dot ? y + 11 : y;
-    if (!reserve(x, yy, W, dot ? size + 6 : size, secondary ? 4 : 5)) continue;
+    let yy = dot ? y + 11 : y;
+    if (k === 'country' && f.capital) {
+      const [cx, cy] = project(f.capital.p);
+      if (Math.abs(cx - x) < W / 2 + 25 && Math.abs(cy - y) < 32) {
+        // Keep the capital dot on the actual city, including small islands
+        // where a national label and the seat can share an anchor.
+        yy = cy >= y ? cy - 32 : cy + 32;
+      }
+    }
+    let showName = reserve(
+      x,
+      dot ? y + 6 : yy,
+      W,
+      dot ? size + 13 : size,
+      secondary ? 4 : k === 'country' ? 8 : 5
+    );
+    if (!showName && dot && capital === 'yes') {
+      showName = reserve(x, y - 6, W, size + 13, 5);
+      yy = y - 11;
+      if (!showName && !reserve(x, y, 8, 8, 3)) continue;
+    } else if (!showName) continue;
+    // Retain only labels that actually won a slot. Selection should follow
+    // the rendered name, even when it moved to make room for a capital.
+    if (placeLabels && f.id) {
+      const box = [x - W / 2 - 3, yy - size / 2 - 2, x + W / 2 + 3, yy + size / 2 + 2];
+      if (showName) placeLabels.push({ feature: f, box });
+      if (dot) placeLabels.push({ feature: f, box: centerBox([x, y], 7) });
+    }
     if (prior) prior.push([x, y]);
     else labelledPlaces.set(name, [[x, y]]);
     if (dot) {
       ctx.beginPath();
-      ctx.arc(x, y, capital ? 3.1 : 2, 0, Math.PI * 2);
-      ctx.fillStyle = '#666';
+      ctx.arc(x, y, capital === 'yes' ? 3.8 : capital ? 3.1 : 2, 0, Math.PI * 2);
+      ctx.fillStyle = capital === 'yes' ? '#36323d' : '#666';
       ctx.fill();
       ctx.strokeStyle = '#fff';
       ctx.lineWidth = 1;
       ctx.stroke();
+      if (capital === 'yes') {
+        ctx.beginPath();
+        ctx.arc(x, y, 1.4, 0, Math.PI * 2);
+        ctx.fillStyle = '#fff';
+        ctx.fill();
+      }
     }
+    if (!showName) continue;
     label(
       name,
       x,
       yy,
-      k === 'language'
-        ? '#155746'
-        : k === 'sea'
-          ? '#4d80b3'
-          : k === 'state'
-            ? '#754b73'
-            : secondary
-              ? '#555'
-              : '#222',
+      k === 'country'
+        ? '#403a47'
+        : k === 'language'
+          ? '#155746'
+          : k === 'sea'
+            ? '#4d80b3'
+            : k === 'state'
+              ? '#754b73'
+              : secondary
+                ? '#555'
+                : '#222',
       z < 10 ? 3.6 : 3.2
     );
   }

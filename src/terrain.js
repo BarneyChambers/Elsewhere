@@ -1,30 +1,7 @@
-import { namingStyle } from './languages.js';
 import { naturalCovers, coverScores } from './habitat.js';
 import { climatePoint } from './relief.js';
 import { continentalField } from './geography.js';
-import {
-  roll,
-  noise,
-  sub,
-  add,
-  dot,
-  dist,
-  dist2,
-  area,
-  contains,
-  gridHash,
-  bounds,
-  hits,
-  pad,
-  inside,
-  lerp,
-  eachCell,
-  point,
-  line,
-  polygon,
-  simplify
-} from './math.js';
-import { placeName } from './names.js';
+import { roll, dist2, area, contains, gridHash, hits, inside, lerp, eachCell, polygon, simplify } from './math.js';
 
 const REGION = 178000;
 export function climate(world, i, j) {
@@ -238,64 +215,6 @@ export function sheets(w, b, z, only = null) {
       const list = w.sheets.get(t + x + '/' + y + '/' + step, () => fieldSheet(w, x, y, step, t));
       for (const f of list) if (hits(f.box, b)) out.push(f);
     }
-  });
-  return out;
-}
-// Stable Voronoi borders. Both sides use the same endpoints and undulation.
-export function borders(w, b, z) {
-  const out = [];
-  eachCell(pad(b, 1.35 * REGION), REGION, (i, j) => {
-    const a = climate(w, i, j);
-    if (inside(a.p, b) && land(w, ...a.p) > 0)
-      out.push(point(a.id, a.p, { place: 'state', name: placeName(namingStyle(w, a.p, a.k), a.s) }));
-    let ring = [
-      [-2, -2],
-      [2, -2],
-      [2, 2],
-      [-2, 2]
-    ].map(p => add(a.p, p, REGION));
-    const others = [];
-    for (let x = -2; x <= 2; x++)
-      for (let y = -2; y <= 2; y++)
-        if (x || y) {
-          const f = climate(w, i + x, j + y);
-          others.push(f);
-          const n = sub(f.p, a.p),
-            mid = lerp(a.p, f.p, 0.5),
-            clipped = [];
-          for (let k = 0; k < ring.length; k++) {
-            const p = ring[k],
-              q = ring[(k + 1) % ring.length],
-              s = dot(sub(p, mid), n),
-              t = dot(sub(q, mid), n);
-            if (s <= 0) clipped.push(p);
-            if (s <= 0 !== t <= 0) clipped.push(lerp(p, q, s / (s - t)));
-          }
-          ring = clipped;
-        }
-    ring.forEach((p, e) => {
-      const q = ring[(e + 1) % ring.length],
-        m = lerp(p, q, 0.5);
-      const f = others.find(r => Math.abs(dist(m, r.p) - dist(m, a.p)) < 0.01);
-      if (!f || f.id < a.id || !hits(pad(bounds([p, q]), 23000), b)) return;
-      const warp = ([x, y]) => {
-        const offsets = [54000, 18600, 5200, 1470, 437, 110];
-        return offsets.reduce(
-          (p, v, l) => add(p, [noise(w.s + 481 + l, x / v, y / v), noise(w.s + 581 + l, x / v, y / v)], 0.205 * v),
-          [x, y]
-        );
-      };
-      const n = Math.ceil(dist(p, q) / (z < 8 ? 1800 : z < 10 ? 680 : z < 12 ? 260 : 100));
-      const ps = Array.from({ length: n + 1 }, (_, j) => warp(lerp(p, q, j / n)));
-      out.push(
-        line(
-          a.id + '-' + f.id,
-          ps,
-          { boundary: 'administrative', admin_level: a.k === f.k ? '4' : '2' },
-          { surface: 'border' }
-        )
-      );
-    });
   });
   return out;
 }

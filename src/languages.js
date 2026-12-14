@@ -77,7 +77,7 @@ function fold(i, n) {
   const k = ((i % (n * 2)) + n * 2) % (n * 2);
   return k < n ? k : 2 * n - 1 - k;
 }
-function languageFrame(w) {
+export function languageFrame(w) {
   if (w._languageFrame) return w._languageFrame;
   const s = w.s,
     home = languageList[Math.floor(roll(gridHash(s + 47, 0, 0), 2) * languageList.length)].index;
@@ -126,25 +126,28 @@ function provinceCentre(s, i, j) {
 }
 export function languageCell(w, i, j) {
   const p = provinceCentre(w.s, i, j);
-  return { id: i + '/' + j, l: province(w, i, j), p, anchor: languageFrame(w).unwarp(p) };
+  return { id: i + '/' + j, i, j, l: province(w, i, j), p, anchor: languageFrame(w).unwarp(p) };
 }
-export function languageAt(w, p) {
+// Cell identity is useful for politics even where two neighbours have
+// the same language. Language-only calls need no allocated shape.
+export function languageAt(w, p, asCell = false) {
   const a = languageFrame(w).warp(p),
     ix = Math.round(a[0] / LANGUAGE_SCALE),
     iy = Math.round(a[1] / LANGUAGE_SCALE);
   let d = Infinity,
-    value;
-  // The closest lattice point is at most sqrt(2)*.817 cells away. A site two
-  // indices away is at least 1.183 cells away, even after the largest jitter.
+    x = ix,
+    y = iy;
+  // A site two indices away is outside the nearest candidate's maximum reach.
   for (let i = ix - 1; i <= ix + 1; i++)
     for (let j = iy - 1; j <= iy + 1; j++) {
       const score = dist2(a, provinceCentre(w.s, i, j));
       if (score < d) {
         d = score;
-        value = province(w, i, j);
+        x = i;
+        y = j;
       }
     }
-  return value;
+  return asCell ? languageShape(w, x, y) : province(w, x, y);
 }
 export function namingStyle(w, p, k) {
   const l = languageAt(w, p);
@@ -169,12 +172,64 @@ const palettes = [
   '#ae7443',
   '#73914c'
 ];
-// For the optional thematic layer, clip a local Voronoi diagram in warped
-// coordinates, then apply the exact inverse transformation to the edges.
-export function languageRegions(w, b, z = 7) {
-  const out = [],
-    L = LANGUAGE_SCALE,
-    { rotate, unwarp } = languageFrame(w);
+// Clip a convex cell to the half-plane closer to p. All callers work in
+// one warped frame, so an administrative border can end on a language edge.
+export function bisectRegion(ring, p, other) {
+  const axis = sub(other, p),
+    mid = lerp(other, p, 0.5),
+    cut = [];
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i],
+      q = ring[(i + 1) % ring.length],
+      x = dot(sub(a, mid), axis),
+      y = dot(sub(q, mid), axis);
+    if (x <= 0) cut.push(a);
+    if ((x < 0 && y > 0) || (x > 0 && y < 0)) cut.push(lerp(a, q, x / (x - y)));
+  }
+  return cut;
+}
+export function languageShape(w, i, j) {
+  return w.cultures.get(i + '/' + j, () => {
+    const owner = languageCell(w, i, j),
+      p = owner.p;
+    let ring = [
+      [-2, -2],
+      [2, -2],
+      [2, 2],
+      [-2, 2]
+    ].map(t => add(p, t, LANGUAGE_SCALE));
+    const neighbours = [];
+    // An opposite jitter of .633 cells cannot put a neighbour three steps
+    // away within twice the maximum nearest-site radius.
+    for (let u = -2; u <= 2; u++)
+      for (let v = -2; v <= 2; v++)
+        if (u || v) {
+          const x = i + u,
+            y = j + v,
+            q = provinceCentre(w.s, x, y);
+          neighbours.push({ i: x, j: y, id: x + '/' + y, p: q, l: province(w, x, y) });
+          ring = bisectRegion(ring, p, q);
+        }
+    const opposite = ring.map((a, k) => {
+      const mid = lerp(a, ring[(k + 1) % ring.length], 0.5);
+      let d = Infinity,
+        other;
+      for (const t of neighbours) {
+        const r = dist2(mid, t.p);
+        if (r < d) {
+          other = t;
+          d = r;
+        }
+      }
+      return other;
+    });
+    return { ...owner, ring, opposite, box: bounds(ring) };
+  });
+}
+
+export function eachLanguageShape(w, b, visit) {
+  const { rotate } = languageFrame(w),
+    L = LANGUAGE_SCALE;
   const frame = bounds(
     [
       [b[0], b[1]],
@@ -185,49 +240,23 @@ export function languageRegions(w, b, z = 7) {
   );
   const close = pad(frame, 690000);
   eachCell(pad(close, L * 1.52), L, (i, j) => {
-    const owner = languageCell(w, i, j),
-      { p, l } = owner;
-    let ring = [
-      [-2, -2],
-      [2, -2],
-      [2, 2],
-      [-2, 2]
-    ].map(t => add(p, t, L));
-    const neighbours = [];
-    for (let u = -2; u <= 2; u++)
-      for (let v = -2; v <= 2; v++)
-        if (u || v) {
-          const q = provinceCentre(w.s, i + u, j + v);
-          const axis = sub(q, p),
-            mid = lerp(q, p, 0.5),
-            cut = [];
-          neighbours.push({ p: q, l: province(w, i + u, j + v) });
-          for (let e = 0; e < ring.length; e++) {
-            const a = ring[e],
-              q = ring[(e + 1) % ring.length],
-              x = dot(sub(a, mid), axis),
-              y = dot(sub(q, mid), axis);
-            if (x <= 0) cut.push(a);
-            if (x < 0 !== y < 0) cut.push(lerp(a, q, x / (x - y)));
-          }
-          ring = cut;
-        }
-    if (!ring.length || !hits(bounds(ring), close)) return;
+    const cell = languageShape(w, i, j);
+    if (hits(cell.box, close)) visit(cell, close);
+  });
+}
+// The optional thematic overlay omits internal borders between cultures
+// with the same language.
+export function languageRegions(w, b, z = 7) {
+  const out = [],
+    { unwarp } = languageFrame(w);
+  eachLanguageShape(w, b, (owner, close) => {
+    const { ring, l } = owner;
     const ps = [],
       edges = [];
     for (let k = 0; k < ring.length; k++) {
       const a = ring[k],
         q = ring[(k + 1) % ring.length],
-        mid = lerp(a, q, 0.5);
-      let d = Infinity,
-        other;
-      for (const t of neighbours) {
-        const r = dist2(mid, t.p);
-        if (r < d) {
-          other = t;
-          d = r;
-        }
-      }
+        other = owner.opposite[k];
       const boundary = other.l !== l,
         edge = [];
       const visible = hits(bounds([a, q]), close);

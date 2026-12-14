@@ -30,7 +30,8 @@ import { nearby } from './search.js';
 import { coastalPlaces, coastBelt, waterfront } from './coast.js';
 import { populateMetro, metroLayout, cityExamples, metroLandmarks } from './metro.js';
 import { makeGeography } from './geography.js';
-import { sheets, borders, regionAt, land } from './terrain.js';
+import { sheets, regionAt, land } from './terrain.js';
+import { civicPlace, politicalMap, countryAt, countriesIn } from './politics.js';
 import { makeBasin, rivers } from './drainage.js';
 import { site, findSites, regionalCities, footprint, transport, anchors, pitches } from './network.js';
 import { planTown } from './city.js';
@@ -78,6 +79,10 @@ export class World {
     for (const [id, n] of Object.entries({
       expressways: 48,
       drainage: 38500,
+      cultures: 720,
+      countries: 720,
+      provinces: 130,
+      frontiers: 5600,
       peaks: 6200,
       ridges: 1820,
       urbanCover: 21,
@@ -114,6 +119,23 @@ export class World {
   languageAt(x, y) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) throw new TypeError('Expected world coordinates');
     return languages[languageAt(this, [x, y])];
+  }
+  countryAt(x, y) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) throw new TypeError('Expected world coordinates');
+    return countryAt(this, [x, y]);
+  }
+  countriesIn(b) {
+    if (
+      !Array.isArray(b) ||
+      b.length !== 4 ||
+      !b.every(Number.isFinite) ||
+      b[0] >= b[2] ||
+      b[1] >= b[3] ||
+      b.some(x => Math.abs(x) > 2 ** 40) ||
+      Math.max(b[2] - b[0], b[3] - b[1]) > 34800000
+    )
+      throw new RangeError('Expected a finite regional window');
+    return countriesIn(this, b);
   }
   languageRegions(b, z = 7) {
     return languageRegions(this, b, z);
@@ -278,7 +300,7 @@ export class World {
     return cityExamples(this, metro);
   }
   placesIn(b, t = 2) {
-    return findSites(this, b, t);
+    return findSites(this, b, t).map(a => civicPlace(this, a));
   }
   // Non-iterative jumps. Each destination is a real site in this seed.
   destinations() {
@@ -382,7 +404,8 @@ export class World {
         z >= 14 ? 33800 : z >= 12 ? 131000 : z >= 10 ? 545000 : z >= 8 ? 2200000 : z >= 6 ? 8560000 : 34800000;
     if (Math.max(b[2] - b[0], b[3] - b[1]) > maxSize || b.some(x => Math.abs(x) > 2 ** 40))
       throw new RangeError('Query a smaller window or coarser zoom');
-    const out = [];
+    const out = [],
+      world = this;
     let basins = [];
     function append(f) {
       if (!f || f.detail > z || !hits(f.box, b)) return;
@@ -429,7 +452,15 @@ export class World {
         if (z < 16 && t.shop) return;
         if (z < 8 && f.kind === 'line' && (t.railway || ['tertiary', 'residential'].includes(t.highway))) return;
       }
-      out.push(f);
+      if (t.place === 'city' && z >= 6) {
+        const { tags, countryId, countryName, provinceId } = civicPlace(world, {
+          t: 0,
+          p: f.p[0],
+          id: f.id,
+          tags: t
+        });
+        out.push({ ...f, tags, countryId, countryName, provinceId });
+      } else out.push(f);
     }
     const e = this.earth;
     if (z <= 8) {
@@ -443,7 +474,16 @@ export class World {
     }
     if (z < 6) {
       for (const f of sheets(this, b, z, opts.display && z < 9 ? 'sea' : null)) append(f);
-      for (const t of regionalCities(this, b, z)) append(point(t.id, t.p, t.tags, { region: t.k }));
+      if (!opts.poisOnly && !opts.roadsOnly) {
+        const map = politicalMap(this, b, z);
+        const capitals = new Set();
+        for (const f of map) {
+          if (f.tags.capital) capitals.add(f.id);
+          append(f);
+        }
+        for (const t of regionalCities(this, b, z))
+          if (!capitals.has(t.id)) append(point(t.id, t.p, t.tags, { region: t.k, regional: true }));
+      }
       return out;
     }
     const tier = z >= 10 ? 2 : z >= 8 ? 1 : 0;
@@ -475,7 +515,7 @@ export class World {
       for (const f of trunks) if (f.junctions) for (const exit of f.junctions) append(exit);
     if (!opts.poisOnly && !opts.roadsOnly)
       for (const f of sheets(this, b, z, opts.display && z < 9 ? 'sea' : null)) append(f);
-    if (!opts.roadsOnly && z <= 13) for (const f of borders(this, b, z)) append(f);
+    if (!opts.roadsOnly && !opts.poisOnly && z <= 13) for (const f of politicalMap(this, b, z)) append(f);
     for (const f of waters) append(f);
     if (z >= 8 && !opts.poisOnly && !opts.roadsOnly) for (const f of summits(this, b, z)) append(f);
     for (const t of towns) {

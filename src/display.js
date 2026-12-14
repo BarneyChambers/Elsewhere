@@ -159,7 +159,7 @@ export function displayQuery(w, b, z) {
     fs = fs.map(f => {
       if (f.kind !== 'line' || f.p.length < 5) return f;
       // An interior bend may be a side street's exact point of attachment.
-      if (junctionRoads?.has(f.source || f.id)) return f;
+      if (f.tags.boundary || junctionRoads?.has(f.source || f.id)) return f;
       const p = simplify(f.p, tolerance);
       return p.length >= 2 ? { ...f, p } : f;
     });

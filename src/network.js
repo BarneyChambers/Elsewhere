@@ -161,7 +161,7 @@ function makeSite(w, t, i, j) {
       }
     if (riverProximity(w, p) < 115) return null;
   }
-  const capital = metro || prominence < 0.115;
+  const prominent = !t && (metro || prominence < 0.115);
   const l = namingStyle(w, p, k),
     name = settlementName(w, t, i, j, l, s, p);
   const population = metro
@@ -175,7 +175,7 @@ function makeSite(w, t, i, j) {
     name
   };
   tags['name:' + languages[l].code] = name;
-  if (!t && capital) tags.capital = '4';
+  if (home) tags.capital = 'yes';
   const form = metro
     ? 'metro'
     : coast
@@ -218,6 +218,7 @@ function makeSite(w, t, i, j) {
     stop,
     interchange,
     population,
+    prominent,
     metro,
     extent: metro ? 34800 : r * 1.52,
     form,

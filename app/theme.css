@@ -984,6 +984,23 @@ body.clean #scale {
   padding: 0 6px;
   gap: 5px;
 }
+#country-tour {
+  grid-column: 1 / -1;
+}
+.country-entry i,
+#country-tour {
+  background: #f0ecf6;
+  color: #64497e;
+}
+#country-tour:hover {
+  background: #e7e0f1;
+}
+#centre {
+  height: auto;
+  min-height: 35px;
+  padding: 7px 10px;
+  overflow-wrap: anywhere;
+}
 #landmark-tour,
 .landmark-entry i {
   color: #845332;

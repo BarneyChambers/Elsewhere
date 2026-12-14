@@ -55,7 +55,7 @@ export function landmarkProgramme(t, homeSeed) {
   if (!t.metro && (t.t !== 0 || t.population < 55000)) return [];
   const r = random(hash('monuments', t.s));
   if (!t.metro) {
-    if (r() > (t.tags.capital ? 0.31 : 0.019)) return [];
+    if (r() > (t.prominent ? 0.31 : 0.019)) return [];
     return [r.pick(['museum', 'museum', 'monument', 'monument', 'opera_house', 'palace', 'observation_tower'])];
   }
   // A guaranteed introduction to all six families across two distant cities.

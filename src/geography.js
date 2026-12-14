@@ -166,8 +166,12 @@ export function continentalField(w, x, y) {
     for (const isle of c.islands) {
       const v = cy - isle.v,
         u = cx - isle.u - v * isle.shear;
-      if (Math.abs(v) < isle.h * 2.7 && Math.abs(u) < isle.w * 2.7)
-        height = Math.max(height, (1 - Math.sqrt((u / isle.w) ** 2 + (v / isle.h) ** 2)) * isle.w);
+      if (Math.abs(v) < isle.h * 2.7 && Math.abs(u) < isle.w * 2.7) {
+        // Reach the floor of the shelf before leaving the search box. A
+        // narrow island used to leave a rectangular wall in a coastal blend.
+        const r = Math.sqrt((u / isle.w) ** 2 + (v / isle.h) ** 2);
+        if (r < 2.7) height = Math.max(height, mix((1 - r) * isle.w, -116000, easing((r - 1.45) / 1.25)));
+      }
     }
     const mask =
       (1 - easing((Math.abs(cx) - 635000) / 511000)) *
@@ -196,7 +200,9 @@ export function continentalField(w, x, y) {
         0.083 * noise(s + 568, x / 34500, y / 34500) +
         0.034 * noise(s + 569, x / 14800, y / 14800)
     );
-    if (channel < -135000) v = Math.min(v, (channel + 135000) / 465000);
+    // Approach the guaranteed open channel continuously on both sides of
+    // its safety margin so the outer shore can follow local coves.
+    v = Math.min(v, (channel + 135000) / 127000 + 0.85 * shoreDetail);
   }
   // The ocean and peninsula blends can overlap the inland catchment. Reserve
   // the central river plain after those blends as well, with a noisy watershed.

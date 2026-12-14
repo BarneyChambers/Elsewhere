@@ -29,6 +29,8 @@ const core = [
   'alignment',
   'express',
   'network',
+  'country-names',
+  'politics',
   'topology',
   'landmarks',
   'city',

@@ -10,6 +10,7 @@ const glyphs = {
   enter: 'M20 5v10H4m6-6-6 6 6 6',
   download: 'M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4',
   layers: 'm12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5',
+  globe: 'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M2 12h20M12 2c-5.2 4-5.2 16 0 20M12 2c5.2 4 5.2 16 0 20',
   compass: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Zm-6-4-2.6 5.4L8 16l2.6-5.4z',
   home: 'm3 10 9-7 9 7M5 9v11h5v-6h4v6h5V9',
   link: 'M10 13a5 5 0 0 0 7.1 0l3-3A5 5 0 0 0 13 3l-1.8 1.8m2.8 6.2a5 5 0 0 0-7.1 0l-3 3A5 5 0 0 0 11 21l1.8-1.8',
@@ -52,6 +53,7 @@ const map = $('map'),
 const state = { seed: 'Halcyon', x: 0, y: -165, z: 15.65 };
 const layers = {
   languages: false,
+  boundaries: true,
   terrain: true,
   land: true,
   buildings: true,
@@ -164,15 +166,21 @@ function updateHUD() {
           .filter(t => dist(t.p, point) < t.r * 1.32)
           .sort((a, b) => dist2(a.p, point) - dist2(b.p, point))
       );
-    $('district').textContent = towns.length
-      ? towns[0].name
-      : dist2(point, lookupWorld.earth.ocean.p) < 1450000 ** 2
-        ? lookupWorld.oceanName
-        : lookupWorld.region(...point);
+    const country = lookupWorld.countryAt(...point);
+    const biome = lookupWorld.terrainAt(...point);
+    const region = lookupWorld.region(...point);
+    $('district').textContent =
+      towns[0]?.name ||
+      country?.name ||
+      (biome.ocean
+        ? dist2(point, lookupWorld.earth.ocean.p) < 1450000 ** 2
+          ? lookupWorld.oceanName
+          : 'Open sea'
+        : region);
+    $('district').title = country ? country.name + ' · ' + country.capital.name + ' · ' + region : biome.name;
     const lang = lookupWorld.languageAt(...point);
     $('language').textContent = lang.code.toUpperCase();
     $('language').title = lang.name + ' · ' + lang.native;
-    const biome = lookupWorld.terrainAt(...point);
     $('language').hidden = z < 8 || biome.ocean;
     $('biome').querySelector('span').textContent = biome.name;
     $('biome').querySelector('i').style.background = biome.color;
@@ -237,7 +245,31 @@ function paintOverlay() {
     });
     if (nearbyRows[nearbyFocus]) mapPin(nearbyRows[nearbyFocus], nearbyFocus);
   }
-  if (picked) {
+  if (picked?.tags.place === 'country') {
+    // Frame the displaced country name. A point marker would cover the
+    // capital on islands where the two share a physical anchor.
+    const label = shot?.placeLabels?.find(item => item.feature.id === picked.id);
+    if (label) {
+      const { x, y, z, w, h } = shot.cam,
+        scale = metersPerPixel(z) / metersPerPixel(state.z);
+      const [u, v] = screen([x, y]),
+        [a, b, c, d] = label.box;
+      ctx.beginPath();
+      ctx.roundRect(
+        u + (a - w / 2) * scale - 3,
+        v + (b - h / 2) * scale - 2,
+        (c - a) * scale + 6,
+        (d - b) * scale + 4,
+        6
+      );
+      ctx.strokeStyle = '#ffffffd6';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.strokeStyle = '#0d6b5b';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+  } else if (picked) {
     const f = picked;
     if (f.kind === 'point') {
       ctx.beginPath();
@@ -332,7 +364,8 @@ function rasterize(q) {
   canvas.height = Math.round(cam.h * r);
   const g = canvas.getContext('2d', { alpha: false });
   g.scale(r, r);
-  const options = { layers, houses: q.houses, relief: q.relief, world: lookupWorld };
+  q.placeLabels = cam.z < 11 ? [] : null;
+  const options = { layers, houses: q.houses, relief: q.relief, world: lookupWorld, placeLabels: q.placeLabels };
   if (q.houses?.count > 6200 && canvas.width * canvas.height < 12500000) {
     const prev = shot?.base,
       old = shot?.cam;
@@ -421,11 +454,13 @@ function finishRequest() {
   clearTimeout(spinTimer);
   $('progress').hidden = true;
   pending = null;
+  if (!latest) map.setAttribute('aria-busy', 'false');
   loadNext();
 }
 function loadNext() {
   if (!latest || pending) return;
   pending = latest;
+  map.setAttribute('aria-busy', 'true');
   latest = null;
   clearTimeout(spinTimer);
   spinTimer = setTimeout(() => ($('progress').hidden = false), 180);
@@ -439,6 +474,7 @@ function createWorker() {
   latest = null;
   worker = new Worker(workersURL);
   worker.onerror = e => {
+    map.setAttribute('aria-busy', 'false');
     notify('Map worker error. ' + e.message, 6500);
     $('progress').hidden = true;
     console.error(e);
@@ -688,12 +724,59 @@ function refreshPlaces() {
     desc.append(headline, el('small', null, subtitle));
     btn.append(a, desc);
     btn.insertAdjacentHTML('beforeend', iconSVG('right', 15));
-    if (site) {
+    if (site?.capital) {
+      btn.classList.add('country-entry');
+      btn.onclick = () => {
+        if (!layers.boundaries || layers.languages) {
+          layers.boundaries = true;
+          layers.languages = false;
+          $('toggles').querySelector('input[name="boundaries"]').checked = true;
+          $('toggles').querySelector('input[name="languages"]').checked = false;
+          refreshLayers();
+        }
+        jumpTo(...p, z);
+        inspectFeature(
+          point(
+            site.id,
+            p,
+            { place: 'country', name: site.name, ['name:' + site.language]: site.name },
+            { capital: site.capital }
+          ),
+          () => {
+            panel('places');
+            placeMode = 'countries';
+            refreshPlaces();
+          }
+        );
+      };
+    } else if (site) {
       btn.classList.add('landmark-entry');
       btn.dataset.kind = site.type;
       btn.onclick = () => visitLandmark(site);
     } else btn.onclick = () => jumpTo(...p, z);
     list.append(btn);
+  }
+  if (mode === 'countries') {
+    const here = [state.x, state.y];
+    const back = el('button', 'small wide', 'Back to all places');
+    back.onclick = () => $('places').querySelector('[data-mode=explore]').click();
+    list.append(back, el('div', 'eyebrow', 'Countries and capitals near this view'));
+    const nations = lookupWorld.countriesIn(centerBox(here, 2150000));
+    const current = lookupWorld.countryAt(...here);
+    if (current && !nations.some(q => q.id === current.id)) nations.push(current);
+    nations.sort(
+      (a, b) => Number(b.id === current?.id) - Number(a.id === current?.id) || dist2(here, a.p) - dist2(here, b.p)
+    );
+    for (const a of nations) {
+      const lang = languageList.find(l => l.code === a.language);
+      if (q && !searchText([a.name, a.capital.name, a.language, lang?.name].join(' ')).includes(q)) continue;
+      row(a.name, a.capital.name + ' · ' + lang.name, a.p, map.clientWidth > 650 ? 5.8 : 4.8, 'globe', a);
+    }
+    if (!items.size)
+      list.append(
+        el('p', null, q ? 'No matching country or capital nearby.' : 'No capitals within this part of the ocean.')
+      );
+    return;
   }
   if (mode === 'biomes') {
     list.append(el('div', 'eyebrow', 'Explore land cover'));
@@ -807,7 +890,15 @@ function refreshPlaces() {
       tour.title = 'Explore city neighbourhoods';
       tour.textContent = 'Neighbourhoods';
       tour.insertAdjacentHTML('afterbegin', iconSVG('road', 16));
-      atlas.append(icons, tour);
+      const countries = el('button', 'small', 'Countries & capitals');
+      countries.id = 'country-tour';
+      countries.insertAdjacentHTML('afterbegin', iconSVG('globe', 16));
+      countries.onclick = () => {
+        placeMode = 'countries';
+        refreshPlaces();
+        $('places').scrollTop = 0;
+      };
+      atlas.append(icons, tour, countries);
       list.append(atlas);
     } else list.append(tour);
     if (open) {
@@ -849,8 +940,11 @@ function refreshPlaces() {
           nameOf(f),
           word(f.tags.highway || f.tags.amenity || f.tags.shop || f.tags.building || f.tags.place || 'Feature'),
           p,
-          f.tags.place ? 14.5 : 17.3,
-          'pin'
+          f.tags.place === 'country' ? 5.8 : f.tags.place === 'state' ? 8 : f.tags.place ? 14.5 : 17.3,
+          f.capital ? 'globe' : 'pin',
+          f.capital
+            ? { id: f.id, name: f.tags.name, language: lookupWorld.languageAt(...p).code, capital: f.capital }
+            : null
         );
       }
   }
@@ -901,6 +995,13 @@ function visitLandmark(a, back) {
 }
 function hitTest(p) {
   if (!shot) return null;
+  if (shot.placeLabels) {
+    const { x, y, w, h, z } = shot.cam,
+      m = metersPerPixel(z),
+      pixel = [(p[0] - x) / m + w / 2, (p[1] - y) / m + h / 2];
+    const label = shot.placeLabels.find(item => inside(pixel, item.box));
+    if (label) return label.feature;
+  }
   const m = metersPerPixel(state.z),
     limit = centerBox(p, m * 11);
   let best = Infinity,
@@ -910,6 +1011,8 @@ function hitTest(p) {
     if (!hits(f.box, limit)) continue;
     if (
       t.entrance ||
+      ((!layers.boundaries || layers.languages) && (t.place === 'country' || t.place === 'state' || t.boundary)) ||
+      (t.place && (!layers.labels || shot.placeLabels)) ||
       (f.landmark && !layers.pois && (!layers.buildings || f.kind === 'point')) ||
       (t.building && !layers.buildings) ||
       (t.highway && !layers.roads) ||
@@ -964,9 +1067,14 @@ function inspectFeature(f, back = null) {
   const landmark = Boolean(f.landmark);
   $('inspect').scrollTop = 0;
   $('inspect').classList.toggle('landmark-card', landmark);
-  $('kind').textContent = landmark
-    ? categoryLabel(f.landmark) + ' · ' + f.city
-    : description + ' · generated feature';
+  const nation = f.tags.place === 'country' && f.capital;
+  $('kind').textContent = nation
+    ? 'Capital · ' + nation.name + ' · ' + nation.population.toLocaleString('en-GB') + ' people'
+    : f.tags.capital === 'yes'
+      ? 'National capital · ' + f.countryName
+      : landmark
+        ? categoryLabel(f.landmark) + ' · ' + f.city
+        : description + ' · generated feature';
   $('illustration').hidden = !landmark;
   $('tag-group').open = !landmark;
   if (landmark) {
@@ -989,11 +1097,25 @@ function inspectFeature(f, back = null) {
   for (const [k, v] of Object.entries(f.tags)) {
     list.append(el('dt', null, k), el('dd', null, v));
   }
+  $('centre').textContent = nation ? 'Visit ' + nation.name : 'Centre on feature';
   $('centre').onclick = () => {
+    if (nation) {
+      jumpTo(...nation.p, nation.population > 1500000 ? 11.7 : 13.4);
+      return;
+    }
     const pos =
       f.design?.centre ||
       (f.kind === 'point' ? f.p[0] : f.kind === 'area' ? centroid(f.p) : along(f.p, length(f.p) / 2));
-    jumpTo(...pos, f.tags.place ? 15 : Math.max(17.25, state.z));
+    jumpTo(
+      ...pos,
+      f.tags.place === 'state'
+        ? 8.3
+        : f.tags.boundary
+          ? Math.min(11, state.z + 1.5)
+          : f.tags.place
+            ? 15
+            : Math.max(17.25, state.z)
+    );
   };
 }
 function buildToggles() {
@@ -1001,6 +1123,7 @@ function buildToggles() {
   for (const [id, title, icon] of [
     ['terrain', 'Biome colours & relief', 'terrain'],
     ['land', 'Land use & greenery', 'tree'],
+    ['boundaries', 'Countries & borders', 'globe'],
     ['roads', 'Roads & railways', 'road'],
     ['buildings', 'Buildings', 'building'],
     ['labels', 'Labels', 'type'],
