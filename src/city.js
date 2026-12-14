@@ -207,6 +207,9 @@ function skeleton(town, shape, roads, hydro) {
 export function districtPlan(town, c, hub, grade, principal = town.rotation) {
   const centre = hub?.p || town.p,
     seed = hub?.s ?? town.s;
+  // Vary how much of the fine street network was rebuilt. Arterials and
+  // reserved public sites should survive changes to the size of a block.
+  const renewal = town.metro ? roll(town.s, 368) : 0;
   const main = dist(c, town.p) < (town.metro ? 1940 : town.r * 0.34);
   const established = main || (hub?.level === 1 && dist(c, centre) < 1230);
   const regular = town.k === 5 || town.form === 'grid' || town.form === 'seaside';
@@ -239,7 +242,7 @@ export function districtPlan(town, c, hub, grade, principal = town.rotation) {
     aspect > 1
       ? { anchor: shared ? town.p : centre, seed: shared ? town.s : seed, dx: base * aspect, dy: base / aspect }
       : null;
-  return { layout, pattern, rotation, scale, lattice };
+  return { layout, pattern, rotation, scale, lattice, renewal };
 }
 
 function extents(ps, o, u) {
@@ -485,7 +488,16 @@ export function parcelate(town, face, plan, blocks, root, branch = '', orientati
   }
   const s = hash(seedKey, town.s),
     rnd = random(s);
+  // Keep arterial cuts and the central market intact. Later downtown blocks
+  // have wider frontages. Blend the transition over several streets.
+  let localScale = 1;
+  if (A < 142000 && town.renewal >= 0.24 && !town.lattice && density < 0.24) {
+    const d = dist(c, town.p);
+    if (d > 330 && d < 2120 && !ps.some((p, i) => segDist2(town.p, p, ps[(i + 1) % ps.length]) < 255 ** 2))
+      localScale += Math.min(1, (d - 330) / 275, (2120 - d) / 450) * (0.24 + town.renewal * 0.48);
+  }
   const spacing =
+    localScale *
     (town.blockScale || 1) *
     prof.spacing *
     (density < 0.24 ? 0.84 : density > 0.63 ? 1.18 : 1) *
