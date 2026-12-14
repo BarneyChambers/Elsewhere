@@ -12,6 +12,7 @@ import {
   roll,
   key,
   contains,
+  ringsIntersect,
   segDist2,
   nearest,
   centerBox,
@@ -165,8 +166,39 @@ export function subwayEntrance(w, station, roads, corridors, plans) {
       { stationId: station.id, detail: 17 }
     );
 }
+// Crossings need the full neighbouring network even when a tile ends at the
+// stripes. Try either side of the midpoint, keeping both kerbs clear.
+function crossingPoint(f, a, q, length, corridors) {
+  const source = f.source || f.parent || f.id,
+    side = normal(unit(sub(q, a))),
+    reach = rightOfWay(f) - 1.45;
+  for (const delta of [0, -12, 12, -24, 24]) {
+    const p = lerp(a, q, 0.5 + delta / length),
+      stripe = [add(p, side, -reach), add(p, side, reach)];
+    if (corridors.onLand && (!corridors.onLand(p) || !stripe.every(corridors.onLand))) continue;
+    const blocked = corridors.test(pad(bounds(stripe), 8), g => {
+      if (g.area) return ringsIntersect(g.area, stripe) && !g.holes?.some(h => stripe.every(x => contains(x, h)));
+      const tags = g.f?.tags;
+      if (tags?.bridge || tags?.tunnel || ['footway', 'cycleway', 'path'].includes(tags?.highway)) return false;
+      // Bridge and section cuts can change the street's ID but both endpoints
+      // of the chosen segment still lie on its original centreline.
+      if (
+        tags?.highway &&
+        (g.f.id === f.id || g.f.id === source || source.startsWith(g.f.id + ':')) &&
+        segDist2(a, g.a, g.b) < 1e-6 &&
+        segDist2(q, g.a, g.b) < 1e-6
+      )
+        return false;
+      return (
+        segDist2(p, g.a, g.b) < Math.max(8, g.w + 2.5) ** 2 ||
+        stripe.some(x => segDist2(x, g.a, g.b) < (g.w + 1.8) ** 2)
+      );
+    });
+    if (!blocked) return p;
+  }
+}
 const fixtureShifts = [0, -4, 4, -8, 8];
-export function streetDetails(w, roads, towns, box, z, fixtures) {
+export function streetDetails(w, roads, towns, box, z, fixtures, corridors = fixtures?.corridors) {
   const out = [],
     verges = [],
     grid = new Grid(120),
@@ -238,16 +270,23 @@ export function streetDetails(w, roads, towns, box, z, fixtures) {
       }
       grid.add(b, { f, b, a, q });
       if (z < 17 || !towns.some(t => dist2(t.p, lerp(a, q, 0.5)) < (t.metro ? 25400 : 0.99 * t.r) ** 2)) continue;
-      if (l > 82 && major && roll(k, i) < 0.43) {
-        const p = lerp(a, q, 0.5);
-        out.push(
-          point(
-            'walk/' + key(p),
-            p,
-            { highway: 'crossing', crossing: 'uncontrolled', 'crossing:markings': 'zebra', tactile_paving: 'yes' },
-            { angle: Math.atan2(q[1] - a[1], q[0] - a[0]), detail: 17 }
-          )
-        );
+      if (l > 82 && major && !f.tags.tunnel && roll(k, i) < 0.43) {
+        corridors ??= corridorIndex(roads, pad(box, 65));
+        const p = crossingPoint(f, a, q, l, corridors);
+        if (p)
+          out.push(
+            point(
+              'walk/' + key(p),
+              p,
+              {
+                highway: 'crossing',
+                crossing: 'uncontrolled',
+                'crossing:markings': 'zebra',
+                tactile_paving: 'yes'
+              },
+              { angle: Math.atan2(q[1] - a[1], q[0] - a[0]), detail: 17 }
+            )
+          );
       }
       if (fixtures && l >= 38) verges.push({ f, a, q, i, major, n: Math.floor(l / 38) });
     }

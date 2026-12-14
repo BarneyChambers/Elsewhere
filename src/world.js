@@ -632,7 +632,7 @@ export class World {
         for (const f of ways)
           if (f.turningHead && dist2(f.turningHead, f.p.at(-1)) < 0.01)
             append(point(f.id + '/turn', f.turningHead, { highway: 'turning_circle', diameter: '15' }));
-      if (z >= 16) for (const f of streetDetails(this, cut, towns, b, z, fixtures)) append(f);
+      if (z >= 16) for (const f of streetDetails(this, cut, towns, b, z, fixtures, corridors)) append(f);
       for (const f of cut) {
         append(f);
         if (z >= 15 && !opts.roadsOnly) busPlatforms(this, f, towns, b, corridors, append);
