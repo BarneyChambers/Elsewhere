@@ -543,6 +543,17 @@ export function renderMap(ctx, features, camera, opts = {}) {
     }
     let count = 0;
     ctx.beginPath();
+    if (list === sea) {
+      // The sea sheets partition the world without overlapping. Antialias the
+      // coast and islands in one fill so a shared edge never shows land below.
+      for (const f of list) {
+        if (covered(f.box)) continue;
+        trace(f.p, true);
+        if (f.holes) for (const ring of f.holes) trace(ring, true);
+      }
+      flush(true);
+      return;
+    }
     for (const f of list) {
       if (covered(f.box)) continue;
       if (f.holes?.length) {
@@ -1085,6 +1096,17 @@ function drawLabels(
     textStyle(size - 1);
     label(alt, x, y + (name ? size * 2.1 : size) + 2, '#805838');
   }
+  // A single named street or route can be split into many short ways. Keep
+  // their projected labels apart even when every way gets a centre candidate.
+  const repetitions = new Map();
+  function reserveLineLabel(key, spacing, x, y, width, height, margin, angle) {
+    const positions = repetitions.get(key);
+    if (positions?.some(p => (p[0] - x) ** 2 + (p[1] - y) ** 2 < spacing * spacing)) return false;
+    if (!reserve(x, y, width, height, margin, angle)) return false;
+    if (positions) positions.push([x, y]);
+    else repetitions.set(key, [[x, y]]);
+    return true;
+  }
   function badges() {
     if (z < 8 || z >= 17 || layers.roads === false) return;
     textStyle(z < 13 ? 9 : 10, 500);
@@ -1100,7 +1122,7 @@ function drawLabels(
         const n = Math.max(1, Math.floor(l / 346));
         for (let k = 0; k < n; k++) {
           const [x, y] = project(along(f.p, (l * (k + 0.5)) / n / px));
-          if (!inside([x, y], view) || !reserve(x, y, ww, 13, 7)) continue;
+          if (!inside([x, y], view) || !reserveLineLabel('ref/' + text, 265, x, y, ww, 13, 7)) continue;
           ctx.fillStyle = C[cls + '-fill'] || '#fff';
           ctx.strokeStyle = C[cls + '-casing'] || '#777';
           ctx.lineWidth = 0.75;
@@ -1163,7 +1185,8 @@ function drawLabels(
         let angle = Math.atan2(b[1] - a[1], b[0] - a[0]);
         if (angle > Math.PI / 2) angle -= Math.PI;
         if (angle < -Math.PI / 2) angle += Math.PI;
-        if (!reserve(...p, ww, size, 1.4, angle)) continue;
+        const key = (water ? 'river/' : 'road/') + name;
+        if (!reserveLineLabel(key, Math.max(water ? 335 : 215, ww + 65), ...p, ww, size, 1.4, angle)) continue;
         ctx.save();
         ctx.translate(...p);
         ctx.rotate(angle);

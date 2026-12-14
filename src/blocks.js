@@ -218,19 +218,31 @@ function civic(b, town, corridors, out, detail) {
       if (contained(shape, ps)) out.push(polygon(id + '/play', shape, { leisure: 'playground' }));
     }
     if (detail < 16) return;
+    const parkBoundary = outline(b);
+    const walks = out.filter(f => f.tags.highway === 'footway');
+    const play = out.find(f => f.tags.leisure === 'playground');
+    const bench = add(c, u, 2);
+    const trees = [];
+    // Each park owns its paths and candidate order. Rejecting a trunk does
+    // not change the next candidate or depend on the current map window.
     for (let i = 0; i < Math.min(142, A / 206); i++) {
       const q = add(c, dir(r(0, Math.PI * 2)), w * r(0.08, 0.73));
-      if (contains(q, ps) && clearOfCorridors([q], bounds([q]), corridors))
-        out.push(
-          point(
-            id + '/tree/' + i,
-            q,
-            { natural: 'tree', leaf_type: town.k === 4 ? 'needleleaved' : 'broadleaved' },
-            { detail: 16 }
-          )
-        );
+      if (!contains(q, parkBoundary) || dist2(q, bench) < 2.5 ** 2) continue;
+      if (play && contains(q, play.p)) continue;
+      if (walks.some(f => segDist2(q, f.p[0], f.p[1]) < 2.7 ** 2)) continue;
+      if (trees.some(p => dist2(p, q) < 3.8 ** 2)) continue;
+      if (!clearOfCorridors([q], bounds([q]), corridors)) continue;
+      trees.push(q);
+      out.push(
+        point(
+          id + '/tree/' + i,
+          q,
+          { natural: 'tree', leaf_type: town.k === 4 ? 'needleleaved' : 'broadleaved' },
+          { detail: 16 }
+        )
+      );
     }
-    out.push(point(id + '/bench', add(c, u, 2), { amenity: 'bench', backrest: 'yes' }, { detail: 17 }));
+    out.push(point(id + '/bench', bench, { amenity: 'bench', backrest: 'yes' }, { detail: 17 }));
     return;
   }
   if (kind === 'parking') {
