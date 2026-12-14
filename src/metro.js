@@ -45,7 +45,7 @@ import {
 import { profiles, placeName, streetName, facilityName, distinctName, streetRegister } from './names.js';
 import { land } from './terrain.js';
 import { rivers, riverEdge } from './drainage.js';
-import { dryParts, dryCorridors, trimShore, waterfront } from './coast.js';
+import { dryParts, dryCorridors, trimShore, waterfront, coastalArteries } from './coast.js';
 import { metroGround, fringeValue, buildingDemand, settlementCover } from './growth.js';
 import { transport, anchors, findSites } from './network.js';
 import { segments, faces, splitBridges, lakesideStreets } from './topology.js';
@@ -393,6 +393,7 @@ export function metroLayout(w, t) {
     for (const f of water)
       if (f.kind === 'line' && f.tags.highway && f.tags.highway !== 'footway' && !f.id.includes('quay-access'))
         network.push(f);
+    if (bay) network = coastalArteries(w, t, network);
     return { ground, hubs, stops, districts, network, water, hubIndex, nearby };
   });
 }

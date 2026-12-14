@@ -6,12 +6,17 @@ import {
   dot,
   sub,
   nearest,
+  segDist2,
   dir,
   lerp,
   random,
   roll,
   hash,
   dist,
+  length,
+  along,
+  intersection,
+  hits,
   area,
   contains,
   pad,
@@ -24,6 +29,9 @@ import {
   simplify
 } from './math.js';
 import { coastRay } from './geography.js';
+import { coastAlignment } from './alignment.js';
+import { avenueNumbering } from './addresses.js';
+import { segments } from './topology.js';
 import { roadGraph } from './path.js';
 import { placeName, streetName, distinctName } from './names.js';
 import { ringExterior, booleanRings } from './geometry.js';
@@ -90,6 +98,161 @@ export function dryCorridors(w, fs, step = 86, preserve = false, threshold = 0.0
     parts.forEach((p, i) => out.push({ ...f, p, box: bounds(p), id: f.id + (i ? '_shore' + i : '') }));
   }
   return out;
+}
+function coastClear(w, ps) {
+  if (land(w, ...ps[0]) < 0.00105) return false;
+  for (let i = 1; i < ps.length; i++) {
+    const a = ps[i - 1],
+      b = ps[i],
+      n = Math.ceil(dist(a, b) / 32);
+    for (let j = 1; j <= n; j++) if (land(w, ...lerp(a, b, j / n)) < 0.00105) return false;
+  }
+  return true;
+}
+function beyondShore(ps, d) {
+  let s = 0;
+  for (let i = 1; i < ps.length; i++) {
+    s += dist(ps[i - 1], ps[i]);
+    if (s > d + 0.01) return [along(ps, d), ...ps.slice(i)];
+  }
+}
+// Set back both ends before fitting a continuous route round the bay.
+// Round the transitions to the surviving avenue, then verify the bends
+// against the analytical shoreline before the street network cuts faces.
+function bayDetour(w, a, b, seed, crossingCost) {
+  const before = a.slice().reverse(),
+    gap = dist(before[0], b[0]);
+  const l = length(a),
+    r = length(b);
+  for (const scale of [1, 1.65, 2.5]) {
+    const reach = (720 + gap * 0.16) * scale;
+    const left = Math.min(l * 0.36, reach),
+      right = Math.min(r * 0.36, reach);
+    const route = coastAlignment(w, along(before, left), along(b, right), seed, crossingCost);
+    if (!route) continue;
+    const prefix = beyondShore(before, left + 170),
+      suffix = beyondShore(b, right + 170);
+    if (!prefix || !suffix) continue;
+    const curve = simplify(smooth([prefix[0], ...route, suffix[0]], 2), 3);
+    if (!coastClear(w, curve)) continue;
+    return [...prefix.slice(1).reverse(), ...curve, ...suffix.slice(1)];
+  }
+}
+// On a long outer approach, look for a public road serving the next village
+// or headland before cutting kilometres back to the last intersection.
+function coastConnection(w, ps, roads, junction, excess) {
+  if (excess < 1200) return;
+  const tip = ps.at(-1),
+    radius = Math.min(6300, excess * 0.9),
+    back = ps.slice().reverse();
+  const candidates = [];
+  for (const g of roads.query(pad(bounds([tip]), radius))) {
+    const p = nearest(tip, g.a, g.b),
+      d = dist(p, tip);
+    if (d > radius || dist(p, junction) < 520 || land(w, ...p) < 0.00105) continue;
+    candidates.push({ p, d, g });
+  }
+  for (const { p, d, g } of candidates.sort((a, b) => a.d - b.d).slice(0, 16)) {
+    const lead = Math.min(excess * 0.81, Math.max(650, d * 1.24));
+    const prefix = beyondShore(back, lead);
+    if (!prefix) continue;
+    const heading = unit(sub(tip, prefix[0])),
+      approach = unit(sub(p, prefix[0]));
+    const turn = along(back, lead - Math.min(lead * 0.42, dist(prefix[0], p) * 0.38));
+    if (dot(heading, approach) < 0.12 || Math.abs(dot(unit(sub(p, turn)), unit(sub(g.b, g.a)))) > 0.9) continue;
+    const path = smooth([prefix[0], turn, p], 3);
+    if (!coastClear(w, path)) continue;
+    return [...prefix.slice(1).reverse(), ...path];
+  }
+}
+// A road with no opposite bank ends at its last public junction. Docks and
+// promenades participate on the same terms as collectors and through roads.
+function coastTerminus(w, ps, roads) {
+  let excess = 0;
+  for (let i = ps.length - 1; i > 0; i--) {
+    const a = ps[i - 1],
+      b = ps[i],
+      box = bounds([a, b]);
+    let last;
+    for (const edge of roads.query(box)) {
+      if (!hits(box, edge.box)) continue;
+      const hit = intersection(a, b, edge.a, edge.b);
+      if (!hit || (last && hit.t <= last.t) || land(w, ...hit.p) <= 0.001) continue;
+      last = hit;
+    }
+    if (last) {
+      const continuation = coastConnection(w, ps, roads, last.p, excess + dist(b, last.p));
+      if (continuation) return continuation;
+      const kept = ps.slice(0, i);
+      if (dist(kept.at(-1), last.p) > 0.01) kept.push(last.p);
+      if (kept.length >= 2) return kept;
+    }
+    excess += dist(a, b);
+  }
+}
+export function coastalArteries(w, t, network) {
+  // Crossing a surface railway is expensive. Where a crossing cannot be
+  // avoided, favour a short, near-perpendicular intersection and discourage
+  // paths which repeatedly weave across the same line.
+  let rail;
+  function crossingCost(a, b) {
+    rail ??= segments(
+      network.filter(f => f.tags.railway === 'rail'),
+      500
+    ).grid;
+    let cost = 0;
+    for (const g of rail.query(pad(bounds([a, b]), 115))) {
+      if (intersection(a, b, g.a, g.b)) cost += 2200 + 3300 * dot(unit(sub(b, a)), unit(sub(g.b, g.a))) ** 4;
+      else if (segDist2(b, g.a, g.b) < 115 ** 2) cost += 220;
+    }
+    return cost;
+  }
+  const groups = new Map();
+  for (const f of network)
+    if (f.id.includes('/artery')) {
+      const stem = f.id.split('_shore')[0];
+      if (!groups.has(stem)) groups.set(stem, []);
+      groups.get(stem).push(f);
+    }
+  const replaced = new Map(),
+    pending = [];
+  const fixed = network.filter(f => f.tags.highway && f.tags.access !== 'private' && !f.id.includes('/artery'));
+  for (const [stem, roads] of groups) {
+    // Ignore tiny detached slivers when selecting anchors for the search.
+    const parts = roads.filter(
+      f => length(f.p) > 1100 || land(w, ...f.p[0]) > 0.001 || land(w, ...f.p.at(-1)) > 0.001
+    );
+    const runs = [];
+    for (const f of parts) {
+      const prior = runs.at(-1);
+      const path = prior && bayDetour(w, prior.p, f.p, hash(f.id, t.s), crossingCost);
+      if (path) prior.p = path;
+      else runs.push({ ...f });
+    }
+    for (const [i, f] of runs.entries()) {
+      f.id = stem + (i ? '_shore' + i : '');
+      f.box = bounds(f.p);
+      if (land(w, ...f.p[0]) < 0.00105 || land(w, ...f.p.at(-1)) < 0.00105) pending.push(f);
+      else fixed.push(f);
+    }
+    for (const f of roads) replaced.set(f, f === roads[0] ? runs : []);
+  }
+  if (pending.length) {
+    const grid = segments(fixed, 460).grid;
+    for (const f of pending) {
+      if (land(w, ...f.p.at(-1)) < 0.00105) f.p = coastTerminus(w, f.p, grid);
+      if (f.p && land(w, ...f.p[0]) < 0.00105) f.p = coastTerminus(w, f.p.slice().reverse(), grid)?.reverse();
+      if (!f.p) continue;
+      f.box = bounds(f.p);
+      for (const edge of segments([f], 460).all) grid.add(edge.box, edge);
+    }
+  }
+  return network.flatMap(f => {
+    const runs = replaced.get(f);
+    if (!runs) return [f];
+    if (runs.length === 1 && runs[0].p && runs[0].p !== f.p) runs[0].numbering = avenueNumbering(runs[0].p, t.p);
+    return runs.filter(q => q.p);
+  });
 }
 // Only compare the straight public port access with the town's own avenues.
 // Do this after trimming the last junctions, since a residential tail may

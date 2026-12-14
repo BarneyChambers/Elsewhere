@@ -44,7 +44,7 @@ export function staysDry(w, ps) {
   return !!assessLine(w, ps, false);
 }
 
-function planStrip(w, start, end, seed, t, coast) {
+function planStrip(w, start, end, seed, t, coast, crossingCost) {
   const distance = dist(start, end),
     v = normal(unit(sub(end, start)));
   const n = clamp(Math.ceil(distance / [1550, 680, 345][t]), 7, 56);
@@ -79,7 +79,7 @@ function planStrip(w, start, end, seed, t, coast) {
           rise = Math.abs(h - q.h);
         const slope = rise / length;
         const turn = ((k - q.k) * delta) / step;
-        const score =
+        let score =
           q.cost +
           length +
           rise * 0.85 +
@@ -88,6 +88,10 @@ function planStrip(w, start, end, seed, t, coast) {
           (Math.abs(off) / width) * step * 0.025;
         if (score >= cost) continue;
         if (coast && shoreMarginAt(w, lerp(q.p, p, 0.5)) <= 0.00033) continue;
+        if (crossingCost) {
+          score += crossingCost(q.p, p);
+          if (score >= cost) continue;
+        }
         cost = score;
         parent = q;
         bend = turn;
@@ -107,6 +111,12 @@ function planStrip(w, start, end, seed, t, coast) {
     const report = assessLine(w, points, true);
     if (report && report.reach < distance * 1.57) return { points, report };
   }
+}
+// A clipped urban artery already has two landward anchors. Even a direct
+// chord just above sea level can cut the edge of a cove, so keep the shore
+// penalty active throughout this search.
+export function coastAlignment(w, a, b, seed, crossingCost) {
+  return planStrip(w, a, b, seed, 1, true, crossingCost)?.points;
 }
 // Keep a lead on each side of a mountain pass. The anchor is on the old
 // tangent, past any sharp bend from a town access or an interchange.
