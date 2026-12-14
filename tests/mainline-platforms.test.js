@@ -68,15 +68,21 @@ for (const [seed, i, j] of [
     assert.ok(!joined.some(row => row.includes('k="railway" v="rail"')));
   });
 }
-test('a street reconnecting outside the station neighbourhood still wins the shorter approach', () => {
+test('a platform minimises the complete walk when the nearer street reconnects far outside the station district', () => {
   const w = new World('Audit-e0328f93'),
     town = site(w, 0, 2, -3);
-  const mouth = [89824.7838087714, -163243.65292672967];
+  // The 35.6 m western link needed 2,241 m from town. Five more metres
+  // of paving on the eastern side avoid a long walk to a distant crossing.
+  const mouth = [89834.40679024803, -163240.9329584393];
   const walk = w.query(centerBox(mouth, 0.3), 17).find(f => f.id === town.id + '/station/access');
-  assert.ok(dist(walk.p[0], [89789.16326923652, -163244.75166542688]) < 0.001);
+  assert.ok(dist(walk.p[0], [89864.60874832507, -163267.82454387465]) < 0.001);
   assert.ok(dist(walk.p.at(-1), mouth) < 0.001);
   const trip = route(w, town.p, mouth, { mode: 'walk', buffer: 600, maxSnap: 0.1 });
   assert.ok(trip?.ways.includes(walk.id));
+  assert.ok(trip.metres < 1.5 * dist(town.p, town.stop));
+  assert.ok(dist(...walk.p) < 45);
+  const wider = new World(w.seed).query(centerBox(town.p, 1350), 15);
+  assert.deepEqual(wider.find(f => f.id === walk.id)?.p, walk.p);
 });
 
 test('an obstructed mainline stop gets no route through a pond', () => {

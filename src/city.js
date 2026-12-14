@@ -33,7 +33,7 @@ import {
 } from './math.js';
 import { reserveLandmarks, landmarkProgramme } from './landmarks.js';
 import { reconnectSchools, dryCorridors, coastalStreets, waterfront, coastBelt, dryBeaches } from './coast.js';
-import { roadGraph } from './path.js';
+import { Heap, roadGraph } from './path.js';
 import { land, sheets } from './terrain.js';
 import { profiles, streetName, facilityName, distinctName, gridStreetName, streetRegister } from './names.js';
 import { footprint, anchors, townGrid } from './network.js';
@@ -78,10 +78,12 @@ function localRoad(town, id, ps, type = 'residential', seedKey = id) {
 // Reserve enough room on both sides of a surface track for the rail bed,
 // the parallel street and a verge.
 function nearBranch(a, b, tracks) {
+  const box = pad(bounds([a, b]), 12);
   return tracks.some(
     g =>
-      intersection(a, b, g.a, g.b) ||
-      Math.min(segDist2(g.a, a, b), segDist2(g.b, a, b), segDist2(a, g.a, g.b), segDist2(b, g.a, g.b)) < 12 ** 2
+      hits(box, g.box) &&
+      (intersection(a, b, g.a, g.b) ||
+        Math.min(segDist2(g.a, a, b), segDist2(g.b, a, b), segDist2(a, g.a, g.b), segDist2(b, g.a, g.b)) < 12 ** 2)
   );
 }
 
@@ -847,22 +849,37 @@ function boardingStreets(town, s, ways, station, limit) {
     }
   }
   if (!root || (limit && near > boardingMargin ** 2)) return [];
+  // The shortest piece of paving can strand passengers on the far side
+  // of a rail yard. Price a station approach from the connected centre,
+  // keeping the nearest usable gate when the walk is already direct.
   const seen = new Set(),
-    queue = [root],
+    queue = new Heap(),
+    distance = new Float64Array(nodes.length).fill(Infinity),
+    direct = station ? dist(town.p, s) * 1.65 + 35 : Infinity,
     candidates = [];
-  while (queue.length) {
+  distance[root.id] = 0;
+  queue.put(root, 0);
+  while (queue.items.length) {
     const n = queue.pop();
     if (seen.has(n.id)) continue;
     seen.add(n.id);
-    for (const [j] of n.next) {
+    const walk = distance[n.id];
+    for (const [j, metres] of n.next) {
       if (seen.has(j)) continue;
-      queue.push(nodes[j]);
+      if (walk + metres < distance[j]) {
+        distance[j] = walk + metres;
+        queue.put(nodes[j], distance[j]);
+      }
       const p = nearest(s, n.p, nodes[j].p),
         d = dist(s, p);
       if (station && d < 6) continue;
       if (d < 0.1) return []; // branch halt already on a public street
-      if (d < boardingReach) candidates.push({ p, d });
+      if (d < boardingReach) candidates.push({ p, d, a: n.id, b: j });
     }
+  }
+  for (const c of candidates) {
+    const walk = Math.min(distance[c.a] + dist(nodes[c.a].p, c.p), distance[c.b] + dist(nodes[c.b].p, c.p));
+    c.score = c.d + Math.max(0, walk + c.d - direct);
   }
   if (station && seen.size < 6) return [];
   // A street just outside this component may reconnect beyond the local
@@ -910,7 +927,7 @@ function passengerPlatform(w, town, roads, approaches, waters, extra, station) {
   const track = station && barriers.find(g => g.f.tags.railway && segDist2(s, g.a, g.b) < 0.01);
   if (station && !track) return;
   const side = track && normal(unit(sub(track.b, track.a)));
-  for (const { p, d } of candidates.sort((a, b) => a.d - b.d)) {
+  for (const { p, d } of candidates.sort((a, b) => a.score - b.score)) {
     // A station building can serve trains in either direction. Place the
     // boarding point beside the mainline on the side of the public walk.
     const entrance = side
@@ -993,13 +1010,10 @@ export function planTown(w, town, transport, waters) {
   if (shore) for (const f of shore) if (f.tags.highway && f.tags.highway !== 'footway') regional.push(f);
   const hydro = waters.filter(f => f.tags.waterway && hits(f.box, limit));
   const ring = anchors(w, town).filter(f => f.kind === 'line');
-  const tracks = town.head
-    ? segments(
-        regional.filter(f => f.tags.railway === 'rail' && !f.tags.bridge && !f.tags.tunnel),
-        160,
-        limit
-      ).all
-    : null;
+  // Reserve the rail bed before subdivision. A mainline may skirt a
+  // settlement without calling at it. Both sides need a clear frontage.
+  const surfaceRail = regional.filter(f => f.tags.railway === 'rail' && !f.tags.bridge && !f.tags.tunnel);
+  const tracks = surfaceRail.length ? segments(surfaceRail, 160, limit).all : null;
   let plan = skeleton(town, shape.p, regional, hydro, tracks);
   const blocks = [],
     extra = [];
