@@ -24,13 +24,14 @@ The follow-up uses commit `e743714e` and viewer checksum `417377788226`. Each pa
 
 `#seed=Survey-e2aaec5f&x=6317154&y=3580347&z=9.6`
 
-[Compare with Upper Engadine and the Bernina range](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#8.71/46.433/9.862) · 128.86 m/px · [#70](https://github.com/BarneyChambers/Elsewhere/issues/70)
+[Compare with Upper Engadine and the Bernina range](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#8.71/46.433/9.862) · 128.86 m/px · [#70](https://github.com/BarneyChambers/Elsewhere/issues/70) · [#79](https://github.com/BarneyChambers/Elsewhere/issues/79)
 
 | Reviewed | Follow-up |
 | --- | --- |
 | [![Reviewed 02-biome](02-biome.webp)](02-biome.webp) | [![Follow-up 02-biome](02-biome-after.webp)](02-biome-after.webp) |
 
 - [#70](https://github.com/BarneyChambers/Elsewhere/issues/70) Fit mountain railways to passes and valleys
+- [#79](https://github.com/BarneyChambers/Elsewhere/issues/79) Smooth abrupt height changes on coastal roads
 
 ## 03 · مراد بستی
 
@@ -71,13 +72,14 @@ The follow-up uses commit `e743714e` and viewer checksum `417377788226`. Each pa
 
 `#seed=Survey-11ebd6b4&x=15133593&y=18017448&z=15`
 
-[Compare with Qingdao waterfront and marina](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.34/36.06/120.3993) · 3.05 m/px · [#66](https://github.com/BarneyChambers/Elsewhere/issues/66)
+[Compare with Qingdao waterfront and marina](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.34/36.06/120.3993) · 3.05 m/px · [#66](https://github.com/BarneyChambers/Elsewhere/issues/66) · [#79](https://github.com/BarneyChambers/Elsewhere/issues/79)
 
 | Reviewed | Follow-up |
 | --- | --- |
 | [![Reviewed 06-coast](06-coast.webp)](06-coast.webp) | [![Follow-up 06-coast](06-coast-after.webp)](06-coast-after.webp) |
 
 - [#66](https://github.com/BarneyChambers/Elsewhere/issues/66) Remove the isolated 48 m road on the islet at 西峰
+- [#79](https://github.com/BarneyChambers/Elsewhere/issues/79) Smooth abrupt height changes on coastal roads
 
 ## 07 · Monkcastle Airport
 
@@ -131,3 +133,12 @@ The follow-up uses commit `e743714e` and viewer checksum `417377788226`. Each pa
 - [#69](https://github.com/BarneyChambers/Elsewhere/issues/69) Join compatible cycle paths at the same corner
 - [#73](https://github.com/BarneyChambers/Elsewhere/issues/73) Give deep urban blocks usable interiors
 - [#74](https://github.com/BarneyChambers/Elsewhere/issues/74) Provide continuous walks on suitable urban riverbanks
+
+### Where the mountains meet the shore
+
+Two roads exposed a height problem during the follow-up to [#61](https://github.com/BarneyChambers/Elsewhere/issues/61). The plan view shows where to look. The heights below come from the game terrain in build `e743714e`. The OpenMapTiles links show comparable coastal landscapes. See [#79](https://github.com/BarneyChambers/Elsewhere/issues/79) for a reproducible profile at 50 m intervals.
+
+| Road | Close-up | Elevation along 500 m of road | Comparable setting |
+| --- | --- | --- | --- |
+| 159 | [![Highland farms beside the shore](coastal-rise.webp)](coastal-rise.webp) | 95 m to 535 m | [Farms near Lofthus](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#12.04/60.325/6.648) |
+| G209 | [![Approach below steep hills](coastal-slope.webp)](coastal-slope.webp) | 784 m to 141 m | [Qingshui coast](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#12.86/24.204/121.684) |

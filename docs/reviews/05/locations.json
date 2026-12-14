@@ -86,7 +86,8 @@
         "nominalScaleOffsetPercent": -0.031
       },
       "issues": [
-        70
+        70,
+        79
       ]
     },
     {
@@ -252,7 +253,8 @@
         "nominalScaleOffsetPercent": -0.021
       },
       "issues": [
-        66
+        66,
+        79
       ]
     },
     {
