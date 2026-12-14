@@ -122,6 +122,8 @@ Starting a route at the tip of a ramp loses the direction of arrival. The origin
 
 `node tools/interchange-audit.mjs 60 --turns` tries both approaches at each ramp and reports the two results separately. A direct movement must agree with the local direction of travel. A driver approaching from the other side has to take a detour or find no route within that window. The diagnostic exits with a failure while any invalid direct turn remains.
 
+After [the approach-direction change](https://github.com/BarneyChambers/Elsewhere/commit/2e5c0f2), the same 65 seeds gave 692 correct approaches, 692 blocked reverse movements and zero missed ramp connections. We also checked 519 complete and clipped XML windows around 173 exits. All 2,076 exported turn restrictions had valid way members meeting at their via node. This check covers the generated motorway slips. Other kinds of restricted junction would need their own rules.
+
 ## Regression checks
 
 ```sh
