@@ -8,13 +8,17 @@ Use the camera fragment after the filename in the address bar of the offline vie
 
 All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://openmaptiles.org/) references use data by [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and are hosted by the project.
 
+The follow-up uses commit `f15b80fd` and viewer checksum `67856e684d95`. Each pair uses the same seed, zoom and camera.
+
 ## 01 · 明和
 
 `#seed=Survey-c42759af&x=-22169348&y=-15971330&z=4.72`
 
 [Compare with Northwest Africa, Atlas Mountains and Mediterranean coast](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#4.15/30.7/1.2) · 3794.36 m/px · [#100](https://github.com/BarneyChambers/Elsewhere/issues/100)
 
-[![Generated 01-world](01-world.webp)](01-world.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 01-world](01-world.webp)](01-world.webp) | [![Follow-up 01-world](01-world-after.webp)](01-world-after.webp) |
 
 - [#100](https://github.com/BarneyChambers/Elsewhere/issues/100) Show coastal boundaries around island groups
 
@@ -24,7 +28,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Montesinho uplands, Spain–Portugal border](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#7.79/41.922/-6.78) · 263.13 m/px · [#101](https://github.com/BarneyChambers/Elsewhere/issues/101)
 
-[![Generated 02-biome](02-biome.webp)](02-biome.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 02-biome](02-biome.webp)](02-biome.webp) | [![Follow-up 02-biome](02-biome-after.webp)](02-biome-after.webp) |
 
 - [#101](https://github.com/BarneyChambers/Elsewhere/issues/101) Name the largest protected areas at regional scale
 
@@ -34,7 +40,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Paris and the southeastern Seine suburbs, France](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#10.04/48.759/2.401) · 49.17 m/px · [#102](https://github.com/BarneyChambers/Elsewhere/issues/102)
 
-[![Generated 03-metro](03-metro.webp)](03-metro.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 03-metro](03-metro.webp)](03-metro.webp) | [![Follow-up 03-metro](03-metro-after.webp)](03-metro-after.webp) |
 
 - [#102](https://github.com/BarneyChambers/Elsewhere/issues/102) Carry local streets across appropriate junctions in older centres
 
@@ -44,7 +52,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Nuorgam and the Tana valley, Finnish Lapland](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#12.56/70.082/27.913) · 4.41 m/px · [#103](https://github.com/BarneyChambers/Elsewhere/issues/103)
 
-[![Generated 04-village](04-village.webp)](04-village.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 04-village](04-village.webp)](04-village.webp) | [![Follow-up 04-village](04-village-after.webp)](04-village-after.webp) |
 
 - [#103](https://github.com/BarneyChambers/Elsewhere/issues/103) Give courts and pitches their own proportions
 
@@ -54,7 +64,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Pujon town centre, East Java, Indonesia](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.32/-7.8501/112.4631) · 1.89 m/px · [#103](https://github.com/BarneyChambers/Elsewhere/issues/103) · [#104](https://github.com/BarneyChambers/Elsewhere/issues/104)
 
-[![Generated 05-town](05-town.webp)](05-town.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 05-town](05-town.webp)](05-town.webp) | [![Follow-up 05-town](05-town-after.webp)](05-town-after.webp) |
 
 - [#103](https://github.com/BarneyChambers/Elsewhere/issues/103) Give courts and pitches their own proportions
 - [#104](https://github.com/BarneyChambers/Elsewhere/issues/104) Include public park paths in walking routes
@@ -65,7 +77,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Whitstable harbour and railway, Kent, England](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#13.94/51.3606/1.0275) · 3.12 m/px · [#103](https://github.com/BarneyChambers/Elsewhere/issues/103) · [#105](https://github.com/BarneyChambers/Elsewhere/issues/105)
 
-[![Generated 06-coast](06-coast.webp)](06-coast.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 06-coast](06-coast.webp)](06-coast.webp) | [![Follow-up 06-coast](06-coast-after.webp)](06-coast-after.webp) |
 
 - [#103](https://github.com/BarneyChambers/Elsewhere/issues/103) Give courts and pitches their own proportions
 - [#105](https://github.com/BarneyChambers/Elsewhere/issues/105) Separate coastal streets from the active railway in Woodfield
@@ -76,7 +90,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Changa Manga forest edge and eastern farmlands, Punjab, Pakistan](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.4/31.078/73.952) · 3.09 m/px · [#106](https://github.com/BarneyChambers/Elsewhere/issues/106)
 
-[![Generated 07-river](07-river.webp)](07-river.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 07-river](07-river.webp)](07-river.webp) | [![Follow-up 07-river](07-river-after.webp)](07-river-after.webp) |
 
 - [#106](https://github.com/BarneyChambers/Elsewhere/issues/106) Vary the layout and dimensions of neighbouring farmyards
 
@@ -86,7 +102,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Al-Rusafa riverside, Baghdad, Iraq](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.96/33.3394/44.3943) · 1.03 m/px · [#107](https://github.com/BarneyChambers/Elsewhere/issues/107)
 
-[![Generated 08-ward](08-ward.webp)](08-ward.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 08-ward](08-ward.webp)](08-ward.webp) | [![Follow-up 08-ward](08-ward-after.webp)](08-ward-after.webp) |
 
 - [#107](https://github.com/BarneyChambers/Elsewhere/issues/107) Keep the arterial bridge from following the river back to the same bank
 
@@ -96,7 +114,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Monumento Nacional a la Bandera, Rosario, Argentina](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.49/-32.9466/-60.6317) · 0.71 m/px · [#108](https://github.com/BarneyChambers/Elsewhere/issues/108)
 
-[![Generated 09-landmark](09-landmark.webp)](09-landmark.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 09-landmark](09-landmark.webp)](09-landmark.webp) | [![Follow-up 09-landmark](09-landmark-after.webp)](09-landmark-after.webp) |
 
 - [#108](https://github.com/BarneyChambers/Elsewhere/issues/108) Give riverside park paths a dry route or a real footbridge
 
@@ -106,6 +126,8 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Johari Bazaar and adjoining lanes, Jaipur, India](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.33/26.9197/75.8264) · 0.42 m/px · [#109](https://github.com/BarneyChambers/Elsewhere/issues/109)
 
-[![Generated 10-street](10-street.webp)](10-street.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 10-street](10-street.webp)](10-street.webp) | [![Follow-up 10-street](10-street-after.webp)](10-street-after.webp) |
 
 - [#109](https://github.com/BarneyChambers/Elsewhere/issues/109) Give local businesses useful opening hours

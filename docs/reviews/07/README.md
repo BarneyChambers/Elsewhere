@@ -30,7 +30,7 @@ The follow-up uses commit `2e92f006` and viewer checksum `886c85ea5c02`. Each pa
 | --- | --- |
 | [![Reviewed 02-biome](02-biome.webp)](02-biome.webp) | [![Follow-up 02-biome](02-biome-after.webp)](02-biome-after.webp) |
 
-- [#95](https://github.com/BarneyChambers/Elsewhere/issues/95) Show connecting roads for isolated desert cities
+- [#95](https://github.com/BarneyChambers/Elsewhere/issues/95) Show connecting roads for isolated desert cities — Seventeen intercity links are visible at zoom 7, up from four. All six missing road references now connect across 178.79 km of existing geometry. The alignment matches zoom 8, where the frame shows 108 links. First visits to the region take more time to generate these routes.
 
 ## 03 · Göteborg
 
@@ -52,7 +52,7 @@ The follow-up uses commit `2e92f006` and viewer checksum `886c85ea5c02`. Each pa
 | --- | --- |
 | [![Reviewed 04-village](04-village.webp)](04-village.webp) | [![Follow-up 04-village](04-village-after.webp)](04-village-after.webp) |
 
-- [#96](https://github.com/BarneyChambers/Elsewhere/issues/96) Scale apartment heights and frequency to village size
+- [#96](https://github.com/BarneyChambers/Elsewhere/issues/96) Scale apartment heights and frequency to village size — Puncak Maju kept all 136 homes. Apartment buildings fell from 53 to eight, with none over four storeys. A 72-village panel kept 6,483 homes with 101 apartment buildings, down from 1,401. All 162 examples of five or more storeys cleared.
 
 ## 05 · हरिग्राम
 
@@ -64,8 +64,8 @@ The follow-up uses commit `2e92f006` and viewer checksum `886c85ea5c02`. Each pa
 | --- | --- |
 | [![Reviewed 05-town](05-town.webp)](05-town.webp) | [![Follow-up 05-town](05-town-after.webp)](05-town-after.webp) |
 
-- [#97](https://github.com/BarneyChambers/Elsewhere/issues/97) Represent shared mainline tracks once at the station
-- [#98](https://github.com/BarneyChambers/Elsewhere/issues/98) Give mainline stations a platform and walking access
+- [#97](https://github.com/BarneyChambers/Elsewhere/issues/97) Represent shared mainline tracks once at the station — Two duplicate spans measuring 405.92 m now each appear once. All four named lines still use the station. The 300 m XML extract has 12 distinct rail node pairs with no duplicates. Even a 12 m crop keeps four route relations. A test also checks the order of shared track across a viaduct.
+- [#98](https://github.com/BarneyChambers/Elsewhere/issues/98) Give mainline stations a platform and walking access — Harigram has an 18.86 m public walk to a boarding point 5 m from the station marker. The previous nearest path was 33.64 m away. All 23 pinned stations plus Harigram and Älvstad had clear walks to a separate boarding point, found even with a 10 cm search radius. A flooded approach stayed closed.
 
 ## 06 · Уралоградск
 
@@ -77,7 +77,7 @@ The follow-up uses commit `2e92f006` and viewer checksum `886c85ea5c02`. Each pa
 | --- | --- |
 | [![Reviewed 06-coast](06-coast.webp)](06-coast.webp) | [![Follow-up 06-coast](06-coast-after.webp)](06-coast-after.webp) |
 
-- [#90](https://github.com/BarneyChambers/Elsewhere/issues/90) Fit the marina and its entrance to the actual cove
+- [#90](https://github.com/BarneyChambers/Elsewhere/issues/90) Fit the marina and its entrance to the actual cove — The basin now occupies 23,542 m² of water. A 2 m grid found no dry points inside it. Its exit is wet and all five pier landings remain accessible. The existing island ferries still connect. Another 79 ports kept their five landings. In a narrower creek, Hartway now fits three walkable timber decks measuring 48–50 m without blocking the channel.
 
 ## 07 · Exit 31
 
@@ -89,7 +89,7 @@ The follow-up uses commit `2e92f006` and viewer checksum `886c85ea5c02`. Each pa
 | --- | --- |
 | [![Reviewed 07-interchange](07-interchange.webp)](07-interchange.webp) | [![Follow-up 07-interchange](07-interchange-after.webp)](07-interchange-after.webp) |
 
-- [#91](https://github.com/BarneyChambers/Elsewhere/issues/91) Keep motorway traffic on the correct side at exit 31
+- [#91](https://github.com/BarneyChambers/Elsewhere/issues/91) Keep motorway traffic on the correct side at exit 31 — At exit 31 travel works from the correct side and an approach from the opposite carriageway cannot snap across. Across 65 seeds and 173 exits, 692 legal movements worked and all 692 opposite movements were blocked. Verified the members of 2,076 restrictions in 519 XML exports.
 
 ## 08 · Terraced streets
 
@@ -101,7 +101,7 @@ The follow-up uses commit `2e92f006` and viewer checksum `886c85ea5c02`. Each pa
 | --- | --- |
 | [![Reviewed 08-ward](08-ward.webp)](08-ward.webp) | [![Follow-up 08-ward](08-ward-after.webp)](08-ward-after.webp) |
 
-- [#94](https://github.com/BarneyChambers/Elsewhere/issues/94) Connect residential doors to private approaches
+- [#94](https://github.com/BarneyChambers/Elsewhere/issues/94) Connect residential doors to private approaches — In scenes 10 and 08 all 42 and 737 residential doors now connect. This added 17 and 330 private approaches. Existing addresses, doors, customer features and drives stayed in place. The check excludes commercial units.
 
 ## 09 · Museum Bachstadt
 
@@ -113,8 +113,8 @@ The follow-up uses commit `2e92f006` and viewer checksum `886c85ea5c02`. Each pa
 | --- | --- |
 | [![Reviewed 09-landmark](09-landmark.webp)](09-landmark.webp) | [![Follow-up 09-landmark](09-landmark-after.webp)](09-landmark-after.webp) |
 
-- [#92](https://github.com/BarneyChambers/Elsewhere/issues/92) Add a public garden approach from Blumenweg
-- [#93](https://github.com/BarneyChambers/Elsewhere/issues/93) Keep roadside trunks clear of pedestrian paths
+- [#92](https://github.com/BarneyChambers/Elsewhere/issues/92) Add a public garden approach from Blumenweg — The walk from Blumenweg fell from 838.47 m to 365.70 m. The original 68.56 m approach and two fountains remain. There are 78 extra approaches across 96 estates. All 16 private residences and two constrained public sites kept their original access.
+- [#93](https://github.com/BarneyChambers/Elsewhere/issues/93) Keep roadside trunks clear of pedestrian paths — The museum approach and three smaller walks are clear. Three trunks moved along the street and one had no safe position. The other 89 stayed in place.
 
 ## 10 · حصن الخير
 
@@ -126,5 +126,5 @@ The follow-up uses commit `2e92f006` and viewer checksum `886c85ea5c02`. Each pa
 | --- | --- |
 | [![Reviewed 10-street](10-street.webp)](10-street.webp) | [![Follow-up 10-street](10-street-after.webp)](10-street-after.webp) |
 
-- [#94](https://github.com/BarneyChambers/Elsewhere/issues/94) Connect residential doors to private approaches
-- [#99](https://github.com/BarneyChambers/Elsewhere/issues/99) Join school paths to a mapped doorway
+- [#94](https://github.com/BarneyChambers/Elsewhere/issues/94) Connect residential doors to private approaches — In scenes 10 and 08 all 42 and 737 residential doors now connect. This added 17 and 330 private approaches. Existing addresses, doors, customer features and drives stayed in place. The check excludes commercial units.
+- [#99](https://github.com/BarneyChambers/Elsewhere/issues/99) Join school paths to a mapped doorway — At all three reported schools, a single node now joins the main door, school wall and footway. The 80 pinned buildings went from zero to 80 joined doors, each with a walk to a public street. Crops down to 0.5 m retain the connection.

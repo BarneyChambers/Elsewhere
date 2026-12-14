@@ -1,0 +1,338 @@
+{
+  "revision": "f15b80fdae17d6e9112f387897f9f1251912544f",
+  "round": 8,
+  "continuity": {
+    "review": {
+      "views": 10,
+      "seeds": 10,
+      "pan": {
+        "checked": 16950,
+        "active": 10,
+        "flagged": 0,
+        "conflicts": 0
+      },
+      "zoom": {
+        "checked": 4889,
+        "active": 10,
+        "flagged": 0,
+        "conflicts": 0
+      }
+    },
+    "replay": {
+      "views": 72,
+      "seeds": 53,
+      "pan": {
+        "checked": 55921,
+        "active": 72,
+        "flagged": 0,
+        "conflicts": 0
+      },
+      "zoom": {
+        "checked": 26074,
+        "active": 68,
+        "flagged": 0,
+        "conflicts": 0
+      }
+    },
+    "fresh": {
+      "views": 30,
+      "seeds": 30,
+      "pan": {
+        "checked": 57107,
+        "active": 30,
+        "flagged": 0,
+        "conflicts": 0
+      },
+      "zoom": {
+        "checked": 17980,
+        "active": 29,
+        "flagged": 0,
+        "conflicts": 0
+      }
+    }
+  },
+  "conflicts": [],
+  "fixed": {
+    "seeds": 24,
+    "sites": 119,
+    "metrics": {
+      "residentialDoor": {
+        "sites": 114,
+        "affected": 12,
+        "total": 43960,
+        "flagged": 14,
+        "examples": [
+          {
+            "seed": "Audit-00751e87",
+            "category": "coast",
+            "id": "p0/-363/172/b1peyalc~abaabbabb/lot9-3/door",
+            "p": [
+              -19377688.86,
+              9177746.5
+            ],
+            "detail": "No ground-level road or path within 5 cm"
+          },
+          {
+            "seed": "Audit-00751e87",
+            "category": "station",
+            "id": "p0/2/-1/b4s16zk~abab/lot2-3/door",
+            "p": [
+              89971.21,
+              -44755.67
+            ],
+            "detail": "No ground-level road or path within 5 cm"
+          },
+          {
+            "seed": "Audit-343bec6e",
+            "category": "village",
+            "id": "p2/3192/-4578/bhg3z9~a/lot8-3/door",
+            "p": [
+              13341865.47,
+              -19136319.84
+            ],
+            "detail": "No ground-level road or path within 5 cm"
+          },
+          {
+            "seed": "Audit-20f2b1f8",
+            "category": "station",
+            "id": "p0/-1/0/bz9utmt~bbabbaab/lot5-0/door",
+            "p": [
+              -40817.06,
+              -19242.95
+            ],
+            "detail": "No ground-level road or path within 5 cm"
+          },
+          {
+            "seed": "Audit-b746f504",
+            "category": "station",
+            "id": "p0/-4/2/b178r8ln~baa/lot1-0/door",
+            "p": [
+              -231763.05,
+              111851
+            ],
+            "detail": "No ground-level road or path within 5 cm"
+          }
+        ]
+      },
+      "schoolDoor": {
+        "sites": 67,
+        "affected": 0,
+        "total": 79,
+        "flagged": 0,
+        "examples": []
+      },
+      "tree": {
+        "sites": 115,
+        "affected": 0,
+        "total": 4593,
+        "flagged": 0,
+        "examples": []
+      },
+      "marina": {
+        "sites": 47,
+        "affected": 0,
+        "total": 47,
+        "flagged": 0,
+        "examples": []
+      },
+      "tallVillage": {
+        "sites": 21,
+        "affected": 0,
+        "total": 21,
+        "flagged": 0,
+        "examples": []
+      },
+      "station": {
+        "sites": 23,
+        "affected": 0,
+        "total": 23,
+        "flagged": 0,
+        "examples": []
+      },
+      "sharedTrack": {
+        "sites": 27,
+        "affected": 0,
+        "total": 190,
+        "flagged": 0,
+        "examples": []
+      }
+    }
+  },
+  "rotating": {
+    "seeds": 20,
+    "sites": 98,
+    "metrics": {
+      "residentialDoor": {
+        "sites": 95,
+        "affected": 11,
+        "total": 34565,
+        "flagged": 14,
+        "examples": [
+          {
+            "seed": "Audit-4c7e1c41",
+            "category": "port",
+            "id": "cape/2/b1d0elph~b/lot1-4/door",
+            "p": [
+              252633.59,
+              1881.99
+            ],
+            "detail": "No ground-level road or path within 5 cm"
+          },
+          {
+            "seed": "Audit-67aeead3",
+            "category": "station",
+            "id": "p0/-3/-3/b17fbrk0~baaba/lot10-0/door",
+            "p": [
+              -146852.87,
+              -154972.52
+            ],
+            "detail": "No ground-level road or path within 5 cm"
+          },
+          {
+            "seed": "Audit-c2f917b3",
+            "category": "village",
+            "id": "p2/2450/4723/b1dh60cm~baa/lot3-0/door",
+            "p": [
+              10242151.63,
+              19742504.33
+            ],
+            "detail": "No ground-level road or path within 5 cm"
+          },
+          {
+            "seed": "Audit-f4206742",
+            "category": "coast",
+            "id": "p0/202/99/b1ll9bua~aabbababb/lot13-2/door",
+            "p": [
+              10783489.63,
+              5291424.18
+            ],
+            "detail": "No ground-level road or path within 5 cm"
+          },
+          {
+            "seed": "Audit-d5794a58",
+            "category": "station",
+            "id": "p0/-2/1/b1cjkg45~babba/lot1-6/door",
+            "p": [
+              -111904.91,
+              65761.71
+            ],
+            "detail": "No ground-level road or path within 5 cm"
+          }
+        ]
+      },
+      "tree": {
+        "sites": 90,
+        "affected": 0,
+        "total": 3452,
+        "flagged": 0,
+        "examples": []
+      },
+      "marina": {
+        "sites": 40,
+        "affected": 3,
+        "total": 40,
+        "flagged": 3,
+        "examples": [
+          {
+            "seed": "Audit-45769ade",
+            "category": "coast",
+            "id": "p0/-252/79/waterfront/basin",
+            "p": [
+              -13476674.06,
+              4222078.65
+            ],
+            "detail": {
+              "dry": 36,
+              "total": 2382
+            }
+          },
+          {
+            "seed": "Audit-7ae39c1b",
+            "category": "coast",
+            "id": "p0/-215/14/waterfront/basin",
+            "p": [
+              -11510811.54,
+              765298.84
+            ],
+            "detail": {
+              "dry": 66,
+              "total": 5409
+            }
+          },
+          {
+            "seed": "Audit-3415aa90",
+            "category": "coast",
+            "id": "p0/-102/22/waterfront/basin",
+            "p": [
+              -5419551.88,
+              1163803.89
+            ],
+            "detail": {
+              "dry": 64,
+              "total": 4784
+            }
+          }
+        ]
+      },
+      "tallVillage": {
+        "sites": 19,
+        "affected": 0,
+        "total": 19,
+        "flagged": 0,
+        "examples": []
+      },
+      "station": {
+        "sites": 21,
+        "affected": 3,
+        "total": 21,
+        "flagged": 3,
+        "examples": [
+          {
+            "seed": "Audit-6a8e98e4",
+            "category": "urban",
+            "id": "bay/metro/transit8.0/stop42",
+            "p": [
+              -27213.96,
+              242490.77
+            ],
+            "detail": "No rail platform vertex within 100 m"
+          },
+          {
+            "seed": "Audit-85768418",
+            "category": "urban",
+            "id": "bay/metro/transit0.0/stop42",
+            "p": [
+              -82877.92,
+              311441.55
+            ],
+            "detail": "No rail platform vertex within 100 m"
+          },
+          {
+            "seed": "Audit-3415aa90",
+            "category": "urban",
+            "id": "p0/0/0/metro/transit4.0/stop54",
+            "p": [
+              -1900.41,
+              -3738.08
+            ],
+            "detail": "No rail platform vertex within 100 m"
+          }
+        ]
+      },
+      "schoolDoor": {
+        "sites": 48,
+        "affected": 0,
+        "total": 55,
+        "flagged": 0,
+        "examples": []
+      },
+      "sharedTrack": {
+        "sites": 23,
+        "affected": 0,
+        "total": 124,
+        "flagged": 0,
+        "examples": []
+      }
+    }
+  }
+}
