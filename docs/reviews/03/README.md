@@ -74,7 +74,7 @@ The follow-up uses commit `c1cf5306` and viewer checksum `f38769321712`. Each pa
 
 `#seed=Survey-6b2d9feb&x=-21445557&y=4040572&z=14.01`
 
-[Compare with Zelenogradsk on the Baltic coast](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#12.86/54.958/20.482) · 6.06 m/px · [#30](https://github.com/BarneyChambers/Elsewhere/issues/30) · [#31](https://github.com/BarneyChambers/Elsewhere/issues/31) · [#32](https://github.com/BarneyChambers/Elsewhere/issues/32) · [#37](https://github.com/BarneyChambers/Elsewhere/issues/37) · [#38](https://github.com/BarneyChambers/Elsewhere/issues/38)
+[Compare with Zelenogradsk on the Baltic coast](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#12.86/54.958/20.482) · 6.06 m/px · [#30](https://github.com/BarneyChambers/Elsewhere/issues/30) · [#31](https://github.com/BarneyChambers/Elsewhere/issues/31) · [#32](https://github.com/BarneyChambers/Elsewhere/issues/32) · [#37](https://github.com/BarneyChambers/Elsewhere/issues/37) · [#38](https://github.com/BarneyChambers/Elsewhere/issues/38) · [#43](https://github.com/BarneyChambers/Elsewhere/issues/43) · [#44](https://github.com/BarneyChambers/Elsewhere/issues/44)
 
 | Reviewed | Follow-up |
 | --- | --- |
@@ -85,6 +85,8 @@ The follow-up uses commit `c1cf5306` and viewer checksum `f38769321712`. Each pa
 - [#32](https://github.com/BarneyChambers/Elsewhere/issues/32) Keep driveways on dry land — Checked three coastal squares, each 440 m across. All 147 retained approaches in the final build reached a road. Every corner of the 279 inspected footprints was on dry ground.
 - [#37](https://github.com/BarneyChambers/Elsewhere/issues/37) Keep benches and play areas clear of pedestrian paths — Retained 66 benches across four test areas with at least 2.2 m clearance. None of the 49 play areas intersected a path. The river town alone had 12 conflicts beforehand.
 - [#38](https://github.com/BarneyChambers/Elsewhere/issues/38) Move zebra crossings out of junctions — Moved each reported crossing 12 m along its own street. The nearest other road centreline is now 11.42 m away in the river town and 13.94 m in the shopping district. All 77 crossings in five checked views cleared junctions.
+- [#43](https://github.com/BarneyChambers/Elsewhere/issues/43) Remove overlapping harbour approaches and duplicate pavements
+- [#44](https://github.com/BarneyChambers/Elsewhere/issues/44) Keep buildings and playgrounds within the published campus
 
 ## 07 · مطار حصن السدرة
 
@@ -177,3 +179,24 @@ The coastal fixes changed which buildings fit, so the two totals differ. Views 0
 ### Further coastal checks
 
 The harbour inset in [Заречинск](coast-access.webp) exposed two named roads sharing 316 m of pavement. A [small playground overhang](school-context.webp) prompted a check of 37 coastal towns. Two clearer examples show the school boundary in [برج البحر](school-close.webp) and [Colegio Buen de Mar](school-other.webp). These four insets show build `c1cf530`.
+
+### Transport and water diagnostics
+
+These follow-up comparisons use the same build as the inset above. The previews help explain the local setting. Distances and connectivity come from the generated features and export.
+
+| Elsewhere | Reference at matching scale | What to inspect |
+| --- | --- | --- |
+| [Coastal trunks](check-bay-trunk.webp) | [Promenade des Anglais, Nice](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#13.61/43.6912/7.26045) | Look for the two clipped ends of Р-41, 2.26 km apart. [Р-6](check-bay-primary.webp) shows a second gap.<br>`#seed=Survey-951a746e&x=-58794&y=329866&z=14.43` |
+| [Enclosed water](check-diamond.webp) | [Pond and paths in Zelenogradsk](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.41/54.963/20.48932) | The four-sided blue pool in the housing block covers a quarter of the area found by sampling the same field at one metre.<br>`#seed=Survey-6b2d9feb&x=-21448752.93&y=4039858.89&z=18.56` |
+| [Zebra markings](check-cross.webp) | [Malioboro, Yogyakarta](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#18.63/-7.7955/110.3654) | The seven stripes at pixel (688, 483) span 10.6 px on a 27 px street.<br>`#seed=Survey-a87bd493&x=-10253848.4&y=-16991250.59&z=19` |
+| [Pedestrian routes](check-walk.webp) | [Central Zagazig](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.9/30.5895/31.5031) | The two separate pavements on the southern riverbank are 8.3 m apart at the marked crossing.<br>`#seed=Survey-986148f6&x=12641728.66&y=5494413.8&z=18.47` |
+| [Subway termini](check-tails.webp) | [South of Copenhagen, M1 approaching Vestamager](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#11.53/55.632/12.582) | Follow T3 from the forest towards the city. Its first stop is 7.55 km from the tunnel end.<br>`#seed=Survey-951a746e&x=-68760&y=337012&z=12.71` |
+| [Subway junctions](check-underground.webp) | [Green and red lines, Prague](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.52/50.08/14.43) | A shared node between T2 and T3 lies at the map centre. The nearest station is 578 m away. Inspect the export to see the connection.<br>`#seed=Survey-951a746e&x=-62460.49&y=327295.68&z=16.51` |
+| [Shared approach](check-merge.webp) | [Roads at a suburban junction near Odesa](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.47/46.478/30.647) | Two arterial roads serving Озероречье travel within 10 m of one another for the last 208 m.<br>`#seed=Survey-951a746e&x=-23762.39&y=317561.86&z=16.36` |
+| [Service roads](check-hangars.webp) | [Malpensa apron and service roads](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.29/45.619/8.718) | Three hangars appear on this side of the airfield. The service road ends near the car park.<br>`#seed=Survey-60582809&x=20789&y=5562&z=16.16` |
+
+### Repeat the checks
+
+`node tools/pedestrian-audit.mjs 3` checks five 1.56 km squares with a 90 m margin. It found 47 crossing points and 26 with two existing public pavements. With a 30 cm snapping tolerance, 24 of those walks exceeded three times the direct distance. Eight exceeded 100 m. A route can vary with the size of the graph.
+
+`node tools/metro-audit.mjs 24` checks a bay city and an inland city in each of 24 seeds. Use `--detail` after `24` for the individual coordinates. The initial sample had 26 coastal artery splits, 16 subway sections with fewer than two stations and 13 approaches where roads remained within 10 m for at least 100 m. Review each case in context. For example, short sidings and closely spaced parallel carriageways can both be legitimate.
