@@ -1,6 +1,6 @@
 import { regionalHouse, regionalPlans, residentialMaterials } from './architecture.js';
 import { frontageAddress } from './addresses.js';
-import { insetRing } from './geometry.js';
+import { insetRing, booleanRings } from './geometry.js';
 import { parkCrossing } from './topology.js';
 import { marketPlan, tenant } from './commerce.js';
 import { worship } from './languages.js';
@@ -156,6 +156,27 @@ export function zone(b, town) {
   if (['park', 'school', 'hospital'].includes(kind)) tag.name = facilityName(town.l, s, kind, town.name);
   return polygon(id + '/use', outline(b), tag);
 }
+// Keep the original lot datum on either side of an agricultural drive.
+// A land-use split must not renumber houses down the street.
+export function roadsideZones(block, town, corridors, append) {
+  const f = zone(block, town);
+  if (!f) return;
+  const cuts = corridors
+    .query(block.box)
+    .filter(g => g.farm && hits(g.buffer, f.box) && ringsIntersect(g.area, f.p));
+  if (!cuts.length) return append(f);
+  const pieces = booleanRings(
+    [f.p],
+    cuts.map(g => [g.area]),
+    'subtract'
+  ).sort((a, b) => Math.abs(area(b[0])) - Math.abs(area(a[0])));
+  for (const [i, [ring, ...holes]] of pieces.entries()) {
+    if (Math.abs(area(ring)) < 5) continue;
+    const id = f.id + (i ? '/part/' + i : '');
+    append(polygon(id, ring, f.tags, { surface: f.surface, ...(holes.length ? { holes } : {}) }));
+  }
+}
+
 const parkingFrontages = ['service', 'living_street', 'residential', 'unclassified', 'tertiary', 'secondary'];
 // A block may still reference a street that was trimmed at the city edge.
 // Find a curb on the surviving geometry so the aisle nodes into the network.

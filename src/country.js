@@ -361,7 +361,8 @@ export function mayReachFarm(towns, p) {
   return !towns.some(t => dist2(p, t.p) < (t.metro ? 8600 : Math.max(0, t.r * 1.47 - 230)) ** 2);
 }
 
-export function countryside(w, b, z, towns, roads, corridors, reserved, tracksOnly = false) {
+export function countryside(w, b, z, towns, roads, corridors, reserved, mode = 'map') {
+  const tracksOnly = mode !== 'map';
   const out = [];
   const reach = z >= 13 ? pad(b, fieldReach + 240) : b,
     obstacles = new Grid(170);
@@ -484,16 +485,26 @@ export function countryside(w, b, z, towns, roads, corridors, reserved, tracksOn
     obstacles.add(box, { id, p: reserve, box });
     if (hits(pad(box, extendedHolding(s) ? fieldReach : 410), b)) accepted.push(farm);
   }
-  for (const farm of accepted) {
-    const tracks = fieldTrack(w, farm, obstacles, corridors, reserved, inTown);
-    // A short spur can reach the trip endpoint while its parent track
-    // lies outside the endpoint box. Keep the entire connection in that case.
-    if (tracksOnly) {
-      if (tracks?.some(f => hits(f.box, b))) out.push(...tracks);
-      continue;
+  if (mode !== 'plots')
+    for (const farm of accepted) {
+      const tracks = fieldTrack(w, farm, obstacles, corridors, reserved, inTown);
+      // A short spur can reach the trip endpoint while its parent track
+      // lies outside the endpoint box. Keep the entire connection in that case.
+      if (tracksOnly) {
+        if (tracks?.some(f => hits(f.box, b))) out.push(...tracks);
+        continue;
+      }
+      if (tracks) for (const f of tracks) if (hits(f.box, b)) out.push(f);
+      if (z >= 14 && hits(farm.plot.box, b)) farmBuildings(farm, tracks, z, out);
     }
-    if (tracks) for (const f of tracks) if (hits(f.box, b)) out.push(f);
-    if (z >= 14 && hits(farm.plot.box, b)) farmBuildings(farm, tracks, z, out);
+  // Reserve the entire service apron, including the run through a built-up
+  // roadside frontage. Wait until all tracks have tested their own yards.
+  if (mode !== 'tracks') {
+    const near = pad(b, 240);
+    for (const {
+      plot: { box, reserve }
+    } of accepted)
+      if (hits(box, near)) corridors.add(box, { area: reserve, buffer: box, farm: true });
   }
   return out.filter(
     f => !f.tags.barrier || !obstacles.test(f.box, g => g.id && hits(f.box, g.box) && ringsIntersect(f.p, g.p))

@@ -30,7 +30,7 @@ import { makeBasin, rivers, watercourseAt, riverProfile, terrainAt } from './dra
 import { site, findSites, regionalCities, footprint, transport, anchors, pitches } from './network.js';
 import { townMargin } from './fringe.js';
 import { planTown } from './city.js';
-import { corridorIndex, reserveCorridors, develop, zone } from './blocks.js';
+import { corridorIndex, reserveCorridors, develop, zone, roadsideZones } from './blocks.js';
 import { countryside, mayReachFarm } from './country.js';
 import { splitBridges, lakesideStreets, physicalMainlines } from './topology.js';
 import {
@@ -710,12 +710,13 @@ export class World {
         const seen = new Set(),
           reserved = facilityReservations(sites);
         for (const end of farmEnds)
-          for (const f of countryside(this, end, 13, towns, local, corridors, reserved, true)) {
+          for (const f of countryside(this, end, 13, towns, local, corridors, reserved, 'tracks')) {
             if (seen.has(f.id)) continue;
             seen.add(f.id);
             append(f);
           }
       }
+      let plotsReady = !opts.poisOnly && !opts.roadsOnly;
       for (const [t, town] of plans) {
         for (const block of town.blocks)
           if (block.kind !== 'landmark' && hits(block.box, fixtures?.box || b)) {
@@ -735,7 +736,17 @@ export class World {
                   !['commercial', 'retail', 'industrial', 'church', 'hospital', 'parking'].includes(block.kind)))
             )
               continue;
-            if (!access) append(zone(block, t));
+            if (z >= 13 && block.id.includes('/strip/')) {
+              // A nearby search may fill the block cache before the map.
+              // Reserve just the yard footprints, without generating roads.
+              if (!plotsReady) {
+                const reserved = facilityReservations(sites);
+                for (const scope of access || [b])
+                  countryside(this, scope, 13, towns, local, corridors, reserved, 'plots');
+                plotsReady = true;
+              }
+              if (!access) roadsideZones(block, t, corridors, append);
+            } else if (!access) append(zone(block, t));
             if (z >= 14 || access) {
               if (opts.compact && !access) {
                 const cached = this.displayBlocks.read(block, t, corridors, this);
