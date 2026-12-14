@@ -4,7 +4,7 @@ import { settlementSuitability } from './habitat.js';
 import { metroOverlap } from './growth.js';
 import { namingStyle, languages, languageRoads } from './languages.js';
 import '../vendor/delaunator.min.js';
-import { coastalPlaces, dryCorridors, trimShore } from './coast.js';
+import { coastalPlaces, dryCorridors, trimShore, waterfront } from './coast.js';
 import { coastNear } from './geography.js';
 import {
   add,
@@ -18,6 +18,8 @@ import {
   area,
   TAU,
   inside,
+  contains,
+  intersection,
   hits,
   pad,
   bounds,
@@ -37,7 +39,7 @@ import {
   Grid
 } from './math.js';
 import { profiles, placeName, streetName } from './names.js';
-import { land, regionAt } from './terrain.js';
+import { land, regionAt, sheets } from './terrain.js';
 import { riverProximity } from './drainage.js';
 
 export const pitches = [53400, 15700, 4180];
@@ -537,6 +539,23 @@ export function transport(w, b, maxTier = 2, includeRail = true) {
   }
   return [...map.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
+// Both ends of one inner-road segment can be clipped onto a different
+// island. Only discard it when a complete shore ring proves isolation.
+// Keep every original anchor, even where it serves a single dead end.
+function emptyIslandCut(w, t, f) {
+  if (f.kind !== 'line' || f.p.length !== 2 || f.p.some(p => t.rim.includes(p))) return false;
+  const island = sheets(w, f.box, 14, 'sea')
+    .flatMap(g => g.holes || [])
+    .find(h => f.p.every(p => contains(p, h)));
+  if (!island || [t.p, t.stop, t.coast.shore].some(p => p && contains(p, island))) return false;
+  const box = bounds(island);
+  if (findSites(w, box).some(a => contains(a.p, island))) return false;
+  const [a, b] = f.p;
+  const serves = g =>
+    hits(g.box, box) &&
+    (g.p.some(p => contains(p, island)) || g.p.some((p, i) => i && intersection(a, b, g.p[i - 1], p)));
+  return !waterfront(w, t).some(serves) && !transport(w, box).some(serves);
+}
 export function anchors(w, town) {
   const a = town,
     out = [point(a.id, a.p, a.tags, { region: a.k })];
@@ -556,5 +575,6 @@ export function anchors(w, town) {
     );
   // An indented coast can reach through the inner avenue. Clip before
   // using it as a block boundary, a route or the baseline for pavements.
-  return a.coast && !a.metro ? dryCorridors(w, out, 16, true, 0.0015) : out;
+  if (!a.coast || a.metro) return out;
+  return dryCorridors(w, out, 16, true, 0.0015).filter(f => !emptyIslandCut(w, a, f));
 }
