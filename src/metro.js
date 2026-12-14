@@ -559,7 +559,16 @@ function metroSubdivision(w, t, model) {
       ...anchors(w, t).filter(f => f.kind === 'line'),
       ...banks
     ];
-    const districtFaces = faces([rim, ...primary], limit);
+    // A flyover keeps the established reservation as its district boundary.
+    // The elevated carriageways themselves still reserve real building space.
+    const dividers = primary
+      .filter(f => !f.fork)
+      .map(f => {
+        if (!f.reservation) return f;
+        const p = Object.assign(f.p.slice(), f.reservation);
+        return { ...f, p, box: bounds(p) };
+      });
+    const districtFaces = faces([rim, ...dividers], limit);
     const wet = segments(hydro, 242, limit).grid;
     const corridors = segments(
       primary.filter(f => f.tags.highway && f.tags.highway !== 'motorway' && f.tags.highway !== 'motorway_link'),

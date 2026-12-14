@@ -1,4 +1,4 @@
-import { motorwayLayout } from './express.js';
+import { motorwayLayout, motorwayFork } from './express.js';
 import { alignRoad, alignRail } from './alignment.js';
 import { settlementSuitability } from './habitat.js';
 import { metroOverlap } from './growth.js';
@@ -421,7 +421,7 @@ function through(x, y, s, rail = false, first, last) {
   const start = approach(x, y, rail, first, s),
     end = approach(y, x, rail, last, s + 1);
   const trunk = curveRoad(start.at(-1), end.at(-1), s, rail ? 0.49 : 0.61, true);
-  return simplify(smooth([...start, ...trunk.slice(1, -1), ...end.reverse()], 2), rail ? 2.7 : 5.5);
+  return simplify(smooth([...start, ...trunk.slice(1, -1), ...end.slice().reverse()], 2), rail ? 2.7 : 5.5);
 }
 function routePair(w, { id, x, y, s, ruralLink = false }, t, includeRail) {
   const rnd = random(s),
@@ -506,6 +506,7 @@ function routePair(w, { id, x, y, s, ruralLink = false }, t, includeRail) {
     for (const town of [x, y]) {
       const layout = town === x ? first : last;
       if (layout?.gates.has(town === x ? y.id : x.id)) {
+        result.push(...motorwayFork(w, layout, result[0], town === x, town === x ? y : x));
         result.push(...layout.roads);
         continue;
       }

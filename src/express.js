@@ -12,6 +12,7 @@ import {
   dot,
   lerp,
   along,
+  length,
   intersection,
   bounds,
   hits,
@@ -284,4 +285,70 @@ export function motorwayLayout(w, t, others, curve) {
   const tags = { highway: 'motorway', maxspeed: '100', surface: 'asphalt', lanes: '4', oneway: 'no', ref };
   roads.push(line(id, spine, tags, { tier: 0, junctions }));
   return { gates, roads };
+}
+
+// A third intercity approach meets the middle of the bypass. Retain both
+// through lanes and fan the branch into four directional carriageways.
+// The far-side pair crosses above the spine, clear of ordinary local bridges.
+export function motorwayFork(w, layout, branch, atStart, other) {
+  const spine = layout.roads.at(-1),
+    ps = branch.p;
+  const end = atStart ? 0 : ps.length - 1,
+    p = ps[end],
+    q = ps[atStart ? 1 : end - 1];
+  const k = spine.p.findIndex(a => dist2(a, p) < 0.01);
+  if (k < 1 || k === spine.p.length - 1 || dist(p, q) < 193) return [];
+  const axis = unit(sub(spine.p[k + 1], spine.p[k - 1])),
+    toward = unit(sub(q, p));
+  if (Math.abs(dot(axis, toward)) > 0.73) return [];
+  if (spine.junctions.some(j => dist2(p, j.p[0]) < 950 ** 2)) return [];
+  for (const gate of layout.gates.values()) {
+    const d = dist2(gate[0], p);
+    if (d > 0.01 && d < 680 ** 2) return [];
+  }
+  const station = length(spine.p.slice(0, k + 1)),
+    start = add(p, toward, 171);
+  if (
+    !clearForExit(p, along(spine.p, station - 207), along(spine.p, station + 207), w.riversIn(centerBox(p, 680)))
+  )
+    return [];
+  const ramps = [];
+  for (const side of [-1, 1]) {
+    for (const flyover of [false, true]) {
+      const tip = along(spine.p, station + side * (flyover ? 207 : 169));
+      const u = unit(sub(tip, p)),
+        exit = dot(normal(u), toward) < 0 !== flyover;
+      // The cubic controls let opposite traffic diverge gradually. The
+      // outside curve swings out on the far side before crossing back.
+      const entry = add(add(p, u, 88), toward, flyover ? -44 : 16);
+      const merge = add(add(p, u, flyover ? 4 : 18), toward, flyover ? 80 : 90);
+      const points = [];
+      for (let i = 0; i <= 20; i++) {
+        const a = i / 20,
+          m = lerp(entry, merge, a);
+        points.push(lerp(lerp(lerp(tip, entry, a), m, a), lerp(m, lerp(merge, start, a), a), a));
+      }
+      if (!staysDry(w, points)) return [];
+      if (!exit) points.reverse();
+      const tags = {
+        highway: 'motorway_link',
+        oneway: 'yes',
+        lanes: '1',
+        surface: 'asphalt',
+        maxspeed: '50',
+        bridge: 'yes',
+        layer: flyover ? '2' : '1',
+        'destination:ref': exit ? branch.tags.ref : spine.tags.ref
+      };
+      if (exit) tags.destination = other.name;
+      ramps.push(line(spine.id + '/fork/' + other.id + '/' + ramps.length, points, tags, { tier: 0, fork: true }));
+    }
+  }
+  // The original highway reservation still partitions the neighbourhoods
+  // below these ramps, including the land between the two diverging lanes.
+  (branch.reservation ??= {})[end] = p;
+  branch.p = ps.slice();
+  branch.p[end] = start;
+  branch.box = bounds(branch.p);
+  return ramps;
 }
