@@ -527,6 +527,7 @@ export function develop(b, town, corridors, detail = 19) {
       }
       out.push(polygon(fid, shape, tags, holes ? { holes } : undefined));
       taken.add(box, { box, test });
+      let customer = false;
       if (!industry && lr() < (shop ? 0.88 : office ? 0.58 : busy * (main ? 1.93 : 0.68))) {
         const occupant = tenant((market ??= marketPlan(b, town)), seed, lr, main, Math.abs(area(shape)));
         if (occupant) {
@@ -543,24 +544,28 @@ export function develop(b, town, corridors, detail = 19) {
             if (tags[address]) business[address] = tags[address];
           if (cuisine) business.cuisine = cuisine;
           out.push(point(fid + '/business', holes ? add(origin, v, 3.5) : center, business));
+          customer = true;
         }
       }
       // All remaining draws use a lot-specific RNG. Lower-detail requests
       // can stop here without changing the next building or its business.
       if (detail < 16) break;
-      if (lr() < 0.51) {
-        const entry = lerp(shape[0], shape[1], 0.5);
-        out.push(point(fid + '/door', entry, { entrance: 'main' }, { detail: 18 }));
+      // The front-wall midpoint is shared by the entrance and its approach.
+      // Keep the lot's existing random draws for gardens and private drives.
+      if (lr() < 0.51 || customer) {
+        const door = customer ? { entrance: 'main', access: 'customers' } : { entrance: 'main' };
+        out.push(point(fid + '/door', origin, door, { detail: customer ? 17 : 18 }));
       }
-      if (setback > 4.5 && lr() < (terraced ? 0.38 : 0.74)) {
-        const isDrive = !terraced && !flats && setback > 6 && lr() < 0.76;
+      const approach = setback > 4.5 && lr() < (terraced ? 0.38 : 0.74);
+      const isDrive = approach && !terraced && !flats && setback > 6 && lr() < 0.76 && !customer;
+      if (approach || customer) {
         out.push(
           line(
             fid + '/access',
             [roadPt, origin],
             isDrive
               ? { highway: 'service', service: 'driveway', access: 'private' }
-              : { highway: 'footway', surface: 'paving_stones', access: 'private' },
+              : { highway: 'footway', surface: 'paving_stones', access: customer ? 'customers' : 'private' },
             { detail: isDrive ? 16 : 17 }
           )
         );

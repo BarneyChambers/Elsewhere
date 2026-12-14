@@ -407,8 +407,8 @@ export class World {
     const out = [],
       world = this;
     let basins = [];
-    function append(f) {
-      if (!f || f.detail > z || !hits(f.box, b)) return;
+    function append(f, detail = z) {
+      if (!f || f.detail > detail || !hits(f.box, b)) return;
       const t = f.tags;
       // Footpaths, house drives and street furniture are added after the main
       // road network. They need the same shoreline clearance as the streets.
@@ -564,9 +564,10 @@ export class World {
             basins
           )
         : [];
-    // A parking aisle is a dead end. Routes need only the lots near their
-    // endpoints, even when the rest of the graph spans many towns.
+    // Parking aisles and storefront walks are dead ends. Only the endpoint
+    // blocks need their lots generated, even on intercity routes.
     const access = opts.roadsOnly && z >= 13 && opts.accessPoints?.map(p => centerBox(p, 35));
+    const walkAccess = access && opts.walkAccess;
     // A lamp can move up to 8 m on either side of its first candidate.
     // Include access paths in neighbouring plots before choosing a side.
     const fixtures = z >= 18 && !opts.roadsOnly && !opts.poisOnly ? { box: pad(b, 20), paths: [] } : null;
@@ -593,7 +594,8 @@ export class World {
             if (
               access &&
               (!access.some(box => hits(block.box, box)) ||
-                !['commercial', 'retail', 'industrial', 'church', 'hospital', 'parking'].includes(block.kind))
+                (!(walkAccess && block.kind === 'residential') &&
+                  !['commercial', 'retail', 'industrial', 'church', 'hospital', 'parking'].includes(block.kind)))
             )
               continue;
             if (!access) append(zone(block, t));
@@ -606,6 +608,8 @@ export class World {
                 const fs = this.blocks.get(block.id, () => develop(block, t, corridors));
                 for (const f of fs) {
                   if (!access || f.tags.service === 'parking_aisle') append(f);
+                  else if (walkAccess && f.tags.highway === 'footway' && f.tags.access === 'customers')
+                    append(f, 17);
                   if (fixtures && f.kind === 'line' && f.tags.highway && hits(f.box, fixtures.box))
                     fixtures.paths.push(f);
                 }
