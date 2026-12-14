@@ -7,6 +7,7 @@ import {
   dir,
   normal,
   unit,
+  dot,
   dist,
   dist2,
   clamp,
@@ -21,6 +22,9 @@ import {
   bounds,
   pad,
   hits,
+  Grid,
+  intersection,
+  ringsIntersect,
   rectangle,
   eachCell,
   smooth,
@@ -87,19 +91,69 @@ function fields(w, i, j) {
     split([a1, p[1], p[2], b1], depth + 1, token + 'b');
   }
   split(ps, 0, '');
-  if (out.length && roll(s, 617) < 0.34)
-    out.push(
-      line(
-        id + '/track',
-        ps.slice(0, 3),
-        { highway: 'track', tracktype: 'grade3', surface: 'ground' },
-        { detail: 13 }
-      )
-    );
   return out;
 }
+
+// Carry a farm entrance through the yard, then turn along an actual cultivated
+// edge. The ray and the field search depend only on this farm's position.
+function fieldTrack(w, farm, obstacles, corridors, reserved, inTown) {
+  const { p, c, rd, n, sign, id, yard, s } = farm;
+  if (roll(s, 617) > 0.63 || rd.tags.bridge || rd.tags.tunnel) return;
+  const start = add(c, n, sign * 48),
+    end = add(c, n, sign * 325),
+    box = bounds([start, end]);
+  let best,
+    score = Infinity;
+  // Field vertices can be displaced by at most 1.02 times the 899 m pitch.
+  eachCell(pad(box, 920), 899, (i, j) => {
+    const items = w.fields.get(i + '/' + j, () => fields(w, i, j));
+    for (const field of items) {
+      if (field.surface !== 'field' || field.tags.landuse === 'forest' || !hits(box, field.box)) continue;
+      for (let k = 0; k < field.p.length; k++) {
+        const a = field.p[k],
+          b = field.p[(k + 1) % field.p.length];
+        const hit = intersection(start, end, a, b);
+        if (!hit) continue;
+        for (const corner of [a, b]) {
+          const turn = dist(hit.p, corner),
+            extent = dist(c, corner);
+          if (turn < 26 || turn > 190 || extent > 335 || dot(sub(corner, c), n) * sign < 40) continue;
+          if (dot(sub(corner, hit.p), n) * sign < -0.25 * turn) continue;
+          const cost = dist(c, hit.p) + turn * 0.32;
+          if (cost < score) {
+            score = cost;
+            best = [p, c, hit.p, corner];
+          }
+        }
+      }
+    }
+  });
+  if (!best) return;
+  for (let i = 1; i < best.length; i++) {
+    const a = best[i - 1],
+      b = best[i],
+      span = dist(a, b),
+      lane = rectangle(lerp(a, b, 0.5), unit(sub(b, a)), span, 3.5);
+    const box = bounds(lane);
+    if (reserved?.(lane, box) || !clearOfCorridors(lane, box, corridors, i === 1 ? { street: rd, p } : undefined))
+      return;
+    if (obstacles.test(box, f => f.p !== yard && hits(f.box, box) && ringsIntersect(lane, f.p))) return;
+    if (inTown(b) || inTown(lerp(a, b, 0.5))) return;
+    const steps = Math.ceil(span / 15);
+    for (let j = 0; j <= steps; j++) if (land(w, ...lerp(a, b, j / steps)) < 0.009) return;
+  }
+  return line(
+    id + '/track',
+    best,
+    { highway: 'track', tracktype: 'grade3', surface: 'ground', access: 'agricultural' },
+    { detail: 13 }
+  );
+}
+
 export function countryside(w, b, z, towns, roads, corridors, reserved) {
   const out = [];
+  const reach = z >= 13 ? pad(b, 510) : b,
+    obstacles = new Grid(170);
   const inTown = (p, margin = 170) =>
     towns.some(t => (t.metro ? metroOverlap(w, t, p, margin) : dist2(p, t.p) < (t.r * 1.47 + 90) ** 2));
   if (z >= 12)
@@ -143,7 +197,9 @@ export function countryside(w, b, z, towns, roads, corridors, reserved) {
         true
       );
       const box = bounds(ps);
-      if (!hits(box, b) || reserved?.(ps, box) || !clearOfCorridors(ps, box, corridors)) return;
+      if (!hits(box, reach) || reserved?.(ps, box) || !clearOfCorridors(ps, box, corridors)) return;
+      if (z >= 13) obstacles.add(box, { p: ps, box });
+      if (!hits(box, b)) return;
       const tags = { natural: 'water', water: size < 145 ? 'pond' : 'lake' };
       if (size > 235) tags.name = placeName(namingStyle(w, c, k), s);
       const extra =
@@ -152,7 +208,10 @@ export function countryside(w, b, z, towns, roads, corridors, reserved) {
           : null;
       out.push(polygon('pond/' + i + '/' + j, ps, tags, extra));
     });
-  if (z < 14) return out;
+  if (z < 13) return out;
+  // Collect neighbouring yards before testing tracks. A farm beyond the
+  // viewport is still an obstacle when only the end of a lane is visible.
+  const farms = [];
   for (const rd of roads) {
     if (rd.approach || rd.id.includes('/artery')) continue;
     if (!['unclassified', 'tertiary', 'secondary', 'primary'].includes(rd.tags.highway)) continue;
@@ -164,7 +223,7 @@ export function countryside(w, b, z, towns, roads, corridors, reserved) {
         s = hash(rd.id + '/' + i, w.s),
         r = random(s);
       d += l;
-      if (r() > l / 522 || !hits(pad(bounds([a, q]), 146), b)) continue;
+      if (r() > l / 522 || !hits(pad(bounds([a, q]), 146), reach)) continue;
       const p = lerp(a, q, r(0.17, 0.83)),
         u = unit(sub(q, a)),
         n = normal(u),
@@ -176,16 +235,26 @@ export function countryside(w, b, z, towns, roads, corridors, reserved) {
         box = bounds(yard);
       if (reserved?.(yard, box) || reserved?.([p, c], bounds([p, c])) || !clearOfCorridors(yard, box, corridors))
         continue;
-      out.push(polygon(id, yard, { landuse: 'farmyard' }));
-      out.push(
-        polygon(id + '/house', rectangle(add(c, u, -17), u, 17, 12), {
-          building: 'farm',
-          'building:levels': '2',
-          'addr:street': rd.tags.name,
-          'addr:housenumber': String(Math.round(d / 16) + 1)
-        })
-      );
-      out.push(polygon(id + '/barn', rectangle(add(c, u, 16), u, 21, 33), { building: 'barn' }));
+      obstacles.add(box, { p: yard, box });
+      if (hits(pad(box, 410), b)) farms.push({ id, p, c, u, n, sign, rd, d, r, s, yard, box });
+    }
+  }
+  for (const farm of farms) {
+    const { id, p, c, u, n, sign, rd, d, r, yard, box } = farm;
+    const track = fieldTrack(w, farm, obstacles, corridors, reserved, inTown);
+    if (track && hits(track.box, b)) out.push(track);
+    if (z < 14 || !hits(pad(box, 70), b)) continue;
+    out.push(polygon(id, yard, { landuse: 'farmyard' }));
+    out.push(
+      polygon(id + '/house', rectangle(add(c, u, -17), u, 17, 12), {
+        building: 'farm',
+        'building:levels': '2',
+        'addr:street': rd.tags.name,
+        'addr:housenumber': String(Math.round(d / 16) + 1)
+      })
+    );
+    out.push(polygon(id + '/barn', rectangle(add(c, u, 16), u, 21, 33), { building: 'barn' }));
+    if (!track)
       out.push(
         line(id + '/drive', [p, c], {
           highway: 'service',
@@ -194,10 +263,12 @@ export function countryside(w, b, z, towns, roads, corridors, reserved) {
           surface: 'gravel'
         })
       );
-      if (z >= 16)
-        for (let o = 0; o < 8; o++)
-          out.push(point(id + '/t' + o, add(add(c, u, r(-32, 32)), n, 20 * sign), { natural: 'tree' }));
-    }
+    if (z >= 16)
+      for (let o = 0; o < 8; o++) {
+        const offset = r(-32, 32);
+        if (!track || Math.abs(offset) > 3)
+          out.push(point(id + '/t' + o, add(add(c, u, offset), n, 20 * sign), { natural: 'tree' }));
+      }
   }
   return out;
 }
