@@ -32,8 +32,13 @@ for (const seed of ['Survey-df32731b', 'Halcyon', 'deck-79']) {
     const roads = detail.filter(f => f.kind === 'line' && f.tags.highway && f.tags.access !== 'private');
     const buildings = detail.filter(f => f.tags.building);
     assert.equal(docks.length, 6);
-    if (seed === 'Survey-df32731b')
-      assert.ok(buildings.some(f => f.id === 'bay/ward/y~bbaabbbabaaaaa/lot2-0' && f.tags['addr:housenumber']));
+    if (seed === 'Survey-df32731b') {
+      // The subdivision path changes when neighbouring blocks merge. Check
+      // the occupied site beside the quay at its original world position.
+      const site = buildings.filter(f => contains([-130083.48, 266778.11], f.p));
+      assert.equal(site.length, 1);
+      assert.ok(site[0].tags['addr:housenumber'] && site[0].tags['addr:street']);
+    }
     for (const deck of docks) {
       const link = detail.find(f => f.id === deck.id.replace('/quay', '/quay-access'));
       assert.equal(link.tags.access, 'private');
