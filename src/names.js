@@ -450,11 +450,7 @@ const diningSigns = {
   ]
 };
 const cuisines = ['restaurant', 'pizza', 'italian', 'asian', 'indian', 'regional', 'local'];
-const shopSigns = {
-  cafe: ['咖啡馆', '咖啡', '咖啡屋', '咖啡社'],
-  convenience: ['便利店', '便民店', '小超市', '社区超市'],
-  hairdresser: ['理发店', '美发店', '发艺', '发廊']
-};
+const coffeeSigns = ['咖啡馆', '咖啡', '咖啡屋', '咖啡社'];
 export function venueName(town, seed, occupant, p, used, street) {
   const { type, cuisine, brand } = occupant;
   if (brand) return brand;
@@ -471,9 +467,8 @@ export function venueName(town, seed, occupant, p, used, street) {
         houseCuisine = patterns[0] === patterns[i];
         name = name.replace(patterns[0], patterns[i]);
       }
-    } else if (l === 7 && shopSigns[type]) {
-      const terms = shopSigns[type];
-      name = name.replace(terms[0], pick(terms, street ? hash(street) : s, 47));
+    } else if (l === 7 && type === 'cafe') {
+      name = name.replace(coffeeSigns[0], pick(coffeeSigns, street ? hash(street) : s, 47));
     }
     if (used.has(name)) continue;
     // Keep the small stock of short brand names local. Other premises draw

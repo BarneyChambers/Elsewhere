@@ -22,9 +22,13 @@ for (const [seed, p, span, minimum, ids] of [
     'Survey-c454e2df',
     [-7928965, -14271027],
     400,
-    14,
+    5,
     ['p2/-1897/-3414/b1y1xu6n~aa/lot6-0', 'p2/-1897/-3414/b1y1xu6n~aa/lot9-0']
   ],
+  // Village employers now share a labour budget. Exercise three catchments
+  // to retain coverage of at least fourteen rural loading areas.
+  ['Hearth', [-296800, 4415042], 460, 7, ['p2/-71/1056/b1r920gz~bb/lot1-1', 'p2/-71/1056/b1r920gz~bb/lot1-2']],
+  ['Survey-6fa401aa', [3247315, -1513959], 460, 4, ['p2/777/-362/b1f6e6b~ab/lot6-0']],
   ['Survey-b3a127f4', [67393, -17177], 370, 25, ['p1/4/-1/b1of6frf~aaab/lot0-2']],
   ['Survey-e49fe6ab', [-47376, 273417], 105, 1, ['bay/ward/2f~ababababbbb/lot1-0']]
 ]) {
