@@ -1424,9 +1424,12 @@ function showRoute(path) {
     walk = travelMode === 'walk';
   if (path && path.p.length > 1) {
     journey = path;
-    // Match the walking speed of the game graph (4.8 km/h).
-    const minutes = Math.max(1, Math.round(path.metres / 80));
-    msg.textContent = measure(path.metres) + (walk ? ' on foot · ~' + minutes + ' min' : ' by road');
+    const minutes = Math.max(1, Math.round(path.seconds / 60));
+    const duration =
+      minutes < 60
+        ? minutes + ' min'
+        : Math.floor(minutes / 60) + ' h' + (minutes % 60 ? ' ' + (minutes % 60) + ' min' : '');
+    msg.textContent = measure(path.metres) + (walk ? ' on foot' : ' by road') + ' · ~' + duration;
   } else {
     msg.textContent = walk ? 'No walking route. Try a nearby path.' : 'No driving route. Try a nearby road.';
   }

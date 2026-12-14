@@ -31,6 +31,7 @@ import { contextAt, supportsMeadow } from './landscape.js';
 import {
   site,
   findSites,
+  townSpeeds,
   regionalCities,
   footprint,
   transport,
@@ -691,13 +692,14 @@ export class World {
     const visible = pad(streetBox, 230);
     const detailed = z >= 14 || access;
     const reach = detailed ? pad(streetBox, 680) : visible;
-    let ways, cut, gradeAccess;
+    let ways, cut, signed, gradeAccess;
     if (z >= 12) {
       ways = physicalMainlines(
         local.filter(f => hits(f.box, reach) || f.tags.usage === 'main').flatMap(sections)
       ).filter(f => hits(f.box, reach));
       const motorways = trunks.filter(f => f.tags.highway === 'motorway').flatMap(sections);
       cut = splitBridges(ways, ponds.length ? waters.concat(ponds) : waters, pad(b, 9200), motorways);
+      signed = townSpeeds(this, ways, cut, towns);
       if (detailed) {
         // Keep each original way in the main corridor index. A farm's
         // reserved driveway identifies its own frontage by that object.
@@ -706,7 +708,7 @@ export class World {
         for (const f of ways) if (f.tags.highway && f.parent) parents.set(f.id, f.parent);
         const changed = new Set(),
           parts = [];
-        for (const f of cut) {
+        for (const f of signed) {
           if (!f.tags.highway) continue;
           const source = f.source ?? f.id;
           const original = parents.get(source) ?? source;
@@ -871,11 +873,11 @@ export class World {
           }
         }
       }
-      for (const f of cut) {
+      for (const f of signed) {
         // A walking route uses the estate paths even at its coarser graph zoom.
         append(f, walkAccess && f.site ? Math.max(z, 14) : z);
-        if (z >= 15 && !opts.roadsOnly) busPlatforms(this, f, towns, b, corridors, append);
       }
+      if (z >= 15 && !opts.roadsOnly) for (const f of cut) busPlatforms(this, f, towns, b, corridors, append);
     } else for (const f of physicalMainlines(streets)) append(f);
     return out;
   }

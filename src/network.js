@@ -4,7 +4,7 @@ import { climatePoint } from './relief.js';
 import { segments } from './topology.js';
 import { alignRoad, alignRail } from './alignment.js';
 import { settlementSuitability } from './habitat.js';
-import { metroOverlap } from './growth.js';
+import { metroOverlap, metroGround } from './growth.js';
 import { namingStyle, languages, languageRoads } from './languages.js';
 import '../vendor/delaunator.min.js';
 import { coastalPlaces, dryCorridors, dryParts, trimShore, waterfront } from './coast.js';
@@ -326,6 +326,86 @@ export function footprint(w, a, overview = false) {
 }
 function nearRing(a, q) {
   return a.rim.reduce((b, p) => (dist2(q, p) < dist2(q, b) ? p : b), a.rim[0]);
+}
+
+// Apply local limits only on surface approaches that join the settlement
+// street network. A motorway or a road passing outside the built edge
+// remains a through road. Work on whole sections after bridge placement.
+export function townSpeeds(w, ways, roads, towns) {
+  const links = new Map(),
+    centres = new Map(towns.map(t => [t.id, t])),
+    edges = new Map();
+  for (const f of ways)
+    if (
+      f.from &&
+      f.tags.highway &&
+      Number(f.tags.maxspeed) > 50 &&
+      !f.tags.highway.startsWith('motorway') &&
+      f.tags.motorroad !== 'yes'
+    )
+      links.set(f.id, f);
+  function ring(id) {
+    if (edges.has(id)) return edges.get(id);
+    let t = centres.get(id);
+    if (!t) {
+      const m = /^p([012])\/(-?\d+)\/(-?\d+)$/.exec(id);
+      t = m ? site(w, +m[1], +m[2], +m[3]) : coastalPlaces(w).find(p => p.id === id);
+    }
+    if (!t) return null;
+    const ps = t.metro ? metroGround(w, t).planning : footprint(w, t).p;
+    const shape = { ps, box: bounds(ps) };
+    edges.set(id, shape);
+    return shape;
+  }
+  const out = [];
+  for (const f of roads) {
+    const link = links.get(f.source || f.id);
+    if (!link || f.tags.bridge || f.tags.tunnel) {
+      out.push(f);
+      continue;
+    }
+    const zones = [ring(link.from), ring(link.to)].filter(a => a && hits(a.box, f.box));
+    if (!zones.length) {
+      out.push(f);
+      continue;
+    }
+    const urban = f.tags.highway === 'trunk' ? '60' : '50';
+    const parts = [];
+    for (let i = 1; i < f.p.length; i++) {
+      const a = f.p[i - 1],
+        b = f.p[i],
+        ts = [0, 1],
+        box = bounds([a, b]);
+      for (const { ps, box: extent } of zones)
+        if (hits(extent, box))
+          for (let k = 0; k < ps.length; k++) {
+            const cross = intersection(a, b, ps[k], ps[(k + 1) % ps.length]);
+            if (cross) ts.push(cross.t);
+          }
+      ts.sort((x, y) => x - y);
+      for (let j = 1; j < ts.length; j++) {
+        const u = ts[j - 1],
+          v = ts[j];
+        if (v - u < 1e-9) continue;
+        const mid = lerp(a, b, (u + v) / 2),
+          limit = zones.some(e => contains(mid, e.ps)) ? urban : f.tags.maxspeed;
+        if (limit !== parts.at(-1)?.limit) parts.push({ limit, p: [u === 0 ? a : lerp(a, b, u)] });
+        parts.at(-1).p.push(v === 1 ? b : lerp(a, b, v));
+      }
+    }
+    if (parts.length < 2) out.push(parts[0]?.limit === urban ? { ...f, tags: { ...f.tags, maxspeed: urban } } : f);
+    else
+      for (const [i, { p, limit }] of parts.entries())
+        out.push({
+          ...f,
+          id: f.id + '/limit/' + i,
+          source: f.source || f.id,
+          p,
+          box: bounds(p),
+          tags: { ...f.tags, maxspeed: limit }
+        });
+  }
+  return out;
 }
 function curveRoad(a, b, s, scale, fast) {
   const l = dist(a, b),

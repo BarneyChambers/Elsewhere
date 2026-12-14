@@ -188,13 +188,26 @@ function routeBetween(graph, start, end) {
     closed[a] = 1;
     if (a === target) {
       const path = [],
-        ways = [];
+        ways = [],
+        distances = new Map();
       for (let i = a; i !== -1; i = parent[i]) {
         const q = at(i);
         if (!path.length || dist2(q, path.at(-1)) > 1e-10) path.push(q);
-        if (way[i] && way[i] !== ways.at(-1)) ways.push(way[i]);
+        if (way[i]) {
+          if (way[i] !== ways.at(-1)) ways.push(way[i]);
+          distances.set(way[i], (distances.get(way[i]) || 0) + best[i] - best[parent[i]]);
+        }
       }
-      return { p: path.reverse(), ways: ways.reverse(), metres: best[a], snap: [start.d, end.d] };
+      // A snap can begin or end mid-edge. Charge only the distance
+      // actually traversed, at the speed of that direction and mode.
+      let seconds = 0;
+      for (const e of graph.edges) {
+        if (!distances.size) break;
+        if (!distances.has(e.way)) continue;
+        seconds += (distances.get(e.way) * e.seconds) / e.metres;
+        distances.delete(e.way);
+      }
+      return { p: path.reverse(), ways: ways.reverse(), metres: best[a], seconds, snap: [start.d, end.d] };
     }
     const v = a === source ? a : vertex(a);
     if (incoming.has(v)) visit(a, incoming.get(v));
