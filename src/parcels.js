@@ -3,24 +3,24 @@ import { add, area, bounds, dist, hits, lerp, normal, pad, ringsIntersect, Grid 
 // Model the access as a strip even when a low-detail view skips drawing
 // the walk. Create vertices only when another candidate actually gets close.
 function gateStrip(site) {
-  const { vergePoint, origin, u } = site;
+  const { vergePoint, origin, u, gateHalf } = site;
   return (site.strip ??= [
-    add(vergePoint, u, -0.86),
-    add(vergePoint, u, 0.86),
-    add(origin, u, 0.86),
-    add(origin, u, -0.86)
+    add(vergePoint, u, -gateHalf),
+    add(vergePoint, u, gateHalf),
+    add(origin, u, gateHalf),
+    add(origin, u, -gateHalf)
   ]);
 }
 
-export function reserveLot(taken, edge, u, origin, vergePoint, test, box) {
-  const reach = pad(bounds([vergePoint, origin]), 0.86);
+export function reserveLot(taken, edge, u, origin, vergePoint, test, box, gateHalf = 0.86) {
+  const reach = pad(bounds([vergePoint, origin]), gateHalf);
   const extent = [
     Math.min(box[0], reach[0]),
     Math.min(box[1], reach[1]),
     Math.max(box[2], reach[2]),
     Math.max(box[3], reach[3])
   ];
-  const site = { box, test, edge, reach, origin, u, vergePoint };
+  const site = { box, test, edge, reach, origin, u, vergePoint, gateHalf };
   // Lots on a straight edge use disjoint frontage intervals. At corners,
   // reject either orientation of a house across the other one's path.
   if (

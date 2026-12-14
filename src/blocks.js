@@ -921,6 +921,28 @@ function villageHome(tags, town, block, seed, width, main, terraced) {
   }
 }
 
+// A narrow walk around a bridge abutment does not provide vehicle access.
+// Keep the existing door and the public street at its original grade.
+function loadingDrive(corridors, site, entry, onLand) {
+  if (!entry || entry.path.length !== 2 || dist2(entry.path[0], site.roadPt) > 1e-6) return false;
+  const t = entry.road.tags;
+  if ((!realWidths[t.highway] && t.highway !== 'unclassified') || t.motor_vehicle === 'no' || t.vehicle === 'no')
+    return false;
+  const apron = [];
+  for (const sign of [-1, 1]) {
+    const a = add(site.roadPt, site.u, sign * site.gateHalf),
+      b = add(site.origin, site.u, sign * site.gateHalf);
+    if (!clearGate(corridors, a, b, false)) return false;
+    if (onLand && (!onLand(a) || !onLand(lerp(a, b, 0.5)) || !onLand(b))) return false;
+    if (sign < 0) apron.push(a, b);
+    else apron.push(b, a);
+  }
+  const box = bounds(apron);
+  return !corridors.banks?.some(
+    f => hits(f.box, box) && ringsIntersect(f.p, apron) && !f.holes?.some(h => contained(apron, h))
+  );
+}
+
 // Place frontages along the actual edges of the block. Corner lots compete
 // for area by deterministic priority and are tested against the whole block.
 export function develop(b, town, corridors, detail = 19, world, packLot, survey) {
@@ -1066,7 +1088,7 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
         !clearOfCorridors(test, box, corridors)
       )
         continue;
-      const site = reserveLot(taken, k, u, origin, vergePoint, test, box);
+      const site = reserveLot(taken, k, u, origin, vergePoint, test, box, industry ? 2 : undefined);
       if (!site) {
         corner = true;
         continue;
@@ -1154,8 +1176,9 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
       const door = customer ? { entrance: 'main', access: 'customers' } : { entrance: 'main' };
       out.push(point(fid + '/door', origin, door, { detail: customer ? 17 : 18 }));
       const approach = setback > 4.5 && lr() < (terraced ? 0.38 : 0.74);
-      const isDrive = approach && !terraced && !flats && setback > 6 && lr() < 0.76 && !customer;
+      const drive = approach && !terraced && !flats && setback > 6 && lr() < 0.76 && !customer;
       const entry = placeGate(corridors, roadPt, origin, u, w, onLand);
+      const isDrive = industry ? loadingDrive(corridors, site, entry, onLand) : drive;
       if (sites) {
         site.id = fid;
         site.interval = lot.interval;
@@ -1169,7 +1192,12 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
             fid + '/access',
             entry.path,
             isDrive && entry.path.length === 2
-              ? { highway: 'service', service: 'driveway', access: 'private' }
+              ? {
+                  highway: 'service',
+                  service: 'driveway',
+                  access: 'private',
+                  ...(industry ? { width: String(2 * site.gateHalf), surface: 'paved' } : {})
+                }
               : { highway: 'footway', surface: 'paving_stones', access: customer ? 'customers' : 'private' },
             { detail: isDrive ? 16 : 17 }
           )
