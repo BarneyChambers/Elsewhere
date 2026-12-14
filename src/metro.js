@@ -334,7 +334,14 @@ function metroSubdivision(w, t, model) {
             name: streetName(t.l, s, true),
             surface: 'asphalt'
           };
-          const roads = [line(t.id + '/' + f.id + '/bank' + sign, pts, tags, { bank: sign })];
+          // Measure each bank from the point nearest the city centre.
+          // Shoreline and bridge cuts must retain the same datum.
+          const roads = [
+            line(t.id + '/' + f.id + '/bank' + sign, pts, tags, {
+              bank: sign,
+              numbering: avenueNumbering(pts, t.p)
+            })
+          ];
           banks.push(...(bay ? dryCorridors(w, roads, 92) : roads));
         }
     const primary = [
