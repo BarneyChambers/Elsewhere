@@ -69,3 +69,46 @@ test('atlas retains broad scene capitals while avoiding extra contours over empt
   const marked = sheets(w, ocean, 4, 'display', { sites: [], hidden: new Set() });
   assert.ok(marked.every((f, i) => f === plain[i]));
 });
+
+test('the public and display atlas retain the same islands beneath cities and country anchors', () => {
+  const w = new World('Survey-a1a93b9d'),
+    m = metersPerPixel(4.54),
+    b = centerBox([-21334454, -19903075], 640 * m, 377.5 * m),
+    fs = w.query(b, 4.54),
+    sites = fs.filter(f => ['city', 'country'].includes(f.tags.place));
+  assert.equal(sites.length, 65);
+  assert.ok(sites.every(f => !wet(fs, f.p[0])));
+  // Keep a separate reference to the ordinary, unrefined terrain sheets.
+  const baseline = sheets(w, b, 4, 'sea');
+  const missed = sites.filter(f => wet(baseline, f.p[0]));
+  assert.equal(missed.length, 9);
+  assert.equal(new Set(missed.map(f => key(f.p[0]))).size, 8);
+  assert.ok(missed.some(f => f.id === 'p0/-403/-379'));
+  assert.ok(missed.some(f => f.id === 'country/-26/-10/0'));
+  for (const f of missed) {
+    const p = f.p[0];
+    assert.ok(land(w, ...p) > 0);
+    for (const z of [8, 6, 7, 5, 4]) {
+      const local = w.query(centerBox(p, 300), z);
+      const shifted = w.query(centerBox([p[0] - 120, p[1] + 80], 350), z, { display: true });
+      for (const list of [local, shifted]) {
+        assert.ok(!wet(list, p), f.id + ' at ' + z);
+        if (z < 8 || f.tags.place === 'city') assert.deepEqual(list.find(g => g.id === f.id)?.p[0], p);
+      }
+    }
+  }
+  assert.ok(missed.every(f => wet(baseline, f.p[0])));
+});
+
+test('an empty polar island chain keeps its original five island holes', () => {
+  const w = new World('Survey-5a3c394a'),
+    b = centerBox([-18700000, -22350000], 70000);
+  const baseline = sheets(w, b, 6, 'sea'),
+    fs = w.query(b, 6);
+  assert.ok(!fs.some(f => ['city', 'country'].includes(f.tags.place)));
+  assert.equal(baseline.flatMap(f => f.holes || []).length, 5);
+  assert.deepEqual(
+    fs.filter(f => f.surface === 'sea'),
+    baseline
+  );
+});

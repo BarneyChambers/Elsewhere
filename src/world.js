@@ -58,6 +58,13 @@ import {
 } from './detail.js';
 import { profiles, placeName } from './names.js';
 
+// Refine the actual coast at both administrative anchors and settlements.
+// A town takes precedence when both anchors fall in the same coarse cell.
+function atlasSites(borders, towns) {
+  const countries = borders.filter(f => f.tags.place === 'country').map(f => ({ id: f.id, p: f.p[0] }));
+  return { sites: countries.concat(towns), hidden: new Set() };
+}
+
 // Split long corridors on fixed world vertices before detecting spans. A bridge
 // anywhere on a section is then visible to every query touching that section.
 function sections(f) {
@@ -514,7 +521,7 @@ export class World {
         fixtures.paths.push(f);
       if (!f || f.detail > detail || !hits(f.box, b)) return;
       const t = f.tags;
-      if (atlas?.hidden.has(f.id)) return;
+      if (opts.display && t.place !== 'country' && atlas?.hidden.has(f.id)) return;
       // Footpaths, house drives and street furniture are added after the main
       // road network. They need the same shoreline clearance as the streets.
       if (
@@ -591,12 +598,14 @@ export class World {
     }
     if (z < 6) {
       const labels = !opts.poisOnly && !opts.roadsOnly;
-      const extent = opts.display ? pad(b, 20000) : b;
+      // A label just beyond the crop can refine the same coastal cell.
+      // Use the same one-cell halo for gameplay, export and display.
+      const extent = pad(b, 20000);
       const map = labels ? politicalMap(this, extent, z) : [];
       const capitals = map.filter(f => f.tags.capital).map(f => ({ id: f.id, p: f.p[0] }));
       const seats = new Set(capitals.map(f => f.id));
       const cities = labels ? regionalCities(this, extent, z).filter(t => !seats.has(t.id)) : [];
-      if (opts.display && labels) atlas = { sites: capitals.concat(cities), hidden: new Set() };
+      if (labels) atlas = atlasSites(map, capitals.concat(cities));
       for (const f of sheets(this, b, z, opts.display ? 'display' : null, atlas, labels)) append(f);
       if (labels) for (const f of rivers(this, b, z)) append(f);
       for (const f of map) append(f);
@@ -647,10 +656,12 @@ export class World {
       plans = [];
     if (z >= 11 && !opts.roadsOnly)
       for (const f of trunks) if (f.junctions) for (const exit of f.junctions) append(exit);
-    if (opts.display && z < 8) atlas = { sites: towns, hidden: new Set() };
-    if (!opts.poisOnly && !opts.roadsOnly)
+    if (!opts.poisOnly && !opts.roadsOnly) {
+      const borders = z <= 13 ? politicalMap(this, z < 8 ? pad(b, 5800) : b, z) : [];
+      if (z <= 8) atlas = atlasSites(borders, towns);
       for (const f of sheets(this, b, z, opts.display ? 'display' : null, atlas, z < 8)) append(f);
-    if (!opts.roadsOnly && !opts.poisOnly && z <= 13) for (const f of politicalMap(this, b, z)) append(f);
+      for (const f of borders) append(f);
+    }
     for (const f of waters) append(f);
     if (z >= 11 && !opts.roadsOnly && !opts.poisOnly) for (const f of waterfalls(this, b, z)) append(f);
     if (z >= 8 && !opts.roadsOnly) {
