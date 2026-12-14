@@ -1,0 +1,115 @@
+{
+  "original": "7873a23b",
+  "views": [
+    {
+      "issue": 80,
+      "name": "Island connections",
+      "file": "island-ferry",
+      "seed": "Survey-0b50e64b",
+      "x": -668255,
+      "y": 18727701,
+      "z": 10.58,
+      "match": "Syros and Tinos",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#9.89/37.5/25.055"
+    },
+    {
+      "issue": 81,
+      "name": "Paths through the park",
+      "file": "district-park",
+      "seed": "Survey-a80c7767",
+      "x": 6467.68,
+      "y": -1704.01,
+      "z": 16.73,
+      "match": "Green space near Sokol in Moscow",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.55/55.8028/37.5192"
+    },
+    {
+      "issue": 82,
+      "name": "Walking across the tracks",
+      "file": "rail-walk",
+      "seed": "Survey-1b9df058",
+      "x": 1103.7,
+      "y": -1347.69,
+      "z": 17.79,
+      "match": "Clapham Junction and the station footbridge",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.75/51.4645/-0.1706"
+    },
+    {
+      "issue": 83,
+      "name": "Sand and developed land",
+      "file": "sand-wedge",
+      "seed": "Survey-4c6ed165",
+      "x": 13210410,
+      "y": 7304857,
+      "z": 18.09,
+      "match": "Seafront by Whitstable Harbour",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.06/51.36123/1.0231"
+    },
+    {
+      "issue": 84,
+      "name": "Two converging roads",
+      "file": "paired-roads",
+      "seed": "Survey-3ff47f1c",
+      "x": 8927958,
+      "y": -10801342,
+      "z": 18.03,
+      "match": "Stortorget and the streets of Helsingborg",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.84/56.04716/12.6956"
+    },
+    {
+      "issue": 85,
+      "name": "Main river at atlas scale",
+      "file": "long-river",
+      "seed": "Survey-d8bd7b82",
+      "x": -6608938,
+      "y": -20178808,
+      "z": 5.81,
+      "match": "Yukon River and tributaries",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#4.31/63.17/-139.1"
+    },
+    {
+      "issue": 86,
+      "name": "Motorway junction",
+      "file": "motorway-fork",
+      "seed": "Survey-b17ea58a",
+      "x": 3346.29,
+      "y": -11522.9,
+      "z": 15.03,
+      "match": "M4 and the Heathrow spur",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#13.99/51.493/-0.455"
+    },
+    {
+      "issue": 87,
+      "name": "Enclosed inland basin",
+      "file": "enclosed-lake",
+      "seed": "Survey-54a97865",
+      "x": 7363678.5,
+      "y": 6692714.63,
+      "z": 15.08,
+      "match": "Lakes at Watermead Country Park",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14/52.6775/-1.1064"
+    },
+    {
+      "issue": 88,
+      "name": "Roads at the town edge",
+      "file": "field-avenue",
+      "seed": "Survey-937080c0",
+      "x": 15183430,
+      "y": 849960,
+      "z": 16.57,
+      "match": "Aylsham and the fields to the north",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.49/52.8011/1.2526"
+    },
+    {
+      "issue": 89,
+      "name": "Tidal foreshore",
+      "file": "tidal-zone",
+      "seed": "Survey-b9ff7355",
+      "x": 346752,
+      "y": -3740,
+      "z": 15.06,
+      "match": "Foreshore east of Whitstable Harbour",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.03/51.3622/1.0342"
+    }
+  ]
+}

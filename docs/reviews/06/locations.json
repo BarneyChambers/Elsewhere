@@ -42,7 +42,9 @@
         "mpp": 2140.6002654706917,
         "nominalScaleOffsetPercent": 0.289
       },
-      "issues": []
+      "issues": [
+        85
+      ]
     },
     {
       "slug": "02-capital",
@@ -80,7 +82,9 @@
         "mpp": 284.8251631964824,
         "nominalScaleOffsetPercent": 0.298
       },
-      "issues": []
+      "issues": [
+        80
+      ]
     },
     {
       "slug": "03-metro",
@@ -119,7 +123,9 @@
         "mpp": 52.277312442677456,
         "nominalScaleOffsetPercent": -0.106
       },
-      "issues": []
+      "issues": [
+        86
+      ]
     },
     {
       "slug": "04-village",
@@ -159,7 +165,9 @@
         "mpp": 15.528561056272542,
         "nominalScaleOffsetPercent": -0.193
       },
-      "issues": []
+      "issues": [
+        87
+      ]
     },
     {
       "slug": "05-town",
@@ -199,7 +207,9 @@
         "mpp": 3.340847353482374,
         "nominalScaleOffsetPercent": 0.04
       },
-      "issues": []
+      "issues": [
+        88
+      ]
     },
     {
       "slug": "06-coast",
@@ -238,7 +248,10 @@
         "mpp": 5.605516639422054,
         "nominalScaleOffsetPercent": -0.193
       },
-      "issues": []
+      "issues": [
+        83,
+        89
+      ]
     },
     {
       "slug": "07-station",
@@ -276,7 +289,9 @@
         "mpp": 1.2525488447043238,
         "nominalScaleOffsetPercent": -0.33
       },
-      "issues": []
+      "issues": [
+        81
+      ]
     },
     {
       "slug": "08-ward",
@@ -314,7 +329,9 @@
         "mpp": 1.1529732903888796,
         "nominalScaleOffsetPercent": -0.296
       },
-      "issues": []
+      "issues": [
+        82
+      ]
     },
     {
       "slug": "09-shopping",
@@ -352,7 +369,9 @@
         "mpp": 0.2869502532268357,
         "nominalScaleOffsetPercent": -0.053
       },
-      "issues": []
+      "issues": [
+        83
+      ]
     },
     {
       "slug": "10-street",
@@ -392,7 +411,9 @@
         "mpp": 0.20108197499463498,
         "nominalScaleOffsetPercent": -0.262
       },
-      "issues": []
+      "issues": [
+        84
+      ]
     }
   ]
 }
