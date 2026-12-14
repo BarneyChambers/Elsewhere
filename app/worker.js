@@ -43,7 +43,7 @@ self.onmessage = async ({ data: q, ports }) => {
     } else if (q.cmd === 'districts') {
       payload = workerWorld.neighbourhoods(...q.origin);
     } else if (q.cmd === 'nearby') {
-      payload = workerWorld.nearby(q.origin, q.query, { limit: 12, radius: q.radius });
+      payload = workerWorld.nearby(q.origin, q.query, { limit: 12, radius: q.radius, openAt: q.openAt });
     } else if (q.cmd === 'export') {
       const model = extract(workerWorld, q.bounds);
       const str =

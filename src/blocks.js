@@ -2,7 +2,7 @@ import { regionalHouse, regionalPlans, residentialMaterials } from './architectu
 import { frontageAddress } from './addresses.js';
 import { insetRing, booleanRings } from './geometry.js';
 import { parkCrossing } from './topology.js';
-import { marketPlan, tenant } from './commerce.js';
+import { marketPlan, tenant, businessHours } from './commerce.js';
 import { worship } from './languages.js';
 import {
   add,
@@ -871,7 +871,7 @@ export function develop(b, town, corridors, detail = 19, world) {
             name = facilityName(town.l, hashInt(seed + n * 2654435769), type, town.name);
           venueNames.add(name);
           if (detail < 16 && key === 'shop') break;
-          const business = { [key]: type, name };
+          const business = { [key]: type, name, opening_hours: businessHours(type, seed) };
           for (const address of ['addr:street', 'addr:housenumber', 'addr:city'])
             if (tags[address]) business[address] = tags[address];
           if (cuisine) business.cuisine = cuisine;

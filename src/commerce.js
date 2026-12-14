@@ -1,4 +1,4 @@
-import { contains, gridHash, noise, roll } from './math.js';
+import { contains, gridHash, noise, pick, roll } from './math.js';
 
 const shops = [
   'bakery',
@@ -142,4 +142,133 @@ export function tenant(plan, seed, lr, main, area) {
   if (roll(seed, 968) > demand[proposal] * score) return null;
   const type = proposal === 'supermarket' && area < 310 ? 'convenience' : proposal;
   return { key: service ? 'amenity' : 'shop', type };
+}
+
+// Use the lot seed directly so assigning hours never advances the building,
+// tenant or landscaping random streams. Each group has a small repertoire
+// of weekly schedules in OpenStreetMap opening_hours notation.
+const venueHours = new Map();
+const compiledHours = new Map();
+const openingDays = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+function registerHours(types, patterns) {
+  Object.freeze(patterns);
+  for (const type of types.split(' ')) venueHours.set(type, patterns);
+  for (const text of patterns) {
+    const week = weeklyIntervals(text);
+    if (!week) throw new Error('Invalid venue schedule ' + text);
+    compiledHours.set(text, week);
+  }
+}
+registerHours('restaurant', [
+  'Tu-Su 11:30-14:30,17:30-22:00',
+  'We-Mo 12:00-15:00,18:00-22:30',
+  'Mo-Sa 11:00-22:00',
+  'Mo-Su 11:30-23:00',
+  'Tu-Su 17:00-23:30',
+  'Mo-Th 12:00-21:30; Fr-Su 12:00-23:30'
+]);
+registerHours('cafe', [
+  'Mo-Fr 06:30-17:00; Sa-Su 08:00-16:00',
+  'Tu-Su 07:00-18:00',
+  'Mo-Sa 07:30-16:30',
+  'Mo-Su 08:00-20:00'
+]);
+registerHours('pub bar', [
+  'Tu-Su 17:00-01:00',
+  'We-Su 18:00-02:00',
+  'Mo-Su 16:00-00:30',
+  'Mo-Th 15:00-23:00; Fr-Sa 14:00-01:30'
+]);
+registerHours('fast_food', ['Mo-Su 10:00-23:00', 'Tu-Su 11:00-01:00', 'Mo-Su 10:30-00:30']);
+registerHours('ice_cream', ['Tu-Su 12:00-20:00', 'Mo-Su 11:00-21:00']);
+registerHours('bakery', ['Mo-Sa 06:00-16:00', 'Tu-Su 06:30-15:30', 'Mo-Fr 05:30-16:30; Sa 06:30-13:00']);
+registerHours('butcher deli greengrocer', [
+  'Mo-Sa 07:00-18:00',
+  'Tu-Sa 08:00-17:30',
+  'Mo-Fr 08:00-18:00; Sa 08:00-14:00'
+]);
+registerHours('hotel', ['24/7']);
+registerHours('convenience', ['Mo-Su 06:00-23:00', 'Mo-Su 07:00-22:00', 'Mo-Su 07:00-24:00', '24/7']);
+registerHours('supermarket', ['Mo-Sa 07:00-22:00; Su 10:00-16:00', 'Mo-Su 08:00-21:00', 'Mo-Su 06:00-23:00']);
+registerHours('pharmacy', ['Mo-Sa 08:00-20:00', 'Mo-Fr 09:00-18:00; Sa 09:00-13:00', 'Mo-Su 08:00-22:00']);
+registerHours('doctors dentist', [
+  'Mo-Fr 08:00-12:00,13:00-17:00',
+  'Mo-Fr 08:30-17:30',
+  'Mo-Fr 09:00-18:00; Sa 09:00-12:00'
+]);
+registerHours('bank post_office', ['Mo-Fr 09:00-17:00', 'Mo-Fr 08:30-16:30; Sa 09:00-12:30', 'Mo-Fr 09:30-16:00']);
+registerHours('hairdresser beauty', [
+  'Tu-Sa 09:00-18:00',
+  'Mo-Sa 10:00-19:00',
+  'Tu-Sa 10:00-19:30; Su 10:00-15:00'
+]);
+registerHours('laundry', ['Mo-Su 07:00-22:00', 'Mo-Sa 08:00-20:00', '24/7']);
+registerHours('florist clothes optician bicycle books shoes jewelry gift electronics weapons', [
+  'Mo-Sa 09:00-18:00',
+  'Mo-Fr 09:30-18:30; Sa 10:00-16:00',
+  'Tu-Sa 10:00-19:00',
+  'Mo-Sa 10:00-19:00; Su 11:00-16:00'
+]);
+
+export function businessHours(type, seed) {
+  return pick(venueHours.get(type), seed, 1235);
+}
+
+// Parse only recurring weekly intervals. Dates, holidays, solar times and
+// other external rules are unknown to the fictional calendar. Never guess
+// that a venue with missing or unsupported hours is closed.
+function weeklyIntervals(text) {
+  if (typeof text !== 'string' || !text || text.length > 512) return null;
+  const week = Array.from({ length: 7 }, () => []);
+  if (text === '24/7') return week.map(() => [[0, 1440]]);
+  for (const rule of text.split(';')) {
+    const fields = rule.trim().split(/\s+/);
+    if (fields.length > 2) return null;
+    const selected = new Set(),
+      days = fields.length === 2 ? fields[0] : 'Mo-Su',
+      hours = fields.at(-1);
+    for (const range of days.split(',')) {
+      const [first, last = first, ...extra] = range.split('-');
+      const lo = openingDays.indexOf(first),
+        hi = openingDays.indexOf(last);
+      if (extra.length || lo < 0 || hi < 0) return null;
+      for (let i = lo; i <= hi + (hi < lo ? 7 : 0); i++) selected.add(i % 7);
+    }
+    // A later rule replaces that weekday, including a previous spillover.
+    for (const d of selected) week[d] = [];
+    if (hours === 'off' || hours === 'closed') continue;
+    for (const interval of hours.split(',')) {
+      const match = /^(\d{2}):([0-5]\d)-(\d{2}):([0-5]\d)$/.exec(interval);
+      if (!match) return null;
+      const from = Number(match[1]) * 60 + Number(match[2]);
+      let until = Number(match[3]) * 60 + Number(match[4]);
+      if (from >= 1440 || from === until) return null;
+      if (until < from) until += 1440;
+      if (until - from > 1440) return null;
+      for (const d of selected) {
+        week[d].push([from, Math.min(until, 1440)]);
+        if (until > 1440) week[(d + 1) % 7].push([0, until - 1440]);
+      }
+    }
+  }
+  return week;
+}
+
+// Monday is day 0. The caller supplies local game time, independent of
+// the browser clock or host timezone. Opening is inclusive, closing exclusive.
+export function atLocalTime(time) {
+  const { day, minutes } = time || {};
+  if (!Number.isInteger(day) || day < 0 || day > 6 || !Number.isInteger(minutes) || minutes < 0 || minutes >= 1440)
+    throw new RangeError('Expected a local weekday (0 to 6) and minutes since midnight (0 to 1439)');
+  return tags => {
+    const text = tags?.opening_hours;
+    const week = compiledHours.get(text) || weeklyIntervals(text);
+    return week ? week[day].some(([a, b]) => minutes >= a && minutes < b) : null;
+  };
+}
+export function isOpenAt(tags, time) {
+  return atLocalTime(time)(tags);
+}
+export function categorySchedules(type) {
+  return venueHours.get(type);
 }

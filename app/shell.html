@@ -58,6 +58,11 @@
     </div>
     <div id="nearby-options" hidden>
       <div class="row"><label for="radius">From map centre</label><select id="radius" aria-label="Search radius"><option value="500">500 m</option><option value="1000">1 km</option><option value="2500" selected>2.5 km</option><option value="5000">5 km</option></select></div>
+      <div id="hours-filter" class="row" title="Only show venues with known opening hours at this local game time">
+        <label><input id="open-only" type="checkbox">Open at</label>
+        <select id="open-day" aria-label="Local game day" disabled><option value="0">Mon</option><option value="1">Tue</option><option value="2">Wed</option><option value="3">Thu</option><option value="4">Fri</option><option value="5">Sat</option><option value="6">Sun</option></select>
+        <input id="open-time" type="time" aria-label="Local game time" value="12:00" disabled>
+      </div>
       <div id="categories"></div>
     </div>
     <div id="place-list" aria-live="polite"></div>
@@ -129,6 +134,7 @@
   <section id="inspect" class="panel" hidden>
     <div class="heading"><h2 id="picked">Feature</h2><button class="close icon" aria-label="Close feature" data-icon="x"></button></div>
     <div id="kind"></div>
+    <section id="venue-hours" aria-label="Opening hours" hidden></section>
     <section id="profile" aria-label="River profile" hidden>
       <div class="profile-top"><b id="profile-title">Water level</b><span id="fall"></span></div>
       <div class="profile-chart">

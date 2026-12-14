@@ -1,5 +1,6 @@
 // Category search is local to a game world. No external places API is used.
 import { landmarkKinds } from './landmarks.js';
+import { atLocalTime, categorySchedules } from './commerce.js';
 import { centerBox, dist2, centroid } from './math.js';
 
 const searchAliases = {
@@ -136,9 +137,14 @@ export function nearby(world, origin, query = '', options = {}) {
   )
     throw new RangeError('Radius must be in (0,' + maxRadius + '] metres and limit in [1,250]');
   const matches = [];
+  const open = options.openAt === undefined ? null : atLocalTime(options.openAt);
+  // Do not expand through thousands of empty blocks for a category whose
+  // entire schedule is closed at this hour.
+  const hours = open && categorySchedules(category);
+  if (hours && !hours.some(opening_hours => open({ opening_hours }))) return [];
   if (landmarkCategory(category)) {
     for (const s of world.landmarksIn(centerBox(origin, radius))) {
-      if (category !== 'landmark' && s.type !== category) continue;
+      if ((category !== 'landmark' && s.type !== category) || (open && !open(s.feature.tags))) continue;
       const distance = Math.sqrt(dist2(s.p, origin));
       if (distance <= radius)
         matches.push({
@@ -157,7 +163,7 @@ export function nearby(world, origin, query = '', options = {}) {
   }
   if (regional) {
     for (const site of world.facilitiesIn(centerBox(origin, radius))) {
-      if (site.kind !== category) continue;
+      if (site.kind !== category || (open && !open(site.zone.tags))) continue;
       const distance = Math.sqrt(dist2(site.p, origin));
       if (distance <= radius)
         matches.push({ id: site.id, type: site.kind, name: site.name, p: site.p, distance, feature: site.zone });
@@ -195,6 +201,7 @@ export function nearby(world, origin, query = '', options = {}) {
       const p = f.focus || (f.kind === 'point' ? f.p[0] : centroid(f.p));
       const d2 = dist2(p, origin);
       if (!Number.isFinite(d2) || d2 > r * r) continue;
+      if (open && !open(t)) continue;
       seen.add(f.id);
       matches.push({
         id: f.id,

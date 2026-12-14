@@ -1230,6 +1230,7 @@ function inspectFeature(f, back = null, selection = null) {
       $('architectural-facts').append(item);
     }
   }
+  showOpeningHours(f.tags, back && selectedOpeningTime());
   const list = $('tags');
   list.replaceChildren();
   for (const [k, v] of Object.entries(f.tags)) {
@@ -1702,6 +1703,7 @@ for (const [type, label] of [
   $('categories').append(button);
 }
 $('radius').onchange = refreshPlaces;
+for (const key of ['open-only', 'open-day', 'open-time']) $(key).onchange = refreshPlaces;
 $('search').oninput = refreshPlaces;
 $('search').onkeydown = e => {
   if (e.key === 'Enter' && !e.isComposing) $('place-list').querySelector('button.place')?.click();
@@ -1804,9 +1806,36 @@ function clearNearby() {
   requestPaint();
 }
 const savedRadii = { local: 2500, regional: 80000 };
+function selectedOpeningTime() {
+  if ($('hours-filter').hidden || !$('open-only').checked || !$('open-time').value) return;
+  const [h, m] = $('open-time').value.split(':').map(Number);
+  return { day: Number($('open-day').value), minutes: h * 60 + m };
+}
+function openingTimeLabel() {
+  return $('open-day').selectedOptions[0].text + ' ' + $('open-time').value + ' local time';
+}
+function showOpeningHours(tags, time) {
+  const box = $('venue-hours');
+  box.hidden = !tags.opening_hours;
+  box.replaceChildren();
+  if (box.hidden) return;
+  const status = time ? isOpenAt(tags, time) : null;
+  const title = status === null ? 'Opening hours' : (status ? 'Open' : 'Closed') + ' · ' + openingTimeLabel();
+  box.append(el('b', null, title));
+  for (const rule of tags.opening_hours.split(';')) {
+    const line = rule
+      .trim()
+      .replace('24/7', 'Open 24 hours a day')
+      .replace(/Mo|Tu|We|Th|Fr|Sa|Su/g, day => $('open-day').options[openingDays.indexOf(day)].text)
+      .replaceAll('-', '–')
+      .replaceAll(',', ', ');
+    box.append(el('span', null, line));
+  }
+}
 function requestNearby(q) {
   const field = $('radius'),
-    region = regionalCategory(categoryOf(q)),
+    category = categoryOf(q),
+    region = regionalCategory(category),
     scope = region ? 'regional' : 'local';
   if (field.dataset.scope !== scope) {
     field.dataset.scope = scope;
@@ -1815,13 +1844,23 @@ function requestNearby(q) {
     field.value = String(savedRadii[scope]);
   }
   const radius = (savedRadii[scope] = Number(field.value));
-  const key = JSON.stringify([state.seed, state.x, state.y, q, radius]);
+  $('hours-filter').hidden =
+    !!category && !categorySchedules(category) && !['all', 'shop', 'food'].includes(category);
+  const enabled = !$('hours-filter').hidden && $('open-only').checked;
+  $('open-day').disabled = $('open-time').disabled = !enabled;
+  const openAt = selectedOpeningTime();
+  if (enabled && !openAt) {
+    clearNearby();
+    $('place-list').replaceChildren(el('p', null, 'Choose a local time to find open places.'));
+    return;
+  }
+  const key = JSON.stringify([state.seed, state.x, state.y, q, radius, openAt]);
   if (nearbyKey === key) return;
   clearNearby();
   nearbyKey = key;
   nearbyId = ++id;
   nearbyOrigin = [state.x, state.y];
-  for (const btn of all('[data-category]')) btn.classList.toggle('on', btn.dataset.category === categoryOf(q));
+  for (const btn of all('[data-category]')) btn.classList.toggle('on', btn.dataset.category === category);
   $('place-list').replaceChildren(el('p', null, 'Looking for places nearby…'));
   nearbyTimer = setTimeout(() => {
     if (active === 'places')
@@ -1831,6 +1870,7 @@ function requestNearby(q) {
         seed: state.seed,
         query: q,
         origin: nearbyOrigin,
+        openAt,
         radius
       });
   }, 125);
@@ -1838,6 +1878,7 @@ function requestNearby(q) {
 function showNearby(rows, error) {
   nearbyRows = rows;
   nearbyFocus = -1;
+  const filtered = selectedOpeningTime();
   const list = $('place-list');
   list.replaceChildren();
   if (!rows.length)
@@ -1845,10 +1886,20 @@ function showNearby(rows, error) {
       el(
         'p',
         null,
-        error || 'No match within ' + measure(+$('radius').value) + '. Try a larger radius or move the map.'
+        error ||
+          (filtered
+            ? 'No matching places with known hours are open within ' +
+              measure(+$('radius').value) +
+              ' at ' +
+              openingTimeLabel() +
+              '. Try another time or a larger radius.'
+            : 'No match within ' + measure(+$('radius').value) + '. Try a larger radius or move the map.')
       )
     );
-  else list.append(el('div', 'eyebrow', 'Closest matches · straight-line distance'));
+  else
+    list.append(
+      el('div', 'eyebrow', filtered ? 'Open · ' + openingTimeLabel() : 'Closest matches · straight-line distance')
+    );
   for (const [i, a] of rows.entries()) {
     const button = el('button', 'place nearby-entry'),
       badge = el('i', null, String(i + 1)),
@@ -1858,7 +1909,7 @@ function showNearby(rows, error) {
     const title = el('strong', null, a.name);
     title.dir = 'auto';
     desc.append(title, el('small', null, categoryLabel(a.type) + (street ? ' · ' + street : '')));
-    button.title = [a.name, categoryLabel(a.type), street].filter(Boolean).join(' · ');
+    button.title = [a.name, categoryLabel(a.type), street, t.opening_hours].filter(Boolean).join(' · ');
     button.append(badge, desc, el('b', null, measure(a.distance)));
     button.onclick = () => openNearby(a);
     button.onpointerenter = button.onfocus = () => {
