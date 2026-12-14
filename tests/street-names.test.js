@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { World, extract, toGeoJSON, toOSM } from '../src/index.js';
 import { centerBox } from '../src/math.js';
+import { gridStreetName } from '../src/names.js';
 
 test('adjacent street branches have distinct addresses in a clipped Portuguese ward', () => {
   const seed = 'Survey-22e0779f',
@@ -30,6 +31,58 @@ test('adjacent street branches have distinct addresses in a clipped Portuguese w
   assert.ok(hotel);
   assert.equal(address(hotel.feature.tags), address(tags.get(lots[2])));
   assert.equal(address(geo.get(hotel.id)), address(tags.get(lots[2])));
+});
+
+test('separate side streets in Åkerby do not share a pair of full addresses', () => {
+  const seed = 'Survey-10e39129',
+    p = [-1050, -460],
+    box = centerBox(p, 155),
+    prefix = 'p0/0/0/ward/41~';
+  const w = new World(seed);
+  const open = w.query(box, 18);
+  const byId = new Map(open.map(f => [f.id, f.tags]));
+  const geo = new Map(toGeoJSON(extract(w, box)).features.map(f => [f.id, f.properties]));
+  const names = new Set();
+  for (const [branch, doorA, doorB, x] of [
+    ['aaabba', 'a/lot8-2', 'b/lot6-0', -1144],
+    ['aabbbaa', 'a/lot5-1', 'b/lot5-1', -994]
+  ]) {
+    const street = byId.get(prefix + branch + '/s').name;
+    names.add(street);
+    const crop = new World(seed).query(centerBox([x, -460], 65), 17);
+    for (const [lot, number] of [
+      [doorA, '38'],
+      [doorB, '19']
+    ]) {
+      const id = prefix + branch + lot;
+      for (const tags of [byId.get(id), geo.get(id), crop.find(f => f.id === id)?.tags]) {
+        assert.equal(tags['addr:street'], street);
+        assert.equal(tags['addr:housenumber'], number);
+      }
+    }
+  }
+  assert.equal(names.size, 2);
+});
+
+test('grid street naming is independent of order, distant indices and previously visited districts', () => {
+  const first = { seed: 45963, anchor: [122, -453] };
+  const second = { seed: first.seed, anchor: [...first.anchor] };
+  const keys = [];
+  for (let i = -24; i < 24; i++) keys.push('h' + i, 'v' + i);
+  for (const language of [4, 9, 12]) {
+    const lookup = (grid, k) => gridStreetName(language, grid, k);
+    const list = keys.map(k => lookup(first, k));
+    assert.equal(new Set(list).size, list.length);
+    assert.equal(lookup(first, 'v738'), lookup(second, 'v738'));
+    assert.deepEqual(
+      keys
+        .slice()
+        .reverse()
+        .map(k => lookup(second, k))
+        .reverse(),
+      list
+    );
+  }
 });
 
 test('continuous grid fragments keep a shared street name and numbering line', () => {

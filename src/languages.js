@@ -495,10 +495,14 @@ export function localPlace(l, s) {
   if (l === 15 && a.at(-1) === b[0]) b = b.slice(1);
   return a + b;
 }
-export function localStreet(l, s, major, dest) {
+export function localStreet(l, s, major, dest, distinctive = false) {
   const a = lexicons[l],
     prefer = !!dest && roll(s, 3) < 0.59;
-  let value = prefer ? dest : roll(s, 4) < 0.33 ? localPlace(l, hashInt(s + 7)) : pick(a.streets, s, 1);
+  let value = prefer
+    ? dest
+    : distinctive || roll(s, 4) < 0.33
+      ? localPlace(l, hashInt(s + 7))
+      : pick(a.streets, s, 1);
   if (l === 14) {
     if (prefer || !value.endsWith('ая')) return (major ? 'проспект ' : 'улица ') + value;
   } else if ([11, 16].includes(l) && (prefer || !a.streets.includes(value)))

@@ -1,5 +1,5 @@
 import { localPlace, localStreet, localFacility, placePhrase } from './languages.js';
-import { pick, roll, hashInt } from './math.js';
+import { pick, roll, hashInt, hash } from './math.js';
 
 // A profile affects geometry and land cover as well as names. Synthetic combinations
 // can coincide with real names. No gazetteer or recorded building footprint is used.
@@ -205,13 +205,50 @@ export function distinctName(l, s, used) {
   used.add(name);
   return name;
 }
-export function streetName(k, s, major = false, dest = '') {
-  if (k >= 6) return localStreet(k, s, major, dest);
+// A grid street can continue into another ward. Allocate names in an order
+// fixed by its line number, even if the player first arrives halfway along it.
+// Memoise only the prefix needed by a live district. A band covers 48 lines
+// on each axis, keeping work bounded at the far edge of a metropolis.
+const gridNames = new WeakMap();
+export function gridStreetName(language, lattice, key) {
+  const { anchor, seed } = lattice;
+  const i = Number(key.slice(1)),
+    rank = (i < 0 ? -2 * i - 1 : 2 * i) * 2 + Number(key[0] === 'v'),
+    base = rank - (rank % 96);
+  let groups = gridNames.get(anchor);
+  if (!groups) gridNames.set(anchor, (groups = new Map()));
+  const k = language + '/' + seed + '/' + base;
+  let group = groups.get(k);
+  if (!group) groups.set(k, (group = { names: [], used: new Set() }));
+  const { names, used } = group;
+  while (base + names.length <= rank) {
+    const r = base + names.length,
+      index = Math.floor(r / 2),
+      line = (r % 2 ? 'v' : 'h') + (index % 2 ? -(index + 1) / 2 : index / 2);
+    const s = hash(line, seed);
+    let name = streetName(language, s);
+    for (let n = 1; n <= 32 && used.has(name); n++) name = streetName(language, hashInt(s + 2654435769 * n));
+    used.add(name);
+    names.push(name);
+  }
+  return names[rank - base];
+}
+
+// Main cuts are also planned for the overview, which skips smaller streets.
+// Their names must be unaffected by any streets that only exist in detail.
+export function streetRegister(boundary) {
+  const names = new Set();
+  for (const road of boundary) if (road.tags.name) names.add(road.tags.name);
+  return { main: names, all: new Set(names) };
+}
+
+export function streetName(k, s, major = false, dest = '', distinctive = false) {
+  if (k >= 6) return localStreet(k, s, major, dest, distinctive);
   const profile = profiles[k],
     base = pick(profile.streets, s, 29),
     n = hashInt(s + 7);
   const useDest = !!dest && roll(s, 36) < 0.69,
-    alt = roll(s, 5) < 0.42;
+    alt = distinctive || roll(s, 5) < 0.42;
   const stem = alt ? placeName(k, n) : base;
   switch (k) {
     case 0:

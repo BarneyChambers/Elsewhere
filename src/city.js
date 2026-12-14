@@ -31,7 +31,7 @@ import {
 } from './math.js';
 import { reserveLandmarks, landmarkProgramme } from './landmarks.js';
 import { dryCorridors, coastalStreets, waterfront } from './coast.js';
-import { profiles, streetName, facilityName, distinctName } from './names.js';
+import { profiles, streetName, facilityName, distinctName, gridStreetName, streetRegister } from './names.js';
 import { footprint, anchors } from './network.js';
 import { riverEdge } from './drainage.js';
 import { faces, segments } from './topology.js';
@@ -41,12 +41,15 @@ import { finishSpines, trimTownEnds, townOutskirts } from './fringe.js';
 // suppressing accidental bridges. Otherwise an intermediate-width river
 // deletes entire parent roads after their side streets have been allocated.
 const needsQuays = f => f.width > 10;
+export const collectorCutArea = 179000;
 function localRoad(town, id, ps, type = 'residential', seedKey = id) {
   const major = type === 'tertiary' || type === 'secondary';
   const s = hash(seedKey, town.s);
+  // In a metropolis, draw more side streets from the local place-name
+  // vocabulary so nearby wards do not all repeat the same short list.
   const tags = {
     highway: type,
-    name: streetName(town.l, s, major),
+    name: streetName(town.l, s, major, '', town.metro && !major && roll(s, 73) >= 0.18),
     surface: 'asphalt',
     maxspeed: major ? '50' : '30'
   };
@@ -72,7 +75,14 @@ function skeleton(town, shape, roads, hydro) {
   const { p, s, r, t, id, rotation } = town,
     rnd = random(s + 1021);
   const plan = [],
-    emit = (ps, kind) => plan.push(localRoad(town, id + '/spine/' + plan.length, ps, kind));
+    names = new Set(roads.map(f => f.tags.name));
+  function emit(ps, kind) {
+    const f = localRoad(town, id + '/spine/' + plan.length, ps, kind);
+    for (let i = 1; i <= 24 && names.has(f.tags.name); i++)
+      f.tags.name = streetName(town.l, hash(f.id + '/name/' + i, s), kind !== 'residential');
+    names.add(f.tags.name);
+    plan.push(f);
+  }
   if (town.form === 'grid' || town.form === 'seaside' || (town.form === 'harbour' && rnd() < 0.52)) {
     for (const d of [rotation, rotation + Math.PI / 2]) {
       const u = dir(d),
@@ -426,7 +436,7 @@ function longitudinalStreet(ps, roads, axis, A, spacing, seed) {
 // Suburban streets sometimes end in a turning head. Pedestrians can still
 // pass through to the next street. Both blocks share every vertex of the
 // cut, including the transition between the road and the short passage.
-function emitStreet(town, choice, plan, base, type, seedKey, endStreet, latticeKey) {
+function emitStreet(town, choice, plan, base, type, seedKey, endStreet, latticeKey, main) {
   const { cut, left, right, m1, m2, sideA, sideB } = choice;
   const fromA = linksCars(sideA);
   const fromB = linksCars(sideB);
@@ -459,22 +469,25 @@ function emitStreet(town, choice, plan, base, type, seedKey, endStreet, latticeK
   f.layout = town.layout;
   if (!fromA || !fromB) delete f.tags.oneway;
   if (latticeKey && f.tags.name) {
-    const nameSeed = hash(latticeKey, town.lattice.seed);
-    f.tags.name = streetName(town.l, nameSeed, false);
+    f.tags.name = gridStreetName(town.l, town.lattice, latticeKey);
     const u = dir(town.rotation + (latticeKey[0] === 'h' ? Math.PI / 2 : 0));
     f.numbering = { origin: town.lattice.anchor, u };
     delete f.tags.oneway;
   } else if (f.tags.name) {
-    // A new side street has its own numbering origin. If a parent already
-    // has this name, try another local name before either frontage is built.
-    // Continuous grid lines above retain one shared name across all cuts.
-    for (let n = 1; n <= 12 && (f.tags.name === sideA.tags.name || f.tags.name === sideB.tags.name); n++) {
+    const register = town.streetNames;
+    const taken = main ? register?.main : register?.all;
+    const clash = name => name === sideA.tags.name || name === sideB.tags.name || taken?.has(name);
+    for (let n = 1; n <= 24 && clash(f.tags.name); n++) {
       f.tags.name = streetName(
         town.l,
         hash(seedKey + '/name/' + n, town.s),
-        type === 'tertiary' || type === 'secondary'
+        type === 'tertiary' || type === 'secondary',
+        '',
+        town.metro && n < 16
       );
     }
+    register?.all.add(f.tags.name);
+    if (main) register?.main.add(f.tags.name);
   }
   if (walk) {
     delete f.tags.oneway;
@@ -627,7 +640,7 @@ export function parcelate(town, face, plan, blocks, root, branch = '', orientati
       const endStreet =
         type === 'residential' &&
         ((style === 'garden' && A < 106000 && roll(s, 877) < 0.583) || ((!a || !b) && A < 67500));
-      emitStreet(town, choice, plan, base, type, seedKey, endStreet, latticeKey);
+      emitStreet(town, choice, plan, base, type, seedKey, endStreet, latticeKey, A >= collectorCutArea);
       parcelate(town, { ps: m1, roads: left }, plan, blocks, root, branch + 'a', chosen);
       parcelate(town, { ps: m2, roads: right }, plan, blocks, root, branch + 'b', chosen);
       return;
@@ -679,6 +692,7 @@ export function planTown(w, town, transport, waters) {
   const lakes = waters.filter(f => f.surface === 'basin' && hits(f.box, limit));
   const candidates = landmarkProgramme(town).length ? [] : null;
   const parents = town.t < 2 ? new Map() : null;
+  const streetNames = streetRegister([...plan, ...ring, ...regional]);
   for (const face of fs) {
     const a = face.ps[0],
       b = face.ps[1],
@@ -705,7 +719,7 @@ export function planTown(w, town, transport, waters) {
       continue;
     const id = town.id + '/b' + hash(key(c)).toString(36);
     const planForm = districtPlan(town, center, null, dist(center, town.p) / town.r);
-    const zone = { ...town, ...planForm, blockScale: planForm.scale, parents };
+    const zone = { ...town, ...planForm, blockScale: planForm.scale, parents, streetNames };
     if (candidates) candidates.push({ face, id, zone, c: center });
     else parcelate(zone, face, plan, blocks, id);
   }
@@ -718,7 +732,13 @@ export function planTown(w, town, transport, waters) {
       wet,
       waters.filter(f => f.tags.natural === 'water' && hits(f.box, limit)),
       (d, visitPlot) => {
-        parcelate({ ...d.zone, parents: null, minimumCutArea: 142000, visitPlot }, d.face, [], [], d.id);
+        parcelate(
+          { ...d.zone, parents: null, streetNames: null, minimumCutArea: 142000, visitPlot },
+          d.face,
+          [],
+          [],
+          d.id
+        );
       }
     );
     for (const d of candidates) parcelate({ ...d.zone, reserved: d.reserved }, d.face, plan, blocks, d.id);

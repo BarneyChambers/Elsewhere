@@ -42,14 +42,14 @@ import {
   intersection,
   segDist2
 } from './math.js';
-import { profiles, placeName, streetName, facilityName, distinctName } from './names.js';
+import { profiles, placeName, streetName, facilityName, distinctName, streetRegister } from './names.js';
 import { land } from './terrain.js';
 import { rivers, riverEdge } from './drainage.js';
 import { dryParts, dryCorridors, trimShore, waterfront } from './coast.js';
 import { metroGround, fringeValue, buildingDemand, settlementCover } from './growth.js';
 import { transport, anchors, findSites } from './network.js';
 import { segments, faces, splitBridges, lakesideStreets } from './topology.js';
-import { parcelate, districtPlan } from './city.js';
+import { parcelate, districtPlan, collectorCutArea } from './city.js';
 
 function metroCurve(a, b, s, factor = 0.114) {
   const l = dist(a, b),
@@ -548,12 +548,13 @@ function ward(w, t, district, model, subdivision, overview = false, parks = true
       extra.push(garden);
       return { plan, blocks, extra };
     }
+    zone.streetNames = streetRegister(face.roads);
     if (overview) {
       // Stop the same sequence of subdivision cuts before minor streets.
       // This retains the real collectors, parks and commercial centres in the
       // regional drawing without allocating every individual house parcel.
-      zone.minimumCutArea = parks ? neighbourhoodParkArea : 179000;
-      if (parks) zone.avenueCutArea = 179000;
+      zone.minimumCutArea = parks ? neighbourhoodParkArea : collectorCutArea;
+      if (parks) zone.avenueCutArea = collectorCutArea;
       zone.parents = new Map();
       if ((parks || strength < 0.973) && A >= zone.minimumCutArea)
         parcelate(zone, face, strength < 0.973 ? plan : null, blocks, id);
