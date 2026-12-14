@@ -53,5 +53,6 @@ test('the two approaches to Озероречье share a single village road', (
 });
 test('inland and three-way approaches split before their roads crowd one another', () => {
   checkFork('tidal-5', false, [-35408, 15042], 0, [6]);
+  checkFork('Survey-85ebdbf6', false, [-32921, 2569], 3, [2]);
   checkFork('tidal-20', true, [-101699, 267428], 1, [2, 4]);
 });

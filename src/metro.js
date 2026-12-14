@@ -78,7 +78,7 @@ function subwayExtent(ps, indices, seed) {
 // Two arterials sometimes select the same village from nearly the same
 // direction. Keep the stronger road into town and branch from one of its
 // existing vertices where the other alignment has room to turn away.
-function villageFork(main, branch, dry, junctions) {
+function villageFork(main, branch, dry, junctions, planning) {
   if (dist(along(main, 100), along(branch, 100)) > 10.5) return;
   const limit = Math.min(2800, length(branch) - 250);
   let at = 0;
@@ -98,19 +98,48 @@ function villageFork(main, branch, dry, junctions) {
     const tangent = unit(sub(main[i + 1], join)),
       exit = unit(sub(turn, join));
     if (Math.abs(dot(tangent, exit)) > 0.94 || dist(join, turn) > 200) continue;
-    const curve = smooth([join, turn, resume], 2);
+    let curve = smooth([join, turn, resume], 2);
+    if (!contains(main[0], planning) && contains(join, planning)) {
+      // Split outside the built-up area when two approaches already cross
+      // the outer boundary. Leave room for a real block between them.
+      const entry = main
+        .slice(1, i)
+        .findLast(
+          p =>
+            !contains(p, planning) &&
+            dist(p, main[0]) > 160 &&
+            dist(p, join) > 450 &&
+            junctions.every(q => dist(p, q) >= 140) &&
+            planning.every((q, j) => segDist2(p, q, planning[(j + 1) % planning.length]) > 125 ** 2)
+        );
+      if (entry) {
+        const u = unit(sub(join, entry)),
+          v = normal(u);
+        const sign = Math.sign(dot(sub(turn, join), v));
+        const swing = add(add(entry, u, 88), v, sign * 74),
+          middle = add(lerp(entry, join, 0.45), v, sign * 146);
+        const outer = smooth([entry, swing, middle, turn, resume], 2);
+        if (
+          dry(outer) &&
+          outer.every(
+            q => dist(q, entry) < 70 || main.every((p, k) => !k || segDist2(q, main[k - 1], p) > 26 ** 2)
+          )
+        )
+          curve = outer;
+      }
+    }
     if (!dry(curve)) continue;
     let d = 0;
     for (let j = 1; j < branch.length; j++) {
       d += dist(branch[j - 1], branch[j]);
       if (d > at + 170.01) {
-        junctions.push(join);
+        junctions.push(curve[0]);
         return curve.concat(branch.slice(j));
       }
     }
   }
 }
-function shareVillageRoads(arteries, dry, centre) {
+function shareVillageRoads(arteries, dry, centre, planning) {
   const ends = new Map(),
     junctions = [];
   // The through arteries are two-way. Never collapse a paired carriageway.
@@ -124,7 +153,7 @@ function shareVillageRoads(arteries, dry, centre) {
         others = ends.get(k) ?? [];
       let fork;
       for (const main of others) {
-        fork = villageFork(main, branch, dry, junctions);
+        fork = villageFork(main, branch, dry, junctions, planning);
         if (fork) break;
       }
       if (fork) f.p = reverse ? fork.reverse() : fork;
@@ -351,7 +380,7 @@ export function metroLayout(w, t) {
         if (start) rd.p = path.reverse();
       }
     }
-    shareVillageRoads(arteries, dry, t.p);
+    shareVillageRoads(arteries, dry, t.p, ground.planning);
     const approaches = [];
     for (const a of nearby) {
       if (linked.has(a.id) || a.head) continue;
