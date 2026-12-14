@@ -38,7 +38,7 @@ import { profiles, streetName, facilityName, distinctName, gridStreetName, stree
 import { footprint, anchors, townGrid } from './network.js';
 import { riverEdge } from './drainage.js';
 import { faces, segments } from './topology.js';
-import { finishSpines, trimTownEnds, townOutskirts } from './fringe.js';
+import { finishSpines, trimTownEnds, townOutskirts, pruneVacantStreets } from './fringe.js';
 
 // Use one width threshold when placing quays, choosing the dry side and
 // suppressing accidental bridges. Otherwise an intermediate-width river
@@ -966,7 +966,7 @@ export function planTown(w, town, transport, waters) {
   }
   // Only the established avenues cross navigable water. Independent
   // residential cuts are not allowed to create bridges by accident.
-  const streets = plan.filter(f => {
+  let streets = plan.filter(f => {
     if (f.bank || f.id.includes('/spine/')) return true;
     if (!occupied.has(f.id) && f.tags.highway !== 'tertiary') return false;
     return !wet.test(
@@ -980,6 +980,7 @@ export function planTown(w, town, transport, waters) {
         )
     );
   });
+  if (parents) streets = pruneVacantStreets(streets, blocks, parents);
   const joined = new Set(streets.map(f => f.id));
   for (const b of blocks)
     if (!b.fringe && b.roads.some(f => f.id.startsWith(town.id + '/b') && !joined.has(f.id))) {

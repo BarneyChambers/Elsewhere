@@ -238,6 +238,61 @@ export function trimLocalStreets(plan, blocks, extra, parents, usable) {
   return result;
 }
 
+// A collector can survive the frontage pass purely because of its road
+// class, and retain a whole loop around empty fields. Consider connected
+// groups of such cuts together. A developed side street always protects
+// its parent, even when the parent has no front doors of its own.
+export function pruneVacantStreets(streets, blocks, parents) {
+  const vacant = new Set(
+    streets.filter(f => parents.has(f) && !f.turningHead && !f.tags.bridge && !f.tags.tunnel)
+  );
+  for (const b of blocks) {
+    if (b.kind === 'open' || b.kind === 'meadow') continue;
+    for (const f of b.roads) vacant.delete(f);
+  }
+  if (!vacant.size) return streets;
+  const children = new Map();
+  for (const f of streets)
+    for (const parent of parents.get(f) || []) {
+      if (!vacant.has(parent)) continue;
+      if (!children.has(parent)) children.set(parent, []);
+      children.get(parent).push(f);
+    }
+  const remove = new Set(),
+    seen = new Set();
+  for (const start of vacant) {
+    if (seen.has(start)) continue;
+    const group = [start],
+      edges = new Set();
+    seen.add(start);
+    let required = false;
+    const visit = g => {
+      if (seen.has(g)) return;
+      seen.add(g);
+      group.push(g);
+    };
+    for (const f of group) {
+      for (const child of children.get(f) || []) {
+        if (vacant.has(child)) visit(child);
+        else required = true;
+      }
+      for (const parent of parents.get(f)) {
+        if (!parent) continue;
+        if (vacant.has(parent)) visit(parent);
+        else if (parent.tags.oneway || parent.tags.access === 'private') required = true;
+        else edges.add(parent);
+      }
+    }
+    if (required) continue;
+    // Keep through links between different avenues. Only remove a return
+    // loop when the remaining two-way streets already meet directly.
+    const roads = [...edges];
+    if (roads.length > 1 && !roads.some(h => roads.every(g => h === g || parents.get(g)?.includes(h)))) continue;
+    for (const f of group) remove.add(f);
+  }
+  return remove.size ? streets.filter(f => !remove.has(f)) : streets;
+}
+
 // A face may end at the artificial town outline. Keep the last junction
 // and every occupied frontage, drop bare extensions into open country.
 // A walking link may serve a civic site even when no houses face the path.
