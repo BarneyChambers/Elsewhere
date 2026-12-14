@@ -313,8 +313,15 @@ function buildCampus(t, plan, biome) {
   const areaFeature = (suffix, ps, tags, detail = 12) =>
     features.push(polygon(id + '/' + suffix, ps, tags, { detail }));
   const flight = (suffix, ps, tags, detail) => features.push(line(id + '/' + suffix, ps, tags, { detail }));
-  const groundRoad = (suffix, ps, attrs = {}) =>
-    roads.push(line(id + '/' + suffix, ps, { highway: 'service', surface: 'asphalt', maxspeed: '30', ...attrs }));
+  const groundRoad = (suffix, ps, attrs = {}, detail) =>
+    roads.push(
+      line(
+        id + '/' + suffix,
+        ps,
+        { highway: 'service', surface: 'asphalt', maxspeed: '30', ...attrs },
+        detail && { detail }
+      )
+    );
   const runwayWidth = w > 1500 ? 58 : 39,
     dual = w > 1760 && h >= 700;
   const heading = Math.round((Math.atan2(u[0], -u[1]) * 18) / Math.PI);
@@ -475,11 +482,20 @@ function buildCampus(t, plan, biome) {
       point(id + '/gate' + number, relative(x, y), { aeroway: 'gate', ref: String(number++) }, { detail: 16 })
     );
   }
-  for (const [i, x] of [-0.58, -0.479, -0.382, 0.4, 0.499, 0.598].entries()) {
-    areaFeature(
-      'hangar' + i,
-      rectangle(relative(x, 0.593), u, w * 0.075, h * 0.121),
-      { building: 'hangar', aeroway: 'hangar' },
+  const hangars = [-0.58, -0.479, -0.382, 0.4, 0.499, 0.598];
+  const backLane = 0.675;
+  for (const [i, x] of hangars.entries()) {
+    const ring = rectangle(relative(x, 0.593), u, w * 0.075, h * 0.121);
+    const door = lerp(ring[2], ring[3], 0.5);
+    ring.splice(3, 0, door);
+    areaFeature('hangar' + i, ring, { building: 'hangar', aeroway: 'hangar' }, 13);
+    features.push(
+      point(id + '/hangar' + i + '/door', door, { entrance: 'service', access: 'private' }, { detail: 16 })
+    );
+    groundRoad(
+      'hangar' + i + '/drive',
+      [relative(x, backLane), door],
+      { access: 'private', service: 'driveway' },
       13
     );
   }
@@ -522,6 +538,25 @@ function buildCampus(t, plan, biome) {
     { oneway: 'yes' }
   );
   for (const sign of [-1, 1]) {
+    // Turn off the public loop before the car park. Each service road
+    // follows the strip between the apron and parking, then turns behind
+    // its own row of hangars. The airside taxiways stay independent.
+    const row = hangars.filter(x => sign * x > 0).sort((a, b) => sign * (a - b));
+    groundRoad(
+      'hangar-lane' + sign,
+      local([
+        [sign * 0.104, 0.751],
+        [sign * 0.109, 0.729],
+        [sign * 0.121, 0.711],
+        [sign * 0.139, 0.705],
+        [sign * 0.337, 0.705],
+        [sign * 0.354, 0.699],
+        [sign * 0.368, 0.681],
+        ...row.map(x => [x, backLane])
+      ]),
+      { access: 'private' },
+      13
+    );
     groundRoad(
       'aisle' + sign,
       local([
