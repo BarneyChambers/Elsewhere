@@ -111,6 +111,7 @@ function extendFieldTrack(w, farm, ps) {
   const target = add(origin, axis, 870),
     region = pad(bounds([target]), 675);
   const cultivated = [],
+    woodland = [],
     hedges = [];
   const site = pad(bounds([origin, add(origin, axis, fieldReach)]), 970);
   eachCell(pad(site, 920), 899, (i, j) => {
@@ -121,12 +122,21 @@ function extendFieldTrack(w, farm, ps) {
         hedges.push(f);
         continue;
       }
+      if (farm.gate && f.tags.landuse === 'forest') woodland.push(f);
       if (f.surface !== 'field' || f.tags.landuse === 'forest') continue;
       cultivated.push(f);
     }
   });
-  const count = cultivated.filter(f => hits(f.box, region)).length;
+  const holdings = cultivated.filter(f => hits(f.box, region));
+  const count = holdings.length;
   if (count < 13) return;
+  // A new roadside entrance must serve a concentration of crops. Meadows
+  // can also carry the approach, but cannot justify it by themselves.
+  if (farm.gate && holdings.filter(f => f.tags.landuse === 'farmland').length < 13) return;
+  const crossed = (a, b) =>
+    hedges.some(f => intersection(a, b, f.p[0], f.p[1])) ||
+    woodland.some(f => hits(bounds([a, b]), f.box) && ringsIntersect([a, b], f.p));
+  if (farm.gate && ps.some((p, i) => i && crossed(ps[i - 1], p))) return;
   const edges = new Grid(210);
   for (const f of cultivated)
     for (let k = 0; k < f.p.length; k++) {
@@ -159,9 +169,7 @@ function extendFieldTrack(w, farm, ps) {
           candidates.push({ q, score, d, span });
         }
       }
-      const next = candidates
-        .sort((a, b) => b.score - a.score)
-        .find(({ q }) => !hedges.some(f => intersection(p, q, f.p[0], f.p[1])));
+      const next = candidates.sort((a, b) => b.score - a.score).find(({ q }) => !crossed(p, q));
       if (!next) break;
       path.push(next.q);
       remaining -= next.span;
@@ -169,7 +177,7 @@ function extendFieldTrack(w, farm, ps) {
     }
   }
   follow(ps, axis, fieldReach);
-  if (count < 26 || ps.length < 8) return;
+  if (farm.gate || count < 26 || ps.length < 8) return;
   // A sizeable field system may also have one short transverse spur on
   // the side that most reduces field access distances, starting at a
   // real bend on this track.
@@ -199,7 +207,7 @@ function extendFieldTrack(w, farm, ps) {
 // edge. The ray and the field search depend only on this farm's position.
 function fieldTrack(w, farm, obstacles, corridors, reserved, inTown) {
   const { p, c, rd, n, sign, id, s } = farm;
-  if (roll(s, 617) > 0.63 || rd.tags.bridge || rd.tags.tunnel) return;
+  if ((!farm.gate && roll(s, 617) > 0.63) || rd.tags.bridge || rd.tags.tunnel) return;
   const start = add(c, n, sign * 48),
     end = add(c, n, sign * 325),
     box = bounds([start, end]);
@@ -237,6 +245,13 @@ function fieldTrack(w, farm, obstacles, corridors, reserved, inTown) {
     if (reserved?.(lane, box) || !clearOfCorridors(lane, box, corridors, entry)) return false;
     if (obstacles.test(box, f => f.id !== id && hits(f.box, box) && ringsIntersect(lane, f.p))) return false;
     if (inTown(b) || inTown(lerp(a, b, 0.5))) return false;
+    if (farm.gate) {
+      const samples = Math.ceil(span / 65);
+      for (let i = 0; i < samples; i++) {
+        const cover = habitatAt(w, ...lerp(a, b, (i + 0.5) / samples));
+        if (cover.natural === 'wood' && cover.strength > 0.12) return false;
+      }
+    }
     const steps = Math.ceil(span / 15);
     for (let j = 0; j <= steps; j++) if (land(w, ...lerp(a, b, j / steps)) < 0.009) return false;
     return true;
@@ -244,7 +259,7 @@ function fieldTrack(w, farm, obstacles, corridors, reserved, inTown) {
   for (let i = 1; i < best.length; i++)
     if (!clear(best[i - 1], best[i], i === 1 ? { street: rd, p } : undefined)) return;
   let branch;
-  if (extendedHolding(s)) {
+  if (farm.gate || extendedHolding(s)) {
     // Cache only the survey of nearby plots. Land, water, town, building
     // and road exclusions are checked again in each query's context.
     const layout = w.fields.get(id + '/layout', () => {
@@ -258,6 +273,7 @@ function fieldTrack(w, farm, obstacles, corridors, reserved, inTown) {
     best = unobstructed(layout.path, 4);
     if (layout.spur && best.includes(layout.spur[0])) branch = unobstructed(layout.spur, 1);
   }
+  if (farm.gate && dist(c, best.at(-1)) < 740) return;
   const track = line(
     id + '/track',
     best,
@@ -424,11 +440,14 @@ export function countryside(w, b, z, towns, roads, corridors, reserved, mode = '
   // Collect neighbouring yards before testing tracks. A farm beyond the
   // viewport is still an obstacle when only the end of a lane is visible.
   const farms = [],
+    gates = [],
     plots = new Grid(170);
   for (const rd of roads) {
     if (rd.approach || rd.id.includes('/artery')) continue;
     if (!['unclassified', 'tertiary', 'secondary', 'primary'].includes(rd.tags.highway)) continue;
     let d = 0;
+    let next =
+      mode === 'plots' || rd.tags.bridge || rd.tags.tunnel ? Infinity : 210 + 670 * roll(hash(rd.id, w.s), 176);
     for (let i = 1; i < rd.p.length; i++) {
       const a = rd.p[i - 1],
         q = rd.p[i],
@@ -436,6 +455,38 @@ export function countryside(w, b, z, towns, roads, corridors, reserved, mode = '
         s = hash(rd.id + '/' + i, w.s),
         r = random(s);
       d += l;
+      // Where no yard fronts a large group of fields, reserve a shared
+      // entrance on a real rural lane. Distances are measured on the whole
+      // way so a small crop sees exactly the same entry and turning points.
+      if (d >= next) {
+        const along = clamp((next - d + l) / l, 0.12, 0.88);
+        next = d + 800 + roll(s, 577) * 540;
+        const p = lerp(a, q, along);
+        if (hits(pad(bounds([p]), fieldReach + 24), b) && !inTown(p) && habitatAt(w, ...p).fertile > 0.42) {
+          const n = normal(unit(sub(q, a)));
+          for (const sign of [1, -1]) {
+            const goal = add(p, n, 1180 * sign);
+            if (inTown(goal) || habitatAt(w, ...goal).fertile < 0.55) continue;
+            if (
+              corridors.test(
+                pad(bounds([goal]), 520),
+                g => g.f?.tags.highway && segDist2(goal, g.a, g.b) < 520 ** 2
+              )
+            )
+              continue;
+            gates.push({
+              gate: true,
+              p,
+              c: add(p, n, 20 * sign),
+              rd,
+              n,
+              sign,
+              id: rd.id + '/gate' + i + '/' + sign,
+              s
+            });
+          }
+        }
+      }
       if (r() > l / 522 || !hits(pad(bounds([a, q]), 146), reach)) continue;
       const p = lerp(a, q, r(0.17, 0.83)),
         u = unit(sub(q, a)),
@@ -486,7 +537,7 @@ export function countryside(w, b, z, towns, roads, corridors, reserved, mode = '
     if (hits(pad(box, extendedHolding(s) ? fieldReach : 410), b)) accepted.push(farm);
   }
   if (mode !== 'plots')
-    for (const farm of accepted) {
+    for (const farm of accepted.concat(gates)) {
       const tracks = fieldTrack(w, farm, obstacles, corridors, reserved, inTown);
       // A short spur can reach the trip endpoint while its parent track
       // lies outside the endpoint box. Keep the entire connection in that case.
@@ -495,7 +546,7 @@ export function countryside(w, b, z, towns, roads, corridors, reserved, mode = '
         continue;
       }
       if (tracks) for (const f of tracks) if (hits(f.box, b)) out.push(f);
-      if (z >= 14 && hits(farm.plot.box, b)) farmBuildings(farm, tracks, z, out);
+      if (!farm.gate && z >= 14 && hits(farm.plot.box, b)) farmBuildings(farm, tracks, z, out);
     }
   // Reserve the entire service apron, including the run through a built-up
   // roadside frontage. Wait until all tracks have tested their own yards.
