@@ -91,10 +91,28 @@ function attachEntrances(fs){
   return fs.map(f=>{
     const points=f.tags.building&&doors.get(f.id);
     if(!points)return f;
+    const ring=f.p.slice(),inserts=new Map();
+    // At a crop boundary a door can be within rounding error of two edges.
+    // Give it one owner. Snap the corner if the door is already at the vertex.
+    for(const q of points){
+      let edge=-1,min=.0032**2;
+      for(let i=0;i<ring.length;i++){
+        const d=segDist2(q,ring[i],ring[(i+1)%ring.length]);
+        if(d<min){min=d;edge=i}
+      }
+      if(edge<0)continue;
+      const next=(edge+1)%ring.length;
+      if(dist2(q,ring[edge])<.005**2)ring[edge]=q;
+      else if(dist2(q,ring[next])<.005**2)ring[next]=q;
+      else{
+        if(!inserts.has(edge))inserts.set(edge,[]);
+        inserts.get(edge).push(q);
+      }
+    }
     const p=[];
-    for(let i=0;i<f.p.length;i++){
-      const a=f.p[i],b=f.p[(i+1)%f.p.length];
-      p.push(a,...points.filter(q=>segDist2(q,a,b)<1e-5).sort((u,v)=>dist2(a,u)-dist2(a,v)));
+    for(let i=0;i<ring.length;i++){
+      const a=ring[i];p.push(a);
+      if(inserts.has(i))p.push(...inserts.get(i).sort((u,v)=>dist2(a,u)-dist2(a,v)));
     }
     return {...f,p};
   });
@@ -114,18 +132,82 @@ export function extract(world,b,{zoom=19,anchor=ANCHOR,origin=boxMid(b)}={}){
   const features=Array.from(byId.values()).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
   return {version:VERSION,seed:world.seed,bounds:b,origin,anchor,zoom,features};
 }
+// Both geographic formats use the same 10^-7 degree grid. Near the edge of
+// an extract a valid polygon can fold back on itself after rounding. Clean
+// integer rings before assigning OSM references or the GeoJSON winding order.
+function geographicAreas(f,project){
+  const raw=[f.p,...(f.holes||[])].map(ring=>ring.map(p=>{
+    const q=project(p);
+    return [Math.round(q[0]*1e7),Math.round(q[1]*1e7)];
+  }));
+  const [ox,oy]=raw[0][0],parts=[];
+  const decimal=([x,y])=>[x/1e7,y/1e7];
+  // Regular, fully contained lots are the common case. Clipping and boolean
+  // land cover can generate small folds which require a full polygon union.
+  const a=raw[0];
+  if(raw.length===1&&!f.surface&&a.length<=16&&simpleGridRing(a)){
+    if(area(a)<0)a.reverse();
+    return [[a.map(decimal)]];
+  }
+  const L=globalThis.ClipperLib,clipper=new L.Clipper(),tree=new L.PolyTree();
+  clipper.StrictlySimple=true;
+  clipper.PreserveCollinear=Boolean(f.tags.building);
+  for(let i=0;i<raw.length;i++){
+    const path=raw[i].map(([x,y])=>({X:x-ox,Y:y-oy}));
+    if(!L.Clipper.Orientation(path))path.reverse();
+    if(!clipper.AddPath(path,i?L.PolyType.ptClip:L.PolyType.ptSubject,true)&&i===0)return [];
+  }
+  if(!clipper.Execute(raw.length>1?L.ClipType.ctDifference:L.ClipType.ctUnion,tree,L.PolyFillType.pftNonZero,L.PolyFillType.pftNonZero))return [];
+  for(const e of L.JS.PolyTreeToExPolygons(tree)){
+    const rings=[e.outer,...e.holes].map((path,i)=>{
+      const points=path.map(p=>decimal([p.X+ox,p.Y+oy]));
+      if((area(points)>0)!==(i===0))points.reverse();
+      return points;
+    });
+    parts.push(rings);
+  }
+  return parts;
+}
+function simpleGridRing(p){
+  const n=p.length;
+  if(n<3||Math.abs(area(p))<1)return false;
+  const turn=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+  for(let i=0;i<n;i++){
+    const a=p[i],b=p[(i+1)%n],c=p[(i+2)%n];
+    if(!turn(a,b,c)&&(b[0]-a[0])*(c[0]-b[0])+(b[1]-a[1])*(c[1]-b[1])<=0)return false;
+    for(let j=i+2;j<n;j++){
+      if(!i&&j===n-1)continue;
+      const x=p[j],y=p[(j+1)%n];
+      if(Math.max(x[0],y[0])<Math.min(a[0],b[0])||Math.min(x[0],y[0])>Math.max(a[0],b[0])||
+         Math.max(x[1],y[1])<Math.min(a[1],b[1])||Math.min(x[1],y[1])>Math.max(a[1],b[1]))continue;
+      if(turn(a,b,x)*turn(a,b,y)<=0&&turn(x,y,a)*turn(x,y,b)<=0)return false;
+    }
+  }
+  return true;
+}
+function roundedCoord(project,p){
+  const [x,y]=project(p);
+  return [Math.round(x*1e7)/1e7,Math.round(y*1e7)/1e7];
+}
 export function toGeoJSON(bundle) {
   const project=projection(bundle.origin,bundle.anchor);
-  const map=p=>project(p).map(x=>Number(x.toFixed(7)));
-  const items=bundle.features.map(f=>{
-    const t=f.kind==='point'?'Point':f.kind==='line'?'LineString':'Polygon';
-    const coords=t==='Point'?map(f.p[0]):t==='LineString'?f.p.map(map):[f.p,...(f.holes||[])].map((ring,i)=>{
-      const out=ring.map(map);
-      if((area(out)>0)!==(i===0))out.reverse();
-      out.push(out[0]);return out;
-    });
-    return {type:'Feature',id:f.id,properties:{...f.tags},geometry:{type:t,coordinates:coords}};
-  });
+  const map=p=>roundedCoord(project,p),items=[];
+  for(const f of bundle.features){
+    let type,coordinates;
+    if(f.kind==='point'){type='Point';coordinates=map(f.p[0])}
+    else if(f.kind==='line'){
+      type='LineString';
+      coordinates=f.p.map(map).filter((p,i,list)=>!i||dist2(p,list[i-1])>0);
+      if(coordinates.length<2)continue;
+    }else{
+      const shapes=geographicAreas(f,project);
+      if(!shapes.length)continue;
+      for(const shape of shapes)for(const ring of shape)ring.push(ring[0]);
+      type=shapes.length===1?'Polygon':'MultiPolygon';
+      coordinates=shapes.length===1?shapes[0]:shapes;
+    }
+    items.push({type:'Feature',id:f.id,properties:{...f.tags},geometry:{type,coordinates}});
+  }
   return {type:'FeatureCollection',generator:'Elsewhere '+bundle.version,synthetic:true,seed:bundle.seed,origin:bundle.origin,anchor:bundle.anchor,features:items};
 }
 function xmlEscape(s){
@@ -141,15 +223,15 @@ function xmlTags(tags){
 export function toOSM(bundle) {
   const project=projection(bundle.origin,bundle.anchor);
   const nodes=[],ways=[],relations=[],lookup=new Map();
-  function node(p,tags){
-    const coord=project(p),x=coord[0].toFixed(7),y=coord[1].toFixed(7),k=x+','+y;
+  function node(p,tags,projected=false){
+    const coord=projected?p:roundedCoord(project,p),x=coord[0].toFixed(7),y=coord[1].toFixed(7),k=x+','+y;
     if(lookup.has(k)){
       const id=lookup.get(k);
       if(tags)nodes[id-1].tags={...nodes[id-1].tags,...tags};
       return id;
     }
     const id=nodes.length+1;
-    nodes.push({x,y,tags,id,X:Math.round(+x*1e7),Y:Math.round(+y*1e7)});lookup.set(k,id);return id;
+    nodes.push({x,y,tags,id});lookup.set(k,id);return id;
   }
   function way(refs,tags={}){
     const id=ways.length+1;
@@ -164,23 +246,11 @@ export function toOSM(bundle) {
   function refs(ps,closed){
     const a=[];
     for(const p of ps){
-      const id=node(p);
+      const id=node(p,undefined,closed);
       if(id!==a.at(-1))a.push(id);
     }
     if(closed){
       if(a.length>1&&a.at(-1)===a[0])a.pop();
-      // Remove folds created when very short clipped edges collapse on the
-      // WGS84 10^-7 degree coordinate lattice. Preserve tagged entrances.
-      for(let changed=true;changed&&a.length>=3;){
-        changed=false;
-        for(let i=0;i<a.length;i++){
-          const p=nodes[a[(i-1+a.length)%a.length]-1],q=nodes[a[i]-1],r=nodes[a[(i+1)%a.length]-1];
-          const x=q.X-p.X,y=q.Y-p.Y,u=r.X-q.X,v=r.Y-q.Y;
-          if(x*v===y*u&&(x*u+y*v<=0||!q.tags)){
-            a.splice(i,1);changed=true;break;
-          }
-        }
-      }
       if(a.length<3||new Set(a).size<3)return [];
       a.push(a[0]);
     }
@@ -200,15 +270,19 @@ export function toOSM(bundle) {
       }
       continue;
     }
-    const outer=refs(f.p,true);if(!outer.length)continue;
-    if(outer.length<=2000&&!f.holes?.length)way(outer,f.tags);
-    else {
-      const members=chain(outer).map(id=>[id,'outer']);
-      for(const r of f.holes||[]){
-        const h=refs(r,true);if(h.length)members.push(...chain(h).map(id=>[id,'inner']));
-      }
-      relations.push({tags:{type:'multipolygon',...f.tags},members});
+    const shapes=geographicAreas(f,project);
+    if(!shapes.length)continue;
+    if(shapes.length===1&&shapes[0].length===1&&shapes[0][0].length<2000){
+      const outer=refs(shapes[0][0],true);
+      if(outer.length)way(outer,f.tags);
+      continue;
     }
+    const members=[];
+    for(const rings of shapes)for(let i=0;i<rings.length;i++){
+      const ids=refs(rings[i],true);
+      if(ids.length)members.push(...chain(ids).map(id=>[id,i?'inner':'outer']));
+    }
+    if(members.length)relations.push({tags:{type:'multipolygon',...f.tags},members});
   }
   for(const r of routeMembers.values())if(r.members.length>1)relations.push({tags:{type:'route',route:'road',ref:r.ref},members:r.members.map(i=>[i,''])});
   const [x1,y2]=project(bundle.bounds.slice(0,2)),[x2,y1]=project(bundle.bounds.slice(2,4));

@@ -1,5 +1,5 @@
 import {worship} from './languages.js';
-import {add,sub,dist,dist2,unit,normal,dir,dot,lerp,roll,hashInt,random,contains,bounds,pad,hits,polygon,point,line,rectangle,overlaps,intersection,segDist2,length,Grid} from './math.js';
+import {add,sub,dist,dist2,unit,normal,dir,dot,lerp,roll,hashInt,random,contains,bounds,pad,hits,polygon,point,line,rectangle,overlaps,intersection,segDist2,Grid} from './math.js';
 import {profiles,facilityName} from './names.js';
 
 const shops=['bakery','florist','beauty','clothes','optician','bicycle','convenience','books','butcher','shoes','hairdresser','jewelry','deli','gift','supermarket','laundry','greengrocer','electronics'];
@@ -15,7 +15,10 @@ export function clearOfCorridors(ps,box,corridors) {
   // straddle a narrow stream without a single corner falling in the water.
   return !corridors.test(pad(box,5),g=>{
     if(!hits(g.buffer,box))return false;
-    if(g.area)return overlaps(g.area,ps);
+    if(g.area){
+      if(g.holes?.some(ring=>contained(ps,ring)))return false;
+      return overlaps(g.area,ps);
+    }
     const a=g.a,b=g.b,w=g.w*g.w;
     if(contains(a,ps)||contains(b,ps))return true;
     for(let j=0;j<ps.length;j++){
@@ -28,8 +31,12 @@ export function clearOfCorridors(ps,box,corridors) {
 export function corridorIndex(lines,b,step=66) {
   const grid=new Grid(step);
   for(const f of lines){
-    if(f.surface==='basin'){
-      if(hits(f.box,b))grid.add(f.box,{area:f.p,buffer:f.box});
+    if(f.turningHead&&hits(f.box,b)){
+      const p=f.turningHead,buffer=pad(bounds([p]),8.2);
+      grid.add(buffer,{a:p,b:p,w:8.2,buffer});
+    }
+    if(f.surface==='basin'||f.surface==='sea'){
+      if(hits(f.box,b))grid.add(f.box,{area:f.p,holes:f.holes,buffer:f.box});
       continue;
     }
     for(let i=1;i<f.p.length;i++){
@@ -125,7 +132,13 @@ function civic(b,town,corridors,out) {
   if(A<5400&&!sport)out.push(point(id+'/poi',c,{amenity:church?'place_of_worship':kind,name:facilityName(town.l,s,kind,town.name)}));
 }
 function address(p,road,side){
-  let best=Infinity,along=0,d=0,left=side;
+  if(road.numbering){
+    const {origin,u}=road.numbering;
+    const meters=dot(sub(p,origin),u),block=Math.floor(Math.abs(meters)/5.75);
+    // Count outward from the common baseline, distinguishing opposite halves.
+    return String(2*block+1+(dot(normal(u),side)<0?1:0))+(meters<0?'A':'');
+  }
+  let best=Infinity,along=0,d=0,left=false;
   for(let i=1;i<road.p.length;i++){
     const a=road.p[i-1],b=road.p[i],distance=segDist2(p,a,b);
     if(distance<best){
@@ -134,7 +147,7 @@ function address(p,road,side){
     }
     d+=dist(a,b);
   }
-  return String(2*Math.floor(Math.max(0,Math.min(along,length(road.p)-along))/8%199)+1+(left?1:0));
+  return String(2*Math.floor(Math.max(0,along)/5.75)+1+(left?1:0));
 }
 function houseShape(origin,u,w,h,type,r) {
   const v=normal(u);
@@ -157,9 +170,10 @@ export function develop(b,town,corridors){
   const industry=kind==='industrial',shop=kind==='retail',office=kind==='commercial';
   const fringe=typeof b.fringe==='number'?b.fringe:0;
   const dense=density<.36&&fringe<.28||shop||office,urban=town.t===0;
-  const terraced=fringe<.47&&!industry&&(town.k===2||town.k===0||town.k===3||dense)&&r()<(dense?.87:.54);
-  const flats=fringe<.55&&!industry&&((urban&&dense&&r()<.65)||r()<(town.k===1?.39:.19));
-  const verge=r(dense?.52:1.35,dense?3.3:town.k===5?12:7)+fringe*5.8;
+  const garden=b.layout==='garden',rows=b.layout==='terraces',historic=b.layout==='historic';
+  const terraced=fringe<.47&&!industry&&!garden&&(rows||historic||town.k===2||town.k===0||town.k===3||dense)&&r()<(rows?.933:dense?.87:.54);
+  const flats=fringe<.55&&!industry&&!rows&&(!garden||dense)&&((urban&&dense&&r()<.65)||r()<(town.k===1?.39:.19));
+  const verge=(garden?r(5.5,11):historic?r(.45,2.2):rows?r(.92,3.4):r(dense?.52:1.35,dense?3.3:town.k===5?12:7))+fringe*5.8;
   const candidates=[];
   for(let k=0;k<ps.length;k++){
     const a=ps[k],q=ps[(k+1)%ps.length],road=b.roads[k],hw=road.tags.highway;
@@ -167,7 +181,7 @@ export function develop(b,town,corridors){
     if(!hw||hw==='motorway'||hw==='footway'||l<9.2)continue;
     const u=unit(sub(q,a)),v=normal(u),main=['primary','secondary','tertiary','trunk'].includes(hw);
     const major=industry||office,base=industry?r(31,68):office?r(19,42):flats?r(16,27):
-      profile.front*(dense?.92:1.24)*(terraced?.91:1.18)*(town.t===2?1.31:1)*(1+fringe*.71);
+      (rows?7.8:garden?Math.max(profile.front*1.55,17):profile.front*(dense?.92:1.24)*(terraced?.91:1.18))*(town.t===2?1.31:1)*(1+fringe*.71);
     const n=Math.max(1,Math.round((l-9)/base)),interval=(l-9)/n;
     if(interval<5.9)continue;
     const front=verge+rightOfWay(road)+r(.1,1.62),depth=industry?r(22,58):office?r(17,33):flats?r(14,22):dense?r(12,19):r(9,15.4);
@@ -186,7 +200,7 @@ export function develop(b,town,corridors){
     const seed=hashInt(s^Math.imul(37783,k)^Math.imul(i,3779)),lr=random(seed);
     const origin=add(roadPt,v,setback);
     if(!contains(origin,ps))continue;
-    const style=lr()<.51?'rect':lr.pick(['T','U','L','L']);
+    const style=lr()<(rows?.71:garden?.34:.51)?'rect':lr.pick(['T','U','L','L']);
     for(const m of [1,.77,.53]){
       const w=lot.w*(m===1?1:.894),h=lot.h*m;
       if(w<4.45||h<5.7||w*h<(industry?118:39))break;

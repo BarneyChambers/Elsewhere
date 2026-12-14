@@ -3,7 +3,7 @@ import {languageRoads,labelled} from './languages.js';
 // The metropolis is a network of centres, not a scaled-up town. A bounded
 // district graph is cached at regional scale. Only intersecting faces are
 // subdivided into blocks and lots at street zoom.
-import {TAU,add,sub,lerp,normal,unit,dir,dist2,dist,dot,clamp,random,roll,hash,hashInt,noise,area,hits,bounds,centerBox,pad,contains,centroid,point,line,polygon,key,Grid,smooth,length,nearest,simplify,intersection,segDist2} from './math.js';
+import {TAU,add,sub,lerp,normal,unit,dir,dist2,dist,dot,clamp,random,roll,hash,hashInt,noise,area,hits,bounds,centerBox,pad,contains,centroid,point,line,polygon,key,Grid,smooth,length,along,nearest,simplify,intersection,segDist2} from './math.js';
 import {profiles,placeName,streetName,facilityName} from './names.js';
 import {land} from './terrain.js';
 import {rivers,riverEdge} from './drainage.js';
@@ -11,7 +11,7 @@ import {dryParts,dryCorridors,trimShore,waterfront} from './coast.js';
 import {metroGround,fringeValue,buildingDemand,settlementCover} from './growth.js';
 import {transport,anchors,findSites} from './network.js';
 import {segments,faces} from './topology.js';
-import {parcelate} from './city.js';
+import {parcelate,districtPlan} from './city.js';
 
 function metroCurve(a,b,s,factor=.114){
   const l=dist(a,b),n=Math.max(3,Math.round(l/458)),v=normal(unit(sub(b,a))),out=[a];
@@ -228,9 +228,13 @@ function ward(w,t,district,model,subdivision,overview=false){
       }
       return Math.max(grade,.12+.72*edgeZone);
     };
-    const planned=roll(s,14)<(bay?.56:t.k===5?.85:.19);
-    const zone={...t,stop:hub?.p||t.p,r:3600,intensity,s,rotation:planned?(bay?model.ground.a:t.rotation)+r(-.28,.28):r(0,Math.PI),
-      pattern:planned?.91:r(.08,.62),blockScale:(bay?r(.86,1.18):r(.91,1.36))*(1+.347*edgeZone)};
+    const scale=(bay?r(.86,1.18):r(.902,1.27))*(1+.347*edgeZone);
+    function planAt(p){
+      const near=hubs.reduce((best,h)=>!best||dist2(h.p,p)<dist2(best.p,p)?h:best,null);
+      const geometry=districtPlan(t,p,near,model.ground.score(p),bay?model.ground.a:t.rotation);
+      return {...geometry,stop:near?.p||t.p,blockScale:geometry.scale*scale};
+    }
+    const zone={...t,...planAt(c),r:3600,intensity,s,planAt:area(face.ps)>1830000?planAt:null};
     // Keep each name local to the established commercial centre.
     const plan=[],blocks=[],extra=[];
     const A=area(face.ps),n=roll(s,81);
@@ -332,4 +336,41 @@ export function populateMetro(w,t,b,z,streets,plans,append){
     for(const f of u.extra)append(f);
     plans.push([t,u]);
   }
+}
+
+// Choose actual street locations in this city, so a tour stays meaningful
+// after changing seed. Sampling is deterministic and does not inspect cache
+// order or depend on which districts the player has previously visited.
+export function cityExamples(w,t){
+  const m=metroLayout(w,t),subdivision=metroSubdivision(w,t,m);
+  if(m.examples)return m.examples;
+  const styles=[
+    ['historic','Old quarter','Short lanes and small blocks'],
+    ['grid','Planned avenues','Straight streets and long sightlines'],
+    ['terraces','Terraced streets','Narrow plots and rows of houses'],
+    ['lanes','Mixed neighbourhood','Older streets and newer infill'],
+    ['garden','Garden suburb','Curved streets and footpaths']
+  ];
+  const entries=new Map();
+  const candidates=subdivision.parcels.map(d=>({d,a:area(d.face.ps),score:m.ground.score(d.c)}))
+    .filter(e=>e.a>195000&&e.score<.86)
+    .sort((a,b)=>Math.abs(a.a-1150000)-Math.abs(b.a-1150000)+(.05*(dist2(a.d.c,t.p)-dist2(b.d.c,t.p))));
+  for(const {d} of candidates.slice(0,96)){
+    const near=m.hubIndex.query(pad(d.box,4800)).reduce((best,h)=>!best||dist2(h.p,d.c)<dist2(best.p,d.c)?h:best,null);
+    const dominant=districtPlan(t,d.c,near,m.ground.score(d.c),t.form==='bay'?m.ground.a:t.rotation).layout;
+    if(entries.has(dominant)&&area(d.face.ps)<1830000)continue;
+    const district=ward(w,t,d,m,subdivision);
+    for(const [layout,name,description] of styles){
+      if(entries.has(layout))continue;
+      const roads=district.plan.filter(f=>f.layout===layout&&f.tags.highway==='residential'&&!f.tags.bridge);
+      if(roads.length<(layout==='garden'?14:22))continue;
+      const pts=roads.map(f=>f.turningHead||along(f.p,length(f.p)*.5));
+      const focus=pts.reduce((a,p)=>[a[0]+p[0]/pts.length,a[1]+p[1]/pts.length],[0,0]);
+      const p=pts.reduce((best,q)=>dist2(q,focus)<dist2(best,focus)?q:best);
+      if(land(w,...p)<.004)continue;
+      entries.set(layout,{layout,name,description,p,city:t.name,z:layout==='terraces'?16.44:15.96});
+    }
+    if(entries.size===styles.length)break;
+  }
+  return m.examples=styles.map(([id])=>entries.get(id)).filter(Boolean);
 }

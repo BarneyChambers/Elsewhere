@@ -12,7 +12,7 @@ export function booleanRings(subject,clips,op){
       return path;
     });
   }
-  const unpack=path=>(op==='intersect'?path:L.Clipper.CleanPolygon(path,135)).map(p=>[p.X/factor+origin[0],p.Y/factor+origin[1]]);
+  const unpack=path=>path.map(p=>[p.X/factor+origin[0],p.Y/factor+origin[1]]);
   clipper.AddPaths(pack(subject),L.PolyType.ptSubject,true);
   if(op==='intersect')for(const f of clips)clipper.AddPaths(pack(f),L.PolyType.ptClip,true);
   else{
@@ -24,7 +24,19 @@ export function booleanRings(subject,clips,op){
   }
   const ok=clipper.Execute(op==='intersect'?L.ClipType.ctIntersection:L.ClipType.ctDifference,tree,
     L.PolyFillType.pftNonZero,L.PolyFillType.pftNonZero);
-  return ok?L.JS.PolyTreeToExPolygons(tree).map(poly=>[unpack(poly.outer),...poly.holes.map(unpack)]):[];
+  if(!ok)return [];
+  if(op==='subtract'){
+    // Two road reservations can leave hairline strips of land cover. Erode
+    // them before projection so they cannot fold on the OSM coordinate grid.
+    const inset=new L.ClipperOffset(2,.07*factor);
+    inset.AddPaths(L.Clipper.PolyTreeToPaths(tree),L.JoinType.jtMiter,L.EndType.etClosedPolygon);
+    const small=new L.Paths();inset.Execute(small,-.074*factor);
+    tree.Clear();clipper.Clear();
+    if(!small.length)return [];
+    clipper.AddPaths(small,L.PolyType.ptSubject,true);
+    clipper.Execute(L.ClipType.ctUnion,tree,L.PolyFillType.pftNonZero,L.PolyFillType.pftNonZero);
+  }
+  return L.JS.PolyTreeToExPolygons(tree).map(poly=>[unpack(poly.outer),...poly.holes.map(unpack)]);
 }
 export function ringExterior(f) {
   const p=f.p;

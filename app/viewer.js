@@ -43,6 +43,7 @@ function writeLink(){
 }
 readLink();
 let lookupWorld,worker,shot,extraShot,pending,latest,id=0,paintId=0,lastUpdate=0,fly=0,zTarget=state.z,active='',picked=null,routeMode=false,waypoints=[],journey,routeId=0;
+let districtRows=null,districtId=0;
 let placeMode='explore',nearbyId=0,nearbyTimer,nearbyRows=[],nearbyFocus=-1,nearbyKey='',nearbyOrigin=null;
 let cursor=null,updateTimer,noticeTimer,spinTimer,saveId,readyFonts=false;
 const workersURL=URL.createObjectURL(new Blob([workerSource],{type:'text/javascript'}));
@@ -196,6 +197,10 @@ function createWorker(){
       }
       pending=null;loadNext();
     }
+    if(q.cmd==='districts'&&q.id===districtId&&active==='places'){
+      districtRows=q.payload||[];
+      refreshPlaces();
+    }
     if(q.cmd==='nearby'&&q.id===nearbyId&&active==='places')showNearby(q.payload||[],q.error);
     if(q.cmd==='route'&&q.id===routeId)showRoute(q.payload);
     if(q.cmd==='export'&&q.id===saveId){
@@ -257,7 +262,7 @@ function panel(id){
   if(id===active){closePanel();return}
   closePanel();
   if(id==='places'){
-    placeMode='explore';$('search').value='';$('places').scrollTop=0;$('east').value=Math.round(state.x);$('south').value=Math.round(state.y);
+    districtRows=null;districtId++;placeMode='explore';$('search').value='';$('places').scrollTop=0;$('east').value=Math.round(state.x);$('south').value=Math.round(state.y);
     refreshPlaces();
   }
   if(id==='export')exportInfo();
@@ -324,7 +329,28 @@ function refreshPlaces(){
     if(!items.size)list.append(el('p',null,'No matching region in this seed.'));
     return;
   }
-  if(!q)list.append(el('div','eyebrow','Explore this seed'));
+  if(!q){
+    const open=districtRows!==null,loading=districtRows==='loading';
+    const tour=el('button','small wide',loading?'Finding streets…':open?'Back to all places':'Explore city neighbourhoods');
+    tour.id='district-tour';tour.disabled=loading;
+    tour.onclick=()=>{
+      if(open)districtRows=null;
+      else{
+        districtRows='loading';
+        worker.postMessage({cmd:'districts',seed:state.seed,id:++districtId,origin:[state.x,state.y]});
+      }
+      refreshPlaces();$('places').scrollTop=0;
+    };
+    list.append(tour);
+    if(open){
+      if(loading)return;
+      list.append(el('div','eyebrow',districtRows[0]?.city||'This city'));
+      for(const a of districtRows)row(a.name,a.description,a.p,a.z,a.layout==='garden'?'tree':'road');
+      if(!districtRows.length)list.append(el('p',null,'No districts found in this city.'));
+      return;
+    }
+    list.append(el('div','eyebrow','Explore this seed'));
+  }
   if(q)for(const a of lookupWorld.biomeDestinations())if(searchText(a.name).includes(q))row(a.name,'Biome',a.p,a.z,'terrain');
   if(q)for(const a of lookupWorld.languageDestinations())if(searchText(a.region).includes(q))
     row(a.name,a.region,a.p,a.z,'town');

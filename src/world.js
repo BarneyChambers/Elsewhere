@@ -5,7 +5,7 @@ import {habitatAt} from './habitat.js';
 import {terrainAt,terrainRaster,biomeDestinations,summits} from './relief.js';
 import {nearby} from './search.js';
 import {coastalPlaces,coastBelt,waterfront} from './coast.js';
-import {populateMetro,metroLayout} from './metro.js';
+import {populateMetro,metroLayout,cityExamples} from './metro.js';
 import {makeGeography} from './geography.js';
 import {sheets,borders,regionAt,land} from './terrain.js';
 import {makeBasin,rivers} from './drainage.js';
@@ -101,6 +101,13 @@ export class World {
   nearby(origin,query,options){return nearby(this,origin,query,options)}
   facilitiesIn(b){return facilitiesIn(this,b)}
   startingFacilities(){return facilitiesFor(this,this.home)}
+  neighbourhoods(x=0,y=0){
+    if(!Number.isFinite(x)||!Number.isFinite(y))throw new TypeError('Expected world coordinates');
+    const p=[x,y];
+    const metro=findSites(this,centerBox(p,56000),0).filter(t=>t.metro)
+      .sort((a,b)=>dist2(p,a.p)-dist2(p,b.p))[0]||this.home;
+    return cityExamples(this,metro);
+  }
   placesIn(b,t=2){return findSites(this,b,t)}
   // Non-iterative jumps. Each destination is a real site in this seed.
   destinations(){
@@ -152,7 +159,7 @@ export class World {
       if(opts.roadsOnly&&!t.highway)return;
       if(opts.poisOnly&&!(t.amenity||t.shop||t.tourism||t.railway==='station'||t.leisure==='park'||t.aeroway==='aerodrome'||t.landuse==='military'))return;
       if(opts.display){
-        if(z<15&&f.kind==='point'&&!t.place&&!t.railway&&!t.man_made&&t.natural!=='peak')return;
+        if(z<15&&f.kind==='point'&&!t.place&&!t.railway&&!t.man_made&&t.natural!=='peak'&&t.highway!=='turning_circle')return;
         if(z<16&&t.shop)return;
         if(z<8&&f.kind==='line'&&(t.railway||['tertiary','residential'].includes(t.highway)))return;
       }
@@ -216,6 +223,9 @@ export class World {
     const local=z>=10?lakesideStreets(streets.filter(f=>hits(f.box,corridorBox)),basins):[];
     if(z>=10&&!opts.roadsOnly){
       const constraints=local.filter(f=>f.tags.tunnel!=='yes').concat(waters.filter(f=>(f.tags.waterway||f.surface==='basin')&&hits(f.box,corridorBox)));
+      // A curved waterfront may run between the analytic samples used to
+      // site the district. Reserve the same coast polygons used by the map.
+      if(z>=14)constraints.push(...sheets(this,pad(b,680),14,'sea'));
       const corridors=corridorIndex(constraints,corridorBox,z<12?590:92);
       if(!opts.poisOnly)for(const f of countryside(this,b,z,towns,local,corridors,facilityReservations(sites)))append(f);
       for(const [t,town] of plans){
@@ -234,6 +244,8 @@ export class World {
       const ways=local.filter(f=>hits(f.box,visible)).flatMap(sections).filter(f=>hits(f.box,visible));
       const motorways=trunks.filter(f=>f.tags.highway==='motorway').flatMap(sections);
       const cut=splitBridges(ways,waters,pad(b,9200),motorways);
+      if(z>=14)for(const f of ways)if(f.turningHead&&dist2(f.turningHead,f.p.at(-1))<.01)
+        append(point(f.id+'/turn',f.turningHead,{highway:'turning_circle',diameter:'15'}));
       if(z>=16)for(const f of streetDetails(this,cut,towns,b,z))append(f);
       for(const f of cut){
         append(f);

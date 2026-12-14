@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { World } from '../src/index.js';
-import { centerBox, contains, hits, intersection, overlaps } from '../src/math.js';
+import { centerBox, contains, hits, intersection, overlaps, line, polygon } from '../src/math.js';
+import { lakesideStreets } from '../src/topology.js';
 import { auditDrainage } from '../tools/drainage-audit.mjs';
 
 test('reaches join without cycles, crossed banks or detached river mouths',()=>{
@@ -30,6 +31,17 @@ test('downstream IDs and endpoints survive zoom and eviction',()=>{
   }
   assert.throws(()=>w.riversIn([-Infinity,0,0,1]));
 });
+test('a through-road starting several bends inside a lake stops on its bank',()=>{
+  const lake=polygon('lake',[[0,0],[200,0],[200,150],[0,150]],{natural:'water'});
+  const bends=[[30,75],[60,68],[110,80],[169,83],[300,83]];
+  for(const p of [bends,bends.slice().reverse()]){
+    const [out]=lakesideStreets([line('street',p,{highway:'tertiary'})],[lake]);
+    assert.ok(Math.abs(out.box[0]-208)<1e-6);
+    assert.equal(out.box[2],300);
+    assert.ok(out.p.every(q=>!contains(q,lake.p)));
+  }
+});
+
 test('roads cross lakes on bridges, and buildings and street ends stay ashore',()=>{
   const w=new World('Orion'),features=w.query(centerBox([100233,167263],1380),19);
   const lake=features.find(f=>f.id==='basin/5/-10');

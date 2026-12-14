@@ -154,7 +154,15 @@ function lakeSpans(f,basins){
       d+=length;
     }
   }
-  return spans.sort((a,b)=>a[0]-b[0]);
+  // Adjacent wet segments form one continuous span. Trimming just the
+  // first segment can leave a road endpoint in the middle of a lake.
+  const merged=[];
+  for(const span of spans.sort((a,b)=>a[0]-b[0])){
+    const last=merged.at(-1);
+    if(last&&span[0]<=last[1])last[1]=Math.max(last[1],span[1]);
+    else merged.push(span);
+  }
+  return merged;
 }
 export function lakesideStreets(streets,basins){
   if(!basins.length)return streets;

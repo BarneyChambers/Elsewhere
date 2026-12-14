@@ -123,6 +123,33 @@ function skeleton(town,shape,roads,hydro) {
   return plan;
 }
 
+// A neighbourhood shares a bearing and a history across several arterial
+// faces. The block divisions are still clipped to the real surrounding roads.
+export function districtPlan(town,c,hub,grade,principal=town.rotation){
+  const centre=hub?.p||town.p,seed=hub?.s??town.s;
+  const main=dist(c,town.p)<(town.metro?1940:town.r*.34);
+  const established=main||hub?.level===1&&dist(c,centre)<1230;
+  const regular=town.k===5||town.form==='grid'||town.form==='seaside';
+  const bay=town.form==='bay',country=town.t===2;
+  const rand=roll(seed,360),frame=roll(seed,361);
+  let layout;
+  if(country)layout=regular?'grid':'lanes';
+  else if(established&&!regular&&!bay)layout='historic';
+  else if(regular&&grade<.54||rand<(regular?.53:bay?.51:town.form==='harbour'?.35:.124))layout='grid';
+  else if(grade>.43&&roll(seed,362)<(grade>.67?.71:.47))layout='garden';
+  else if(town.form==='terraces'||roll(seed,363)<(bay?.51:.316))layout='terraces';
+  else if(grade<.38&&roll(seed,364)<.39)layout='historic';
+  else layout='lanes';
+  const shared=regular||bay&&frame<.57;
+  const rotation=shared?principal:principal+(frame-.5)*1.44;
+  const pattern={grid:1,terraces:.876,garden:.13,historic:.025,lanes:.287}[layout];
+  const scale={grid:.96,terraces:.878,garden:1.165,historic:.876,lanes:1.027}[layout];
+  const aspect=layout==='terraces'?1.62:layout==='grid'?1.36:1;
+  const base=profiles[town.k].spacing*(.88+.22*roll(shared?town.s:seed,367))*(layout==='terraces'?.986:1);
+  const lattice=aspect>1?{anchor:shared?town.p:centre,seed:shared?town.s:seed,dx:base*aspect,dy:base/aspect}:null;
+  return {layout,pattern,rotation,scale,lattice};
+}
+
 function extents(ps,o,u) {
   const v=normal(u);let l=Infinity,r=-Infinity,b=r,t=l;
   for(const p of ps){
@@ -144,9 +171,36 @@ function axial(ps,preferred){
   }
   return span.w>=span.h?axis:normal(axis);
 }
+// An arc or shallow S follows the parent cut. Its longitudinal coordinate
+// increases strictly. No intermediate edge may leave a concave street face.
+function bendStreet(a,b,axis,ps,style,size,r){
+  const historic=style==='historic',garden=style==='garden';
+  if(!style||size<(historic?91:garden?128:184))return [a.p,b.p];
+  const sCurve=size>235&&r()<(garden?.47:.32);
+  const count=Math.min(garden?12:8,Math.max(sCurve?5:3,Math.ceil(size/(garden?51:72))));
+  const amp=Math.min(garden?106:historic?51:61,size*(garden?.191:historic?.135:.105))*(r()<.5?-1:1)*r(.46,1);
+  const skew=r(-.38,.38),path=[a.p];
+  for(let j=1;j<count;j++){
+    const u=j/count,v=u+skew*u*(1-u);
+    const h=sCurve?.625*Math.sin(v*TAU):Math.sin(v*Math.PI);
+    const p=add(lerp(a.p,b.p,u),axis,amp*h);
+    if(!contains(p,ps))return [a.p,b.p];
+    path.push(p);
+  }
+  path.push(b.p);
+  for(let j=1;j<path.length;j++){
+    const p=path[j-1],q=path[j];
+    for(let k=0;k<ps.length;k++){
+      if(j===1&&k===a.i||j===count&&k===b.i)continue;
+      const x=ps[k],y=ps[(k+1)%ps.length];
+      if(intersection(p,q,x,y))return [a.p,b.p];
+    }
+  }
+  return path;
+}
 // Return a chord through a simple face. Prefer genuine cross streets and
 // penalize cuts that create narrow strips, tiny blocks or acute junctions.
-function divide(ps,roads,axis,ratio,s,spacing,warp) {
+function divide(ps,roads,axis,ratio,s,spacing,style) {
   const n=ps.length,v=normal(axis),span=extents(ps,ps[0],axis),r=random(s);
   const origin=add(ps[0],axis,mix(span.l,span.r,ratio)),xs=[];
   for(let i=0;i<n;i++){
@@ -162,23 +216,55 @@ function divide(ps,roads,axis,ratio,s,spacing,warp) {
     const size=b.d-a.d;
     if(size<spacing*.41||Math.min(a.oblique,b.oblique)<.29)continue;
     if(a.i>b.i)[a,b]=[b,a];
-    const cut=[a.p];
-    if(warp&&size>195){
-      const m=add(lerp(a.p,b.p,r(.42,.58)),axis,Math.min(46,size*.115)*r(-1,1));
-      if(contains(m,ps)&&!ps.some((p,j)=>j!==a.i&&j!==b.i&&(intersection(a.p,m,p,ps[(j+1)%n])||intersection(m,b.p,p,ps[(j+1)%n])))){
-        cut.push(m);
-      }
-    }
-    cut.push(b.p);
+    const cut=bendStreet(a,b,axis,ps,style,size,r);
     const m1=[a.p,...ps.slice(a.i+1,b.i+1),b.p,...cut.slice(1,-1).reverse()];
     const m2=[b.p,...ps.slice(b.i+1),...ps.slice(0,a.i+1),a.p,...cut.slice(1,-1)];
     const x=area(m1),y=area(m2);
     if(Math.min(x,y)<.245*spacing**2)continue;
     const quality=(.5+.5*Math.min(a.oblique,b.oblique))*Math.pow(Math.min(x,y)/Math.max(x,y),.15);
     if(best&&best.q>quality)continue;
-    best={cut,q:quality,m1,m2,left:roads.slice(a.i,b.i+1),right:[...roads.slice(b.i),...roads.slice(0,a.i+1)]};
+    best={cut,sideA:roads[a.i],sideB:roads[b.i],q:quality,m1,m2,left:roads.slice(a.i,b.i+1),right:[...roads.slice(b.i),...roads.slice(0,a.i+1)]};
   }
   return best;
+}
+const linksCars=f=>!!f.tags.highway&&!['motorway','footway','path','track','cycleway'].includes(f.tags.highway);
+// Suburban streets sometimes end in a turning head. Pedestrians can still
+// pass through to the next street. Both blocks share every vertex of the
+// cut, including the transition between the road and the short passage.
+function emitStreet(town,choice,plan,base,type,seedKey,endStreet,latticeKey){
+  const {cut,left,right,m1,m2,sideA,sideB}=choice;
+  const fromA=linksCars(sideA);
+  const fromB=linksCars(sideB);
+  const headAtStart=!fromA||fromB&&roll(hash(base,town.s),773)<.5;
+  let path=cut,walk,split;
+  if(endStreet&&(fromA||fromB)&&dist2(cut[0],cut.at(-1))>106**2){
+    const d=22+roll(hash(base,town.s),770)*21;
+    const j=headAtStart?0:cut.length-2;
+    const a=cut[j],b=cut[j+1],t=Math.min(.82,d/dist(a,b));
+    const p=headAtStart?lerp(a,b,t):lerp(b,a,t);
+    m1.splice(left.length+cut.length-1-j,0,p);
+    m2.splice(right.length+j+1,0,p);
+    cut.splice(j+1,0,p);
+    split=headAtStart?0:cut.length-2;
+    const way=headAtStart?[cut[0],p]:[p,cut.at(-1)];
+    walk=localRoad(town,base+'/walk',way,'footway');
+    path=headAtStart?cut.slice(1).reverse():cut.slice(0,-1);
+  }
+  const f=localRoad(town,base+'/s',path,type,seedKey+'/s');
+  f.layout=town.layout;
+  if(latticeKey&&f.tags.name){
+    const nameSeed=hash(latticeKey,town.lattice.seed);
+    f.tags.name=streetName(town.l,nameSeed,false);
+    const u=dir(town.rotation+(latticeKey[0]==='h'?Math.PI/2:0));
+    f.numbering={origin:town.lattice.anchor,u};
+    delete f.tags.oneway;
+  }
+  if(walk){delete f.tags.oneway;f.turningHead=path.at(-1);plan.push(walk)}
+  plan.push(f);
+  for(let i=0;i<cut.length-1;i++){
+    left.push(cut.length-2-i===split?walk:f);
+    right.push(i===split?walk:f);
+  }
 }
 // Keep the subdivision path separate from the base-36 ward identifier. For
 // instance, branch a of ward e and the root of ward ea must never share a key.
@@ -187,33 +273,60 @@ export function parcelate(town,face,plan,blocks,root,branch='',orientation=null)
   const {ps,roads}=face,A=area(ps),prof=profiles[town.k];
   if(A<115||town.minimumCutArea&&A<town.minimumCutArea)return;
   const c=centroid(ps),density=town.intensity?town.intensity(c):dist(c,town.p)/town.r;
+  if(town.planAt&&A<1830000){
+    // Large faces can span several older villages or station districts. Make
+    // the choice once, then inherit it down to the last lot in this branch.
+    const local=town.planAt(c);
+    town={...town,...local,planAt:null};
+    orientation=null;
+  }
   const s=hash(seedKey,town.s),rnd=random(s);
-  const spacing=(town.blockScale||1)*prof.spacing*(density<.24?.78:density>.63?1.23:1)*(town.t===2?1.29:town.t===1?1.09:1);
+  const spacing=(town.blockScale||1)*prof.spacing*(density<.24?.84:density>.63?1.18:1)*(town.t===2?1.29:town.t===1?1.09:1);
   let axis=dir(town.rotation);
-  if((town.pattern??prof.grid)<.85){
+  const pattern=town.pattern??prof.grid,grid=town.lattice,style=town.layout;
+  if(pattern<.85){
     if(!orientation||A>255000||rnd()<.23)axis=axial(ps,axis);
     else axis=orientation;
   }
-  let span=extents(ps,ps[0],axis);
-  if(span.h>span.w){axis=normal(axis);span=extents(ps,ps[0],axis)}
-  const stretch=span.w/spacing;
-  if(depth<18&&stretch>1.42&&A>spacing*spacing*(stretch>2.8?.87:rnd(1.33,2.15))){
+  let span=extents(ps,ps[0],axis),step=grid?.dx||spacing,crossStep=grid?.dy||spacing,vertical=false;
+  if(span.h/crossStep>span.w/step){
+    axis=normal(axis);span=extents(ps,ps[0],axis);
+    [step,crossStep]=[crossStep,step];vertical=true;
+  }
+  const stretch=span.w/step;
+  if(depth<18&&stretch>1.42&&A>step*crossStep*(stretch>2.8?.87:grid?1.25:rnd(1.33,2.15))){
     let choice,chosen;
+    const offset=grid?dot(sub(ps[0],grid.anchor),axis)+span.l:0;
     for(let test=0;test<5;test++){
-      const tilt=(1-(town.pattern??prof.grid))*(density<.36?.135:.10);
-      const u=test<3?unit(add(axis,normal(axis),rnd(-tilt,tilt))):test===3?axial(ps,axis):normal(axis);
-      const ratio=(town.pattern??prof.grid)>.85?(test===0?.5:test===1?.333:.667):rnd(.37,.63);
-      const trial=divide(ps,roads,u,ratio,s+test,spacing,rnd()>(town.pattern??prof.grid));
-      if(trial&&(!choice||trial.q>choice.q)){choice=trial;chosen=u}
-      if(choice?.q>.798)break;
+      const tilt=style==='historic'?.26:style==='garden'?.207:(1-pattern)*.158;
+      let u=test<3?unit(add(axis,normal(axis),rnd(-tilt,tilt))):test===3?axial(ps,axis):normal(axis);
+      let ratio=style==='historic'?rnd(.264,.736):rnd(.34,.66),latticeKey=null;
+      if(grid&&test<3){
+        u=axis;
+        const index=Math.round((offset+span.w*.5)/step)+(test===1?-1:test===2?1:0);
+        // Unequal widths distinguish a planned district from graph paper.
+        // The perturbation belongs to the street, so its neighbours agree.
+        const jitter=roll(grid.seed,index*2+(vertical?1:0))-.5;
+        ratio=(step*(index+jitter*(style==='grid'?.26:.264))-offset)/span.w;
+        if(Math.min(ratio,1-ratio)*span.w<.458*step)continue;
+        latticeKey=(vertical?'v':'h')+index;
+      }
+      const trial=divide(ps,roads,u,ratio,s+test,grid?Math.sqrt(step*crossStep)*.77:spacing,
+        !grid&&rnd()>(style==='historic'?.235:pattern)?style:null);
+      if(trial&&(!choice||trial.q>choice.q)){
+        choice=trial;chosen=u;choice.latticeKey=latticeKey;
+      }
+      if(choice?.q>(grid?.6:.798))break;
     }
     if(choice){
-      const {cut,m1,m2,left,right}=choice;
-      let type=A>195000&&rnd()<.43?'tertiary':density<.31&&rnd()<.16?'living_street':'residential';
+      const {m1,m2,left,right,sideA,sideB,latticeKey}=choice;
+      let type=A>195000&&rnd()<.43?'tertiary':density<.31&&rnd()<(style==='historic'?.37:.16)?'living_street':'residential';
       const kindRoll=roll(s,340);
-      if(A<56500&&kindRoll<(density<.4?.28:.14))type=kindRoll<.037?'footway':'service';
-      const f=localRoad(town,base+'/s',cut,type,seedKey+'/s');plan.push(f);
-      for(let i=1;i<cut.length;i++){left.push(f);right.push(f)}
+      if(A<56500&&kindRoll<(style==='historic'?.27:style==='garden'?.05:grid?.065:density<.4?.23:.14))
+        type=kindRoll<(style==='historic'?.115:.032)?'footway':'service';
+      const barrier=!linksCars(sideA)||!linksCars(sideB);
+      const endStreet=type==='residential'&&((style==='garden'&&A<106000&&roll(s,877)<.583)||barrier&&A<67500);
+      emitStreet(town,choice,plan,base,type,seedKey,endStreet,latticeKey);
       parcelate(town,{ps:m1,roads:left},plan,blocks,root,branch+'a',chosen);
       parcelate(town,{ps:m2,roads:right},plan,blocks,root,branch+'b',chosen);
       return;
@@ -235,7 +348,7 @@ export function parcelate(town,face,plan,blocks,root,branch='',orientation=null)
   else if(centre&&chance<.45||near&&chance<.37)kind=rnd()<.53?'retail':'commercial';
   else if(density>.71&&chance<.32)kind='meadow';
   else if(A<1600&&chance<.64)kind=rnd()<.48?'grass':'parking';
-  const block={ps,roads,c,box:bounds(ps),id:base,s,A,density,kind,axis};
+  const block={ps,roads,c,box:bounds(ps),id:base,s,A,density,kind,axis,layout:style};
   blocks.push(block);
 }
 // The planning unit is the whole settlement. A viewport never chooses the road
@@ -266,7 +379,8 @@ export function planTown(w,town,transport,waters){
     const center=centroid(face.ps);
     if(wet.test(pad(bounds([center]),124),s=>segDist2(center,s.a,s.b)<(.5*s.f.width+9)**2)&&area(face.ps)<185000)continue;
     const id=town.id+'/b'+hash(key(c)).toString(36);
-    parcelate(town,face,plan,blocks,id);
+    const planForm=districtPlan(town,center,null,dist(center,town.p)/town.r);
+    parcelate({...town,...planForm,blockScale:planForm.scale},face,plan,blocks,id);
   }
   // Development thins in pockets near the edge and reaches farther along
   // arterial corridors. Service lanes are served by real occupied blocks.

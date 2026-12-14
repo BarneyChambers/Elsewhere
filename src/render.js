@@ -118,7 +118,7 @@ export function renderMap(ctx,features,camera,opts={}) {
   const {x,y,z,w,h}=camera,px=1/metersPerPixel(z),zoom=Math.floor(z),layers=opts.layers||{};
   const keep=pad([x-w/px*.5,y-h/px*.5,x+w/px*.5,y+h/px*.5],135/px);
   const X=v=>(v-x)*px+w/2,Y=v=>(v-y)*px+h/2,project=p=>[X(p[0]),Y(p[1])];
-  const areas={},roads={},rivers=[],rail=[],trees=[],furniture=[],marine=[],subways=[],places=[],pois=[],boundaries=[],sea=[],hedges=[],labels=[],addresses=[],summitLabels=[],airways=[],facilities=[];
+  const areas={},roads={},rivers=[],rail=[],trees=[],furniture=[],marine=[],subways=[],places=[],pois=[],boundaries=[],sea=[],hedges=[],labels=[],addresses=[],summitLabels=[],airways=[],facilities=[],turns=[];
   const group=(list,k,f)=>(list[k]??=[]).push(f);
   ctx.save();
   ctx.fillStyle=C['land-color'];ctx.fillRect(0,0,w,h);
@@ -157,6 +157,7 @@ export function renderMap(ctx,features,camera,opts={}) {
       else if(t.barrier)hedges.push(f);
     }else if(t.natural==='tree')trees.push(f);
     else if(t.natural==='peak'){if(layers.land!==false&&layers.terrain!==false)summitLabels.push(f)}
+    else if(t.highway==='turning_circle')turns.push(f);
     else if(t.place)places.push(f);
     else if(t.entrance||t.highway==='street_lamp'||t.highway==='crossing'||t.highway==='traffic_signals')furniture.push(f);
     else pois.push(f);
@@ -293,6 +294,14 @@ export function renderMap(ctx,features,camera,opts={}) {
       let {edge,color,w,stroke:col}=paint;
       if(casing&&!edge)continue;
       const pass=fs=>stroke(fs,casing?col:color,casing?w:w-2*edge);
+      if(type==='residential'&&level==='g'&&turns.length){
+        ctx.beginPath();
+        for(const f of turns){
+          const [a,b]=project(f.p[0]),r=Math.max(.73*w,Number(f.tags.diameter||15)*px*.5)-(casing?0:edge);
+          ctx.moveTo(a+r,b);ctx.arc(a,b,Math.max(.28,r),0,2*Math.PI);
+        }
+        ctx.fillStyle=casing?col:color;ctx.fill();
+      }
       if(type==='service'){
         pass(list.filter(f=>!f.tags.service));
         const data=widths.service_minor;
