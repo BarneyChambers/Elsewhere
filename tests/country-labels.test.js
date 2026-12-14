@@ -41,13 +41,13 @@ function labels(w, p, z, layers = {}) {
 }
 test('country labels clear capitals without crossing national borders or visible water', () => {
   for (const [seed, p, z, target, min] of [
-    ['Survey-37c131d3', [-22749144, -18732364], 4.42, 'Велиния', 39],
-    ['Survey-7db42ee9', [944033, 574509], 4.16, 'Castaine', 30]
+    ['Survey-37c131d3', [-22749144, -18732364], 4.42, 'country/7/30/1', 39],
+    ['Survey-7db42ee9', [944033, 574509], 4.16, 'country/-1/0/2', 30]
   ]) {
     const w = new World(seed),
       { countries, cities } = labels(w, p, z);
     assert.ok(countries.length >= min);
-    const f = countries.find(l => l.feature.tags.name === target).feature;
+    const f = countries.find(l => l.feature.id === target).feature;
     assert.ok(cities.some(c => c.feature.id === f.capital.id));
     assert.deepEqual(f.p[0], w.countryAt(...f.p[0]).p);
     assert.equal(labels(w, p, z, { boundaries: false }).countries.length, 0);
@@ -56,7 +56,7 @@ test('country labels clear capitals without crossing national borders or visible
 test('an island without space for both labels keeps its capital until the next scale', () => {
   const w = new World('Survey-7db42ee9'),
     { fs, countries, cities } = labels(w, [944033, 574509], 4.16);
-  const island = fs.find(f => f.tags.name === 'Ayhisar');
+  const island = fs.find(f => f.id === 'country/2/0/1');
   assert.ok(island && !countries.some(c => c.feature.id === island.id));
   assert.ok(cities.some(c => c.feature.id === island.capital.id));
   for (const z of [5.5, 6.3]) {
