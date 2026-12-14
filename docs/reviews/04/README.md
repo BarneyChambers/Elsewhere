@@ -27,7 +27,7 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [![Generated 02-biome](02-biome.webp)](02-biome.webp)
 
-- [#55](https://github.com/BarneyChambers/Elsewhere/issues/55) Give rivers a downhill water surface
+- [#55](https://github.com/BarneyChambers/Elsewhere/issues/55) Give rivers a downhill water surface — All 77 complete mountain sections now flow downhill, including মাধবখালী at 2,622 to 2,619 m. Checked 8,510 reaches across 40 more seeds with zero uphill profiles or mismatched junction levels. Select a river and drag the chart to follow it on the map.
 - [#60](https://github.com/BarneyChambers/Elsewhere/issues/60) Generate protected landscapes with local names
 - [#61](https://github.com/BarneyChambers/Elsewhere/issues/61) Fit primary and secondary roads to mountain terrain
 

@@ -1,0 +1,127 @@
+{
+  "original": "9d4a13d4",
+  "views": [
+    {
+      "issue": 53,
+      "name": "Island capital",
+      "file": "island-city",
+      "seed": "Survey-37c131d3",
+      "x": -24888053.46,
+      "y": -18098576.44,
+      "z": 7,
+      "match": "Jeju and the southern Korean islands",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#6.38/33.83/126.62"
+    },
+    {
+      "issue": 54,
+      "name": "Country label",
+      "file": "country-label",
+      "seed": "Survey-37c131d3",
+      "x": -24716295.33,
+      "y": -20231002.53,
+      "z": 4.42,
+      "match": "East Asian coast and islands",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#3.83/32.16/126.8"
+    },
+    {
+      "issue": 55,
+      "name": "Water level",
+      "file": "river-profile",
+      "seed": "Survey-d0d10597",
+      "x": -1380901.05,
+      "y": 3218973.3,
+      "z": 11.6,
+      "match": "Teesta valley and Himalayan foothills",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#11.08/27.08/88.43",
+      "revision": "6e75574e"
+    },
+    {
+      "issue": 56,
+      "name": "Village junction",
+      "file": "rural-artery",
+      "seed": "Survey-5b6d82f1",
+      "x": 23992,
+      "y": -8671,
+      "z": 11.33,
+      "match": "Ankara and the northern ring motorway",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#10.59/39.96/32.884"
+    },
+    {
+      "issue": 57,
+      "name": "Station approach",
+      "file": "rail-approach",
+      "seed": "Survey-2e9b09eb",
+      "x": 233208.68,
+      "y": -218888.54,
+      "z": 17.8,
+      "match": "Canacona station, Goa",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.4/15.006824/74.039434"
+    },
+    {
+      "issue": 58,
+      "name": "Pier and shore",
+      "file": "pier-deck",
+      "seed": "Survey-3e84e718",
+      "x": -10364107,
+      "y": 1490871,
+      "z": 19,
+      "match": "Old fishing harbour, Sidon",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#18.38/33.56503/35.36818"
+    },
+    {
+      "issue": 59,
+      "name": "Level crossing",
+      "file": "rail-walk",
+      "seed": "Survey-2e9b09eb",
+      "x": 229960.83,
+      "y": -216740.7,
+      "z": 18.95,
+      "match": "Station Road crossing in Sheringham",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.87/52.941449/1.20986"
+    },
+    {
+      "issue": 60,
+      "name": "Highland reserve",
+      "file": "nature-reserve",
+      "seed": "Survey-d0d10597",
+      "x": -1360934,
+      "y": 3180816,
+      "z": 10.18,
+      "match": "Mahananda Wildlife Sanctuary and the Teesta",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#9.66/26.87/88.39"
+    },
+    {
+      "issue": 61,
+      "name": "Mountain road",
+      "file": "mountain-pass",
+      "seed": "Survey-d0d10597",
+      "x": -1439610,
+      "y": 3201048,
+      "z": 13.16,
+      "match": "Roads below Darjeeling",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#12.64/27.004/88.257"
+    },
+    {
+      "issue": 62,
+      "name": "Field access",
+      "file": "field-access",
+      "seed": "Survey-b88cdd26",
+      "x": -15558700,
+      "y": -15294288,
+      "z": 15.02,
+      "match": "Wooded farmland near Veliky Novgorod",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#13.73/58.55645/31.06037"
+    },
+    {
+      "issue": 63,
+      "name": "Formal drive",
+      "file": "formal-entrance",
+      "seed": "Survey-47a1ee31",
+      "x": -442.42,
+      "y": -811.86,
+      "z": 18.66,
+      "match": "Akasaka Palace, Tokyo",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#18.01/35.68116/139.72896"
+    }
+  ]
+}
