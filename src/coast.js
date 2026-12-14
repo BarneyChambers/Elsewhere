@@ -498,6 +498,25 @@ function landingTarget(w, root, roads) {
   }
   return end;
 }
+// A ray cast uses the terrain function whereas the detailed map and
+// exports use the same fixed sea contours. Move only their final few
+// metres onto the deck. Keep the original ray hit as a deck vertex.
+function pierJoint(w, end, root) {
+  const length = dist(end, root);
+  if (length < 0.2) return root;
+  const start = lerp(root, end, Math.min(12, length - 0.1) / length);
+  const sea = sheets(w, bounds([start, root]), 14, 'sea');
+  const wet = p => sea.some(f => contains(p, f.p) && !f.holes?.some(h => contains(p, h)));
+  if (!wet(root) || wet(start)) return root;
+  let dry = start,
+    water = root;
+  for (let i = 0; i < 16; i++) {
+    const mid = lerp(dry, water, 0.5);
+    if (wet(mid)) water = mid;
+    else dry = mid;
+  }
+  return dist(dry, root) > 0.001 ? dry : root;
+}
 export function waterfront(w, t) {
   if (!t.coast) return [];
   return w.shorelines.get(t.id, () => {
@@ -575,9 +594,11 @@ export function waterfront(w, t) {
     // building setbacks without creating new city blocks in the sea.
     function pier(suffix, root, deck, tags) {
       const end = landingTarget(w, root, approaches);
+      const joint = end ? pierJoint(w, end, root) : root;
       if (end && dist(end, root) > 0.1)
-        out.push(line(id + '/landing' + suffix, [end, root], { highway: 'footway', surface: 'paved' }));
-      out.push(line(id + '/pier' + suffix, [root, ...deck], { man_made: 'pier', highway: 'footway', ...tags }));
+        out.push(line(id + '/landing' + suffix, [end, joint], { highway: 'footway', surface: 'paved' }));
+      const points = joint === root ? [root, ...deck] : [joint, root, ...deck];
+      out.push(line(id + '/pier' + suffix, points, { man_made: 'pier', highway: 'footway', ...tags }));
     }
     if (port) {
       const at = (a, b) => add(add(shore, v, a * scale), u, b * scale);
