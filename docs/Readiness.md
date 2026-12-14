@@ -1,6 +1,6 @@
 # What it takes to ship a world
 
-**Reviewed estimate • 64 / 100** &nbsp; **Target • 95 / 100** &nbsp; **Scope • offline JavaScript game maps**
+**Reviewed estimate • 70 / 100** &nbsp; **Target • 95 / 100** &nbsp; **Scope • offline JavaScript game maps**
 
 A player should be able to pick an unfamiliar seed, plan a journey, visit a real entrance, save the game and return to the same street after an update. A developer should be able to export that district and use it without the viewer.
 
@@ -69,9 +69,9 @@ Run `node tools/readiness.mjs` to total the reviewed evidence. `--release` also 
 
 | Check | Points | Evidence | What must work |
 | :-- | --: | :-- | :-- |
-| identity | 2 | Open | Identify the actual generator revision in the game API, exports and saves. Two clean builds must agree. A rule change must invalidate the old identity. |
-| restore | 2 | Open | Round-trip seed, camera, layers and game data offline in at least 20 worlds. Compare restored geometry and feature IDs. Preserve an older playable world across an engine change. |
-| integrity | 2 | Open | Reject damaged, malformed and incompatible saves before changing the open world. Exercise a supported recovery path and test it in a fresh browser session. |
+| identity | 2 | [Reviewed](Release-evidence.md#identity) | Identify the actual generator revision in the game API, exports and saves. Two clean builds must agree. A rule change must invalidate the old identity. |
+| restore | 2 | [Reviewed](Release-evidence.md#restore) | Round-trip seed, camera, layers and game data offline in at least 20 worlds. Compare restored geometry and feature IDs. Preserve an older playable world across an engine change. |
+| integrity | 2 | [Reviewed](Release-evidence.md#integrity) | Reject damaged, malformed and incompatible saves before changing the open world. Exercise a supported recovery path and test it in a fresh browser session. |
 
 ### Exports
 

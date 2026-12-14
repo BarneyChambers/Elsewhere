@@ -28,3 +28,38 @@ node --test tests/harbour-audit.test.js tests/marina-shore.test.js tests/pier-sh
 ```
 
 The basin check samples every two metres inside the polygon. Walks and ferry channels are checked every metre and at the last vertex. Decks and walls cross the uncertain shoreline, so their overwater checks start 26 metres from the root and always include the tip. These tests establish local geometry. The journey checks separately cover routing from town to the landing.
+
+## identity
+
+Tested [ef44a6b](https://github.com/BarneyChambers/Elsewhere/tree/ef44a6b8a07a09510a533af8f24cc0b5c7c55a22) on 14 December 2026 with Node 24 and offline Chrome. The [browser acceptance test](../tests/world-files.cjs) built two fresh copies, then deliberately changed the seed rule in just one of them. All checks used the same public version, 1.4.0.
+
+| Measurement | SHA-256 |
+| :-- | :-- |
+| Original generator, both copies | `077e1cbd843d845130de8db5b1228b2caa47db5d55e9790fc50ca22012c752d2` |
+| Original HTML, both copies | `06c60b5a86fdfd175c4d915440ee8e4424912dff63946621dc2493dfa5b6cfc4` |
+| Modified generator | `6d11d4fa3f400f562062082fccf0765f513f723650c647261c2abd074674e596` |
+
+The [identity tool](../tools/identity.mjs) hashes the normalized engine sources and geometry libraries. It excludes the renderer, styles, save codec and generated revision file. Even a harmless change to a hashed file can require the original engine. This deliberately favours reproducibility. Production builds check `node tools/identity.mjs --check` after building. The CLI also refused a stale revision when another edit was made mid-test. Running against the isolated source succeeded.
+
+The game API, save, XML generator field, GeoJSON, local feature data, street data and command-line manifest all reported the same identity. The [viewer smoke test](../tests/browser.cjs) verified downloads including PNG with zero remote requests. PNG is a picture, so this check applies to data files.
+
+## restore
+
+The [round-trip test](../tests/saves.test.js) compared IDs, coordinates, geometry types and tags at zoom 18 in **20 distinct worlds**. Each comparison used a new instance with a different cache size. All 20 retained the full seed, sub-metre camera, layer flags and JSON game progress, including the stored identifier of an actual feature. The second serialization was identical.
+
+An independent offline session opened a 3,207,109-byte HTML copy after the test update. The same scene in the new generator had different geometry. The preserved copy still produced the original map digest `485882e65febdd5cdd265730b89e5a5fee156930d45b0f8558872e66245673c6`. Re-saving from a 320 × 589 window gave identical HTML and the same 586-byte JSON. Another new session opened that copy and reproduced the original features. An HTML copy preserves the map engine and the optional JSON payload. A game that interprets those data must also retain its own code.
+
+## integrity
+
+The tests used truncated JSON, a changed score, edited schema and version, a different engine, invalid cameras and layers, oversize data, deep or circular objects and non-JSON game state. The updated browser refused malformed, damaged and incompatible files while preserving its title, seed, layer choices and view link. After an error in a fresh session, the original copy accepted the valid JSON and restored the scene. Text that looks like HTML remained data in both copies. The checksum can detect accidental changes. It does not establish authorship.
+
+To reproduce the saved-world checks, start from the [reviewed source](https://github.com/BarneyChambers/Elsewhere/tree/ef44a6b8a07a09510a533af8f24cc0b5c7c55a22). The last two commands require Playwright and Chrome. They save diagnostics under the specified output directory.
+
+```sh
+node tools/build.mjs
+node tools/identity.mjs --check
+node --test tests/saves.test.js tests/exports.test.js
+node tools/export.mjs qa/cli barney 100 100 500 500
+node tests/browser.cjs qa/viewer
+node tests/world-files.cjs qa/restore
+```

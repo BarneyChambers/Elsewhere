@@ -39,6 +39,7 @@ Open **Elsewhere.html** in a browser. The file contains the engine, viewer, back
 | **P** → Languages | Show the language overlay or jump to a city in any of 16 languages. |
 | **L** → Layers | Toggle rivers, borders, terrain colours, transport, greenery, buildings and labels. |
 | **D** → Pick two points | Switch between **Drive** and **Walk** to compare the same trip. The dotted green walk includes an estimated time at 4.8 km/h. |
+| **E** → World saves | Save a portable HTML copy to keep this generator or reopen a JSON save in a matching build. |
 | **R** · **Home** · **M** · **E** | Roll a new seed, return to the starting city, hide the controls or export the view. |
 
 ## A tour of the world
@@ -122,8 +123,28 @@ console.log(chunk.id, buildings.length);
 - **Rivers** have a direction, a downstream ID and a water level. `world.riverProfile(id)` supplies coordinates, metres along the channel, surface elevation and width. `world.watercourseAt(x, y)` measures distance from the bank.
 - **Countries** have a stable ID, a label position and one capital chosen from actual cities. `world.countryAt(x, y)` returns `null` at sea or in a region with no eligible city. `world.countriesIn(bounds)` returns regions with a label or a capital in the window.
 - **Streaming** uses integer chunk indices, including negative ones. Features crossing a boundary can appear in both chunks. Deduplicate by feature ID.
-- **Saves** should keep the seed, generator version, coordinates and player changes. Upgrades can change names and geometry.
 - **Detail** depends on zoom. Use an overview for long journeys and request small windows at street level. Routes are computed within a local window and can return `null`.
+
+### Keep a world across updates
+
+In **Export → World saves**, choose **Save portable HTML** before updating. Open the resulting file to keep playing with the same generator, seed, camera and layers. **Save JSON** creates a smaller file for a matching build. **Open JSON** checks the file before replacing the open world. If the generator has changed, open your portable copy and load the JSON there.
+
+A game can store its own progress in the same format. The example assumes the `world` and `player` variables above.
+
+```js
+import { saveWorld, restoreWorld } from './src/index.js';
+
+const text = await saveWorld(world, {
+  camera: { x: player[0], y: player[1], z: 16.75 },
+  layers: { labels: true, terrain: true },
+  progress: { player, visited: [], inventory: ['map'] }
+});
+
+const restored = await restoreWorld(text);
+console.log(restored.world.generatorId, restored.progress.inventory);
+```
+
+Keep the game code and its engine build with the save. Elsewhere preserves JSON progress up to an **8 MiB total file size** and leaves its meaning to your game. Save checksums require Web Crypto, available in the offline viewer, Node.js and secure browser contexts. Run `node tools/build.mjs` after editing the generator to refresh the identity in the engine, viewer and exports. See [how we tested upgrades](docs/Release-evidence.md#restore).
 
 ## Export a district
 
