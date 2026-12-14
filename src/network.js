@@ -450,7 +450,25 @@ function routePair(w, { id, x, y, s, ruralLink = false }, t, includeRail) {
   const initial = isFast
     ? through(x, y, s, false, first, last)
     : curveRoad(anchor(x, y), anchor(y, x), s, t === 0 ? 0.76 : 1, false);
-  const path = alignRoad(w, initial, s, t, isFast, first?.gates.has(y.id), last?.gates.has(x.id));
+  // The major approaches of an established city also divide its wards.
+  // Preserve those sections while choosing a mountain pass in open country.
+  const leadIn = (place, other, express, p) =>
+    isFast
+      ? express?.gates.has(other.id)
+        ? 2300
+        : 208
+      : place.t === 0 && !place.metro
+        ? place.extent + 125 - dot(sub(p, place.p), unit(sub(other.p, place.p)))
+        : 208;
+  const path = alignRoad(
+    w,
+    initial,
+    s,
+    t,
+    isFast,
+    leadIn(x, y, first, initial[0]),
+    leadIn(y, x, last, initial.at(-1))
+  );
   if (!path) return [];
   const ref = (isFast ? pr.motor : pr.road) + rnd.int(1, t === 0 ? 99 : t === 1 ? 499 : 998);
   const tags = {

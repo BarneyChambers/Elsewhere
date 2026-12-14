@@ -262,11 +262,11 @@ function alignPass(w, points, first, last, margin, arterial = false) {
       break;
     }
   if (!alpine) return points;
-  const a = lead(points, direction, first ? 2300 : 208);
+  const a = lead(points, direction, first);
   const b = lead(
     [...points].reverse(),
     direction.map(k => -k),
-    last ? 2300 : 208
+    last
   );
   if (!a || !b || a.prefix.length + b.prefix.length >= points.length - 2) return points;
   const start = a.at,
@@ -312,7 +312,10 @@ function alignPass(w, points, first, last, margin, arterial = false) {
     const score = surfaceCost(w, alternative, coast || report.shoreMargin < 0.046);
     return { ...score, points: alternative };
   }
-  let best = candidate(arterial ? 640 : 690);
+  // A fixed city approach leaves less room to negotiate the hillside.
+  // Use finer stations there to fit curves between the urban edge and ridge.
+  const spacing = first > 208 || last > 208 ? 460 : 640;
+  let best = candidate(arterial ? spacing : 690);
   if (!arterial && baseline.peak > 0.46 && (!best || best.peak > 0.44 || best.cost > baseline.cost * 0.85)) {
     const option = candidate(855);
     if (option && (!best || option.cost < best.cost)) best = option;
@@ -320,7 +323,7 @@ function alignPass(w, points, first, last, margin, arterial = false) {
   return best && best.cost < baseline.cost * 0.975 ? best.points : points;
 }
 
-export function alignRoad(w, points, seed, t, fast, first = false, last = false) {
+export function alignRoad(w, points, seed, t, fast, first = 208, last = 208) {
   const start = points[0],
     end = points.at(-1),
     d = dist(start, end);
@@ -328,18 +331,22 @@ export function alignRoad(w, points, seed, t, fast, first = false, last = false)
   const rugged =
     !fast && d > 920 && [0, 0.36, 0.68, 1].some(u => climatePoint(w, ...lerp(start, end, u), null) > 826);
   const arterial = rugged && t < 2 && d > 3900;
-  const report = assessLine(w, points, rugged && !arterial);
+  const approach = arterial && (first > 208 || last > 208);
+  let report = assessLine(w, points, rugged && (!arterial || approach));
   if (fast) return report ? alignPass(w, points, first, last, report.shoreMargin) : null;
-  if (arterial && report) return alignPass(w, points, false, false, report.shoreMargin, true);
-  if (report && (!rugged || report.bad < 12 + report.reach * 0.004)) return points;
-  if (d < 370 || (d > 46000 && !report)) return report ? points : null;
-  const alternative = planStrip(w, start, end, seed, t, !report);
-  if (arterial && alternative)
-    return alignPass(w, alternative.points, false, false, alternative.report.shoreMargin, true);
-  if (
-    alternative &&
-    (!report || alternative.report.bad + alternative.report.reach * 0.014 < report.bad + report.reach * 0.014)
-  )
-    return alternative.points;
-  return report ? points : null;
+  if (!report && d > 46000) return null;
+  // Keep the initial town alignment on each approach. Replacing this
+  // inside the built-up area would change every adjoining parcel.
+  if (d >= 370 && (!report || (rugged && report.bad >= 12 + report.reach * 0.004))) {
+    const alternative = planStrip(w, start, end, seed, t, !report);
+    if (
+      alternative &&
+      (!report || alternative.report.bad + alternative.report.reach * 0.014 < report.bad + report.reach * 0.014)
+    ) {
+      points = alternative.points;
+      report = alternative.report;
+    }
+  }
+  if (!report) return null;
+  return arterial ? alignPass(w, points, first, last, report.shoreMargin, true) : points;
 }
