@@ -35,9 +35,11 @@ export function regionAt(w, p) {
 export const land = continentalField;
 // Trace a signed scalar field on a fixed triangulation. The edge keys are local
 // grid indexes, so neighbouring sheets use exactly the same interpolated vertices.
-export function contour(ix, iy, N, step, value, refine) {
+export function contour(ix, iy, N, step, value, refine, occupied) {
   const stride = N + 1,
-    v = new Float64Array(stride * stride);
+    base = stride * stride,
+    extra = occupied?.length ? [] : null,
+    v = new Float64Array(base + 9 * (occupied?.length || 0));
   let positive = 0,
     cursor = 0;
   for (let j = 0; j <= N; j++)
@@ -51,7 +53,8 @@ export function contour(ix, iy, N, step, value, refine) {
   if (!positive) return [];
   // A uniform sheet needs only its four corners. Mixed cells materialise
   // coordinates on the rim and at sign changes along triangle edges.
-  const xy = k => [(ix * N + (k % stride)) * step, (iy * N + Math.floor(k / stride)) * step];
+  const xy = k =>
+    k >= base ? extra[k - base] : [(ix * N + (k % stride)) * step, (iy * N + Math.floor(k / stride)) * step];
   if (positive === v.length) return [[xy(0), xy(N), xy(v.length - 1), xy(stride * N)]];
   const paths = new Map(),
     edge = new Map();
@@ -84,13 +87,40 @@ export function contour(ix, iy, N, step, value, refine) {
     else if (A) paths.set(a, cut(a, b));
     else if (B) paths.set(cut(a, b), b);
   };
+  // Re-sample the centre and two inner rings of each occupied cell.
+  // Its four outer edges are unchanged, even across a sheet boundary.
+  // Every new sample uses the actual terrain, including little islands.
+  const cells = extra ? new Map() : null;
+  if (extra)
+    for (const { p } of occupied)
+      cells.set((Math.floor(p[1] / step) - iy * N) * stride + Math.floor(p[0] / step) - ix * N, p);
+  function sample(p) {
+    const index = base + extra.length;
+    extra.push(p);
+    v[index] = value(...p);
+    return index;
+  }
+  function refineCell(p, outer) {
+    const centre = sample(p);
+    for (const ratio of [0.48, 0.11]) {
+      const inner = outer.map(k => sample(lerp(p, xy(k), ratio)));
+      for (let k = 0; k < 4; k++) {
+        const n = (k + 1) % 4;
+        tri(outer[k], outer[n], inner[n]);
+        tri(outer[k], inner[n], inner[k]);
+      }
+      outer = inner;
+    }
+    for (let k = 0; k < 4; k++) tri(outer[k], outer[(k + 1) % 4], centre);
+  }
   for (let j = 0; j < N; j++) {
     for (let i = 0; i < N; i++) {
       const a = j * stride + i,
         b = a + 1,
         c = b + stride,
         d = a + stride;
-      if ((i + j) % 2) {
+      if (cells?.has(a)) refineCell(cells.get(a), [a, b, c, d]);
+      else if ((i + j) % 2) {
         tri(a, b, c);
         tri(a, c, d);
       } else {
@@ -114,7 +144,12 @@ export function contour(ix, iy, N, step, value, refine) {
       paths.delete(t);
       t = next;
     } while (t !== start && t !== undefined);
-    if (t === start && ps.length >= 3 && Math.abs(area(ps)) > 0.0005 * step * step) rings.push(ps);
+    if (
+      t === start &&
+      ps.length >= 3 &&
+      (Math.abs(area(ps)) > 0.0005 * step * step || occupied?.some(site => contains(site.p, ps)))
+    )
+      rings.push(ps);
   }
   return rings;
 }
@@ -130,7 +165,7 @@ function refinedWater(w, f) {
   const rings = contour((x - shoreStep) / span, (y - shoreStep) / span, 50, span / 50, (u, v) => -land(w, u, v));
   return contourAreas(rings, 'pond/' + x + '/' + y, 0.08, { natural: 'water', water: 'pond' }, 'basin');
 }
-function fieldSheet(w, x, y, step, type) {
+function fieldSheet(w, x, y, step, type, occupied) {
   const id = type + '/' + step + '/' + x + '/' + y;
   if (type === 'sea') {
     // Sign checks are sufficient inside a uniform cell. Restore exact
@@ -141,7 +176,8 @@ function fieldSheet(w, x, y, step, type) {
       32,
       step,
       (a, b) => -shoreMarginAt(w, [a, b]),
-      (p, margin) => (Math.abs(margin) > 0.085 ? -land(w, ...p) : margin)
+      (p, margin) => (Math.abs(margin) > 0.085 ? -land(w, ...p) : margin),
+      occupied
     );
     const sea = contourAreas(rings, id, step * 0.015, { natural: 'water', water: 'sea' }, 'sea');
     return step === shoreStep ? sea.flatMap(f => refinedWater(w, f)) : sea;
@@ -217,7 +253,7 @@ export function contourAreas(rings, id, tolerance, tags, surface, minArea = 0) {
   }
   return out;
 }
-export function sheets(w, b, z, mode = null) {
+export function sheets(w, b, z, mode = null, atlas) {
   let step =
     z >= 14
       ? shoreStep
@@ -245,9 +281,31 @@ export function sheets(w, b, z, mode = null) {
   const ponds = new Set();
   const size = step * 32,
     layers = only ? [only] : ['sea', 'cover'];
+  const occupied = atlas ? new Map() : null;
+  if (atlas)
+    for (const site of atlas.sites) {
+      const k = Math.floor(site.p[0] / size) + '/' + Math.floor(site.p[1] / size);
+      if (!occupied.has(k)) occupied.set(k, []);
+      occupied.get(k).push(site);
+    }
   eachCell(b, size, (x, y) => {
     for (const t of layers) {
-      const list = cache.get(t + x + '/' + y + '/' + step, () => fieldSheet(w, x, y, step, t));
+      const id = t + x + '/' + y + '/' + step;
+      let list = cache.get(id, () => fieldSheet(w, x, y, step, t));
+      if (atlas && list.length && t === 'sea') {
+        const sites = occupied.get(x + '/' + y);
+        if (sites) {
+          const wet = ({ p }) =>
+            list.some(f => inside(p, f.box) && contains(p, f.p) && !f.holes?.some(h => contains(p, h)));
+          const missed = sites.filter(wet);
+          if (missed.length) {
+            const cacheKey = id + '/occupied/' + missed.map(t => t.id).join(',');
+            list = cache.get(cacheKey, () => fieldSheet(w, x, y, step, t, missed));
+            // Keep an unresolvable speck out of labels and hit tests only.
+            for (const site of sites) if (wet(site)) atlas.hidden.add(site.id);
+          }
+        }
+      }
       for (const f of list)
         if (hits(f.box, b)) {
           if (f.tags.water === 'pond') {

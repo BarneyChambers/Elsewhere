@@ -421,10 +421,12 @@ export class World {
       throw new RangeError('Query a smaller window or coarser zoom');
     const out = [],
       world = this;
+    let atlas;
     let basins = [];
     function append(f, detail = z) {
       if (!f || f.detail > detail || !hits(f.box, b)) return;
       const t = f.tags;
+      if (atlas?.hidden.has(f.id)) return;
       // Footpaths, house drives and street furniture are added after the main
       // road network. They need the same shoreline clearance as the streets.
       if (
@@ -488,17 +490,16 @@ export class World {
       );
     }
     if (z < 6) {
-      for (const f of sheets(this, b, z, opts.display ? 'display' : null)) append(f);
-      if (!opts.poisOnly && !opts.roadsOnly) {
-        const map = politicalMap(this, b, z);
-        const capitals = new Set();
-        for (const f of map) {
-          if (f.tags.capital) capitals.add(f.id);
-          append(f);
-        }
-        for (const t of regionalCities(this, b, z))
-          if (!capitals.has(t.id)) append(point(t.id, t.p, t.tags, { region: t.k, regional: true }));
-      }
+      const labels = !opts.poisOnly && !opts.roadsOnly;
+      const extent = opts.display ? pad(b, 20000) : b;
+      const map = labels ? politicalMap(this, extent, z) : [];
+      const capitals = map.filter(f => f.tags.capital).map(f => ({ id: f.id, p: f.p[0] }));
+      const seats = new Set(capitals.map(f => f.id));
+      const cities = labels ? regionalCities(this, extent, z).filter(t => !seats.has(t.id)) : [];
+      if (opts.display && labels) atlas = { sites: capitals.concat(cities), hidden: new Set() };
+      for (const f of sheets(this, b, z, opts.display ? 'display' : null, atlas)) append(f);
+      for (const f of map) append(f);
+      for (const t of cities) append(point(t.id, t.p, t.tags, { region: t.k, regional: true }));
       return out;
     }
     const tier = z >= 10 ? 2 : z >= 8 ? 1 : 0;
@@ -540,8 +541,9 @@ export class World {
       plans = [];
     if (z >= 11 && !opts.roadsOnly)
       for (const f of trunks) if (f.junctions) for (const exit of f.junctions) append(exit);
+    if (opts.display && z < 8) atlas = { sites: towns, hidden: new Set() };
     if (!opts.poisOnly && !opts.roadsOnly)
-      for (const f of sheets(this, b, z, opts.display ? 'display' : null)) append(f);
+      for (const f of sheets(this, b, z, opts.display ? 'display' : null, atlas)) append(f);
     if (!opts.roadsOnly && !opts.poisOnly && z <= 13) for (const f of politicalMap(this, b, z)) append(f);
     for (const f of waters) append(f);
     if (z >= 8 && !opts.poisOnly && !opts.roadsOnly) for (const f of summits(this, b, z)) append(f);
