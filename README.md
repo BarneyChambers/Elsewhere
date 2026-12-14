@@ -54,10 +54,16 @@ Open **Elsewhere.html** in a browser. The file contains the engine, viewer, back
 <td width="50%"><img src="docs/images/route.png" alt="A blue driving route crossing the river between two districts"><br><b>Street network</b><br>Junctions and connected roads become a graph for local pathfinding.</td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/images/air.png" alt="Northwick Airport and its terminal"><br><b>Civil aviation</b><br>Airports have runways, taxiways, terminals and road access.</td>
+<td width="50%"><a href="docs/Aviation.md"><img src="docs/images/air.png" alt="The curved terminal at Northwick Airport and its two runways"></a><br><b>Civil aviation</b><br>Northwick’s apron follows its curved passenger hall. Select a gate, bus stop or entrance to see how they connect.</td>
 <td width="50%"><img src="docs/images/military.png" alt="The boundary of a fictional restricted area"><br><b>Restricted land</b><br>Hatched land-use boundaries reserve ground in the countryside.</td>
 </tr>
 </table>
+
+### From a grass strip to a busy hub
+
+Open **Places → Nearby → Airports** to find a terminal, a freight field, a seaplane base or a flying club. Try the seed `Halcyon` and choose **Passenger terminals**. At Northwick, compare the walk to the terminal with the drive to the drop-off.
+
+[Explore the airport gallery, coordinates and game API →](docs/Aviation.md)
 
 ### Landmarks worth travelling for
 
@@ -132,6 +138,7 @@ console.log(chunk.id, buildings.length);
 ```
 
 - **World space** uses metres. X increases eastward and Y increases southward. The origin is the starting city.
+- **Airports** expose their runway layouts, operating roles, access rules and public arrival points through [`world.airportsIn(bounds, options)`](docs/Aviation.md#use-the-game-records).
 - **Plots** link buildings to frontages, entrances, occupants and shared holdings. [Query property boundaries](docs/V2-parcels.md) with `world.parcelsIn(bounds)`.
 - **Rivers** have a direction, a downstream ID and a water level. `world.riverProfile(id)` supplies coordinates, metres along the channel, surface elevation and width. `world.watercourseAt(x, y)` measures distance from the bank.
 - **Countries** have a stable ID, a label position and one capital chosen from actual cities. `world.countryAt(x, y)` returns `null` at sea or in a region with no eligible city. `world.countriesIn(bounds)` returns regions with a label or a capital in the window.

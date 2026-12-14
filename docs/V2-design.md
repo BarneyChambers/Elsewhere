@@ -22,6 +22,7 @@ Follow a café. A well-connected street attracts shops, a catchment can support 
 | Settlement | Existing site ID, independent of which side of the region is loaded | Economic role, catchment and resident and job budgets. Record the difference between modelled demand and actual built capacity. |
 | Neighbourhood | Complete town or ward and its local centres and entrances | Growth period and local demand, land-use constraints, street plan and building form |
 | Plot | Owning block and frontage, with a relationship to its road | Boundary, access, land use, building, address and occupants |
+| Airport | Host settlement and site ID, evaluated across the entire footprint | Catchment, road and rail access, terrain and climate determine which sites fit. [The site record](Aviation.md) links each runway, terminal and boarding point to its permissions and public approaches. |
 | Service | Stable line, ordered stops and individual boarding points | Passenger demand, intervals, connectivity and transfer costs |
 
 Use SI units and plain class names. A probability score is dimensionless. Do not pass it off as a measured income, a census or a return-period flood. Detailed game-only values belong in game records. Use supported, meaningful tags in OSM exports. Preserve all existing fields used by consumers.
