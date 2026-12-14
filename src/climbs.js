@@ -11,7 +11,6 @@ import {
   smooth,
   cross,
   dist,
-  dist2,
   dot,
   gridHash,
   inside,

@@ -1,6 +1,6 @@
 import { naturalCovers, coverScores } from './habitat.js';
 import { climatePoint, rangeName } from './relief.js';
-import { continentalField, pondSeed, shoreStep, shoreMarginAt, coastalBody } from './geography.js';
+import { continentalField, pondSeed, shoreStep, shoreMarginAt, coastalBody, lakeSpan } from './geography.js';
 import {
   roll,
   dist2,
@@ -273,6 +273,24 @@ function refinedWater(w, f) {
   const rings = contour((x - shoreStep) / span, (y - shoreStep) / span, 50, span / 50, (u, v) => -land(w, u, v));
   return contourAreas(rings, 'pond/' + x + '/' + y, 0.08, { natural: 'water', water: 'pond' }, 'basin');
 }
+// A simplified shoreline can be several fine cells from the true wet
+// sample. Recover a contributing lattice vertex inside the coarse ring.
+// Every town-scale sample is also present on the 50 m component grid.
+function sheetWaterBody(w, f, step) {
+  if (step === shoreStep) return coastalBody(w, ...f.p[0]);
+  const [l, t, r, b] = f.box;
+  // Allow one crossing cell at either end of the measured component.
+  // Larger sheets of open water need no flood fill.
+  if (r - l > lakeSpan + 2 * step || b - t > lakeSpan + 2 * step) return;
+  for (let y = Math.ceil(t / step) * step; y <= b; y += step)
+    for (let x = Math.ceil(l / step) * step; x <= r; x += step) {
+      if (land(w, x, y) >= 0) continue;
+      const p = [x, y];
+      if (contains(p, f.p) && !f.holes?.some(h => contains(p, h))) return coastalBody(w, x, y);
+    }
+  // A sliver clipped exactly at a tile edge can have only boundary samples.
+  return coastalBody(w, ...f.p[0]);
+}
 // A small coast margin accounts for shoals between coarse atlas samples.
 const coastalShelf = (value, step) => value > -step / 750000;
 function fieldSheet(w, x, y, step, type, occupied) {
@@ -297,19 +315,21 @@ function fieldSheet(w, x, y, step, type, occupied) {
     );
     const sea = contourAreas(rings, id, step * 0.015, { natural: 'water', water: 'sea' }, 'sea');
     if (mask) sea.mask = mask;
-    if (step !== shoreStep) return sea;
+    // The 100 m town sheets retain local water features. At regional
+    // scales a single interpolated patch can merge separate catchments.
+    if (step > 2 * shoreStep) return sea;
     for (const f of sea) {
       // A contour vertex lies on a wet/dry edge or on a wet sheet rim.
       // Keep the existing shoreline and islands, with one component ID
       // and a unique piece ID per sheet for clipped exports.
-      const body = coastalBody(w, ...f.p[0]);
+      const body = sheetWaterBody(w, f, step);
       if (!body?.startsWith('lake/')) continue;
       f.id = body + '/' + f.id.slice(4);
       f.coastalLake = body;
       f.surface = 'basin';
       f.tags = { natural: 'water', water: 'lake' };
     }
-    return sea.flatMap(f => (f.coastalLake ? [f] : refinedWater(w, f)));
+    return step === shoreStep ? sea.flatMap(f => (f.coastalLake ? [f] : refinedWater(w, f))) : sea;
   }
   const N = 32,
     total = (N + 1) ** 2;

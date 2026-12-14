@@ -54,7 +54,9 @@ export function rightOfWay(f) {
 export function clearOfCorridors(ps, box, corridors, entrance) {
   // Test polygon edges as well as the vertices. A large warehouse can
   // straddle a narrow stream without a single corner falling in the water.
-  return !corridors.test(pad(box, 5), g => {
+  // Segments are already indexed by their padded buffers. A second
+  // margin here only visits cells rejected by the overlap check below.
+  return !corridors.test(box, g => {
     if (!hits(g.buffer, box)) return false;
     if (g.area) {
       if (g.holes?.some(ring => contained(ps, ring))) return false;
@@ -682,7 +684,7 @@ function villageHome(tags, town, block, seed, width, main, terraced) {
 
 // Place frontages along the actual edges of the block. Corner lots compete
 // for area by deterministic priority and are tested against the whole block.
-export function develop(b, town, corridors, detail = 19, world) {
+export function develop(b, town, corridors, detail = 19, world, packLot) {
   const out = [],
     { id, kind, ps, s, density, A, c } = b;
   if (kind === 'open') return [];
@@ -795,7 +797,7 @@ export function develop(b, town, corridors, detail = 19, world) {
   const busy = (urban ? (density < 0.22 ? 0.44 : density < 0.48 ? 0.22 : 0.085) : 0.064) * (1 - fringe * 0.92);
   for (const lot of candidates) {
     const { u, v, roadPt, road, setback, main, k, i } = lot,
-      fid = id + '/lot' + k + '-' + i;
+      suffix = k + '-' + i;
     const seed = hashInt(s ^ Math.imul(37783, k) ^ Math.imul(i, 3779)),
       lr = random(seed);
     const origin = add(roadPt, v, setback);
@@ -811,7 +813,9 @@ export function develop(b, town, corridors, detail = 19, world) {
       if (
         !contained(test, ps, convex) ||
         (onLand && !test.every(onLand)) ||
-        taken.test(box, e => hits(e.box, box) && ringsIntersect(e.test, test)) ||
+        // Plots on this side have the same axes. Their width is capped
+        // below the spacing of the gates, even for an attached terrace.
+        taken.test(box, e => e.edge !== k && hits(e.box, box) && ringsIntersect(e.test, test)) ||
         !clearOfCorridors(test, box, corridors)
       )
         continue;
@@ -856,8 +860,15 @@ export function develop(b, town, corridors, detail = 19, world) {
         holes = [rectangle(add(origin, v, h * 0.5), u, w * 0.38, h * 0.43).reverse()];
       }
       const outline = holes ? shape : regionalHouse(local, seed, origin, u, v, w, h, terraced, shape);
-      out.push(polygon(fid, outline, tags, holes ? { holes } : undefined));
-      taken.add(box, { box, test });
+      // A display packet can consume the ordinary lot directly. Keep more
+      // complex footprints and any extended tags as regular features.
+      const packed = packLot && detail < 16 && !holes && packLot(suffix, outline, tags);
+      let fid;
+      if (!packed) {
+        fid = id + '/lot' + suffix;
+        out.push(polygon(fid, outline, tags, holes ? { holes } : undefined));
+      }
+      taken.add(box, { box, test, edge: k });
       if (fronts) fronts[k].push({ p: roadPt, origin, w });
       let customer = false;
       if (!industry && lr() < (shop ? 0.88 : office ? 0.58 : busy * (main ? 1.93 : 0.68))) {
@@ -875,6 +886,7 @@ export function develop(b, town, corridors, detail = 19, world) {
           for (const address of ['addr:street', 'addr:housenumber', 'addr:city'])
             if (tags[address]) business[address] = tags[address];
           if (cuisine) business.cuisine = cuisine;
+          fid ??= id + '/lot' + suffix;
           out.push(point(fid + '/business', holes ? add(origin, v, 3.5) : center, business));
           customer = true;
         }

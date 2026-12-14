@@ -1,4 +1,4 @@
-import { contains, polygon, LRU, simplify } from './math.js';
+import { contains, polygon, LRU, simplify, bounds } from './math.js';
 import { seaMask } from './terrain.js';
 import { terrainRaster } from './relief.js';
 import { develop } from './blocks.js';
@@ -20,22 +20,17 @@ const lotKeys = new Set([
   'roof:material'
 ]);
 function compactBlock(block, town, corridors, w) {
-  const rest = [],
-    values = [],
+  const values = [],
     attributes = [];
   const stem = block.id + '/lot';
-  for (const f of develop(block, town, corridors, 15, w)) {
-    const t = f.tags;
-    if (!t.building || !f.id.startsWith(stem) || f.holes || Object.keys(t).some(k => !lotKeys.has(k))) {
-      rest.push(f);
-      continue;
-    }
-    // Each record has a length and bounds before its unclosed coordinate ring.
-    values.push(5 + f.p.length * 2, ...f.box);
-    for (const p of f.p) values.push(p[0], p[1]);
+  function lot(suffix, ring, t) {
+    for (const k in t) if (!lotKeys.has(k)) return false;
+    const b = bounds(ring);
+    values.push(5 + ring.length * 2, b[0], b[1], b[2], b[3]);
+    for (const p of ring) values.push(p[0], p[1]);
     attributes.push(
       stem,
-      f.id.slice(stem.length),
+      suffix,
       t.building,
       t['building:levels'],
       t['roof:shape'],
@@ -46,7 +41,9 @@ function compactBlock(block, town, corridors, w) {
       t['building:material'],
       t['roof:material']
     );
+    return true;
   }
+  const rest = develop(block, town, corridors, 15, w, lot);
   const data = new Float64Array(values);
   return { rest, data, attributes, weight: data.byteLength + attributes.length * 10 + rest.length * 740 + 384 };
 }

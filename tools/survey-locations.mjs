@@ -2,23 +2,33 @@ import { createHash } from 'node:crypto';
 import { createWorld, metersPerPixel } from '../src/world.js';
 import { site, transport } from '../src/network.js';
 import { metroLayout } from '../src/metro.js';
-import { centerBox, along, length } from '../src/math.js';
+import { coastalPlaces } from '../src/coast.js';
+import { centerBox, along, length, add } from '../src/math.js';
 
 // Each slot still gets its own seed and random offset. No rendered image is
 // ever rejected. Survey uncurated sites by drawing coordinates first and
 // testing just the requested class of settlement. Record all fallbacks.
 function sampleArea({ w, round, i, random, choose, d, b, dest }) {
+  // Test the water side of a waterfront. The random camera itself may
+  // legitimately look inland, and enclosed lakes can also have harbours.
+  const offshore = coast => {
+    if (!coast) return;
+    const p = add(coast.shore, coast.u, 40);
+    return w.terrainAt(...p).ocean ? p : undefined;
+  };
   const remote = (tier, coastal = false) => {
     for (let n = 0; n < (coastal ? 950 : 90); n++) {
       const radius = tier === 2 ? 5000 : tier === 1 ? 1400 : 410;
       const draw = () => Math.round((2 * random() - 1) * radius);
       const a = site(w, tier, draw(), draw());
-      if (!a || (coastal && !a.coast)) continue;
+      const sea = coastal && offshore(a?.coast);
+      if (!a || (coastal && !sea)) continue;
       return {
         name: a.name,
         type: a.form,
         id: a.id,
         p: coastal ? a.coast.shore : a.p,
+        sea,
         region: w.region(...a.p),
         draws: n + 1
       };
@@ -62,7 +72,13 @@ function sampleArea({ w, round, i, random, choose, d, b, dest }) {
     case 4:
       return [remote(round % 2 === 0 ? 1 : 0), 13.19, 15.82, 1230, 'town'];
     case 5: {
-      const shore = round % 2 === 0 ? d('port') : remote(0, true) || d('port');
+      const port = () => {
+        const place = d('port');
+        if (!place) return;
+        const sea = offshore(coastalPlaces(w).find(t => t.coast?.shore === place.p)?.coast);
+        if (sea) return { ...place, sea };
+      };
+      const shore = round % 2 === 0 ? port() || remote(0, true) : remote(0, true) || port();
       return [shore, 12.55, 15.87, 466, 'coast'];
     }
     case 6: {
@@ -168,13 +184,22 @@ export function drawCamera(round, i) {
     mpp: metersPerPixel(z),
     terrain: ground.name,
     language: w.languageAt(x, y).code,
-    site: { id: site.id, draws: site.draws, x: site.p[0], y: site.p[1], z: site.z, region: site.region },
+    site: {
+      id: site.id,
+      draws: site.draws,
+      x: site.p[0],
+      y: site.p[1],
+      z: site.z,
+      region: site.region,
+      ...(site.sea ? { offshore: site.sea } : {})
+    },
     fallback: requested ? null : 'No ' + category + ' destination, using ' + site.name,
     offsetMetres: Math.hypot(site.p[0] - x, site.p[1] - y),
     bearingRadians: a,
     maximumOffset: r,
     biome: ground.biome,
     elevation: ground.elevation,
-    water: ground.ocean
+    water: ground.ocean || !!ground.water || ground.biome === 'pond',
+    ocean: ground.ocean
   };
 }

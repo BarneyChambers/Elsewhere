@@ -68,7 +68,7 @@ async function saveChecksum(text) {
     saveError('Open the offline viewer or an HTTPS page to verify a world save.', 'NO_CHECKSUM');
   const bytes = new TextEncoder().encode(text);
   if (bytes.byteLength > MAX_SAVE_BYTES) saveError('The world save exceeds the 8 MiB limit.', 'SAVE_TOO_LARGE');
-  const hash = await crypto.subtle.digest('SHA-256', bytes);
+  const hash = await globalThis.crypto.subtle.digest('SHA-256', bytes);
   return Array.from(new Uint8Array(hash), v => v.toString(16).padStart(2, '0')).join('');
 }
 

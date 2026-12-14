@@ -293,6 +293,7 @@ export function continentalField(w, x, y) {
 // a narrow inlet. Require a dry perimeter well beyond the coarse triangle,
 // even when the grid point sits on a sheet edge or a corner of four sheets.
 export const shoreStep = 50;
+export const lakeSpan = 2200;
 export function pondSeed(w, x, y) {
   return w.poolRims.get(x + '/' + y, () => {
     if (continentalField(w, x, y) >= 0) return false;
@@ -335,6 +336,7 @@ function enclosedWater(w, x, y) {
   if (first >= 0) return null;
   if (first < -0.08) return 'ocean';
   const queue = [[x, y, id]],
+    pending = [queue[0]],
     seen = new Set([id]);
   function save(result) {
     for (const p of queue) cache.get(p[2], () => result);
@@ -345,8 +347,10 @@ function enclosedWater(w, x, y) {
     x1 = x,
     y1 = y,
     anchor = queue[0];
-  for (let i = 0; i < queue.length; i++) {
-    const [u, v] = queue[i];
+  // A deep walk usually reaches an open-sea limit before exploring the
+  // whole near-shore patch. An enclosed lake still visits every vertex.
+  while (pending.length) {
+    const [u, v] = pending.pop();
     for (let a = u - d; a <= u + d; a += d)
       for (let b = v - d; b <= v + d; b += d) {
         const key = a + '/' + b;
@@ -357,12 +361,13 @@ function enclosedWater(w, x, y) {
         if (h >= 0) continue;
         const p = [a, b, key];
         queue.push(p);
+        pending.push(p);
         if (a < anchor[0] || (a === anchor[0] && b < anchor[1])) anchor = p;
         x0 = Math.min(x0, a);
         y0 = Math.min(y0, b);
         x1 = Math.max(x1, a);
         y1 = Math.max(y1, b);
-        if (h < -0.08 || queue.length > 1100 || x1 - x0 > 2200 || y1 - y0 > 2200) return save('ocean');
+        if (h < -0.08 || queue.length > 1100 || x1 - x0 > lakeSpan || y1 - y0 > lakeSpan) return save('ocean');
       }
   }
   if (queue.length === 1) return save(pondSeed(w, x, y) ? 'pond' : 'ocean');
