@@ -33,9 +33,9 @@ self.onmessage = async ({ data: q, ports }) => {
       const world = workerWorld;
       payload = displayQuery(world, q.bounds, q.z);
       const relief = ports.length ? await receiveTerrain(ports[0], q) : null;
-      payload.relief = relief || world.terrainRaster(q.bounds, q.z);
+      payload.relief = relief || displayRelief(world, q.bounds, q.z);
     } else if (q.cmd === 'terrain') {
-      payload = { relief: workerWorld.terrainRaster(q.bounds, q.z) };
+      payload = { relief: displayRelief(workerWorld, q.bounds, q.z) };
     } else if (q.cmd === 'landmarks') {
       payload = workerWorld.landmarks(...q.origin);
     } else if (q.cmd === 'districts') {

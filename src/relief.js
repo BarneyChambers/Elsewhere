@@ -29,14 +29,9 @@ function easeRange(lo, hi, x) {
   const u = clamp((x - lo) / (hi - lo));
   return u * u * (3 - 2 * u);
 }
-export function climatePoint(w, x, y, out) {
-  const s = w.s;
-  const broad = noise(s + 8807, x / 1340000, y / 921000),
-    regional = noise(s + 8808, x / 348000, y / 193000);
-  const wx = x + noise(s + 159, x / 340000, y / 400000) * 99400 + noise(s + 196, x / 92500, y / 118000) * 20300;
-  const wy = y + noise(s + 163, y / 445000, x / 450000) * 114900 + noise(s + 199, x / 135000, y / 83000) * 25500;
-  const ux = wx + 0.57 * wy,
-    vy = wy - 0.57 * wx;
+function mountainHeight(w, x, y, ux, vy, ridge, regional, fine) {
+  const s = w.s,
+    broad = noise(s + 8807, x / 1340000, y / 921000);
   let belt = 1 - easeRange(0.037, 0.447, Math.abs(noise(s + 208, ux / 742000, vy / 1430000)));
   belt *= easeRange(-0.48, 0.45, noise(s + 894, x / 1140000, y / 1020000));
   const e = w.earth.cape,
@@ -58,9 +53,7 @@ export function climatePoint(w, x, y, out) {
     }
   }
   const fold = 1 - Math.abs(noise(s + 210, ux / 100200, vy / 213000));
-  const ridge = 1 - Math.abs(noise(s + 211, ux / 30700, vy / 78000));
   const crease = 1 - Math.abs(noise(s + 219, ux / 7600, vy / 17000));
-  const fine = noise(s + 273, x / 3540, y / 3890);
   const ramp = Math.max(0, 0.255 + 0.38 * broad + 0.27 * regional);
   let h =
     76 +
@@ -69,30 +62,49 @@ export function climatePoint(w, x, y, out) {
       belt *
       (371 + 2320 * fold * fold + 1450 * ridge * ridge * ridge + 665 * crease * crease * crease * crease);
   h += 57 * crease + 36 * fine;
+  return h;
+}
+export function climatePoint(w, x, y, out) {
+  const s = w.s;
   const home = easeRange(46000, 277000, Math.sqrt(x * x + y * y));
   const bp = w.earth.bay.p;
   const bay = easeRange(28000, 110000, Math.sqrt((x - bp[0]) ** 2 + (y - bp[1]) ** 2));
-  h = mix(112 + 47 * fine + 69 * ridge, h, home * bay);
+  const weight = home * bay;
+  const wx = x + noise(s + 159, x / 340000, y / 400000) * 99400 + noise(s + 196, x / 92500, y / 118000) * 20300;
+  const wy = y + noise(s + 163, y / 445000, x / 450000) * 114900 + noise(s + 199, x / 135000, y / 83000) * 25500;
+  const ux = wx + 0.57 * wy,
+    vy = wy - 0.57 * wx;
+  const ridge = 1 - Math.abs(noise(s + 211, ux / 30700, vy / 78000));
+  const fine = noise(s + 273, x / 3540, y / 3890);
+  // At the centre of either lowland, the mountain and rain-shadow fields
+  // have zero weight. Keep the exact original blend through the foothills.
+  let h = 112 + 47 * fine + 69 * ridge;
+  if (!weight && !out) return h;
+  const regional = noise(s + 8808, x / 348000, y / 193000);
+  if (weight) h = mix(h, mountainHeight(w, x, y, ux, vy, ridge, regional, fine), weight);
   if (!out) return h;
   const continental = noise(s + 1937, x / 2680000, y / 1640000);
   const lat = (y + continental * 741000 + noise(s + 127, x / 912000, y / 606000) * 187000) / 2920000;
   // Sun belts wander longitudinally and have no polar map boundary.
   const summer = Math.sin(lat),
     warm = 0.533 + 0.429 * summer;
-  const wind = noise(s + 1209, wx / 716000, wy / 831000),
-    rain = noise(s + 1210, wx / 103000, wy / 88500);
-  const subtropical = Math.exp(-(((summer - 0.56) / 0.285) ** 2));
-  let wet =
-    0.553 +
-    0.308 * wind -
-    0.235 * subtropical +
-    0.195 * continental +
-    0.147 * regional +
-    0.092 * rain +
-    0.064 * noise(s + 1211, wx / 25700, wy / 33100) +
-    0.044 * fine +
-    Math.min(h / 18000, 0.12);
-  wet = mix(0.62 + rain * 0.116, wet, home * bay);
+  const rain = noise(s + 1210, wx / 103000, wy / 88500);
+  let wet = 0.62 + rain * 0.116;
+  if (weight) {
+    const wind = noise(s + 1209, wx / 716000, wy / 831000);
+    const subtropical = Math.exp(-(((summer - 0.56) / 0.285) ** 2));
+    const inland =
+      0.553 +
+      0.308 * wind -
+      0.235 * subtropical +
+      0.195 * continental +
+      0.147 * regional +
+      0.092 * rain +
+      0.064 * noise(s + 1211, wx / 25700, wy / 33100) +
+      0.044 * fine +
+      Math.min(h / 18000, 0.12);
+    wet = mix(wet, inland, weight);
+  }
   const heat = warm - h / 6500 + regional * 0.058 + fine * 0.024 + 0.037 * rain;
   const forest = wet + 0.106 * noise(s + 871, wx / 33700, wy / 39000) + 0.045 * ridge + 0.031 * fine;
   const biome =
@@ -275,7 +287,7 @@ function reliefBlock(w, i, j, step) {
   }
   return rgba;
 }
-export function terrainRaster(w, b, z) {
+export function terrainRaster(w, b, z, hidden) {
   if (
     !Number.isFinite(z) ||
     !Array.isArray(b) ||
@@ -297,6 +309,8 @@ export function terrainRaster(w, b, z) {
   if (!(width > 0 && height > 0) || width * height > 5e6) throw new RangeError('Invalid relief window');
   const data = new Uint8ClampedArray(width * height * 4);
   eachCell([l, t, l + width - 1, t + height - 1], n, (i, j) => {
+    // Allow two samples around the edge for the canvas interpolation filter.
+    if (hidden?.(i * n * step, j * n * step, n * step, 2 * step)) return;
     const block = w.relief.get(step + '/' + i + '/' + j, () => reliefBlock(w, i, j, step));
     const x0 = Math.max(i * n, l),
       x1 = Math.min(i * n + n, l + width),

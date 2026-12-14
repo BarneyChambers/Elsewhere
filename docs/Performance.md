@@ -110,6 +110,34 @@ The terrain sampler can skip small coastal features if even the lowest possible 
 
 The expensive test is a cold regional road and rail query at zoom 8.07 in Survey-b44b0f74, centred at (1,339,889, 7,457,016) in a 1,280 × 755 frame. In two batches alternating builds, median times fell from 959 to 822 ms and from 939 to 798 ms. All 49 railway lines retained their geometry, elevations and structures. The coastal region in Survey-e2aaec5f varied by about 4 ms in either direction.
 
+## Lowland climate and open water
+
+Near the starting city and bay, the terrain blends into a low plain. At zero mountain weight, the same height and rainfall can be evaluated without the mountain and rain shadow samples. The foothills retain the complete blend. An eight-seed check against [2e92f00](https://github.com/BarneyChambers/Elsewhere/commit/2e92f006) matched all fields at 400,000 points, including both sides of the thresholds.
+
+The viewer also skips shading a block if opaque sea sheets cover the whole block and two extra samples around it. A hole, an island or an incomplete sheet keeps the full calculation. Zooms 4–7 always evaluate the terrain because the atlas can insert small inhabited islands. The public `world.terrainRaster` still returns full coverage. The worker display path uses `displayRelief` so a skipped patch can never replace a public sample in the cache.
+
+The table shows median milliseconds in Chrome at 1440 × 930. Each build opened each view three times in alternating order. The first frame includes opening the file and the pan figure covers nine movements of 140 pixels. The starting build was 2e92f00. The comparison build included just these two optimizations.
+
+| Place | Zoom | First full frame before | After | Pan before | After |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Open ocean | 9.1 | 876 | 532 | 59 | 19 |
+| Island channel | 10.58 | 660 | 547 | 79 | 79 |
+| Headland | 12.84 | 824 | 834 | 40 | 41 |
+| Central streets | 15.65 | 1,430 | 1,376 | 185 | 171 |
+| Bay | 14.25 | 2,909 | 2,835 | 387 | 372 |
+
+The first paired captures matched on all five views at rest and after three pans. On the [82-camera replay](Reviewing.md) no colour channel differed by 20 or more levels. A few pixels differed by up to 11 levels. Small timing changes need more runs to separate from normal variation. Five extra alternating pairs on the headland gave medians of 1,060 and 986 ms for the first frame and 53 and 51 ms for a pan. The direction of the difference reversed, so the result for that coast is inconclusive.
+
+```sh
+node tools/browser-benchmark.cjs qa/ocean 1440 930 Halcyon 9.1 -2457442.71 -645090.42
+node tools/browser-benchmark.cjs qa/islands 1440 930 Survey-0b50e64b 10.58 -668255 18727701
+node tools/browser-benchmark.cjs qa/headland 1440 930 Halcyon 12.84 331695.29 37352.03
+node tools/browser-benchmark.cjs qa/centre 1440 930 Halcyon 15.65 0 -165
+node tools/browser-benchmark.cjs qa/bay 1440 930 Halcyon 14.25 -188703 291650
+```
+
+Create the `qa` directory before running these commands. `node --test tests/display-relief.test.js` checks islands, masking on both workers, the public raster and the two lowlands.
+
 ## What the fast path preserves
 
 - Display zooms 14 and 15 store ordinary lot footprints and bounds as 64-bit coordinates with a dictionary for their fields. Each request sends a new buffer. The cache retains its own copy for the next movement.

@@ -372,25 +372,60 @@ export function contourAreas(rings, id, tolerance, tags, surface, minArea = 0) {
   }
   return out;
 }
+function shoreSpacing(z) {
+  return z >= 14
+    ? shoreStep
+    : z >= 12
+      ? 100
+      : z >= 10
+        ? 400
+        : z >= 9
+          ? 800
+          : z >= 8
+            ? 1600
+            : z >= 7
+              ? 3200
+              : z >= 6
+                ? 5800
+                : z >= 5
+                  ? 10300
+                  : 20000;
+}
+function completeSea(list, size) {
+  const f = list[0];
+  return (
+    list.length === 1 && f.surface === 'sea' && f.p.length === 4 && !f.holes?.length && area(f.p) === size * size
+  );
+}
+
+// Only the display may leave blank pixels behind opaque sea sheets. Atlas
+// sheets (z4–7) can be refined on demand for settlements in the main worker.
+export function seaMask(w, z) {
+  if (z < 8) return;
+  const step = shoreSpacing(z),
+    size = step * 32;
+  const covers = (i, j) => {
+    const id = 'sea' + i + '/' + j + '/' + step;
+    // A separate terrain worker has no sea geometry yet. Reject land with
+    // one sample before considering the more expensive contour.
+    const cached = w.sheets.map.get(id);
+    if (cached) return completeSea(cached, size);
+    if (shoreMarginAt(w, [(i + 0.5) * size, (j + 0.5) * size]) >= 0) return false;
+    return completeSea(
+      w.sheets.get(id, () => fieldSheet(w, i, j, step, 'sea')),
+      size
+    );
+  };
+  return (x, y, span, pad) => {
+    const right = Math.floor((x + span + pad) / size);
+    const bottom = Math.floor((y + span + pad) / size);
+    for (let i = Math.floor((x - pad) / size); i <= right; i++)
+      for (let j = Math.floor((y - pad) / size); j <= bottom; j++) if (!covers(i, j)) return false;
+    return true;
+  };
+}
 export function sheets(w, b, z, mode = null, atlas) {
-  let step =
-    z >= 14
-      ? shoreStep
-      : z >= 12
-        ? 100
-        : z >= 10
-          ? 400
-          : z >= 9
-            ? 800
-            : z >= 8
-              ? 1600
-              : z >= 7
-                ? 3200
-                : z >= 6
-                  ? 5800
-                  : z >= 5
-                    ? 10300
-                    : 20000;
+  const step = shoreSpacing(z);
   // A view of an ocean can span a thousand simple polygons. Keep these
   // separate so that panning never expands the cache for detailed land cover.
   const display = mode === 'display',
@@ -435,10 +470,7 @@ export function sheets(w, b, z, mode = null, atlas) {
         }
       // Opaque water hides the land layer. Keep any partial shore,
       // including a sheet with even one small island or exposed bank.
-      if (display && !only && t === 'sea' && list.length === 1) {
-        const f = list[0];
-        if (f.surface === 'sea' && f.p.length === 4 && !f.holes?.length && area(f.p) === size * size) break;
-      }
+      if (display && !only && t === 'sea' && completeSea(list, size)) break;
     }
   });
   return out;

@@ -1,4 +1,6 @@
 import { contains, polygon, LRU, simplify } from './math.js';
+import { seaMask } from './terrain.js';
+import { terrainRaster } from './relief.js';
 import { develop } from './blocks.js';
 
 // At neighbourhood zoom most visible features are ordinary buildings. They
@@ -165,6 +167,9 @@ export function displayQuery(w, b, z) {
     });
   }
   return { fs, houses: blocks ? packBlocks(blocks, b) : null };
+}
+export function displayRelief(w, b, z) {
+  return terrainRaster(w, b, z, seaMask(w, Math.floor(z)));
 }
 export function displayTransfer(view) {
   const transfer = [];

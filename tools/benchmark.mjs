@@ -1,7 +1,7 @@
 // Run with node --expose-gc tools/benchmark.mjs [seed] [rounds] [width] [height].
 // Times include the display LOD, climate image and the one-way structured clone.
 import { World, metersPerPixel, VERSION } from '../src/index.js';
-import { displayQuery, displayTransfer } from '../src/display.js';
+import { displayQuery, displayTransfer, displayRelief } from '../src/display.js';
 import { centerBox } from '../src/math.js';
 import { performance } from 'node:perf_hooks';
 const [seed = 'Halcyon', rounds = '1', width = '1440', height = '840'] = process.argv.slice(2);
@@ -44,7 +44,7 @@ for (const [name, p, z] of scenes) {
       t = performance.now();
     let packet = displayQuery(w, b, z),
       t1 = performance.now();
-    packet.relief = w.terrainRaster(b, z);
+    packet.relief = displayRelief(w, b, z);
     const t2 = performance.now();
     const n = packet.fs.length + (packet.houses?.count || 0);
     structuredClone(packet, { transfer: displayTransfer(packet) });
@@ -54,7 +54,7 @@ for (const [name, p, z] of scenes) {
       t4 = performance.now();
     const moved = b.map((v, i) => v + (i % 2 ? 0 : m * 100));
     packet = displayQuery(w, moved, z);
-    packet.relief = w.terrainRaster(moved, z);
+    packet.relief = displayRelief(w, moved, z);
     const t5 = performance.now();
     structuredClone(packet, { transfer: displayTransfer(packet) });
     const t6 = performance.now();
