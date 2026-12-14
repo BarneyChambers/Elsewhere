@@ -47,9 +47,9 @@ The follow-up uses commit `07659cd4` and viewer checksum `43f5590823d9`. Each pa
 | [![Reviewed 03-metro](03-metro.webp)](03-metro.webp) | [![Follow-up 03-metro](03-metro-after.webp)](03-metro-after.webp) |
 
 - [#9](https://github.com/BarneyChambers/Elsewhere/issues/9) Keep the collector network connected in metropolitan overview maps — At zoom 11.76 the inland and bay views went from 1,680 and 1,366 unsupported collector ends to zero across 7,200 in-frame endpoints, with both zoom 16 driving graphs unchanged.
-- [#16](https://github.com/BarneyChambers/Elsewhere/issues/16) Keep substantial green spaces visible at metropolitan zoom
+- [#16](https://github.com/BarneyChambers/Elsewhere/issues/16) Keep substantial green spaces visible at metropolitan zoom — At revision 79c6e3b the city view gained 187 parks covering 5.724 km². Tests check the same shapes and names from city to street zoom.
 - [#17](https://github.com/BarneyChambers/Elsewhere/issues/17) Distinguish short local connectors from numbered national corridors — Review 02 removed 17 short national references. The test preserves 206 connector alignments and 11 through routes.
-- [#18](https://github.com/BarneyChambers/Elsewhere/issues/18) Vary street and block density across downtown districts
+- [#18](https://github.com/BarneyChambers/Elsewhere/issues/18) Vary street and block density across downtown districts — The median street length in 12 centre windows fell from 18.52 to 15.29 km/km². The changes preserve the original markets, aligned street grids and large landmark reservations.
 
 ## 04 · গোপালগঞ্জ
 
