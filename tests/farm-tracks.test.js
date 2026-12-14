@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { World } from '../src/index.js';
+import { World, roadGraph, pathfind } from '../src/index.js';
 import { centerBox, pad, hits, intersection, contains, dist, segDist2 } from '../src/math.js';
 
 function crosses(track, f) {
@@ -39,10 +39,18 @@ test('agricultural tracks run from a road to a real field corner and avoid obsta
     );
     const fields = all.filter(f => f.surface === 'field' && f.tags.landuse !== 'forest');
     for (const f of lanes) {
+      const root = f.id.endsWith('/spur') ? all.find(g => g.id === f.id.slice(0, -5)) : f;
+      assert.ok(root && root.tags.highway === 'track', f.id);
       assert.ok(
-        roads.some(g => g.p.slice(1).some((q, i) => segDist2(f.p[0], g.p[i], q) < 1e-6)),
+        roads.some(g => g.p.slice(1).some((q, i) => segDist2(root.p[0], g.p[i], q) < 1e-6)),
         f.id
       );
+      if (root !== f) {
+        assert.ok(root.p.some(p => dist(p, f.p[0]) < 0.001));
+        const graph = roadGraph([root, f], { mode: 'walk' });
+        const walk = pathfind(graph, root.p[0], f.p.at(-1), { maxSnap: 0.01 });
+        assert.deepEqual(walk.ways, [root.id, f.id]);
+      }
       assert.ok(
         fields.some(g => g.p.some(p => dist(f.p.at(-1), p) < 0.01)),
         f.id
