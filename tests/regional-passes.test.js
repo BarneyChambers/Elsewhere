@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { World, metersPerPixel, roadGraph, pathfind } from '../src/index.js';
 import { along, centerBox, inside, length, dist, segDist2, dot, sub, unit } from '../src/math.js';
 import { staysDry } from '../src/alignment.js';
-import { transport } from '../src/network.js';
+import { site, transport } from '../src/network.js';
 import { climatePoint, naturalTerrain } from '../src/relief.js';
 
 function survey(seed, p, z) {
@@ -64,8 +64,17 @@ test('regional passes reduce long steep climbs on the hillside and the public te
   assert.equal(anchors.length, 130);
   assert.equal(
     fingerprint(anchors.map(f => [f.id, f.p[0], f.p.at(-1), f.tags.highway, f.tags.ref])),
-    'cba2679aaee4e455'
+    '74e59f92f96473d6'
   );
+  // Separating two overlapping grid streets moved one of the 260 ends.
+  // N45 now joins the bend beside the centre. Check both levels of detail.
+  const town = site(w, 1, -90, 199);
+  const link = anchors.find(f => f.id === town.id + '~p1/-90/200');
+  assert.equal(link.tags.ref, 'N45');
+  assert.deepEqual(link.p[0], town.rim[3]);
+  const local = w.query(centerBox(town.p, 1800), 14, { roadsOnly: true });
+  const approach = pathfind(roadGraph(local), town.p, along(link.p, 450), { maxSnap: 0.2 });
+  assert.ok(approach && Math.abs(approach.metres - dist(town.p, link.p[0]) - 450) < 0.2);
   for (const f of anchors) {
     assert.ok(staysDry(w, f.p), f.id);
     for (let j = 1; j < f.p.length - 1; j++) {
