@@ -88,7 +88,7 @@ function vergePoint(corridors, f, a, q, t, side, setback, shifts, paths, tree = 
   }
 }
 const platformShifts = [0, -5, 5, -11, 11, -17, 17];
-export function busPlatforms(w, f, towns, box, corridors, append) {
+export function busPlatforms(w, f, towns, box, corridors, append, sidewalks) {
   if (!['primary', 'secondary', 'tertiary'].includes(f.tags.highway) || f.tags.bridge || f.tags.tunnel) return;
   const near = pad(box, 8);
   if (!hits(f.box, near)) return;
@@ -102,13 +102,33 @@ export function busPlatforms(w, f, towns, box, corridors, append) {
       vergePoint(corridors, f, a, q, 0.45, 1, 0.25, platformShifts) ||
       vergePoint(corridors, f, a, q, 0.45, -1, 0.25, platformShifts);
     if (!p || !towns.some(t => dist2(t.p, p) < (t.metro ? 22700 : t.r * 0.93) ** 2)) continue;
+    const id = 'stop/' + key(p);
     append(
-      point('stop/' + key(p), p, {
+      point(id, p, {
         highway: 'bus_stop',
         public_transport: 'platform',
         bus: 'yes',
         name: f.tags.name || f.tags.ref || 'Bus'
       })
+    );
+    // A passenger on the waiting pad has no reason to use the nearest
+    // shop entrance. Follow the short normal back to this road's own
+    // pavement. Where the pavement is implicit, use its street instead.
+    if (sidewalks === undefined || f.tags.foot === 'no' || ['private', 'customers', 'no'].includes(f.tags.access))
+      continue;
+    let end = nearest(p, a, q);
+    for (const [u, v] of sidewalks?.[i] || []) {
+      const hit = intersection(p, end, u, v);
+      if (hit) end = hit.p;
+    }
+    if (dist2(p, end) < 0.01) continue;
+    append(
+      line(
+        id + '/walk',
+        [p, end],
+        { highway: 'footway', foot: 'yes', vehicle: 'no', surface: 'paved' },
+        { detail: 16, boarding: id }
+      )
     );
   }
 }
@@ -624,7 +644,16 @@ function deckPavements(w, deck, before, after, towns, out) {
     );
   }
 }
-export function streetDetails(w, roads, towns, box, z, fixtures, corridors = fixtures?.corridors) {
+export function streetDetails(
+  w,
+  roads,
+  towns,
+  box,
+  z,
+  fixtures,
+  corridors = fixtures?.corridors,
+  boarding = false
+) {
   const out = [],
     verges = [],
     grid = new Grid(120),
@@ -684,7 +713,7 @@ export function streetDetails(w, roads, towns, box, z, fixtures, corridors = fix
             const a = ps[j - 1],
               b = ps[j];
             if (pavedSegment(towns, a, b)) {
-              if (!cycle && z >= 17) (sidewalks[j] ??= []).push([a, b]);
+              if (!cycle && (z >= 17 || boarding)) (sidewalks[j] ??= []).push([a, b]);
               if (!path.length) {
                 start = j;
                 path.push(a);
@@ -696,6 +725,7 @@ export function streetDetails(w, roads, towns, box, z, fixtures, corridors = fix
         }
       }
     }
+    if (boarding) busPlatforms(w, f, towns, fixtures?.box ?? box, corridors, g => out.push(g), sidewalks);
     for (let i = 1; i < f.p.length; i++) {
       const a = f.p[i - 1],
         q = f.p[i],

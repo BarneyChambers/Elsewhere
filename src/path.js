@@ -75,6 +75,7 @@ export function roadGraph(features, { mode = 'drive', noded = false } = {}) {
       const speed = walk ? 4.8 : Number(f.tags.maxspeed) || 30;
       const one = !walk && f.tags.oneway === 'yes';
       edges.push({ a, b, metres: len, seconds: (len * 3.6) / speed, oneway: one, way: f.id });
+      if (walk && f.boarding && i === 1) edges.at(-1).boarding = true;
       if (motorway) fastEdges.push(edges.at(-1));
       nodes[a].next.push([b, len, f.id]);
       if (!one) nodes[b].next.push([a, len, f.id]);
@@ -130,6 +131,10 @@ function snapCandidates(graph, p, limit) {
     limit = Math.min(limit, Math.sqrt(d) + 28);
   }
   candidates.sort((a, b) => a.d - b.d);
+  // A selected passenger pad is an exact walking entrance. A nearby
+  // shop driveway is never a substitute when that entrance is isolated.
+  const boarding = candidates.find(c => c.e.boarding && c.d <= 0.05 && c.at <= 0.05);
+  if (boarding) return [boarding];
   // A neighbouring slip can lie within the normal fallback distance.
   // Never snap an on-carriageway endpoint onto it to evade a turn ban.
   const first = candidates[0];
