@@ -311,7 +311,7 @@ export function politicalMap(w, b, z) {
                 c.id,
                 c.p,
                 { place: 'country', name: c.name, ['name:' + c.language]: c.name },
-                { capital: c.capital }
+                { capital: c.capital, labelSites: area.labelSites }
               )
             );
           if (z < 6 && inside(c.capital.p, b)) {
@@ -390,6 +390,7 @@ function labelOf(w, area, seat, national) {
   let best = -Infinity,
     anchor = seat?.p;
   const gap = national ? 205000 : 34600;
+  const choices = national ? [] : null;
   const consider = q => {
     const p = unwarp(q),
       shore = continentalField(w, ...p);
@@ -402,6 +403,7 @@ function labelOf(w, area, seat, national) {
       0.22 * dist(q, centre) +
       0.32 * gap * Math.min(1, shore * 7) +
       (seat ? Math.min(gap, dist(p, seat.p)) * 0.92 : 0);
+    if (choices) choices.push({ p, score });
     if (score > best) {
       best = score;
       anchor = p;
@@ -415,6 +417,15 @@ function labelOf(w, area, seat, national) {
       consider(lerp(centre, a, ratio));
       consider(lerp(centre, lerp(a, b, 0.5), ratio));
     }
+  }
+  if (choices) {
+    // Reuse the inland candidates already surveyed in this country's
+    // convex territory. The renderer can then check the actual text size.
+    area.labelSites = choices
+      .sort((a, b) => b.score - a.score)
+      .filter(c => c.p !== anchor)
+      .slice(0, 24)
+      .map(c => c.p);
   }
   return (area.anchor = anchor);
 }
@@ -432,6 +443,11 @@ function summaryOf(w, nation) {
 export function countryAt(w, p) {
   if (continentalField(w, ...p) <= 0) return null;
   return summaryOf(w, nationAt(w, p));
+}
+// Avoid generating another nation's complete capital and province list
+// while evaluating a small candidate displacement in the atlas.
+export function nationalLand(w, id, p) {
+  return continentalField(w, ...p) > 0 && nationAt(w, p).id === id;
 }
 export function countriesIn(w, box) {
   const out = [];

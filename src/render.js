@@ -4,6 +4,7 @@ import {
   pad,
   hits,
   inside,
+  contains,
   centroid,
   dist,
   clamp,
@@ -18,6 +19,7 @@ import {
   segDist2
 } from './math.js';
 import { metersPerPixel } from './world.js';
+import { nationalLand } from './politics.js';
 import { colors as C, widths, icons, shopIcons } from './style.js';
 
 const landmarkGlyphs = {
@@ -972,9 +974,11 @@ export function renderMap(ctx, features, camera, opts = {}) {
   if (layers.labels !== false || (z >= 16 && layers.roads !== false))
     drawLabels(ctx, {
       placeLabels: opts.placeLabels,
+      world: opts.world,
       zebras,
       landmarks,
       places,
+      sea,
       roads,
       rivers,
       pois,
@@ -1049,9 +1053,11 @@ function drawLabels(
   ctx,
   {
     placeLabels,
+    world,
     zebras,
     landmarks,
     places,
+    sea,
     roads,
     rivers,
     pois,
@@ -1108,6 +1114,55 @@ function drawLabels(
     ctx.fillText(text, x, y);
   }
   const labelledPlaces = new Map();
+  // Mark only verified inland candidates. Projected offsets alone can
+  // move names across an entire strait or into a neighbouring country.
+  let coast;
+  if (z < 7.65 && layers.boundaries !== false && !layers.languages && sea.length) {
+    coast = new Grid(140 / px);
+    for (const f of sea) coast.add(f.box, f);
+  }
+  const wet = p =>
+    coast?.test(
+      [p[0], p[1], p[0], p[1]],
+      f => inside(p, f.box) && contains(p, f.p) && !f.holes?.some(h => contains(p, h))
+    );
+  const capitals = z < 7.65 ? places.filter(f => f.tags.capital === 'yes').map(f => project(f.p[0])) : [];
+  function countryLabel(f, width, size) {
+    const [cx, cy] = project(f.capital.p),
+      options = [];
+    function consider(p, check = false) {
+      const [x, y] = project(p),
+        dx = Math.abs(cx - x) - width / 2,
+        dy = Math.abs(cy - y);
+      if (!inside([x, y], view) || wet(p)) return;
+      if (check && !nationalLand(world, f.id, p)) return;
+      if (capitals.some(([a, b]) => Math.abs(x - a) < width / 2 + 16 && Math.abs(y - b) < size / 2 + 16)) return;
+      let score = dx < 25 && dy < 32 ? 8 : 0;
+      for (const sign of [-1, 1]) if (wet([p[0] + (sign * 0.36 * width) / px, p[1]])) score += 2;
+      if (score) options.push({ x, y, score });
+      else if (reserve(x, y, width, size, 8)) return [x, y];
+    }
+    for (const p of [f.p[0], ...(f.labelSites || [])]) {
+      const result = consider(p);
+      if (result) return result;
+    }
+    function reserveOption() {
+      for (const { x, y } of options.sort((a, b) => a.score - b.score))
+        if (reserve(x, y, width, size, 8)) return [x, y];
+    }
+    const named = reserveOption();
+    if (named || !world) return named;
+    // A narrow peninsula can miss all the interior samples. Search
+    // actual ground on either side of the seat before dropping a name.
+    options.length = 0;
+    for (const dy of [-32, 32, -40, 40, -26, 26, -48, 48]) {
+      for (const dx of [0, -8, 8, -16, 16, -24, 24, -32, 32, -40, 40, -48, 48]) {
+        const result = consider([f.capital.p[0] + dx / px, f.capital.p[1] + dy / px], true);
+        if (result) return result;
+      }
+    }
+    return reserveOption();
+  }
   // At z11 local lanes are still hidden. Give a signed arterial with no
   // other visible continuation its actual destination, even if tiny.
   let roadEnds;
@@ -1137,8 +1192,8 @@ function drawLabels(
     (a, b) => priority(b) - priority(a) || Number(b.tags.population || 0) - Number(a.tags.population || 0)
   );
   for (const f of places) {
-    const { place: k, name, capital } = f.tags,
-      [x, y] = project(f.p[0]);
+    const { place: k, name, capital } = f.tags;
+    let [x, y] = project(f.p[0]);
     const destination = k === 'hamlet' && roadEnds?.get(key(f.p[0]));
     const [min, max, size, weight] = {
       language: [4, 10.1, z < 7 ? 14 : 16, 700],
@@ -1182,22 +1237,16 @@ function drawLabels(
       secondary = k === 'suburb' || k === 'neighbourhood';
     textStyle(size, weight, k === 'state' || k === 'sea');
     const W = ctx.measureText(name).width;
-    let yy = dot ? y + 11 : y;
+    let yy = dot ? y + 11 : y,
+      showName;
     if (k === 'country' && f.capital) {
-      const [cx, cy] = project(f.capital.p);
-      if (Math.abs(cx - x) < W / 2 + 25 && Math.abs(cy - y) < 32) {
-        // Keep the capital dot on the actual city, including small islands
-        // where a national label and the seat can share an anchor.
-        yy = cy >= y ? cy - 32 : cy + 32;
-      }
-    }
-    let showName = reserve(
-      x,
-      dot ? y + 6 : yy,
-      W,
-      dot ? size + 13 : size,
-      secondary ? 4 : k === 'country' ? 8 : 5
-    );
+      const placement = countryLabel(f, W, size);
+      if (!placement) continue;
+      [x, y] = placement;
+      yy = y;
+      showName = true;
+    } else
+      showName = reserve(x, dot ? y + 6 : yy, W, dot ? size + 13 : size, secondary ? 4 : k === 'country' ? 8 : 5);
     if (!showName && dot && (capital === 'yes' || destination)) {
       showName = reserve(x, y - 6, W, size + 13, 5);
       yy = y - 11;
