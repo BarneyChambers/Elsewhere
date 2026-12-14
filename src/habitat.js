@@ -1,7 +1,7 @@
 // Local land cover uses the same continuous climate as the atlas. Scores are
 // relative suitability. Zero leaves open land for fields or settlement.
 import { noise, clamp, dist, dist2, gridHash, roll } from './math.js';
-import { climatePoint } from './relief.js';
+import { climateBiome, climatePoint } from './relief.js';
 
 // Older settlement and farming regions have stable centres independent of
 // any actual town. The distances also describe travel into their hinterlands.
@@ -139,13 +139,17 @@ export function habitatAt(w, x, y) {
   };
 }
 export function settlementSuitability(w, p, access, region) {
+  // Settlement capacity uses the regional climate. A sheltered patch of
+  // trees on one slope should not move the town serving the whole valley.
   const climate = climatePoint(w, ...p, {});
   const viable = carryingCapacity(climate);
   if (!viable) return viable;
   const remote = highlandIsolation(w, p[0], p[1], climate, region);
   return !remote || access() ? viable : viable * (1 - remote);
 }
-function carryingCapacity({ biome, wet, height, heat }) {
+function carryingCapacity(climate) {
+  const { wet, height, regionalHeat: heat } = climate;
+  const biome = heat === climate.heat ? climate.biome : climateBiome(climate, heat);
   if (biome === 'ice' || height > 3780 || heat < 0.065) return 0;
   if (biome === 'alpine') return 0.077;
   if (biome === 'tundra') return 0.085;

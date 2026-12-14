@@ -106,46 +106,57 @@ export function climatePoint(w, x, y, out) {
       Math.min(h / 18000, 0.12);
     wet = mix(wet, inland, weight);
   }
-  const heat = warm - h / 6500 + regional * 0.058 + fine * 0.024 + 0.037 * rain;
+  let heat = warm - h / 6500 + regional * 0.058 + fine * 0.024 + 0.037 * rain;
+  out.regionalHeat = heat;
+  // At the boreal treeline, local shelter varies with the folds of the
+  // hills and the prevailing wind. Keep the fine elevation field intact
+  // but fade out its repeated grid orientation in the thermal correction.
+  const margin = Math.abs(heat - 0.153);
+  if (margin < 0.055) {
+    const wind = noise(s + 275, (0.93 * x + 0.37 * y) / 3960, (0.93 * y - 0.37 * x) / 3590);
+    const shelter = noise(s + 276, (0.65 * ux + 0.35 * x) / 3950, (0.65 * vy + 0.35 * y) / 4420);
+    heat += (1 - easeRange(0.021, 0.055, margin)) * (wind * 0.012 + shelter * 0.014 - fine * 0.016);
+  }
   const forest = wet + 0.106 * noise(s + 871, wx / 33700, wy / 39000) + 0.045 * ridge + 0.031 * fine;
-  const biome =
-    heat < 0.046
-      ? 'ice'
-      : (h > 1960 && heat < 0.283) || h > 3070
-        ? 'alpine'
-        : heat < 0.153
-          ? 'tundra'
-          : heat < 0.323
-            ? forest > 0.379
-              ? 'taiga'
-              : 'steppe'
-            : wet < 0.151
-              ? 'dunes'
-              : wet < 0.245
-                ? 'desert'
-                : wet < 0.318
-                  ? 'scrub'
-                  : forest < 0.44
-                    ? 'steppe'
-                    : h > 1780
-                      ? 'upland'
-                      : heat > 0.707 && forest < 0.56
-                        ? 'savanna'
-                        : forest > 0.77 && heat > 0.687
-                          ? 'rainforest'
-                          : h < 167 && wet > 0.778
-                            ? 'wetland'
-                            : forest > 0.644
-                              ? 'forest'
-                              : 'grass';
   out.range = weight ? out.range * weight : 0;
   out.height = h;
   out.heat = heat;
   out.wet = wet;
   out.forest = forest;
-  out.biome = biome;
+  out.biome = climateBiome(out, heat);
   out.fine = fine;
   return out;
+}
+export function climateBiome({ height: h, forest, wet }, heat) {
+  return heat < 0.046
+    ? 'ice'
+    : (h > 1960 && heat < 0.283) || h > 3070
+      ? 'alpine'
+      : heat < 0.153
+        ? 'tundra'
+        : heat < 0.323
+          ? forest > 0.379
+            ? 'taiga'
+            : 'steppe'
+          : wet < 0.151
+            ? 'dunes'
+            : wet < 0.245
+              ? 'desert'
+              : wet < 0.318
+                ? 'scrub'
+                : forest < 0.44
+                  ? 'steppe'
+                  : h > 1780
+                    ? 'upland'
+                    : heat > 0.707 && forest < 0.56
+                      ? 'savanna'
+                      : forest > 0.77 && heat > 0.687
+                        ? 'rainforest'
+                        : h < 167 && wet > 0.778
+                          ? 'wetland'
+                          : forest > 0.644
+                            ? 'forest'
+                            : 'grass';
 }
 // Shorter wavelengths only matter close to the ground. A crosswind field
 // builds dune faces, while intersecting ridges break up exposed mountains.
