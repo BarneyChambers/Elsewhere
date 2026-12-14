@@ -2,6 +2,21 @@
 
 The worker generates the world. The main thread keeps a painted map under the pointer while the next area loads. The most expensive request is often a dense city just as individual buildings appear. Both a street close-up and a wider regional view can be much cheaper.
 
+## Airport layouts and ground access
+
+The [passenger layout comparison](Aviation.md#passenger-airports-in-500-worlds) alternated the old and new generator on 12 fresh seeds and 12 seeds selected for unusual fields. Each run generated starting facilities and then queried 160 km and 500 km squares on the same World. Times are medians in milliseconds during development. Each paired change compares the same seed before aggregating. It need not equal the difference between the two group medians.
+
+| Sample | Work | Earlier | Revised | Median paired change |
+| --- | --- | ---: | ---: | ---: |
+| Fresh | Start | 557 | 555 | +19 |
+| Fresh | 160 km square | 100 | 92 | 0 |
+| Fresh | 500 km square | 854 | 917 | +6 |
+| Selected fields | Start | 516 | 535 | +24 |
+| Selected fields | 160 km square | 24 | 29 | 0 |
+| Selected fields | 500 km square | 996 | 1,054 | −51 |
+
+These figures measure site planning, before the subsequent viewer and search changes. The wider query still has long outliers. In the fresh sample its slowest new run took 6.36 s. A large site can require extra terrain probes, a second terminal and a separate loop road. Overviews skip individual stand and parking details.
+
 ## Mountain streams
 
 The catchment search starts at surveyed river vertices. It evaluates fine rock and relief only where the flood reaches. A convex boundary around each catchment skips distant valleys before constructing their mesh. A bounded index supports nearby water and bank queries. The same 42 windows went from 8.81 to 3.01 seconds of combined planning in a development comparison. All 23,547 branch records and 5,083 trace checks remained in the sample.

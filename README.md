@@ -63,6 +63,10 @@ Open **Elsewhere.html** in a browser. The file contains the engine, viewer, back
 
 Open **Places → Nearby → Airports** to find a terminal, a freight field, a seaplane base or a flying club. Try the seed `Halcyon` and choose **Passenger terminals**. At Northwick, compare the walk to the terminal with the drive to the drop-off.
 
+For a transfer, try `Aviation-2b3123d8fa`. At Muara Harapan, choose **T2** and compare walking to T1 with driving around the loop.
+
+[![Muara Harapan’s circular Terminal 2 and the shared airport plan](docs/images/aviation-pair.webp)](docs/Aviation.md#between-two-terminals)
+
 [Explore the airport gallery, coordinates and game API →](docs/Aviation.md)
 
 ### Landmarks worth travelling for

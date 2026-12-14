@@ -82,7 +82,7 @@ The school, residential, railway, marina and village figures are from [review 07
 | Partial · passenger services | Rail, underground lines, bus stops and some ferries exist. Ordered stops, [public transport routes](https://wiki.openstreetmap.org/wiki/Public_transport), transfers, service intervals, tram corridors and depots are underdeveloped. | Select a destination, find a stop, board, transfer and finish on foot. Check service order and accessible approaches. |
 | Partial · cycling | Cycleways exist in particular corridors. There is little continuous coverage of protected approaches, crossings, signed cycle routes, parking or connections into housing. | Test a useful cycle trip from a suburb to work without motorway segments or missing links. |
 | Partial · freight and ports | Piers, cranes, marinas, ferry terminals and some coastal links exist. Rail sidings, container storage, port roads, breakbulk yards and distribution networks are sparse. | Trace a shipment from a warehouse to a suitable berth, with room on land for loading. |
-| Partial · aviation | Runways, taxiways, gates, hangars, aprons, terminals and road access already exist. Small airfields, helipads, varied layouts, airport identifiers and linked passenger services need work. | Check runway clearances, gate-to-terminal paths, ground transport and identifiers stable across zooms. |
+| Partial · aviation | [One or two passenger halls](Aviation.md#between-two-terminals), remote and private strips, heliports, freight and water bases have physical approaches. The 500-world survey found twelve airports with three runways. | Validate aircraft movements, ground services and trips beyond the public hall. Demand is estimated, with no passenger manifest or flight schedule. |
 
 ### 7. Physical geography
 
@@ -121,8 +121,8 @@ The school, residential, railway, marina and village figures are from [review 07
 
 | OpenMapTiles layer | Present in Elsewhere | Main remaining gap in the baseline |
 | :-- | :-- | :-- |
-| `aerodrome_label` | Named regional and international sites | Codes, elevations and priority for smaller airfields |
-| `aeroway` | Runways, gates, stands, taxiways, aprons and terminals | Variety of airfield forms and associated ground transport |
+| `aerodrome_label` | Named fields with searchable synthetic references | Elevations and label priority for smaller airfields |
+| `aeroway` | Runways, gates, stands, taxiways, aprons, circular and paired halls, terminal transfers | Controlled boarding, remote satellite connections and scheduled services |
 | `boundary` | National and provincial lines | Local, maritime and disputed borders, full relations |
 | `building` | Footprints, holes, some materials, levels and heights | Complexes, stacked parts, height offsets, regional plans |
 | `housenumber` | Numbers attached to buildings and entrances | Local numbering systems and multi-unit addressing |

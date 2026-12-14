@@ -6,6 +6,10 @@
 
 Three checks answer different questions. A route test asks whether a person can reach a building. A data check asks whether mapping tools can read the result. A visual comparison asks whether the important features still make sense when the camera moves away.
 
+## Passenger airports
+
+[Airport samples and route checks](Aviation.md#passenger-airports-in-500-worlds) cover 4,529 sites in the design survey. The offline tests in `tests/aviation.cjs` exercise 17 tours. Three start at two-hall airports. They check both search entries, the selected hall after a change, exact walking and driving destinations, returns to search and the length of each transfer after switching modes.
+
 ## Reference district
 
 The following snapshot records [**Elsewhere 1.4.0**](https://github.com/BarneyChambers/Elsewhere/tree/8389b73392d6a8108121f71be77889d4ef6b4c04) with seed `Halcyon`. The 3,200 × 2,600 m window is centred at X 0, Y −165. Regenerate it from the project root.

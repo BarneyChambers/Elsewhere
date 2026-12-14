@@ -6,6 +6,8 @@ Follow a café. A well-connected street attracts shops, a catchment can support 
 
 [Follow a mountain stream](Headwaters.md) to see how one catchment supplies the relief profile, water surface, exported junctions and downstream itinerary. The same permeability values determine drainage in the surrounding soil and the local contribution to channels.
 
+[Compare two airport terminals](Aviation.md#between-two-terminals) to see one town’s transport and population influence how much land to reserve. In each public hall the same entrance, kerb and boarding point serve the inspector, nearby search and route planner.
+
 ## Keep the dependency graph local
 
 1. **At a point, measure ground.** Combine the existing climate, relief, vegetation, geology, catchment and shore fields. Distinguish a regional prior from a detailed bank measurement. Sample a bounded neighbourhood. A query about land must never construct a town.
