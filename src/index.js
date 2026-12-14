@@ -9,6 +9,7 @@ export { landmarkKinds } from './landmarks.js';
 export { profiles } from './names.js';
 export { isOpenAt } from './commerce.js';
 export { nearby, categoryOf, regionalCategory, categoryLabel, searchText } from './search.js';
-export { terrainAt } from './drainage.js';
+export { terrainAt, traceRiver } from './drainage.js';
+export { contextAt } from './landscape.js';
 export { terrainRaster, biomePalette } from './relief.js';
 export { languages, languageList, languageRegions, LANGUAGE_SCALE } from './languages.js';

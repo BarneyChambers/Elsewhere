@@ -27,6 +27,7 @@ const core = [
   'relief',
   'habitat',
   'drainage',
+  'landscape',
   'terrain',
   'growth',
   'fringe',

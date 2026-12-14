@@ -26,7 +26,8 @@ import { populateMetro, metroLayout, cityExamples, metroLandmarks } from './metr
 import { makeGeography, coastalWater } from './geography.js';
 import { sheets, regionAt, land, protectedAreas } from './terrain.js';
 import { civicPlace, politicalMap, countryAt, countriesIn, regionalSeas } from './politics.js';
-import { makeBasin, rivers, watercourseAt, riverProfile, terrainAt } from './drainage.js';
+import { makeBasin, rivers, watercourseAt, riverProfile, traceRiver, terrainAt } from './drainage.js';
+import { contextAt } from './landscape.js';
 import {
   site,
   findSites,
@@ -223,6 +224,12 @@ export class World {
     return (this._languageDestinations = Array.from(chosen.values()).sort((a, b) =>
       a.language.name.localeCompare(b.language.name, 'en')
     ));
+  }
+  contextAt(x, y) {
+    return contextAt(this, x, y);
+  }
+  traceRiver(id, options) {
+    return traceRiver(this, id, options);
   }
   riverProfile(id) {
     return riverProfile(this, id);

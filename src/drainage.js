@@ -30,7 +30,7 @@ import {
   polygon,
   smooth
 } from './math.js';
-import { continentalField } from './geography.js';
+import { continentalField, coastalWater } from './geography.js';
 import { climatePoint, naturalTerrain } from './relief.js';
 import { languageAt } from './languages.js';
 import { placeName } from './names.js';
@@ -424,6 +424,9 @@ export function riverEdge(f, side, setback = 0) {
   }
   return ps;
 }
+function seasonalFlow(n, lake, discharge) {
+  return lake ? n.wet < 0.25 : n.wet < 0.255 && discharge < 1.43;
+}
 function stillWater(w, n, q) {
   const s = n.s,
     size = clamp(80 + Math.sqrt(q) * 146, 120, 1380);
@@ -442,7 +445,7 @@ function stillWater(w, n, q) {
     true
   );
   const tags = { natural: 'water', water: 'lake', name: placeName(languageAt(w, n.p), s + 85) };
-  if (n.wet < 0.25) tags.intermittent = 'yes';
+  if (seasonalFlow(n, true, q)) tags.intermittent = 'yes';
   return polygon('basin/' + n.i + '/' + n.j, p, tags, { surface: 'basin', centre: n.p, radius: size * 1.37 });
 }
 function reach(w, n, step) {
@@ -464,7 +467,7 @@ function reach(w, n, step) {
   const waterway = mainWidth < 10 ? 'stream' : 'river';
   const tags = { waterway, width: String(Math.max(1, Math.round(mainWidth))) };
   if (mainWidth >= 13 || roll(n.s, 744) < 0.34) tags.name = streamName(w, n);
-  if (n.wet < 0.255 && q < 1.43) tags.intermittent = 'yes';
+  if (seasonalFlow(n, false, q)) tags.intermittent = 'yes';
   const next = downstream(w, n);
   const drainsTo =
     end < 1 || next.shore < 0 ? null : (downstream(w, next) ? 'river/' : 'basin/') + next.i + '/' + next.j;
@@ -767,19 +770,151 @@ export function riverProfile(w, id) {
     points
   };
 }
+// Physical routing is over complete reaches. A tributary may have met
+// the coast before arriving at its nominal neighbour in the catchment grid.
+function incomingReaches(w, node) {
+  return inflow(w, node)
+    .filter(a => {
+      if (a.shore < 0 || riverRank(w, a) > 10) return false;
+      const course = watercourse(w, a);
+      return course.end === 1 && course.length >= 0.012;
+    })
+    .sort((a, b) => volume(w, b) - volume(w, a) || a.i - b.i || a.j - b.j);
+}
+const reachId = n => 'river/' + n.i + '/' + n.j;
+
+// The headwater follows the largest mapped contribution upstream of the
+// selected reach. Downstream we follow the exported drainsTo chain exactly.
+// Omit spacing for a compact itinerary. A sampled trace includes both
+// endpoints and every confluence, irrespective of the sampling interval.
+export function traceRiver(w, id, { limit = 128, spacing = 0 } = {}) {
+  if (spacing !== 0 && (!Number.isFinite(spacing) || spacing < 30 || spacing > 50000))
+    throw new RangeError('Expected a sample interval of 30 to 50,000 metres');
+  if (!Number.isInteger(limit) || limit < 1 || limit > 256) throw new RangeError('Expected 1 to 256 reaches');
+  const selected = riverProfile(w, id);
+  if (!selected) return null;
+  const [, i, j] = selected.id.split('/');
+  const start = junction(w, +i, +j);
+  let source = start;
+  let upstream = 1;
+  while (upstream < limit) {
+    const parent = incomingReaches(w, source)[0];
+    if (!parent) break;
+    source = parent;
+    upstream++;
+  }
+  const headwater = !incomingReaches(w, source).length;
+  const sections = [],
+    samples = spacing ? [] : null;
+  let metres = 0;
+  let node = source;
+  for (let k = 0; k < limit; k++) {
+    const current = node.key === start.key ? selected : riverProfile(w, reachId(node));
+    if (!current) break;
+    const { id, name, points, drainsTo, intermittent, water, fall } = current;
+    const from = points[0],
+      to = points.at(-1);
+    const previous = sections.at(-1);
+    if (previous && previous.drainsTo !== id) break;
+    const tributaries = incomingReaches(w, node)
+      .map(reachId)
+      .filter(value => value !== previous?.id);
+    if (samples) {
+      for (const q of points) {
+        const distance = q.metres + metres;
+        if (samples.length && q !== to && distance - samples.at(-1).metres < spacing) continue;
+        samples.push({ ...q, p: q.p.slice(), metres: distance, section: k });
+      }
+    }
+    sections.push({
+      id,
+      name,
+      water,
+      intermittent,
+      drainsTo,
+      tributaries,
+      runoff: volume(w, node),
+      from: from.p,
+      to: to.p,
+      startLevel: from.elevation,
+      endLevel: to.elevation,
+      offset: metres,
+      metres: current.metres,
+      fall
+    });
+    metres += current.metres;
+    if (!drainsTo?.startsWith('river/')) break;
+    node = downstream(w, node);
+    if (!node) break;
+  }
+  if (!sections.length) return null;
+  const last = sections.at(-1);
+  const outlet = !last.drainsTo ? 'coast' : last.drainsTo.startsWith('basin/') ? 'lake' : 'limit';
+  const receiver = outlet === 'coast' ? coastalWater(w, ...last.to) : outlet === 'lake' ? 'lake' : null;
+  return {
+    selected: selected.id,
+    basinId: outlet === 'limit' ? null : last.drainsTo || last.id,
+    receiver,
+    source: sections[0].id,
+    headwater,
+    outlet,
+    complete: headwater && outlet !== 'limit',
+    metres,
+    fall: sections[0].startLevel - last.endLevel,
+    ...(samples ? { points: samples } : {}),
+    sections
+  };
+}
+
+// Approximate drainage divides by the same junction cells that contribute
+// runoff. Near a channel, use the actual valley even at a cell boundary.
+// The terminal reach identifies a coastal outlet or a closed lake.
+export function drainageBasin(w, p, channel) {
+  let node = null;
+  if (channel) {
+    const [, i, j] = channel.id.split('/');
+    node = junction(w, +i, +j);
+  } else {
+    const x = Math.round(dot(p, w.basin.side) / reachSize),
+      y = Math.round(dot(p, w.basin.axis) / reachSize);
+    let best = Infinity;
+    for (let i = x - 2; i <= x + 2; i++)
+      for (let j = y - 2; j <= y + 2; j++) {
+        const candidate = junction(w, i, j);
+        const d = dist2(p, candidate.p);
+        if (d < best) {
+          best = d;
+          node = candidate;
+        }
+      }
+    if (node.shore < 0) return null;
+  }
+  let first = null;
+  for (let k = 0; k < 128; k++) {
+    const next = downstream(w, node);
+    const id = next ? reachId(node) : 'basin/' + node.i + '/' + node.j;
+    const visible = riverRank(w, node) <= 10;
+    if (visible && !first) first = id;
+    if (!next || next.shore < 0 || (visible && watercourse(w, node).end < 1))
+      return { id, first, outlet: next ? 'coast' : 'lake', mapped: visible };
+    node = next;
+  }
+  return { id: null, first, outlet: 'limit', mapped: false };
+}
+
 // Bound the surrounding relief on both sides of a channel. Combine the
 // bounds from every tributary so switching to another nearest bend does
 // not cut a cliff through the valley. Actual water always has priority.
 const bankMargin = 180,
   valleyMargin = 3600;
-function sampleWater(w, x, y, ground) {
-  const range = ground ? valleyMargin : bankMargin,
+function sampleWater(w, x, y, ground, margin = bankMargin) {
+  const range = ground ? valleyMargin : margin,
     p = [x, y];
   let result = null,
     closest = Infinity,
     floor = 0,
     ceiling = Infinity;
-  function consider(gap, bankDistance, elevation, water, id) {
+  function consider(gap, bankDistance, elevation, water, id, n) {
     if (ground && bankDistance > 0) {
       const d = bankDistance;
       // The constraint weakens continuously towards its outer edge.
@@ -789,9 +924,10 @@ function sampleWater(w, x, y, ground) {
       // is free to descend toward a separate valley.
       floor = Math.max(floor, elevation + 0.035 * Math.min(100, d) - Math.max(0, d - 100) * flank);
     }
-    if (gap >= closest || bankDistance > bankMargin) return;
+    if (gap >= closest || bankDistance > margin) return;
     closest = gap;
     result = { id, water, elevation, bankDistance };
+    if (margin > bankMargin) result.intermittent = seasonalFlow(n, water === 'lake', volume(w, n));
   }
   nearbyChannels(
     w,
@@ -805,7 +941,7 @@ function sampleWater(w, x, y, ground) {
           gap = Math.min(gap, segDist2(p, lake.p[i], lake.p[(i + 1) % lake.p.length]));
         gap = Math.sqrt(gap);
         if (contains(p, lake.p)) gap = -gap;
-        if (gap <= range) consider(gap, gap, waterLevel(w, n), 'lake', lake.id);
+        if (gap <= range) consider(gap, gap, waterLevel(w, n), 'lake', lake.id, n);
         return;
       }
       if (closest < 0 || course.end * course.length < 0.012) return;
@@ -822,14 +958,20 @@ function sampleWater(w, x, y, ground) {
         bankDistance,
         elevation,
         course.width(0.5 * course.end) < 10 ? 'stream' : 'river',
-        'river/' + n.i + '/' + n.j
+        reachId(n),
+        n
       );
     },
-    ground ? range : 0
+    ground || margin > bankMargin ? range : 0
   );
   if (ground)
     ground.elevation = floor <= ceiling ? clamp(ground.elevation, floor, ceiling) : (floor + ceiling) * 0.5;
   return result;
+}
+// For floodplain planning, extend the bank search without changing the
+// shorter watercourseAt contract or the terrain used for a road profile.
+export function valleyWater(w, x, y) {
+  return sampleWater(w, x, y, null, 1450);
 }
 export function watercourseAt(w, x, y) {
   if (!Number.isFinite(x) || !Number.isFinite(y)) throw new TypeError('Expected world coordinates');
