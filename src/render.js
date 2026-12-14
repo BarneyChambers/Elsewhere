@@ -406,6 +406,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
     trees = [],
     furniture = [],
     zebras = [],
+    marineAreas = [],
     marine = [],
     quayRoads = [],
     cranes = [],
@@ -488,7 +489,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
       continue;
     }
     if (t.tidal === 'yes' && f.kind === 'area') {
-      if (layers.land !== false && z >= 12) marine.push(f);
+      if (layers.land !== false && z >= 12) marineAreas.push(f);
       continue;
     }
     if (
@@ -497,7 +498,8 @@ export function renderMap(ctx, features, camera, opts = {}) {
       t.leisure === 'marina' ||
       t.amenity === 'ferry_terminal'
     ) {
-      marine.push(f);
+      if (f.kind === 'area') marineAreas.push(f);
+      else marine.push(f);
       continue;
     }
     if (f.kind === 'area') {
@@ -803,7 +805,6 @@ export function renderMap(ctx, features, camera, opts = {}) {
       [5, 3]
     );
   }
-  if (layers.roads !== false && z >= 8) stroke(ferries, '#397bab', z < 11 ? 1.1 : 1.65, [5, 3]);
   if (layers.land !== false) stroke(hedges, '#91b783', Math.max(1.1, px * 1.2));
   function tracks(fs) {
     if (!fs?.length || z < 8 || layers.roads === false) return;
@@ -948,49 +949,53 @@ export function renderMap(ctx, features, camera, opts = {}) {
       } else stroke(list, '#896182ab', z < 9 ? 0.85 : 1.16, [5, 3]);
     }
   paint(sea, 'water');
+  for (const f of marineAreas) {
+    const t = f.tags;
+    ctx.beginPath();
+    trace(f.p, true);
+    ctx.fillStyle = t.natural === 'beach' ? '#fff1ba' : t.leisure === 'marina' ? '#99cbdc' : '#e2dfd7';
+    if (f.holes) for (const hole of f.holes) trace(hole, true);
+    if (t.tidal === 'yes') {
+      const mud = t.wetland === 'tidalflat';
+      ctx.fillStyle = mud ? '#b6cbc4' : '#dfdfbc';
+      ctx.fill('evenodd');
+      if (z >= 14) {
+        ctx.save();
+        ctx.clip('evenodd');
+        ctx.beginPath();
+        const delta = 9 / px,
+          step = Math.ceil(Math.max(f.box[1], keep[1]) / delta);
+        const start = Math.floor(Math.max(f.box[0], keep[0]) / delta);
+        for (let j = step; j <= Math.min(f.box[3], keep[3]) / delta; j++) {
+          const y = Y(delta * j);
+          for (let i = start; i <= Math.min(f.box[2], keep[2]) / delta; i++) {
+            const x = X(delta * (i + (j & 1) * 0.5));
+            ctx.moveTo(x - 1, y);
+            ctx.lineTo(x + (mud ? 2 : 0.35), y);
+          }
+        }
+        ctx.lineWidth = 1.25;
+        ctx.strokeStyle = mud ? '#86a59e' : '#bfba8f';
+        ctx.stroke();
+        ctx.restore();
+      }
+      continue;
+    }
+    ctx.fill('evenodd');
+    if (t.leisure === 'marina') {
+      ctx.strokeStyle = '#688cbe';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 2]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    if (t.name && !f.id.includes('/piece')) labels.push(f);
+  }
+  // Ferries cross the water fills but arrive underneath piers and terminals.
+  if (layers.roads !== false && z >= 8) stroke(ferries, '#397bab', z < 11 ? 1.1 : 1.65, [5, 3]);
   for (const f of marine) {
     const t = f.tags;
-    if (f.kind === 'area') {
-      ctx.beginPath();
-      trace(f.p, true);
-      ctx.fillStyle = t.natural === 'beach' ? '#fff1ba' : t.leisure === 'marina' ? '#99cbdc' : '#e2dfd7';
-      if (f.holes) for (const hole of f.holes) trace(hole, true);
-      if (t.tidal === 'yes') {
-        const mud = t.wetland === 'tidalflat';
-        ctx.fillStyle = mud ? '#b6cbc4' : '#dfdfbc';
-        ctx.fill('evenodd');
-        if (z >= 14) {
-          ctx.save();
-          ctx.clip('evenodd');
-          ctx.beginPath();
-          const delta = 9 / px,
-            step = Math.ceil(Math.max(f.box[1], keep[1]) / delta);
-          const start = Math.floor(Math.max(f.box[0], keep[0]) / delta);
-          for (let j = step; j <= Math.min(f.box[3], keep[3]) / delta; j++) {
-            const y = Y(delta * j);
-            for (let i = start; i <= Math.min(f.box[2], keep[2]) / delta; i++) {
-              const x = X(delta * (i + (j & 1) * 0.5));
-              ctx.moveTo(x - 1, y);
-              ctx.lineTo(x + (mud ? 2 : 0.35), y);
-            }
-          }
-          ctx.lineWidth = 1.25;
-          ctx.strokeStyle = mud ? '#86a59e' : '#bfba8f';
-          ctx.stroke();
-          ctx.restore();
-        }
-        continue;
-      }
-      ctx.fill('evenodd');
-      if (t.leisure === 'marina') {
-        ctx.strokeStyle = '#688cbe';
-        ctx.lineWidth = 1;
-        ctx.setLineDash([3, 2]);
-        ctx.stroke();
-        ctx.setLineDash([]);
-      }
-      if (t.name && !f.id.includes('/piece')) labels.push(f);
-    } else if (f.kind === 'line') {
+    if (f.kind === 'line') {
       const br = t.man_made === 'breakwater';
       stroke([f], br ? '#939590' : '#756b61', clamp(px * (br ? 10 : 6), 1.6, 28));
       if (!br) stroke([f], '#eee7d6', Math.max(0.6, px * 5));

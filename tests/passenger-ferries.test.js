@@ -64,11 +64,17 @@ test('a blocked harbour exit remains isolated and a regional ferry is visible fr
   assert.equal(ports.length, 2);
   assert.deepEqual(passengerFerries(w, ports, b), []);
   const [seed, c] = islands[0];
-  const scene = new World(seed).query(centerBox(c, 67000), 8).filter(g => g.tags.route === 'ferry');
+  const scene = new World(seed)
+    .query(centerBox(c, 67000), 8)
+    .filter(g => g.tags.route === 'ferry' || g.surface === 'sea');
+  assert.ok(scene.some(f => f.surface === 'sea'));
   function strokes(z, roads = true) {
     const paint = [];
     const ctx = new Proxy(
       {
+        fill() {
+          paint.push('water');
+        },
         stroke() {
           paint.push(this.strokeStyle);
         }
@@ -76,7 +82,8 @@ test('a blocked harbour exit remains isolated and a regional ferry is visible fr
       { get: (o, k) => o[k] ?? (() => {}) }
     );
     renderMap(ctx, scene, { x: c[0], y: c[1], w: 1280, h: 755, z }, { layers: { roads, labels: false } });
-    return paint.includes('#397bab');
+    assert.ok(paint.includes('water'));
+    return paint.lastIndexOf('#397bab') > paint.lastIndexOf('water');
   }
   assert.ok(strokes(8));
   assert.ok(!strokes(8, false));
