@@ -66,8 +66,10 @@ const layers = {
 };
 const reduced = window.matchMedia('(prefers-reduced-motion:reduce)').matches;
 const ratio = () => Math.min(window.devicePixelRatio || 1, 2);
+let cameraHash;
 function readLink() {
-  const params = new URLSearchParams(location.hash.slice(1));
+  cameraHash = location.hash;
+  const params = new URLSearchParams(cameraHash.slice(1));
   if (params.get('seed')) state.seed = params.get('seed').slice(0, 80);
   for (const k of ['x', 'y', 'z']) if (params.has(k) && Number.isFinite(+params.get(k))) state[k] = +params.get(k);
   state.x = clamp(state.x, -(2 ** 39), 2 ** 39);
@@ -75,14 +77,20 @@ function readLink() {
   state.z = clamp(state.z, 4, 19);
 }
 function writeLink() {
+  // A link or history navigation updates location before hashchange runs.
+  // An older queued paint must not replace the new destination in between.
+  if (location.hash !== cameraHash) return;
   const params = new URLSearchParams({
     seed: state.seed,
     x: state.x.toFixed(2),
     y: state.y.toFixed(2),
     z: state.z.toFixed(2)
   });
+  const hash = '#' + params.toString();
+  if (hash === cameraHash) return;
   try {
-    history.replaceState(null, '', '#' + params.toString());
+    history.replaceState(null, '', hash);
+    cameraHash = location.hash;
   } catch {}
 }
 readLink();
@@ -609,6 +617,9 @@ function loadSeed(seed, reset = true) {
   saving(false);
   if (reset) resetCamera();
   else {
+    stopZoom();
+    cursor = null;
+    map.setAttribute('aria-busy', 'true');
     closePanel();
     setRoute(false);
     schedule(0, true);
@@ -1640,6 +1651,7 @@ window.addEventListener('keydown', e => {
 });
 window.addEventListener('resize', resize);
 window.addEventListener('hashchange', () => {
+  if (location.hash === cameraHash) return;
   readLink();
   loadSeed(state.seed, false);
 });

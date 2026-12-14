@@ -47,11 +47,43 @@ const assert = require('node:assert/strict');
       await ready();
       await snap('opening');
       if (width > 750) {
-        // On this map the country text is raised above the physical anchor.
-        await page.mouse.click(785, 438);
-        await loc('#inspect').waitFor();
-        assert.equal(await loc('#picked').textContent(), 'Ayhisar');
-        await page.keyboard.press('Escape');
+        async function pick(x, y, expected) {
+          await page.mouse.click(x, y);
+          await loc('#inspect').waitFor();
+          assert.equal(await loc('#picked').textContent(), expected);
+          await page.keyboard.press('Escape');
+        }
+        // At continental scale only the island capital fits. The old label
+        // position is now open water. Castaine still has a displaced label.
+        await pick(785, 438, 'Water');
+        await pick(765, 469, 'Güzelova');
+        await pick(459, 290, 'Castaine');
+        // Replay a pending pan just after the URL changes and before
+        // hashchange. This order can otherwise depend on the browser.
+        await page.evaluate(() => {
+          const timer = window.setTimeout;
+          let queued;
+          try {
+            window.setTimeout = fn => {
+              queued = fn;
+              return 0;
+            };
+            window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+          } finally {
+            window.setTimeout = timer;
+          }
+          location.hash = 'seed=Survey-7db42ee9&x=1196642.73&y=501930.49&z=5.5';
+          queued();
+          if (!location.hash.includes('1196642.73')) throw new Error('A pan replaced the pending island link');
+        });
+        await page.waitForFunction(() => document.querySelector('#district').textContent === 'Ayhisar');
+        await ready();
+        await pick(712, 508, 'Ayhisar');
+        await pick(720, 482, 'Güzelova');
+        // The next zoom should advance from the linked view, not z4.16.
+        await click('#plus');
+        await page.waitForFunction(() => new URLSearchParams(location.hash.slice(1)).get('z') === '6.00');
+        await ready();
       }
       await click('[data-panel=layers]');
       await loc('input[name=boundaries]').uncheck();
