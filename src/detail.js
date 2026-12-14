@@ -11,6 +11,8 @@ import {
   hash,
   roll,
   key,
+  contains,
+  segDist2,
   inside,
   hits,
   pad,
@@ -31,6 +33,56 @@ const rank = {
   living_street: 1,
   unclassified: 1
 };
+// Buildings are set back from these same corridors. Keep public fixtures
+// within that reserved strip while checking every crossing street, waterway
+// and surface railway, including those just outside the visible window.
+function clearVerge(p, corridors) {
+  return !corridors.test([p[0], p[1], p[0], p[1]], g => {
+    if (!inside(p, g.buffer)) return false;
+    if (g.area) return contains(p, g.area) && !g.holes?.some(h => contains(p, h));
+    const tags = g.f?.tags;
+    if (tags?.bridge || ['footway', 'path', 'cycleway'].includes(tags?.highway)) return false;
+    const clearance = tags?.highway ? Math.max(1.65, g.w - 1.35) : g.w;
+    return segDist2(p, g.a, g.b) < clearance ** 2;
+  });
+}
+function vergePoint(corridors, f, a, q, t, side, setback, shifts) {
+  const d = dist(a, q);
+  if (d < 1) return;
+  const offset = normal(unit(sub(q, a)));
+  const edge = side * Math.max(1.8, rightOfWay(f) - setback);
+  for (const delta of shifts) {
+    const at = t + delta / d;
+    if (at <= 0 || at >= 1) continue;
+    const p = add(lerp(a, q, at), offset, edge);
+    if (clearVerge(p, corridors)) return p;
+  }
+}
+const platformShifts = [0, -5, 5, -11, 11, -17, 17];
+export function busPlatforms(w, f, towns, box, corridors, append) {
+  if (!['primary', 'secondary', 'tertiary'].includes(f.tags.highway) || f.tags.bridge || f.tags.tunnel) return;
+  const near = pad(box, 8);
+  if (!hits(f.box, near)) return;
+  for (let i = 1; i < f.p.length; i++) {
+    const a = f.p[i - 1],
+      q = f.p[i];
+    if (!hits(bounds([a, q]), near)) continue;
+    const s = hash(key(a) + 'bus', w.s);
+    if (roll(s, 1) > Math.min(0.54, dist(a, q) / 633)) continue;
+    const p =
+      vergePoint(corridors, f, a, q, 0.45, 1, 0.25, platformShifts) ||
+      vergePoint(corridors, f, a, q, 0.45, -1, 0.25, platformShifts);
+    if (!p || !towns.some(t => dist2(t.p, p) < (t.metro ? 22700 : t.r * 0.93) ** 2)) continue;
+    append(
+      point('stop/' + key(p), p, {
+        highway: 'bus_stop',
+        public_transport: 'platform',
+        bus: 'yes',
+        name: f.tags.name || f.tags.ref || 'Bus'
+      })
+    );
+  }
+}
 export function streetDetails(w, roads, towns, box, z) {
   const out = [],
     grid = new Grid(120),

@@ -4,23 +4,16 @@ import { facilitiesIn, facilitiesFor, facilityReservations } from './facilities.
 import { languageAt, languageCell, languages, languageList, languageRegions } from './languages.js';
 import {
   hash,
-  roll,
   LRU,
   dist,
   dist2,
   bounds,
-  lerp,
   inside,
   hits,
   pad,
   centerBox,
   point,
   clamp,
-  add,
-  sub,
-  normal,
-  unit,
-  key,
   contains,
   overlaps
 } from './math.js';
@@ -38,7 +31,7 @@ import { planTown } from './city.js';
 import { corridorIndex, develop, zone } from './blocks.js';
 import { countryside } from './country.js';
 import { splitBridges, lakesideStreets } from './topology.js';
-import { streetDetails } from './detail.js';
+import { streetDetails, busPlatforms } from './detail.js';
 import { profiles, placeName } from './names.js';
 
 // Split long corridors on fixed world vertices before detecting spans. A bridge
@@ -558,6 +551,7 @@ export class World {
     // A parking aisle is a dead end. Routes need only the lots near their
     // endpoints, even when the rest of the graph spans many towns.
     const access = opts.roadsOnly && z >= 13 && opts.accessPoints?.map(p => centerBox(p, 35));
+    let corridors;
     if (z >= 10 && (!opts.roadsOnly || access)) {
       const neighbourhoods = access && access.map(box => pad(box, 680));
       const relevant = f => !access || neighbourhoods.some(box => hits(f.box, box));
@@ -570,7 +564,7 @@ export class World {
       // site the district. Reserve the same coast polygons used by the map.
       if (access) for (const box of neighbourhoods) constraints.push(...sheets(this, box, 14, 'sea'));
       else if (z >= 14) constraints.push(...sheets(this, pad(b, 680), 14, 'sea'));
-      const corridors = corridorIndex(constraints, corridorBox, z < 12 ? 590 : 92);
+      corridors = corridorIndex(constraints, corridorBox, z < 12 ? 590 : 92);
       if (!opts.poisOnly && !opts.roadsOnly)
         for (const f of countryside(this, b, z, towns, local, corridors, facilityReservations(sites))) append(f);
       for (const [t, town] of plans) {
@@ -612,30 +606,7 @@ export class World {
       if (z >= 16) for (const f of streetDetails(this, cut, towns, b, z)) append(f);
       for (const f of cut) {
         append(f);
-        if (
-          z >= 15 &&
-          f.tags.highway &&
-          ['secondary', 'primary', 'tertiary'].includes(f.tags.highway) &&
-          !f.tags.bridge
-        ) {
-          for (let i = 1; i < f.p.length; i++) {
-            const a = f.p[i - 1],
-              q = f.p[i];
-            if (!hits(bounds([a, q]), b)) continue;
-            const s = hash(key(a) + 'bus', this.s);
-            if (roll(s, 1) > Math.min(0.54, dist(a, q) / 633)) continue;
-            const pos = add(lerp(a, q, 0.45), normal(unit(sub(q, a))), 7.7);
-            if (!towns.some(t => dist(t.p, pos) < (t.metro ? 22700 : t.r * 0.93))) continue;
-            append(
-              point('stop/' + key(pos), pos, {
-                highway: 'bus_stop',
-                public_transport: 'platform',
-                bus: 'yes',
-                name: f.tags.name || f.tags.ref || 'Bus'
-              })
-            );
-          }
-        }
+        if (z >= 15 && !opts.roadsOnly) busPlatforms(this, f, towns, b, corridors, append);
       }
     } else for (const f of streets) append(f);
     return out;
