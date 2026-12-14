@@ -583,7 +583,7 @@ export class World {
       // site the district. Reserve the same coast polygons used by the map.
       if (access) for (const box of neighbourhoods) constraints.push(...sheets(this, box, 14, 'sea'));
       else if (z >= 14) constraints.push(...sheets(this, pad(b, 680), 14, 'sea'));
-      corridors = corridorIndex(constraints, corridorBox, z < 12 ? 590 : 92);
+      corridors = corridorIndex(constraints, corridorBox, z < 12 ? 590 : 92, p => land(this, ...p) > 0);
       if (fixtures) fixtures.corridors = corridors;
       if (!opts.poisOnly && !opts.roadsOnly)
         for (const f of countryside(this, b, z, towns, local, corridors, facilityReservations(sites))) append(f);

@@ -71,7 +71,7 @@ export function clearOfCorridors(ps, box, corridors, entrance) {
     return false;
   });
 }
-export function corridorIndex(lines, b, step = 66) {
+export function corridorIndex(lines, b, step = 66, onLand) {
   const grid = new Grid(step);
   for (const f of lines) {
     if (f.turningHead && hits(f.box, b)) {
@@ -80,6 +80,7 @@ export function corridorIndex(lines, b, step = 66) {
       grid.add(buffer, { a: p, b: p, w: 8.2, buffer });
     }
     if (f.surface === 'basin' || f.surface === 'sea') {
+      if (f.surface === 'sea') grid.onLand = onLand;
       if (hits(f.box, b)) grid.add(f.box, { area: f.p, holes: f.holes, buffer: f.box });
       continue;
     }
@@ -341,6 +342,20 @@ function houseShape(origin, u, w, h, type, r) {
     return [pt(0, 0), pt(1, 0), pt(1, y), pt(1 - d, y), pt(1 - d, 1), pt(d, 1), pt(d, y), pt(0, y)];
   return [pt(0, 0), pt(1, 0), pt(1, y), pt(x, y), pt(x, 1), pt(0, 1)];
 }
+// Shore clipping can split or remove the original side of a block. A lot
+// needs a surviving street at its gate and a dry path to its front wall.
+function coastalFrontage(corridors, gate, front, onLand) {
+  if (!corridors.test(bounds([gate]), g => g.f?.tags.highway && segDist2(gate, g.a, g.b) < 0.01)) return false;
+  if (!onLand) return true;
+  if (!onLand(gate) || !onLand(lerp(gate, front, 0.5)) || !onLand(front)) return false;
+  const path = [gate, front],
+    box = bounds(path);
+  return !corridors.test(
+    box,
+    g => g.area && hits(g.buffer, box) && !g.holes?.some(h => contained(path, h)) && ringsIntersect(g.area, path)
+  );
+}
+
 // Place frontages along the actual edges of the block. Corner lots compete
 // for area by deterministic priority and are tested against the whole block.
 export function develop(b, town, corridors, detail = 19) {
@@ -446,6 +461,10 @@ export function develop(b, town, corridors, detail = 19) {
     }
   }
   candidates.sort((a, b) => b.score - a.score);
+  // The analytic shoreline can fall just inside a 50 m contour segment.
+  // Only blocks near a sea polygon need the additional terrain samples.
+  const onLand =
+    town.coast && corridors.onLand && corridors.test(pad(b.box, 65), g => g.area) ? corridors.onLand : null;
   const busy = (urban ? (density < 0.22 ? 0.44 : density < 0.48 ? 0.22 : 0.085) : 0.064) * (1 - fringe * 0.92);
   for (const lot of candidates) {
     const { u, v, roadPt, road, setback, main, k, i } = lot,
@@ -454,6 +473,7 @@ export function develop(b, town, corridors, detail = 19) {
       lr = random(seed);
     const origin = add(roadPt, v, setback);
     if (!contains(origin, ps)) continue;
+    if (town.coast && !coastalFrontage(corridors, roadPt, origin, onLand)) continue;
     const style = lr() < (rows ? 0.71 : garden ? 0.34 : 0.51) ? 'rect' : lr.pick(['T', 'U', 'L', 'L']);
     for (const m of [1, 0.77, 0.53]) {
       const w = lot.w * (m === 1 ? 1 : 0.894),
@@ -463,6 +483,7 @@ export function develop(b, town, corridors, detail = 19) {
         box = bounds(test);
       if (
         !contained(test, ps, convex) ||
+        (onLand && !test.every(onLand)) ||
         taken.test(box, e => hits(e.box, box) && ringsIntersect(e.test, test)) ||
         !clearOfCorridors(test, box, corridors)
       )
