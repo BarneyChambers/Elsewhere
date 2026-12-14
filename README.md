@@ -36,7 +36,7 @@ Open **Elsewhere.html** in a browser. The file contains the engine, viewer, back
 | **P** → Biomes | Visit a landscape and look for changes in farms, forests and settlements. |
 | **P** → Nearby | Search for cafés, bakeries or pharmacies. Pick a result to inspect the generated feature. |
 | **P** → Languages | Show the language overlay or jump to a city in any of 16 languages. |
-| **L** → Layers | Toggle borders, terrain colours, transport, greenery, buildings and labels. |
+| **L** → Layers | Toggle rivers, borders, terrain colours, transport, greenery, buildings and labels. |
 | **D** → Pick two points | Switch between **Drive** and **Walk** to compare the same trip. The dotted green walk includes an estimated time at 4.8 km/h. |
 | **R** · **Home** · **M** · **E** | Roll a new seed, return to the starting city, hide the controls or export the view. |
 

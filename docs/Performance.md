@@ -16,6 +16,7 @@ For Chrome measurements, make Playwright available to Node and install Chrome. T
 ```sh
 node tools/browser-benchmark.cjs
 node tests/viewport.cjs
+node tests/layers.cjs
 node tests/terrain-worker.cjs
 ```
 

@@ -365,6 +365,30 @@ function texture(ctx, cls, sx, sy) {
   pat.setTransform(new DOMMatrix().translate(sx % el.width, sy % el.height));
   return pat;
 }
+// The canvas and feature inspector must agree when a layer is hidden.
+// Separate a rail line from its station, a bus stop from its street and
+// a business marker from the building that contains it.
+function enabledOnMap(f, layers) {
+  const t = f.tags;
+  if (layers.waterways === false && (t.waterway || t.water === 'river')) return false;
+  if (f.kind === 'line') {
+    if (t.highway || t.railway || t.aeroway) return layers.roads !== false;
+    if (t.barrier) return layers.land !== false;
+    return true;
+  }
+  if (f.kind !== 'point') return true;
+  if (t.place) return true;
+  if (t.natural === 'tree') return layers.land !== false;
+  if (t.natural === 'peak') return layers.land !== false && layers.terrain !== false;
+  if (
+    (t.highway && t.highway !== 'bus_stop') ||
+    t.railway === 'buffer_stop' ||
+    (t.barrier === 'gate' && f.posts) ||
+    t.entrance
+  )
+    return layers.roads !== false;
+  return layers.pois !== false;
+}
 export function renderMap(ctx, features, camera, opts = {}) {
   const { x, y, z, w, h } = camera,
     px = 1 / metersPerPixel(z),
@@ -442,14 +466,14 @@ export function renderMap(ctx, features, camera, opts = {}) {
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   for (const f of features) {
-    if (!hits(keep, f.box)) continue;
+    if (!hits(keep, f.box) || !enabledOnMap(f, layers)) continue;
     const t = f.tags;
     if (t.aeroway && f.kind === 'line') {
       if (layers.roads !== false) airways.push(f);
       continue;
     }
     if (t.aeroway === 'gate') {
-      if (layers.pois !== false) facilities.push(f);
+      facilities.push(f);
       continue;
     }
     if ((t.aeroway === 'aerodrome' || t.landuse === 'military') && layers.land !== false) facilities.push(f);
@@ -459,7 +483,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
     }
     if (f.surface === 'stone' && layers.buildings === false) continue;
     if (t.man_made === 'crane') {
-      if (layers.pois !== false && z >= 14) cranes.push(f);
+      if (z >= 14) cranes.push(f);
       continue;
     }
     if (

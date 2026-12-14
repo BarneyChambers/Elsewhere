@@ -59,6 +59,8 @@ World positions are generated on demand on a planar coordinate system. The viewe
 
 ## Follow a river
 
+Use **L → Rivers & streams** to hide the channel lines, banks and their labels together. Sea and lake outlines remain on the map. In a game pass `{ layers: { waterways: false } }` as the fourth argument to `renderMap`. Layer switches control drawing and picking in the viewer. The data returned by `world.query` and exported to OSM or GeoJSON retains the water and crossings.
+
 Drag the chart in the feature panel or press the arrow keys while it has focus. **Home** and **End** jump to the ends of the selected section. The level is the surface height in metres above the generated sea level. The horizontal axis measures distance along this section, starting at the upstream junction.
 
 ```js

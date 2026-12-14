@@ -57,6 +57,7 @@ const layers = {
   languages: false,
   boundaries: true,
   terrain: true,
+  waterways: true,
   land: true,
   buildings: true,
   roads: true,
@@ -1077,14 +1078,13 @@ function hitTest(p) {
     found = null;
   for (const f of shot.fs) {
     const t = f.tags;
-    if (!hits(f.box, limit)) continue;
+    if (!hits(f.box, limit) || !enabledOnMap(f, layers)) continue;
     if (
       t.entrance ||
       ((!layers.boundaries || layers.languages) && (t.place === 'country' || t.place === 'state' || t.boundary)) ||
       (t.place && (!layers.labels || shot.placeLabels)) ||
       (f.landmark && !layers.pois && (!layers.buildings || f.kind === 'point')) ||
       (t.building && !layers.buildings) ||
-      (t.highway && !layers.roads) ||
       ((t.landuse || t.leisure || t.natural === 'wood' || t.boundary === 'protected_area') && !layers.land)
     )
       continue;
@@ -1203,6 +1203,7 @@ function buildToggles() {
   for (const [id, title, icon] of [
     ['terrain', 'Biome colours & relief', 'terrain'],
     ['land', 'Land use & greenery', 'tree'],
+    ['waterways', 'Rivers & streams', 'water'],
     ['boundaries', 'Countries & borders', 'globe'],
     ['roads', 'Roads & railways', 'road'],
     ['buildings', 'Buildings', 'building'],
