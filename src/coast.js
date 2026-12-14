@@ -562,6 +562,52 @@ function pierJoint(w, end, root) {
   }
   return dist(dry, root) > 0.001 ? dry : root;
 }
+// A long freight pier can span several sea tiles. Clipping against each
+// tile in isolation leaves millimetre gaps at their shared edges. Build
+// one dry mask first, then retain the connected deck at the shore.
+function freightQuay(w, id, suffix, shore, u, width, depth, approaches) {
+  const base = rectangle(add(shore, u, depth * 0.5 - 52), normal(u), width, depth + 110);
+  const sea = sheets(w, pad(bounds(base), 15), 14, 'sea').filter(f => f.surface === 'sea');
+  if (!sea.length) return [];
+  const dry = booleanRings([base], sea.map(ringExterior), 'subtract');
+  if (!dry.length) return [];
+  const from = add(shore, u, -115),
+    to = add(shore, u, depth + 12);
+  const decks = booleanRings([base], dry, 'subtract');
+  for (const [ring, ...holes] of decks) {
+    if (holes.length || Math.abs(area(ring)) < width * 90) continue;
+    const cuts = [];
+    for (let i = 0; i < ring.length; i++) {
+      const hit = intersection(from, to, ring.at(i - 1), ring[i]);
+      if (hit) cuts.push({ ...hit, i });
+    }
+    cuts.sort((a, b) => a.t - b.t);
+    const first = cuts.find(c => dist(c.p, shore) < 24);
+    if (!first) continue;
+    const last = cuts.find(c => c.t > first.t && dist(c.p, first.p) > 0.02);
+    if (!last || dist(first.p, last.p) < 100) continue;
+    const root = first.p;
+    const street = landingTarget(w, root, approaches);
+    if (!street || dist(street, root) > 185) continue;
+    const tip = add(last.p, u, -Math.min(88, dist(first.p, last.p) * 0.2));
+    if (!contains(tip, ring)) continue;
+    if (Math.min(dist(root, ring[first.i]), dist(root, ring.at(first.i - 1))) > 0.02)
+      ring.splice(first.i, 0, root);
+    const deck = polygon(id + '/quay' + suffix, ring, { man_made: 'pier', surface: 'concrete' });
+    const road = line(
+      id + '/quay-access' + suffix,
+      [street, root, tip],
+      {
+        highway: 'service',
+        access: 'private',
+        surface: 'asphalt'
+      },
+      { quay: deck.id }
+    );
+    return [deck, road];
+  }
+  return [];
+}
 export function waterfront(w, t) {
   if (!t.coast) return [];
   return w.shorelines.get(t.id, () => {
@@ -690,23 +736,19 @@ export function waterfront(w, t) {
         for (const side of [-1, 1])
           for (let j = 0; j < 3; j++) {
             const q = add(shore, v, side * (608 + j * 312));
-            const h = coastRay(w, add(q, u, -3000), u, 5700, 90);
-            if (!h) continue;
-            const depth = r(300, 920);
-            out.push(
-              polygon(
-                id + '/quay' + side + '/' + j,
-                rectangle(add(h.shore, u, depth * 0.5 - 52), v, r(120, 194), depth + 110),
-                { man_made: 'pier', surface: 'concrete' }
-              )
-            );
-            out.push(
-              line(id + '/quay-access' + side + '/' + j, [add(h.shore, u, -100), add(h.shore, u, depth - 82)], {
-                highway: 'service',
-                access: 'private',
-                surface: 'asphalt'
-              })
-            );
+            const depth = r(300, 920),
+              width = r(120, 194);
+            // On an uneven headland, shift inside the berth's own slot
+            // before giving up on a direct dry approach.
+            for (const shift of [0, 42, -42]) {
+              const h = coastRay(w, add(add(q, v, shift), u, -3000), u, 5700, 90);
+              if (!h) continue;
+              const dock = freightQuay(w, id, side + '/' + j, h.shore, u, width, depth, approaches);
+              if (dock.length) {
+                out.push(...dock);
+                break;
+              }
+            }
           }
     } else {
       pier('', add(shore, u, -0.04), [add(shore, u, 116)], { name: labelled(t.l, 'pier', t.name) });

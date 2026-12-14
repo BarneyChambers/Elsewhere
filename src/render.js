@@ -383,6 +383,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
     furniture = [],
     zebras = [],
     marine = [],
+    quayRoads = [],
     subways = [],
     places = [],
     pois = [],
@@ -481,7 +482,8 @@ export function renderMap(ctx, features, camera, opts = {}) {
       if (t.amenity === 'place_of_worship' || (t.amenity === 'parking' && z >= 16)) pois.push(f);
       if (t.water === 'lake' && z >= 12) labels.push(f);
     } else if (f.kind === 'line') {
-      if (t.highway) {
+      if (f.quay) quayRoads.push(f);
+      else if (t.highway) {
         // Keep intercity routes and motorway approaches one zoom before
         // the regular primary style. Local primary roads still wait for z8.
         if (z >= 7 && z < 8 && t.highway === 'primary' && f.tier <= 1) {
@@ -931,6 +933,14 @@ export function renderMap(ctx, features, camera, opts = {}) {
       ctx.lineWidth = 1;
       ctx.stroke();
       if (z >= 14 && t.name) pois.push(f);
+    }
+  }
+  // The sea and concrete decks are painted over the ordinary road layer.
+  if (quayRoads.length && layers.roads !== false) {
+    const paint = roadPaint('service', z, false);
+    if (paint) {
+      stroke(quayRoads, paint.stroke, paint.w);
+      stroke(quayRoads, paint.color, paint.w - 2 * paint.edge);
     }
   }
   if (z >= 16 && layers.land !== false) {

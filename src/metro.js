@@ -507,8 +507,7 @@ export function metroLayout(w, t, roadsOnly = false) {
     network = network.concat(rails);
     const water = waterfront(w, t);
     for (const f of water)
-      if (f.kind === 'line' && f.tags.highway && f.tags.highway !== 'footway' && !f.id.includes('quay-access'))
-        network.push(f);
+      if (f.kind === 'line' && f.tags.highway && f.tags.highway !== 'footway' && !f.quay) network.push(f);
     if (bay) network = coastalArteries(w, t, network);
     return { ground, hubs, stops, districts, network, water, hubIndex, nearby };
   });
@@ -873,8 +872,7 @@ export function populateMetro(w, t, b, z, streets, plans, append, { junctionRoad
     if (z >= 15) for (const f of m.buffers) append(f);
     for (const f of m.water) {
       if (!f.tags.highway) append(f);
-      else if ((f.tags.highway === 'footway' || f.id.includes('quay-access')) && hits(f.box, around))
-        streets.push(f);
+      else if ((f.tags.highway === 'footway' || f.quay) && hits(f.box, around)) streets.push(f);
     }
   }
   if (z < 10) return;
