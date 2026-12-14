@@ -305,7 +305,8 @@ export function metroLayout(w, t) {
     network = network.concat(rails);
     const water = waterfront(w, t);
     for (const f of water)
-      if (f.kind === 'line' && f.tags.highway && !f.id.includes('quay-access')) network.push(f);
+      if (f.kind === 'line' && f.tags.highway && f.tags.highway !== 'footway' && !f.id.includes('quay-access'))
+        network.push(f);
     return { ground, hubs, stops, districts, network, water, hubIndex, nearby };
   });
 }
@@ -619,7 +620,8 @@ export function populateMetro(w, t, b, z, streets, plans, append, junctionRoads)
     for (const f of m.stops) append(f);
     for (const f of m.water) {
       if (!f.tags.highway) append(f);
-      else if (f.id.includes('quay-access') && hits(f.box, around)) streets.push(f);
+      else if ((f.tags.highway === 'footway' || f.id.includes('quay-access')) && hits(f.box, around))
+        streets.push(f);
     }
   }
   if (z < 10) return;

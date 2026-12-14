@@ -3,6 +3,8 @@ import {
   add,
   normal,
   unit,
+  sub,
+  nearest,
   dir,
   lerp,
   random,
@@ -21,6 +23,7 @@ import {
   simplify
 } from './math.js';
 import { coastRay } from './geography.js';
+import { roadGraph } from './path.js';
 import { placeName, streetName, distinctName } from './names.js';
 import { ringExterior, booleanRings } from './geometry.js';
 import { sheets, land } from './terrain.js';
@@ -86,6 +89,27 @@ export function dryCorridors(w, fs, step = 86, preserve = false) {
     parts.forEach((p, i) => out.push({ ...f, p, box: bounds(p), id: f.id + (i ? '_shore' + i : '') }));
   }
   return out;
+}
+export function coastalStreets(w, streets, approaches) {
+  const dry = dryCorridors(w, streets, 38, true);
+  // A cove can divide a street into two dry pieces. Retain both if
+  // reachable, and drop any fragments stranded between the two shores.
+  if (!dry.some(f => f.id.includes('_shore'))) return dry;
+  const graph = roadGraph([...dry, ...approaches], { mode: 'walk' });
+  const linked = new Set(approaches.map(f => f.id));
+  const stack = graph.edges.filter(e => linked.has(e.way)).map(e => e.a);
+  if (!stack.length) return dry;
+  const seen = new Set();
+  while (stack.length) {
+    const i = stack.pop();
+    if (seen.has(i)) continue;
+    seen.add(i);
+    for (const [j, , way] of graph.nodes[i].next) {
+      linked.add(way);
+      if (!seen.has(j)) stack.push(j);
+    }
+  }
+  return dry.filter(f => linked.has(f.id) || f.tags.access === 'private');
 }
 function coastalPlace(w, id, hit, r, t, k, s, port, cityName) {
   const p = add(hit.shore, hit.u, -Math.min(420, r * 0.218)),
@@ -281,16 +305,46 @@ export function waterfront(w, t) {
         surface: 'asphalt'
       })
     );
+    const approaches = dryCorridors(w, roads, 38);
+    // A pier has a dry landing on the actual coast, a walk to the nearest
+    // promenade and a separate over-water section. These walks reserve
+    // building setbacks without creating new city blocks in the sea.
+    function pier(suffix, root, deck, tags) {
+      let end,
+        best = Infinity;
+      for (const road of approaches)
+        for (let i = 1; i < road.p.length; i++) {
+          const q = nearest(root, road.p[i - 1], road.p[i]);
+          const d = dist(q, root);
+          if (d >= best || [0.25, 0.5, 0.75].some(t => land(w, ...lerp(q, root, t)) < 0)) continue;
+          best = d;
+          end = q;
+        }
+      if (end && best > 0.1)
+        out.push(line(id + '/landing' + suffix, [end, root], { highway: 'footway', surface: 'paved' }));
+      out.push(line(id + '/pier' + suffix, [root, ...deck], { man_made: 'pier', highway: 'footway', ...tags }));
+    }
     if (port) {
       const at = (a, b) => add(add(shore, v, a * scale), u, b * scale);
+      function landing(a) {
+        // On an oblique headland a parallel ray can start offshore. In
+        // that case sight the landing from the town towards the basin.
+        const hit =
+          a === 0
+            ? t.coast
+            : coastRay(w, at(a, -280), u, 395 * scale, 9 * scale) ||
+              coastRay(w, t.p, unit(sub(at(a, 210), t.p)), t.r + 1400, 13) ||
+              t.coast;
+        return add(hit.shore, hit.u, -0.04);
+      }
       out.push(
-        line(id + '/break', [at(-125, -64), at(-145, 220), at(-62, 335), at(103, 352)], {
+        line(id + '/break', [landing(-125), at(-145, 220), at(-62, 335), at(103, 352)], {
           man_made: 'breakwater',
           material: 'concrete'
         })
       );
       out.push(
-        line(id + '/wall', [at(158, -44), at(162, 211), at(101, 259)], {
+        line(id + '/wall', [landing(158), at(162, 211), at(101, 259)], {
           man_made: 'breakwater',
           material: 'stone'
         })
@@ -304,18 +358,13 @@ export function waterfront(w, t) {
       );
       const basin = [at(-94, 58), at(124, 56), at(125, 223), at(-47, 283), at(-97, 217)];
       out.push(polygon(id + '/basin', basin, { leisure: 'marina', name: labelled(t.l, 'marina', t.name) }));
+      const ferry = at(0, 10);
       for (let i = -2; i <= 2; i++) {
-        const a = i * 42;
-        out.push(
-          line(id + '/pier' + i, [at(a, -39), at(a, 119 + roll(t.s, i) * 103)], {
-            man_made: 'pier',
-            material: 'wood'
-          })
-        );
+        const a = i * 42,
+          tip = at(a, 119 + roll(t.s, i) * 103);
+        pier(i, landing(a), i === 0 ? [ferry, tip] : [tip], { material: 'wood' });
       }
-      out.push(
-        point(id + '/ferry', at(0, 10), { amenity: 'ferry_terminal', name: labelled(t.l, 'harbour', t.name) })
-      );
+      out.push(point(id + '/ferry', ferry, { amenity: 'ferry_terminal', name: labelled(t.l, 'harbour', t.name) }));
       if (t.metro)
         for (const side of [-1, 1])
           for (let j = 0; j < 3; j++) {
@@ -339,10 +388,8 @@ export function waterfront(w, t) {
             );
           }
     } else {
-      out.push(
-        line(id + '/pier', [entry, add(shore, u, 116)], { man_made: 'pier', name: labelled(t.l, 'pier', t.name) })
-      );
+      pier('', add(shore, u, -0.04), [add(shore, u, 116)], { name: labelled(t.l, 'pier', t.name) });
     }
-    return [...dryCorridors(w, roads, 38), ...out];
+    return [...approaches, ...out];
   });
 }

@@ -530,7 +530,7 @@ export class World {
       if (t.coast && z >= 11)
         for (const f of waterfront(this, t)) {
           if (f.tags.highway) {
-            trunks.push(f);
+            if (f.tags.highway !== 'footway') trunks.push(f);
             streets.push(f);
           } else append(f);
         }
