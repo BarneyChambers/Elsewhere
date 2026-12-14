@@ -1362,6 +1362,88 @@ body.clean #scale {
   border-radius: 8px;
   margin: 15px auto 0;
 }
+#air-filter {
+  margin: 0 0 10px;
+  gap: 8px;
+}
+#air-kind {
+  width: min(75%, 212px);
+  height: 34px;
+  margin: 0;
+  padding: 2px 8px;
+  font-size: 12.5px;
+}
+#airfield {
+  margin: 13px 0;
+}
+.air-caption {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 600;
+}
+.air-caption span {
+  overflow-wrap: anywhere;
+}
+.air-caption b {
+  color: var(--green);
+  background: #e9f4ef;
+  font:
+    600 11px ui-monospace,
+    monospace;
+  letter-spacing: 0.045em;
+  padding: 4px 7px;
+  border-radius: 5px;
+}
+.air-plan {
+  width: 100%;
+  height: auto;
+  display: block;
+  margin-top: 8px;
+  border-radius: 7px;
+}
+#airfield .air-data {
+  margin: 9px 0 12px;
+  row-gap: 5px;
+  column-gap: 12px;
+}
+#airfield .air-data > * {
+  padding: 0;
+  border: 0;
+  line-height: 1.4;
+}
+#airfield .air-data dd {
+  text-align: right;
+}
+#airfield > button + button {
+  margin-top: 6px;
+}
+.air-platforms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: flex-end;
+}
+.air-platform {
+  color: var(--green);
+  background: #e9f4ef;
+  padding: 3px 7px;
+  border-radius: 5px;
+  font: inherit;
+  font-weight: 600;
+}
+.air-platform:hover {
+  background: #d8eee6;
+}
+#air-route {
+  color: white;
+  background: var(--green);
+}
+#air-route:hover {
+  background: #07584a;
+}
 #architectural-facts {
   display: flex;
   gap: 6px;

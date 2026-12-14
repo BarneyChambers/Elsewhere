@@ -59,6 +59,11 @@ const palette = {
   wetland: ['#badbc9', '#90b4aa'],
   grassland: ['#d7e7bf', '#bacda8'],
   aerodrome: [C['transportation-area'], '#858b99'],
+  heliport: [C['transportation-area'], '#858b99'],
+  helipad: ['#8997ac', '#61738c'],
+  formerAirfield: ['#d3dabe80', '#979c88'],
+  unpavedApron: ['#ddcdb3', '#bca98c'],
+  grassApron: ['#bfdaa5', '#9bbe83'],
   infield: ['#d6e5be', '#bdcfa7'],
   dryInfield: ['#f4e5c7', '#dbceb1'],
   apron: [C.apron, '#b9b9c8'],
@@ -127,10 +132,15 @@ const order = [
   'industrial',
   'districtWood',
   'aerodrome',
+  'heliport',
+  'formerAirfield',
   'infield',
   'dryInfield',
   'military',
   'apron',
+  'unpavedApron',
+  'grassApron',
+  'helipad',
   'allotments',
   'recreation_ground',
   'park',
@@ -152,7 +162,62 @@ const order = [
   'stone',
   'monument'
 ];
+// The same surface controls the apron and its connecting taxiways.
+// Water lanes carry chart lines only. Former runways keep their physical
+// fragments without centre lines or a live airport symbol.
+const fieldSurfaces = {
+  grass: ['#a4c583', '#87ad70'],
+  gravel: ['#c6bbaa', '#a69b88'],
+  compacted: ['#d2bc9c', '#ae9575'],
+  dirt: ['#d6b18d', '#b59679'],
+  earth: ['#d6b18d', '#b59679'],
+  sand: ['#edcf98', '#c8aa77'],
+  snow: ['#f9fdff', '#a6bdc6'],
+  ice: ['#d7f0f6', '#89b2c0']
+};
+function paintAirLink(f, kind, px, z, stroke) {
+  if (f.tags['disused:aeroway'] === 'runway') {
+    if (kind === 'runway' && z >= 12) {
+      const width = Math.max(1, px * Number(f.tags.width || 18));
+      stroke([f], '#b7b8a3', width);
+      if (z >= 15) stroke([f], '#c5c6b2', width * 0.83);
+    }
+    return true;
+  }
+  if (f.tags.aeroway !== kind) return true;
+  const surface = f.tags.surface;
+  const turf = fieldSurfaces[surface];
+  if (!turf || kind === 'parking_position') return false;
+  const width = Math.max(1.3, px * Number(f.tags.width || 9));
+  if (z >= 13) stroke([f], turf[1], width + 1.2);
+  stroke([f], turf[0], width);
+  return true;
+}
+function paintLandingPads(ctx, pads, project, px) {
+  if (!pads?.length) return;
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const f of pads) {
+    const c = centroid(f.p),
+      [x, y] = project(c);
+    const r = px * Math.min(...f.p.map((q, i) => Math.sqrt(segDist2(c, q, f.p.at(i - 1)))));
+    if (r < 3.5) continue;
+    ctx.beginPath();
+    ctx.arc(x, y, r * 0.82, 0, 2 * Math.PI);
+    ctx.lineWidth = clamp(r * 0.08, 0.8, 4);
+    ctx.strokeStyle = '#fff';
+    ctx.stroke();
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold ' + Math.round(r * 1.26) + 'px sans-serif';
+    ctx.fillText('H', x, y + r * 0.06);
+  }
+  ctx.restore();
+}
 function fillType(f) {
+  if (f.aviation?.status === 'disused') return 'formerAirfield';
+  if (f.tags.aeroway === 'apron' && fieldSurfaces[f.tags.surface])
+    return f.tags.surface === 'grass' ? 'grassApron' : 'unpavedApron';
   if (f.surface === 'infield') return f.tags.natural === 'sand' ? 'dryInfield' : 'infield';
   if (f.landmark) return 'monument';
   if (f.site && palette[f.surface]) return f.surface;
@@ -381,10 +446,12 @@ function enabledOnMap(f, layers) {
   const t = f.tags;
   if (layers.waterways === false && (t.waterway || t.water === 'river')) return false;
   if (f.kind === 'line') {
-    if (t.highway || t.railway || t.aeroway || t.route === 'ferry') return layers.roads !== false;
+    if (t.highway || t.railway || t.aeroway || t['disused:aeroway'] || t.route === 'ferry')
+      return layers.roads !== false;
     if (t.barrier) return layers.land !== false;
     return true;
   }
+  if (f.kind === 'area' && !t.building && (t.aeroway || t['disused:aeroway'])) return layers.land !== false;
   if (f.kind !== 'point') return true;
   if (t.place) return true;
   if (t.natural === 'tree') return layers.land !== false;
@@ -431,6 +498,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
     summitLabels = [],
     reserves = [],
     airways = [],
+    waterLanes = [],
     facilities = [],
     turns = [],
     junctions = [],
@@ -479,15 +547,20 @@ export function renderMap(ctx, features, camera, opts = {}) {
   for (const f of features) {
     if (!hits(keep, f.box) || !enabledOnMap(f, layers)) continue;
     const t = f.tags;
-    if (t.aeroway && f.kind === 'line') {
-      if (layers.roads !== false) airways.push(f);
+    if ((t.aeroway || t['disused:aeroway']) && f.kind === 'line') {
+      if (layers.roads !== false) (t.surface === 'water' ? waterLanes : airways).push(f);
       continue;
     }
     if (t.aeroway === 'gate') {
       facilities.push(f);
       continue;
     }
-    if ((t.aeroway === 'aerodrome' || t.landuse === 'military') && layers.land !== false) facilities.push(f);
+    if (
+      (f.aviation || t.aeroway === 'aerodrome' || t.aeroway === 'heliport' || t.landuse === 'military') &&
+      layers.land !== false
+    )
+      facilities.push(f);
+    if (f.aviation?.surface === 'water') continue;
     if (f.landmark) {
       if (layers.pois !== false) landmarks.push(f);
       if (f.kind === 'point' || layers.buildings === false) continue;
@@ -619,7 +692,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
       outline = 0;
     if (['park', 'school', 'hospital', 'pitch', 'parking'].includes(cls) && z >= 13) outline = 0.62;
     if (cls === 'military') outline = z >= 11 ? 1.35 : 0.73;
-    if (cls === 'aerodrome') outline = 0.65;
+    if (['aerodrome', 'heliport', 'formerAirfield', 'helipad'].includes(cls)) outline = 0.65;
     const textured =
       cls === 'military' ||
       (z >= 14 &&
@@ -749,7 +822,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
       ctx.lineCap = 'butt';
       for (const kind of ['taxiway', 'runway', 'parking_position'])
         for (const f of airways) {
-          if (f.tags.aeroway !== kind) continue;
+          if (paintAirLink(f, kind, px, z, stroke)) continue;
           const width = Math.max(kind === 'runway' ? 1.48 : 0.72, px * Number(f.tags.width || 1.2));
           if (kind === 'parking_position') {
             stroke([f], '#af9362', Math.max(0.7, px * 0.54));
@@ -773,7 +846,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
                 ctx.fillStyle = '#fff';
                 for (let k = -4; k < 4; k++)
                   ctx.fillRect(px * 6, ((k + 0.14) * width) / 10, px * 28, width * 0.057);
-                if (z >= 16) {
+                if (z >= 16 && f.tags.ref?.includes('/')) {
                   ctx.translate(px * 67, 0);
                   ctx.rotate(-Math.PI / 2);
                   ctx.font = 'bold ' + Math.round(width * 0.33) + 'px sans-serif';
@@ -788,6 +861,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
     }
     if (cls === 'building' && opts.houses && layers.buildings !== false) paintHomes(opts.houses);
     paint(areas[cls], cls);
+    if (cls === 'helipad') paintLandingPads(ctx, areas[cls], project, px);
   }
   const regionalLabels = [];
   if (layers.languages && opts.world) {
@@ -980,6 +1054,12 @@ export function renderMap(ctx, features, camera, opts = {}) {
       } else stroke(list, '#896182ab', z < 9 ? 0.85 : 1.16, [5, 3]);
     }
   paint(sea, 'water');
+  for (const f of waterLanes) {
+    const main = f.tags.aeroway === 'runway',
+      width = main ? 1.5 : 1;
+    stroke([f], '#e4f8fd', width + 1.6);
+    stroke([f], main ? '#3b849f' : '#5a9cb2', width, main ? [10, 5] : [4, 4]);
+  }
   if (layers.boundaries !== false && !layers.languages)
     stroke(
       boundaries.filter(f => f.tags.maritime),
@@ -1502,26 +1582,45 @@ function drawLabels(
   }
   for (const f of facilities) {
     const gate = f.tags.aeroway === 'gate',
-      air = f.tags.aeroway === 'aerodrome';
-    if ((!air && !gate && z < 11) || (gate && z < 16) || (air && z > 16.65)) continue;
+      heli = f.tags.aeroway === 'heliport',
+      former = f.aviation?.status === 'disused',
+      air = !former && (f.tags.aeroway === 'aerodrome' || heli);
+    if ((!air && !gate && z < (former ? 13 : 11)) || (gate && z < 16) || (air && z > (heli ? 16 : 16.65)))
+      continue;
     const [x, y] = project(gate ? f.p[0] : centroid(f.p));
     if (!inside([x, y], view)) continue;
-    const text = gate ? f.tags.ref : f.tags.name,
-      sz = gate ? 10 : z < 12 ? 11 : z < 14 ? 12 : 14;
-    textStyle(sz, gate ? 600 : 550);
+    const text = gate ? f.tags.ref : f.tags.name;
+    if (!text) continue;
+    const sz = gate ? 10 : z < 12 ? 11 : z < 14 || former ? 12 : 14;
     if (air && layers.pois !== false && reserve(x, y, 17, 17, 2)) {
       const image = iconImage(poiSymbol({ amenity: 'aerodrome' }));
-      if (image?.complete && image.naturalWidth) {
+      if (heli) {
+        ctx.save();
+        ctx.fillStyle = '#2578a0';
+        ctx.beginPath();
+        ctx.arc(x, y, 8.5, 0, 2 * Math.PI);
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = '#fff';
+        ctx.stroke();
+        textStyle(12, 700);
+        label('H', x, y, '#fff', 0);
+        ctx.restore();
+      } else if (image?.complete && image.naturalWidth) {
         ctx.save();
         ctx.shadowBlur = 3;
         ctx.shadowColor = '#fff';
         ctx.drawImage(image, x - 9, y - 9, 18, 18);
         ctx.restore();
       }
+      placeLabels?.push({ feature: f, box: centerBox([x, y], 9) });
     }
-    const yy = y + (air ? 25 : 0);
-    if ((air && z < 10.8) || !reserve(x, yy, ctx.measureText(text).width, sz, 3)) continue;
-    label(text, x, yy, air ? '#1371ad' : gate ? '#485d88' : '#a14d52', 3.2, '#ffffffe8');
+    textStyle(sz, gate ? 600 : 550);
+    const yy = y + (air ? 25 : 0),
+      width = ctx.measureText(text).width;
+    if ((air && z < 10.8) || !reserve(x, yy, width, sz, 3)) continue;
+    label(text, x, yy, air ? '#1371ad' : former ? '#716f63' : gate ? '#485d88' : '#a14d52', 3.2, '#ffffffe8');
+    if (f.aviation || gate) placeLabels?.push({ feature: f, box: centerBox([x, yy], width * 0.5, sz * 0.6) });
   }
   summitLabels.sort((a, b) => b.tags.ele - a.tags.ele);
   const regionalPeaks = [];

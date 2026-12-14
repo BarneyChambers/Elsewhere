@@ -64,6 +64,24 @@
         <input id="open-time" type="time" aria-label="Local game time" value="12:00" disabled>
       </div>
       <div id="categories"></div>
+      <div id="air-filter" class="row" hidden>
+        <label for="air-kind">Aviation</label>
+        <select id="air-kind" aria-label="Airport type">
+          <option value="aerodrome">All active airports</option>
+          <option value="passenger_terminal">Passenger terminals</option>
+          <option value="international_airport">International airports</option>
+          <option value="regional_airport">Regional airports</option>
+          <option value="cargo_airport">Cargo airports</option>
+          <option value="airstrip">Airstrips</option>
+          <option value="private_airfield">Private airfields</option>
+          <option value="flying_club">Flying clubs</option>
+          <option value="remote_airstrip">Remote airstrips</option>
+          <option value="seaplane">Seaplane bases</option>
+          <option value="heliport">Heliports</option>
+          <option value="emergency_aviation">Emergency heliports</option>
+          <option value="disused_aerodrome">Disused airfields</option>
+        </select>
+      </div>
     </div>
     <div id="place-list" aria-live="polite"></div>
     <form id="jump">
@@ -135,6 +153,7 @@
   <section id="inspect" class="panel" hidden>
     <div class="heading"><h2 id="picked">Feature</h2><button class="close icon" aria-label="Close feature" data-icon="x"></button></div>
     <div id="kind"></div>
+    <section id="airfield" aria-label="Airport details" hidden></section>
     <section id="venue-hours" aria-label="Opening hours" hidden></section>
     <section id="profile" aria-label="River profile" hidden>
       <div class="profile-top"><b id="profile-title">Water level</b><span id="fall"></span></div>

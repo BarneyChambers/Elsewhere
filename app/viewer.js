@@ -338,12 +338,13 @@ function paintOverlay() {
         }
       }
     }
-    if (riverPoint) {
+    const pin = riverPoint || airportPoint;
+    if (pin) {
       ctx.beginPath();
-      ctx.arc(...screen(riverPoint), 6, 0, Math.PI * 2);
+      ctx.arc(...screen(pin), 6, 0, Math.PI * 2);
       ctx.lineWidth = 2.5;
       ctx.strokeStyle = '#fff';
-      ctx.fillStyle = '#07566a';
+      ctx.fillStyle = airportPoint ? '#da831a' : '#07566a';
       ctx.fill();
       ctx.stroke();
     }
@@ -601,6 +602,7 @@ function createWorker() {
       districtRows = q.payload || [];
       refreshPlaces();
     }
+    if (q.cmd === 'airport' && q.id === airRequest && active === 'inspect') showAirport(q.payload);
     if (q.cmd === 'nearby' && q.id === nearbyId && active === 'places') showNearby(q.payload || [], q.error);
     if (q.cmd === 'route' && q.id === routeId) showRoute(q.payload);
     if (q.cmd === 'export' && q.id === saveId) {
@@ -728,6 +730,9 @@ function closePanel() {
   if (active === 'places') clearNearby();
   if (active) $(active).hidden = true;
   active = '';
+  airRequest = 0;
+  airportPoint = null;
+  $('airfield').hidden = true;
   picked = null;
   riverPoint = null;
   riverLine = null;
@@ -774,6 +779,7 @@ function word(s) {
 }
 function nameOf(f) {
   const t = f.tags;
+  if (t.aeroway || t['disused:aeroway']) return airTitle(f);
   return (
     t.name ||
     (t['addr:housenumber'] ? t['addr:housenumber'] + ' ' + t['addr:street'] : t.ref) ||
@@ -1233,7 +1239,8 @@ function inspectFeature(f, back = null, selection = null) {
       ? lookupWorld.roadProfile(f)
       : null;
   const profile = river || (hillside && hillside.max - hillside.min >= 15 ? hillside : null);
-  $('inspect').classList.toggle('has-facts', landmark || !!profile);
+  const aviation = inspectAirport(f);
+  $('inspect').classList.toggle('has-facts', landmark || !!profile || aviation);
   $('tag-group').hidden = false;
   showSurvey(profile, selection, f);
   const nation = f.tags.place === 'country' && f.capital;
@@ -1253,7 +1260,7 @@ function inspectFeature(f, back = null, selection = null) {
                 ' section'
               : description + ' · generated feature';
   $('illustration').hidden = !landmark;
-  $('tag-group').open = !landmark && !profile;
+  $('tag-group').open = !landmark && !profile && !aviation;
   if (landmark) {
     drawArchitecture($('elevation'), f);
     $('architectural-facts').replaceChildren();
@@ -1373,6 +1380,7 @@ function refreshLayers() {
 function setRoute(on) {
   routeId = ++id;
   routeMode = on;
+  airportTrip = null;
   waypoints = [];
   journey = null;
   $('route').classList.toggle('on', on);
@@ -1427,6 +1435,7 @@ function showRoute(path) {
     walk = travelMode === 'walk';
   if (path && path.p.length > 1) {
     journey = path;
+    if (airportTrip) fitAirportTrip(path.p);
     const minutes = Math.max(1, Math.round(path.seconds / 60));
     const duration =
       minutes < 60
@@ -1692,6 +1701,7 @@ for (const button of all('[data-travel]'))
   button.onclick = () => {
     if (travelMode === button.dataset.travel) return;
     travelMode = button.dataset.travel;
+    if (airportTrip) waypoints[1] = airportTrip[travelMode];
     updateRoute();
   };
 $('reset-route').onclick = () => setRoute(true);
@@ -1746,6 +1756,11 @@ for (const [type, label] of [
   };
   $('categories').append(button);
 }
+$('air-kind').onchange = () => {
+  const menu = $('air-kind');
+  $('search').value = menu.value === 'aerodrome' ? 'Airports' : menu.selectedOptions[0].textContent;
+  refreshPlaces();
+};
 $('radius').onchange = refreshPlaces;
 for (const key of ['open-only', 'open-day', 'open-time']) $(key).onchange = refreshPlaces;
 $('search').oninput = refreshPlaces;
@@ -1888,6 +1903,9 @@ function requestNearby(q) {
     field.replaceChildren(...range.map(d => new Option(measure(d), String(d))));
     field.value = String(savedRadii[scope]);
   }
+  const airportQuery = Object.hasOwn(airSearch, category);
+  $('air-filter').hidden = !airportQuery || category === 'airport_code';
+  if (airportQuery) $('air-kind').value = category;
   const radius = (savedRadii[scope] = Number(field.value));
   $('hours-filter').hidden =
     !!category && !categorySchedules(category) && !['all', 'shop', 'food'].includes(category);
@@ -1905,7 +1923,8 @@ function requestNearby(q) {
   nearbyKey = key;
   nearbyId = ++id;
   nearbyOrigin = [state.x, state.y];
-  for (const btn of all('[data-category]')) btn.classList.toggle('on', btn.dataset.category === category);
+  for (const btn of all('[data-category]'))
+    btn.classList.toggle('on', btn.dataset.category === (airportQuery ? 'aerodrome' : category));
   $('place-list').replaceChildren(el('p', null, 'Looking for places nearby…'));
   nearbyTimer = setTimeout(() => {
     if (active === 'places')
@@ -1953,8 +1972,14 @@ function showNearby(rows, error) {
     const street = a.city || [t['addr:housenumber'], t['addr:street']].filter(Boolean).join(' ');
     const title = el('strong', null, a.name);
     title.dir = 'auto';
-    desc.append(title, el('small', null, categoryLabel(a.type) + (street ? ' · ' + street : '')));
-    button.title = [a.name, categoryLabel(a.type), street, t.opening_hours].filter(Boolean).join(' · ');
+    const type = a.aviation && a.type !== 'passenger_terminal' ? fieldName(a.aviation) : categoryLabel(a.type);
+    const hint = a.aviation
+      ? [type, a.aviation.access === 'public' ? null : word(a.aviation.access), a.aviation.code]
+      : [type, street];
+    desc.append(title, el('small', null, hint.filter(Boolean).join(' · ')));
+    button.title = [a.name, ...hint, street && !hint.includes(street) ? street : null, t.opening_hours]
+      .filter(Boolean)
+      .join(' · ');
     button.append(badge, desc, el('b', null, measure(a.distance)));
     button.onclick = () => openNearby(a);
     button.onpointerenter = button.onfocus = () => {
@@ -1984,15 +2009,27 @@ function openNearby(a) {
     visitLandmark(a, back);
     return;
   }
-  const [left, top, right, bottom] = a.feature.box;
-  const width = Math.max(map.clientWidth - (map.clientWidth > 760 ? 422 : 72), 240);
-  const height = Math.max(map.clientHeight - (map.clientWidth > 760 ? 120 : 342), 200);
-  const scale = Math.max((right - left) / width, (bottom - top) / height);
-  const regional = regionalCategory(a.type);
-  jumpTo(
-    ...a.p,
-    regional ? clamp(Math.log2(100000 / scale) - 0.42, 10, 15.45) : a.feature.kind === 'point' ? 18 : 16.7
-  );
+  if (a.aviation) {
+    closePanel();
+    setRoute(false);
+    focusAirport(a.feature.box, a.type === 'passenger_terminal' ? 17.35 : 17.05);
+  } else {
+    const [left, top, right, bottom] = a.feature.box;
+    const width = Math.max(map.clientWidth - (map.clientWidth > 760 ? 422 : 72), 240);
+    const height = Math.max(map.clientHeight - (map.clientWidth > 760 ? 120 : 342), 200);
+    const scale = Math.max((right - left) / width, (bottom - top) / height);
+    jumpTo(
+      ...a.p,
+      regionalCategory(a.type)
+        ? clamp(Math.log2(100000 / scale) - 0.42, 10, 15.45)
+        : a.feature.kind === 'point'
+          ? 18
+          : 16.7
+    );
+  }
   inspectFeature(a.feature, back);
-  $('kind').textContent = categoryLabel(a.type) + ' · ' + measure(a.distance) + ' from search centre';
+  $('kind').textContent = [
+    a.aviation && a.type !== 'passenger_terminal' ? word(a.aviation.size) + ' site' : categoryLabel(a.type),
+    a.distance < 1 ? 'At search centre' : measure(a.distance) + ' from search centre'
+  ].join(' · ');
 }
