@@ -14,6 +14,30 @@ test('reaches join without cycles, crossed banks or detached river mouths', () =
       assert.equal(r[key], 0, seed + ' ' + key);
   }
 });
+test('river banks stay on their own side at acute junctions and tight meanders', () => {
+  for (const [seed, start, id] of [
+    ['Delta-40', [-81250, 104298], 'river/-5/6'],
+    ['Delta-60', [2734, 21673], 'river/-1/-1'],
+    ['Delta-87', [27864, 7843], 'river/-1/-1'],
+    ['Delta-152', [70984, -93489], 'river/-6/-3']
+  ]) {
+    const w = new World(seed),
+      box = centerBox(start, 180);
+    const water = w.riversIn(box, 12);
+    const centre = water.find(f => f.id === id);
+    const banks = water.find(f => f.id === id + '/banks');
+    assert.ok(centre && banks, seed);
+    assert.equal(auditDrainage(w, box).invalidBanks, 0, seed);
+    assert.ok(
+      centre.p.slice(1, -1).every(p => contains(p, banks.p)),
+      seed
+    );
+    w.clear();
+    const tip = centerBox(centre.p.at(-1), 25);
+    assert.deepEqual(w.riversIn(tip, 19).find(f => f.id === banks.id).p, banks.p);
+  }
+});
+
 test('downstream IDs and endpoints survive zoom and eviction', () => {
   const w = new World('Halcyon'),
     b = centerBox([0, 0], 131000);

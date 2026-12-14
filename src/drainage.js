@@ -21,6 +21,7 @@ import {
   contains,
   inside,
   cross,
+  intersection,
   offset,
   bounds,
   pad,
@@ -398,8 +399,28 @@ export function riverEdge(f, side, setback = 0) {
     ps = offset(f.p, width);
   if (f.ends) {
     const n = ps.length - 1;
-    ps[0] = add(f.p[0], f.ends[0], width(0));
-    ps[n] = add(f.p[n], f.ends[1], width(n));
+    // Adjacent reaches share a cross section. At an acute junction it can
+    // point backwards relative to one reach. Keep both end vertices but
+    // attach each bank to the vertex on its own side of the channel.
+    const start = cross(sub(f.p[1], f.p[0]), f.ends[0]) < 0 ? -1 : 1;
+    const end = cross(sub(f.p[n], f.p[n - 1]), f.ends[1]) < 0 ? -1 : 1;
+    ps[0] = add(f.p[0], f.ends[0], start * width(0));
+    // A mouth can be shorter than half its width. Carry the upstream
+    // section to the coast before the two end caps can cross each other.
+    if (n === 1 && !f.drainsTo && dist(f.p[0], f.p[1]) < Math.abs(width(0)) + Math.abs(width(n)))
+      ps[n] = add(f.p[n], f.ends[0], start * width(n));
+    else ps[n] = add(f.p[n], f.ends[1], end * width(n));
+  }
+  // On the inside of a tight meander an offset segment can double back.
+  // Replace the fold with its true corner, leaving the centreline untouched.
+  for (let i = ps.length - 3; i > 0; i--) {
+    const a = ps[i],
+      b = ps[i + 1],
+      u = f.p[i],
+      v = f.p[i + 1];
+    if ((b[0] - a[0]) * (v[0] - u[0]) + (b[1] - a[1]) * (v[1] - u[1]) >= 0) continue;
+    const hit = intersection(ps[i - 1], a, b, ps[i + 2], -1e-8);
+    if (hit) ps.splice(i, 2, hit.p);
   }
   return ps;
 }
