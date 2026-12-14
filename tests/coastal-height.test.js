@@ -134,3 +134,35 @@ test('hillshade is continuous between cached shore tiles in overlapping windows'
     }
   }
 });
+
+test('the shading has no periodic stripes at the coastal sampling interval', () => {
+  const w = new World(coasts[1].seed),
+    p = coasts[1].ground[3];
+  for (const [z, period] of [
+    [13.35, 4],
+    [15.35, 8]
+  ]) {
+    const scale = 100000 / 2 ** z;
+    const { data, width, height, step, x, y } = w.terrainRaster(centerBox(p, 640 * scale, 377.5 * scale), z);
+    const originX = Math.round(x / step),
+      originY = Math.round(y / step);
+    const sums = Array.from({ length: period }, () => [0, 0]);
+    // A seam makes one row or column in each period consistently brighter
+    // than its neighbours. Ignore the colour changes at biome boundaries.
+    function measure(offset, delta, index) {
+      const d = Math.abs(data[offset] - data[offset - delta]);
+      if (d > 22) return;
+      const cells = sums[((index % period) + period) % period];
+      cells[0] += d;
+      cells[1]++;
+    }
+    for (let j = 1; j < height; j++)
+      for (let i = 1; i < width; i++) {
+        const offset = 4 * (j * width + i) + 1;
+        measure(offset, 4, originX + i);
+        measure(offset, 4 * width, originY + j);
+      }
+    const mean = sums.map(([value, n]) => value / n);
+    assert.ok(Math.min(...mean) > 0.4 && Math.max(...mean) < Math.min(...mean) * 1.35);
+  }
+});

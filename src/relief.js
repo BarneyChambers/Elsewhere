@@ -198,29 +198,42 @@ export function naturalTerrain(w, x, y) {
   };
 }
 const RELIEF_SIZE = 96;
-// The atlas depicts regional relief. Use the local shore height for hillshade
-// at neighbourhood scales, filtering it on a world-aligned lattice. Keep
-// one preceding sample for the left and upper edge of every cached tile.
+// Filter the coastal rise on an aligned grid with a two-sample halo.
+// Shading uses first differences, so bilinear interpolation would leave a
+// visible line at every change in gradient. Cubic B-splines have continuous
+// slopes, positive weights and no overshoot below the water surface.
+function smoothRise(a, b, c, d, t) {
+  const s = 1 - t;
+  return (a * s * s * s + b * (4 + t * t * (3 * t - 6)) + c * (4 + s * s * (3 * s - 6)) + d * t * t * t) / 6;
+}
 function shoreGrid(w, i, j, step, stride) {
-  const n = RELIEF_SIZE / stride + 2;
-  const grid = new Float64Array(n * n);
+  const n = RELIEF_SIZE / stride + 4,
+    width = RELIEF_SIZE + 1;
+  const row = new Float64Array(n),
+    grid = new Float64Array(n * width);
   const x0 = i * RELIEF_SIZE + 0.5,
     y0 = j * RELIEF_SIZE + 0.5;
-  for (let y = -1; y < n - 1; y++) {
-    for (let x = -1; x < n - 1; x++) {
-      grid[(y + 1) * n + x + 1] = Math.max(
-        0,
-        coastalCeiling(w, (x0 + x * stride) * step, (y0 + y * stride) * step)
-      );
+  let min = Infinity;
+  for (let j0 = 0; j0 < n; j0++) {
+    const wy = (y0 + (j0 - 2) * stride) * step;
+    for (let i0 = 0; i0 < n; i0++) {
+      const h = Math.max(0, coastalCeiling(w, (x0 + (i0 - 2) * stride) * step, wy));
+      row[i0] = h;
+      min = Math.min(min, h);
+    }
+    for (let x = -1; x < RELIEF_SIZE; x++) {
+      const u = x / stride,
+        k = Math.floor(u);
+      grid[j0 * width + x + 1] = smoothRise(row[k + 1], row[k + 2], row[k + 3], row[k + 4], u - k);
     }
   }
+  // The coastal limit never affects terrain this far inland.
+  if (min > 9000) return null;
   return (x, y) => {
-    const u = x / stride,
-      v = y / stride;
-    const l = Math.floor(u),
+    const v = y / stride,
       t = Math.floor(v),
-      k = (t + 1) * n + l + 1;
-    return mix(mix(grid[k], grid[k + 1], u - l), mix(grid[k + n], grid[k + n + 1], u - l), v - t);
+      k = (t + 1) * width + x + 1;
+    return smoothRise(grid[k], grid[k + width], grid[k + 2 * width], grid[k + 3 * width], v - t);
   };
 }
 function reliefBlock(w, i, j, step) {
