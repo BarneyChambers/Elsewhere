@@ -13,24 +13,30 @@ for (const type of ['regional', 'international'])
     assert.equal(site.zone.tags['aerodrome:type'], type);
     const door = site.features.find(f => f.tags.entrance === 'main').p[0],
       bus = site.features.find(f => f.tags.bus === 'yes').p[0],
-      walks = site.roads.filter(f => f.tags.highway === 'footway'),
+      paths = site.roads.filter(f => f.tags.highway === 'footway'),
+      walks = paths.filter(f => !f.id.includes('/parking')),
       drop = walks.find(f => f.id.endsWith('/walk')).p.at(-1),
       loop = site.roads.find(f => f.id.endsWith('/forecourt'));
     assert.equal(loop.tags.oneway, 'yes');
     assert.ok(loop.p.some(p => dist(p, drop) < 0.001));
     assert.equal(walks.length, 2);
+    assert.equal(paths.length, 4);
+    assert.ok(walks.some(f => f.id.endsWith('/platform-walk')));
     assert.ok(
       Math.abs(Math.sqrt(Math.min(...loop.p.slice(1).map((p, i) => segDist2(bus, loop.p[i], p)))) - 4.6) < 0.001
     );
     const obstacles = site.features.filter(
       f => f.tags.building || f.tags.amenity === 'parking' || f.tags.aeroway === 'apron'
     );
-    for (const walk of walks) {
+    for (const walk of paths) {
       for (let i = 1; i < walk.p.length; i++) {
         const a = walk.p[i - 1],
           b = walk.p[i];
         for (let k = 1; k <= 100; k++)
-          assert.ok(!obstacles.some(f => contains(lerp(a, b, k / 100), f.p)), walk.id);
+          assert.ok(
+            !obstacles.some(f => walk.id !== f.id + '/walk' && contains(lerp(a, b, k / 100), f.p)),
+            walk.id
+          );
       }
     }
     const opts = { maxSnap: 0.1, buffer: 160 };

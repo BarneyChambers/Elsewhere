@@ -499,7 +499,8 @@ function buildCampus(t, plan, biome) {
       13
     );
   }
-  for (const [i, x] of [-0.247, 0.243].entries()) {
+  const lots = [-0.247, 0.243];
+  for (const [i, x] of lots.entries()) {
     areaFeature(
       'parking' + i,
       rectangle(relative(x, 0.798), u, w * 0.175, h * 0.142),
@@ -523,13 +524,17 @@ function buildCampus(t, plan, biome) {
       ...local([
         [-0.104, 0.86],
         [-0.132, 0.83],
+        [-0.132, 0.825],
         [-0.132, 0.781],
-        [-0.104, 0.751]
+        [-0.104, 0.751],
+        [-0.079, 0.751]
       ]),
       drop,
       ...local([
+        [0.079, 0.751],
         [0.104, 0.751],
         [0.132, 0.79],
+        [0.132, 0.825],
         [0.132, 0.83],
         [0.104, 0.86]
       ]),
@@ -557,15 +562,6 @@ function buildCampus(t, plan, biome) {
       { access: 'private' },
       13
     );
-    groundRoad(
-      'aisle' + sign,
-      local([
-        [sign * 0.132, 0.798],
-        [sign * 0.244, 0.798],
-        [sign * 0.305, 0.798]
-      ]),
-      { service: 'parking_aisle' }
-    );
   }
   // A fixed kerb offset also fits the shorter regional forecourt.
   const door = relative(0, 0.714),
@@ -577,6 +573,46 @@ function buildCampus(t, plan, biome) {
     line(id + '/walk', [door, junction, drop], { ...footway }, { detail: 13 }),
     line(id + '/platform-walk', [junction, bus], { ...footway, footway: 'sidewalk' }, { detail: 13 })
   );
+  // A pedestrian spine on the public side of the access aisles avoids the
+  // private hangar turnoffs. Both crossings have matching forecourt nodes.
+  for (const [i, x] of lots.entries()) {
+    const sign = Math.sign(x),
+      tag = { service: 'parking_aisle' },
+      count = h * 0.142 > 72 ? Math.ceil((w * 0.175) / 44) : 0,
+      walk = [
+        sign < 0 ? junction : bus,
+        ...local([
+          [sign * 0.079, kerb],
+          [sign * 0.079, 0.751],
+          [sign * 0.079, 0.807],
+          [sign * 0.087, 0.825],
+          [sign * 0.132, 0.825]
+        ])
+      ],
+      main = [relative(sign * 0.132, 0.798)];
+    if (count) {
+      // Leave turning room on both edges and share each junction exactly.
+      for (let j = 0; j < count; j++) {
+        const cx = x + sign * 0.175 * ((j + 0.5) / count - 0.5),
+          road = relative(cx, 0.798),
+          path = relative(cx, 0.825);
+        main.push(road);
+        walk.push(path);
+        groundRoad(
+          'aisle' + sign + '/row' + j,
+          [relative(cx, 0.727 + 6 / h), road, path, relative(cx, 0.869 - 6 / h)],
+          tag,
+          13
+        );
+      }
+    } else {
+      const middle = relative(sign * 0.244, 0.798);
+      main.push(middle, relative(sign * 0.305, 0.798));
+      walk.push(relative(sign * 0.244, 0.825), middle);
+    }
+    groundRoad('aisle' + sign, main, tag);
+    roads.push(line(id + '/parking' + i + '/walk', walk, { ...footway }, { detail: 13 }));
+  }
   features.push(
     point(id + '/terminal/door', door, { entrance: 'main' }, { detail: 16 }),
     point(
