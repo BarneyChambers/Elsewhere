@@ -608,7 +608,15 @@ function metroSubdivision(w, t, model) {
         if (!green) parcelate({ ...zone, minimumCutArea: 142000, visitPlot }, d.face, [], [], d.id);
       }
     );
-    return { parcels, banks, wet, corridors, landmarks, basins: water.filter(f => f.surface === 'basin') };
+    return {
+      parcels,
+      banks,
+      wet,
+      corridors,
+      landmarks,
+      basins: water.filter(f => f.surface === 'basin'),
+      barriers: primary.filter(f => f.tags.railway || f.tags.highway?.startsWith('motorway'))
+    };
   });
 }
 // A face can use a local grid, a rotated housing estate or an older irregular
@@ -768,6 +776,109 @@ function neighbourhoodParks(t, blocks, hub, model, subdivision) {
   }
   return chosen;
 }
+// Large municipal parks occupy complete street faces, independently of the
+// smaller parks made during subdivision. Plan the whole face once, including
+// its gates, so adjoining crops and the walking graph share every junction.
+function parkClearance(w, { box }, { wet, basins, barriers }) {
+  const ponds = basins.filter(f => hits(f.box, box)),
+    hazards = barriers.filter(f => hits(f.box, pad(box, 16)));
+  return p =>
+    land(w, ...p) > 0.005 &&
+    !ponds.some(f => contains(p, f.p)) &&
+    !wet.test(centerBox(p, 110), g => segDist2(p, g.a, g.b) < (g.f.widths[g.i] * 0.6 + 6) ** 2) &&
+    !hazards.some(f => f.p.some((q, i) => i && segDist2(p, f.p[i - 1], q) < 16 ** 2));
+}
+function municipalPark(w, district, subdivision, park) {
+  const {
+      face: { ps, roads },
+      c
+    } = district,
+    { corridors } = subdivision;
+  const edges = ps.map((a, i) => ({ a, b: ps[(i + 1) % ps.length], road: roads[i] }));
+  const clear = parkClearance(w, district, subdivision);
+  const paths = [];
+  if (!contains(c, ps) || !clear(c)) return paths;
+  const gates = edges
+    .filter(
+      ({ road, a, b }) =>
+        road.tags.highway &&
+        !road.tags.highway.startsWith('motorway') &&
+        !road.tags.bridge &&
+        !road.tags.tunnel &&
+        road.tags.foot !== 'no' &&
+        road.tags.access !== 'private' &&
+        dist2(a, b) > 36 ** 2
+    )
+    .sort((g, h) => dist2(h.a, h.b) - dist2(g.a, g.b));
+  for (const { a, b } of gates) {
+    const gate = lerp(a, b, 0.5),
+      direction = unit(sub(gate, c));
+    if (paths.some(f => dot(direction, unit(sub(f.p[0], c))) > 0.77) || dist2(c, gate) < 40 ** 2) continue;
+    const control = add(
+      lerp(gate, c, 0.56),
+      normal(direction),
+      Math.min(31, dist(c, gate) * 0.09) * (roll(park.s, paths.length) < 0.5 ? -1 : 1)
+    );
+    const curve = smooth([gate, control, c], 2);
+    let ok = true;
+    for (let i = 1; i < curve.length && ok; i++) {
+      const a = curve[i - 1],
+        b = curve[i],
+        n = Math.ceil(dist(a, b) / 9);
+      const start = i === 1 ? lerp(a, b, 0.01) : a;
+      if (
+        edges.some(e => intersection(start, b, e.a, e.b)) ||
+        corridors.test(bounds([a, b]), g => intersection(start, b, g.a, g.b))
+      )
+        ok = false;
+      for (let j = 0; j <= n && ok; j++) {
+        const p = lerp(a, b, j / n);
+        if (((i > 1 || j > 0) && !contains(p, ps)) || !clear(p)) ok = false;
+      }
+    }
+    if (!ok) continue;
+    paths.push(
+      line(park.id + '/walk/' + paths.length, curve, { highway: 'footway', surface: 'compacted', foot: 'yes' })
+    );
+    if (paths.length === 5) break;
+  }
+  return paths.length >= 2 ? paths : [];
+}
+
+function parkGroves(w, t, district, subdivision, park) {
+  const {
+      face: { ps },
+      box
+    } = district,
+    { corridors } = subdivision;
+  const clear = parkClearance(w, district, subdivision);
+  const r = random(park.s + 515),
+    trees = [],
+    count = Math.min(46, Math.ceil(area(ps) / 10000));
+  // Loose groves leave the middle of the lawn and the path edges open.
+  for (let i = 0; i < count; i++) {
+    const centre = [r(box[0], box[2]), r(box[1], box[3])];
+    for (let j = 0; j < 13; j++) {
+      const p = add(centre, dir(r(0, TAU)), r(3, 40));
+      if (!contains(p, ps) || ps.some((a, i) => segDist2(p, a, ps[(i + 1) % ps.length]) < 14 ** 2)) continue;
+      if (
+        trees.some(g => dist2(p, g.p[0]) < 5 ** 2) ||
+        park.paths.some(f => f.p.some((q, k) => k && segDist2(p, f.p[k - 1], q) < 4 ** 2))
+      )
+        continue;
+      if (corridors.test(centerBox(p, 14), g => segDist2(p, g.a, g.b) < 14 ** 2) || !clear(p)) continue;
+      trees.push(
+        point(
+          park.id + '/grove/' + i + '/' + j,
+          p,
+          { natural: 'tree', leaf_type: t.k === 4 ? 'needleleaved' : 'broadleaved' },
+          { detail: 16 }
+        )
+      );
+    }
+  }
+  return trees;
+}
 function ward(w, t, district, model, subdivision, overview = false, parks = true) {
   const cache = overview ? w.avenues : w.wards;
   return cache.get(parks ? district.id : district.id + '/collectors', () => {
@@ -786,7 +897,7 @@ function ward(w, t, district, model, subdivision, overview = false, parks = true
       );
       garden.surface = 'districtGreen';
       extra.push(garden);
-      return { plan, blocks, extra };
+      return { plan, blocks, extra, park: !overview && garden.tags.leisure ? { id: garden.id, s } : null };
     }
     zone.streetNames = streetRegister(face.roads);
     zone.parents = new Map();
@@ -934,6 +1045,15 @@ export function populateMetro(
   for (const district of subdivision.parcels)
     if (hits(district.box, near)) {
       const u = ward(w, t, district, m, subdivision);
+      if (u.park && (z >= 14 || walkAccess) && !poisOnly) {
+        const park = u.park;
+        park.paths ??= municipalPark(w, district, subdivision, park);
+        for (const path of park.paths) if (hits(near, path.box)) streets.push(path);
+        if (z >= 16 && !roadsOnly && park.paths.length) {
+          park.trees ??= parkGroves(w, t, district, subdivision, park);
+          for (const tree of park.trees) append(tree);
+        }
+      }
       for (const f of u.plan) if (hits(near, f.box)) streets.push(f);
       for (const f of u.extra) append(f);
       plans.push([t, u]);
