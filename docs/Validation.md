@@ -54,6 +54,26 @@ Each run covers the central 1.6 × 1.6 km square at X 0, Y −165. Larger city b
 
 Repeat the twelve-window check with `python tools/density-audit.py`. The script accepts a list of seeds for other comparisons. [Download both runs as CSV](street-density.csv).
 
+### Intersection patterns
+
+Street length can look right while almost every turn ends at a T-junction. We used the same road classes in the twelve generated centres at [293f948](https://github.com/BarneyChambers/Elsewhere/tree/293f9484e0064a5c4ec47a30a9faf4d8d843dad2) and the six reference windows above. [Compare the measurements](street-form.csv).
+
+| Sample | Junctions/km² | Four or more arms | Median distance between junctions |
+| --- | ---: | ---: | ---: |
+| Halcyon | 126.17 | 3.41% | 80.77 m |
+| barney | 93.75 | 4.58% | 89.78 m |
+| Wintersea | 50.39 | 47.29% | 119.08 m |
+| Luxembourg Centre | 73.44 | 19.15% | 82.21 m |
+| Gare | 102.78 | 20.95% | 80.85 m |
+| Belair | 76.56 | 17.86% | 79.47 m |
+| Esch-sur-Alzette | 97.66 | 23.60% | 65.85 m |
+
+Eleven of the twelve generated centres had fewer than 8% four-way junctions. Wintersea's planned grid was the outlier. The gap points to a design question. When a neighbourhood grows on both sides of a street, how often should the side streets continue straight across it? The four urban references illustrate possible outcomes. They cannot define a worldwide target.
+
+The [street check](../tests/street_form.py) counts distinct neighbours at shared OSM nodes. A straight continuation, curve or change of road name adds no junction. It counts each physical connection once regardless of direction. Three or more arms make a junction. One arm means the ordinary street ends, even when a service road or path continues. A roundabout can contain several junctions. Distances follow complete streets between junctions, through any shape points, inside the sample. Roads cut off by the export must have enough surrounding context to avoid false ends. The audit supplies a 300 m margin.
+
+Run `python tests/test_street_form.py` for the small geometry examples. Both density commands also print these measurements.
+
 [The survey script](../tests/density.py) counts simple closed building ways by centroid. It excludes buildings represented only by relations. It clips street centrelines to the sampling box, counts service roads separately, and excludes paths from the ordinary street column. Extremely long ways starting over 5 km outside the measurement margin can be missed. Footprint percentages sum areas of buildings selected by centroid. Different local mapping practices affect the counts.
 
 To repeat the reference calculation, run `python tests/density.py /path/to/luxembourg.osm.pbf`. The measured snapshot was dated 12 December 2026 at 21:21:21 UTC. Its SHA-256 was `ed71d0e9970d231061dc1ec9c85ad94fa12e9baaadfe6d364c545aa42f3fd607`. Current extracts will differ.

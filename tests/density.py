@@ -2,6 +2,7 @@
 from collections import Counter
 import sys, json, math
 import osmium
+from street_form import StreetGraph
 from shapely import LineString, Polygon, box
 
 # Square metres on a small, locally flat tangent plane for a scale check.
@@ -9,6 +10,7 @@ def survey(source, samples):
     windows=[]
     for name, lat, lon, width in samples:
         windows.append((name,lat,lon,box(-width/2,-width/2,width/2,width/2),Counter()))
+    graphs = {name: StreetGraph(width) for name, _, _, width in samples}
     roads={'motorway','trunk','primary','secondary','tertiary','unclassified','residential',
            'living_street','motorway_link','trunk_link','primary_link','secondary_link','tertiary_link'}
     def xy(x,y,lat,lon):
@@ -43,6 +45,8 @@ def survey(source, samples):
                     hw=w.tags.get('highway')
                     shape=LineString(coords)
                     if not shape.intersects(rect):continue
+                    if hw in roads and w.tags.get('area') != 'yes':
+                        graphs[name].add((n.ref for n in w.nodes), coords)
                     metric='roads_km' if hw in roads else 'service_km' if hw=='service' else 'other_highways_km'
                     counts[metric]+=shape.intersection(rect).length/1000
                 if w.is_closed() and len(coords)>=4:
@@ -54,7 +58,7 @@ def survey(source, samples):
                             counts['footprint_pct']+=shape.area/rect.area*100
                         if w.tags.get('addr:housenumber'): counts['addresses']+=1
     Handler().apply_file(source,locations=True,idx='flex_mem')
-    return {name:{k:round(v if k.endswith('pct') else v*1e6/rect.area,2) for k,v in sorted(counts.items())}
+    return {name:{k:round(v if k.endswith('pct') else v*1e6/rect.area,2) for k,v in sorted(counts.items())} | graphs[name].metrics()
             for name,lat,lon,rect,counts in windows}
 
 if __name__=='__main__':
