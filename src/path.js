@@ -170,7 +170,7 @@ export function route(world, start, end, { mode = 'drive', buffer = 1300, maxSna
   if (!Number.isFinite(buffer) || buffer <= 0) throw new RangeError('Expected a positive search buffer');
   for (const margin of [buffer, Math.min(4200, buffer * 2.35)]) {
     const b = pad(bounds([start, end]), margin);
-    const graph = roadGraph(world.query(b, 13, { roadsOnly: true }), { mode });
+    const graph = roadGraph(world.query(b, 13, { roadsOnly: true, accessPoints: [start, end] }), { mode });
     const result = pathfind(graph, start, end, { maxSnap });
     if (result) return result;
     if (margin >= 4200) break;

@@ -7,6 +7,9 @@ import {
   dist2,
   unit,
   normal,
+  nearest,
+  dot,
+  clamp,
   dir,
   lerp,
   roll,
@@ -91,7 +94,7 @@ export function rightOfWay(f) {
   if (f.tags.waterway) return f.width * 0.5 + 3;
   return realWidths[f.tags.highway] || 2;
 }
-export function clearOfCorridors(ps, box, corridors) {
+export function clearOfCorridors(ps, box, corridors, entrance) {
   // Test polygon edges as well as the vertices. A large warehouse can
   // straddle a narrow stream without a single corner falling in the water.
   return !corridors.test(pad(box, 5), g => {
@@ -100,6 +103,7 @@ export function clearOfCorridors(ps, box, corridors) {
       if (g.holes?.some(ring => contained(ps, ring))) return false;
       return ringsIntersect(g.area, ps);
     }
+    if (entrance && g.f === entrance.street && segDist2(entrance.p, g.a, g.b) < (g.w + 3) ** 2) return false;
     const a = g.a,
       b = g.b,
       w = g.w * g.w;
@@ -130,7 +134,7 @@ export function corridorIndex(lines, b, step = 66) {
         q = f.p[i],
         w = f.widths ? Math.max(f.widths[i], f.widths[i - 1]) / 2 + 3 : rightOfWay(f);
       const buffer = pad(bounds([a, q]), w);
-      if (hits(buffer, b)) grid.add(buffer, { a, b: q, w, buffer });
+      if (hits(buffer, b)) grid.add(buffer, { a, b: q, w, buffer, f });
     }
   }
   return grid;
@@ -190,6 +194,72 @@ export function zone(b, town) {
   if (['park', 'school', 'hospital'].includes(kind)) tag.name = facilityName(town.l, s, kind, town.name);
   return polygon(id + '/use', outline(b), tag);
 }
+const parkingFrontages = ['service', 'living_street', 'residential', 'unclassified', 'tertiary', 'secondary'];
+// A block may still reference a street that was trimmed at the city edge.
+// Find a curb on the surviving geometry so the aisle nodes into the network.
+function curbAt(q, u, corridors) {
+  let curb;
+  corridors.test(pad(bounds([q]), 0.5), g => {
+    const t = g.f?.tags;
+    if (!t || !parkingFrontages.includes(t.highway) || t.access === 'private' || t.bridge || t.tunnel)
+      return false;
+    if (segDist2(q, g.a, g.b) > 0.25 || Math.abs(dot(unit(sub(g.b, g.a)), u)) < 0.99) return false;
+    curb = { street: g.f, p: nearest(q, g.a, g.b), gap: g.w };
+    return true;
+  });
+  return curb;
+}
+
+function customerParking(block, suffix, plot, goal, corridors, taken, out) {
+  const { ps, roads } = block;
+  // Try perpendicular entrances first, then nearby gaps between buildings.
+  const sides = [];
+  for (let i = 0; i < ps.length; i++) {
+    if (!parkingFrontages.includes(roads[i].tags.highway)) continue;
+    const a = ps[i],
+      b = ps[(i + 1) % ps.length],
+      span = dist(a, b);
+    if (span < 13) continue;
+    const u = unit(sub(b, a)),
+      offset = clamp(dot(sub(goal, a), u), 6, span - 6);
+    sides.push({ a, u, span, offset, d: dist2(goal, add(a, u, offset)) });
+  }
+  sides.sort((a, b) => a.d - b.d);
+  for (const { a, u, span, offset } of sides) {
+    for (let i = 0; i < 37; i++) {
+      const position = offset + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * 2.5;
+      if (position < 6 || position > span - 6) continue;
+      const curb = curbAt(add(a, u, position), u, corridors);
+      if (!curb) continue;
+      const p = curb.p,
+        length = dist(p, goal),
+        axis = unit(sub(goal, p));
+      if (length < curb.gap + 2 || dot(axis, normal(u)) < 0.72) continue;
+      const lane = rectangle(lerp(p, goal, 0.5), axis, length, 3.8),
+        box = bounds(lane);
+      if (taken.test(box, e => hits(e.box, box) && ringsIntersect(lane, e.test))) continue;
+      const edge = add(p, axis, curb.gap);
+      if (!contained(rectangle(lerp(edge, goal, 0.5), axis, length - curb.gap, 3.8), ps)) continue;
+      if (!clearOfCorridors(lane, box, corridors, curb)) continue;
+      const id = block.id + suffix;
+      out.push(polygon(id, plot, { amenity: 'parking', parking: 'surface', access: 'customers' }));
+      out.push(
+        line(id + '/aisle', [p, goal], {
+          highway: 'service',
+          service: 'parking_aisle',
+          access: 'customers',
+          surface: 'asphalt',
+          maxspeed: '10'
+        })
+      );
+      taken.add(box, { box, test: lane });
+      const lot = bounds(plot);
+      taken.add(lot, { box: lot, test: plot });
+      return;
+    }
+  }
+}
+
 function civic(b, town, corridors, out, detail) {
   const { c, id, ps, kind, axis, A, s } = b,
     r = random(s);
@@ -282,14 +352,15 @@ function civic(b, town, corridors, out, detail) {
     if (!sport && A > 4000) {
       const q = add(c, normal(u), h * 0.5 + 12);
       const yard = rectangle(q, u, w * 0.88, 15);
-      if (contained(yard, ps) && clearOfCorridors(yard, bounds(yard), corridors))
-        out.push(
-          polygon(
-            id + '/yard',
-            yard,
-            school ? { leisure: 'playground' } : { amenity: 'parking', access: 'customers' }
-          )
-        );
+      if (contained(yard, ps) && clearOfCorridors(yard, bounds(yard), corridors)) {
+        if (school) out.push(polygon(id + '/yard', yard, { leisure: 'playground' }));
+        else {
+          const taken = new Grid(33),
+            box = bounds(ps2);
+          taken.add(box, { box, test: ps2 });
+          customerParking(b, '/yard', yard, q, corridors, taken, out);
+        }
+      }
     }
     return;
   }
@@ -537,8 +608,7 @@ export function develop(b, town, corridors, detail = 19) {
       !taken.test(box, e => hits(e.box, box) && ringsIntersect(e.test, q)) &&
       clearOfCorridors(q, box, corridors)
     ) {
-      if (industry || office || shop)
-        out.push(polygon(id + '/carpark', q, { amenity: 'parking', parking: 'surface', access: 'customers' }));
+      if (industry || office || shop) customerParking(b, '/carpark', q, c, corridors, taken, out);
       else if (r() < 0.39) out.push(polygon(id + '/garden', q, { leisure: 'garden', access: 'private' }));
       else if (r() < 0.34) out.push(polygon(id + '/shed', rectangle(c, u, 7, 4), { building: 'shed' }));
     }
