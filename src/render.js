@@ -514,7 +514,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
       else if (t.natural === 'water' || t.building || f.landmark || layers.land !== false) group(areas, cls, f);
       if (['park', 'hospital', 'school'].includes(cls) && t.name) labels.push(f);
       if (t.amenity === 'place_of_worship' || (t.amenity === 'parking' && z >= 16)) pois.push(f);
-      if (t.water === 'lake' && z >= 12) labels.push(f);
+      if (t.water === 'lake' && t.name && z >= 14) labels.push(f);
     } else if (f.kind === 'line') {
       if (f.quay) quayRoads.push(f);
       else if (t.highway) {

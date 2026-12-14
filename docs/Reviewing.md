@@ -29,6 +29,10 @@ node tools/review.mjs 2 qa/review-02
 
 The command opens the offline HTML file with networking disabled. It waits for the complete map response, embedded fonts and two animation frames. A preview cannot count as a finished render. It checks the seed and coordinates in the address bar before saving each 1280 × 820 PNG. The output includes the cameras and SHA-256 hashes for the viewer and images. Tiny differences in text and edge antialiasing are possible across captures.
 
+Use `node tools/review.mjs 7 qa/replay-07 --replay` to include earlier fixes, with the same list of locations as the continuity check. It includes the ten original cameras for review 7 and problem locations from older reviews. Each earlier close-up must have a follow-up revision. Where a review predates close-ups, the relevant original scene stands in for them.
+
+Each browser capture checks the text that reaches the canvas. The run fails if a missing value would print as `undefined`, `null`, `NaN` or `[object Object]`, or if a text coordinate is invalid. It still takes visual inspection to tell whether a real name is correct or well placed.
+
 ## Pick a fresh sample
 
 A number without a saved manifest draws ten new cameras. A stable hash of the number and slot chooses each seed. The location, direction, distance from the subject and zoom also use seeded draws. To avoid a gallery of mostly water or empty countryside, the sample deliberately covers several scales and settings. Locations include unconstrained coordinates, remote settlements, coastlines, metropolitan districts and detailed streets. The transport slot rotates between airports, stations, junctions and rivers when available.

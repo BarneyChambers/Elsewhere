@@ -5,11 +5,16 @@ import { resolve, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
+import checkMapText from '../tests/map-text.cjs';
+import { surveyPlan } from './continuity-audit.mjs';
 import { drawCamera } from './survey-locations.mjs';
 
-const round = Number(process.argv[2]);
-if (!Number.isSafeInteger(round) || round < 1 || process.argv.length > 4) {
-  throw Error('Usage: node tools/review.mjs ROUND [NEW_DIRECTORY]');
+const args = process.argv.slice(2);
+const replay = args.at(-1) === '--replay';
+if (replay) args.pop();
+const round = Number(args[0]);
+if (!Number.isSafeInteger(round) || round < 1 || args.length > 2) {
+  throw Error('Usage: node tools/review.mjs ROUND [NEW_DIRECTORY] [--replay]');
 }
 const root = fileURLToPath(new URL('../', import.meta.url));
 const manifest = join(root, 'docs', 'reviews', String(round).padStart(2, '0'), 'locations.json');
@@ -18,12 +23,24 @@ const picks = recorded
   ? JSON.parse(readFileSync(manifest, 'utf8')).picks
   : Array.from({ length: 10 }, (_, i) => drawCamera(round, i));
 if (picks.length !== 10) throw Error('Expected ten cameras');
+if (replay) {
+  if (!recorded) throw Error('Choose an archived round to replay earlier fixes');
+  for (const item of surveyPlan(round, 0, true)) {
+    if (item.source !== 'replay') continue;
+    const { seed, x, y, z } = item;
+    const slug = 'replay-' + (item.issue ? item.issue + '-' + item.file : item.label.replace('/', '-'));
+    const camera = '#seed=' + encodeURIComponent(seed) + '&x=' + x + '&y=' + y + '&z=' + z;
+    picks.push({ ...item, slug, camera });
+  }
+}
+if (new Set(picks.map(p => p.slug)).size !== picks.length) throw Error('Repeated camera filename');
 for (const pick of picks) {
-  if (!/^\d\d-[a-z0-9-]+$/.test(pick.slug) || !pick.camera.startsWith('#seed=')) throw Error('Invalid view');
+  if (!/^(?:\d\d|replay)-[a-z0-9-]+$/.test(pick.slug) || !pick.camera.startsWith('#seed='))
+    throw Error('Invalid view');
   console.log(pick.slug, pick.name, pick.camera);
 }
-if (process.argv[3]) {
-  const dir = resolve(process.argv[3]),
+if (args[1]) {
+  const dir = resolve(args[1]),
     atlas = join(root, 'Elsewhere.html');
   if (existsSync(dir)) throw Error('Select a new directory to preserve previous renders.');
   if (!existsSync(atlas)) throw Error('Build Elsewhere.html first with node tools/build.mjs');
@@ -44,6 +61,7 @@ if (process.argv[3]) {
     page.on('console', m => {
       if (m.type() === 'error') errors.push(m.text());
     });
+    await page.addInitScript(checkMapText);
     // A preview can arrive first. Wait for the full map and two paint frames.
     await page.addInitScript(() => {
       window.Worker = class extends window.Worker {
@@ -89,7 +107,7 @@ if (process.argv[3]) {
     writeFileSync(
       join(dir, 'cameras.json'),
       JSON.stringify(
-        { round, recorded, bundleSHA256: bundle, captured: new Date().toISOString(), picks: records },
+        { round, recorded, replay, bundleSHA256: bundle, captured: new Date().toISOString(), picks: records },
         null,
         2
       ) + '\n'

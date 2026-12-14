@@ -51,6 +51,31 @@ function record(features, layers = {}, zoom = 17, [x, y] = [0, 0]) {
   return { paths, strokes, rotations, names };
 }
 
+test('unnamed pieces of an enclosed lake draw water without placeholder labels', () => {
+  const w = new World('Survey-54a97865'),
+    p = [7363678.5, 6692714.63],
+    lakes = w.query(centerBox(p, 1200), 15).filter(f => f.coastalLake && !f.tags.name);
+  assert.ok(lakes.length >= 4);
+  const scene = record(lakes, {}, 15.08, p);
+  assert.ok(scene.paths.length);
+  assert.deepEqual(scene.names, []);
+  const named = polygon(
+    'named',
+    [
+      [-140, -80],
+      [140, -80],
+      [140, 80],
+      [-140, 80]
+    ],
+    { natural: 'water', water: 'lake', name: 'Wind Lake' }
+  );
+  assert.deepEqual(
+    record([named], {}, 16).names.map(item => item.name),
+    ['Wind Lake']
+  );
+  assert.deepEqual(record([named], { labels: false }, 16).names, []);
+});
+
 test('regional links appear below zoom eight without bringing local streets into view', () => {
   const w = new World('Survey-a030d190'),
     p = [2976968, 1711452],
