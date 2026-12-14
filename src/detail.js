@@ -197,12 +197,52 @@ function crossingPoint(f, a, q, length, corridors) {
     if (!blocked) return { p, stripe };
   }
 }
+// A corner only continues two matching surface paths at one street node.
+// Requiring a shared setback strip keeps the whole link in ground already
+// reserved from buildings, without having to generate every adjoining lot.
+function clearCorner(a, b, corridors) {
+  const p = a.p,
+    q = b.p,
+    ps = [p, q];
+  if (corridors.onLand && ![p, lerp(p, q, 0.5), q].every(corridors.onLand)) return false;
+  let reserved = false;
+  const blocked = corridors.test(pad(bounds(ps), 9), g => {
+    if (g.area) return ringsIntersect(g.area, ps) && !g.holes?.some(h => ps.every(t => contains(t, h)));
+    const tags = g.f?.tags;
+    if (tags?.bridge || tags?.tunnel || ['path', 'footway', 'cycleway'].includes(tags?.highway)) return false;
+    const d = segDist2(p, g.a, g.b),
+      e = segDist2(q, g.a, g.b);
+    if (tags?.highway && Math.max(d, e) < (g.w - 0.5) ** 2) reserved = true;
+    // Stay away from through lanes and any rail, stream or turning bulb.
+    const junction = dist2(g.a, a.node) < 1e-5 || dist2(g.b, a.node) < 1e-5;
+    const clearance = tags?.highway && tags.highway !== 'motorway' && junction ? Math.max(1.5, g.w - 4.1) : g.w;
+    return (
+      Math.min(d, e, segDist2(g.a, p, q), segDist2(g.b, p, q)) < clearance ** 2 || !!intersection(p, q, g.a, g.b)
+    );
+  });
+  return reserved && !blocked;
+}
 const fixtureShifts = [0, -4, 4, -8, 8];
 export function streetDetails(w, roads, towns, box, z, fixtures, corridors = fixtures?.corridors) {
   const out = [],
     verges = [],
     grid = new Grid(120),
+    corners = new Map(),
+    cornerBox = pad(box, 5),
     seen = new Set();
+  function corner(f, path, node, p) {
+    if (
+      !inside(p, cornerBox) ||
+      Number(f.tags.layer || 0) !== 0 ||
+      (f.tags.access && !['yes', 'public', 'permissive'].includes(f.tags.access)) ||
+      (path.tags.highway === 'cycleway' && f.tags.bicycle === 'no')
+    )
+      return;
+    const k = key(node),
+      tips = corners.get(k) || [];
+    tips.push({ f, path, p, node });
+    corners.set(k, tips);
+  }
   for (const f of roads) {
     const h = f.tags.highway;
     if (!rank[h] || f.tags.bridge || !hits(pad(f.box, fixtures ? 30 : 16), box)) continue;
@@ -223,17 +263,19 @@ export function streetDetails(w, roads, towns, box, z, fixtures, corridors = fix
           let path = [],
             start = 0;
           const finish = () => {
-            if (path.length > 1)
-              out.push(
-                line(
-                  f.id + '/pavement' + side + '/' + start,
-                  path,
-                  cycle
-                    ? { highway: 'cycleway', surface: 'asphalt', oneway: 'no' }
-                    : { highway: 'footway', footway: 'sidewalk', surface: 'paving_stones' },
-                  { detail: 16 }
-                )
+            if (path.length > 1) {
+              const pavement = line(
+                f.id + '/pavement' + side + '/' + start,
+                path,
+                cycle
+                  ? { highway: 'cycleway', surface: 'asphalt', oneway: 'no' }
+                  : { highway: 'footway', footway: 'sidewalk', surface: 'paving_stones' },
+                { detail: 16 }
               );
+              out.push(pavement);
+              if (start === 1) corner(f, pavement, f.p[0], path[0]);
+              if (start + path.length === ps.length + 1) corner(f, pavement, f.p.at(-1), path.at(-1));
+            }
             path = [];
           };
           for (let j = 1; j < ps.length; j++) {
@@ -309,6 +351,20 @@ export function streetDetails(w, roads, towns, box, z, fixtures, corridors = fix
       }
       if (fixtures && l >= 38) verges.push({ f, a, q, i, major, n: Math.floor(l / 38) });
     }
+  }
+  for (const tips of corners.values()) {
+    if (tips.length < 2) continue;
+    tips.sort((a, b) => (a.path.id < b.path.id ? -1 : a.path.id > b.path.id ? 1 : 0));
+    for (let i = 0; i < tips.length; i++)
+      for (let j = i + 1; j < tips.length; j++) {
+        const a = tips[i],
+          b = tips[j],
+          gap = dist2(a.p, b.p);
+        if (a.f === b.f || a.path.tags.highway !== b.path.tags.highway || gap < 0.01 || gap > 3.25 ** 2) continue;
+        corridors ??= corridorIndex(roads, pad(box, 65));
+        if (clearCorner(a, b, corridors))
+          out.push(line(a.path.id + '/corner/' + b.path.id, [a.p, b.p], { ...a.path.tags }, { detail: 16 }));
+      }
   }
   if (fixtures && verges.length) {
     // Sidewalks on the last road in the query can cross the first. Resolve

@@ -693,7 +693,8 @@ export class World {
         for (const endpoint of access) {
           const view = pad(endpoint, 180);
           for (const f of streetDetails(this, cut, towns, view, 17, null, corridors)) {
-            if (!f.tags.footway || seen.has(f.id) || !hits(f.box, view)) continue;
+            if ((!f.tags.footway && f.tags.highway !== 'cycleway') || seen.has(f.id) || !hits(f.box, view))
+              continue;
             seen.add(f.id);
             append(f, 17);
           }
