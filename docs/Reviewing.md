@@ -43,6 +43,27 @@ Check the generated features as well as the screenshot. A missing icon can mean 
 
 After the fix, repeat the same camera. Test an adjacent area, one zoom on either side and any affected search, routing and export paths. Confirm the issue's pass conditions in the data even if the change is too small to see at the original scale.
 
+## Look beyond the ten screenshots
+
+[Map checks](reviews/checks.html) adds data to the visual comparisons. Select **Fixed sites** to follow the same 119 places across releases. Switch to **Fresh sites** to check a different set of settlements. Choose a row to see the original report, the detection rule and a selection of flagged examples. **Open map** loads the current viewer at a sample coordinate. Some checks concern data that cannot be seen directly at that scale. The build link identifies the saved survey.
+
+- **Settlement checks** count the relevant objects in targeted samples. For example, a station with no platform vertex within 100 m deserves a closer look. A station with a nearby platform still needs a walkable connection. Large villages can have tall housing. The checks help decide what to investigate.
+- **Tile checks** compare a single fresh query with the four game chunks around the nearest corner. When records disagree, the check clips both shapes to the same area to avoid reporting differences offscreen. It compares coordinates, holes and tags by feature ID. A feature can cross more than one chunk.
+- **Zoom checks** follow named places, stations and landmarks one level closer. From zoom 14 they also follow buildings, railways and roads. New detail is allowed. Country and province labels have intentional cutoffs. The checks omit views without comparable features from the denominator.
+- **Replays** use the cameras of previous fixes. When a review predates close-ups, the wider problem scene is used. Replays check continuity. The issue-specific tests still check whether the original defect has returned.
+
+The same build should keep the fixed coordinates. Check the denominator too. Losing half the stations could reduce the number of missing platforms. Fresh samples use different seeds and settings each round, so their percentages can vary even if the code stays the same. These are targeted samples of a virtual world.
+
+Run a single check from a checkout. Each command accepts `--json` for the full measurements. The numbers below select 24 fixed seeds, 20 new settlement seeds in series 7 and 30 extra cameras for review 7.
+
+```sh
+node tools/settlement-audit.mjs --fixed
+node tools/settlement-audit.mjs 20 7
+node tools/continuity-audit.mjs 7 30 --archive
+```
+
+For a complete survey, use `node tools/review-checks.mjs 7`. Substitute a new recorded review number and add `--save` to store a compact report in that review's folder. Saving checks the Git revision before and after the run and preserves existing results. Rebuild the gallery to make a new report available offline. Review 7 records the original generator at `4db4f21`, measured against the archived camera list. Earlier reviews have screenshots and issue records.
+
 ## Update the gallery
 
 Each numbered folder in [reviews](reviews/) has a `locations.json` manifest, a Markdown report and ten original WebP screenshots. Add the follow-up images with the same filename suffixed by `-after` and record the follow-up revision. An optional [closeups.json](reviews/03/closeups.json) records individual diagnostic cameras and the source revision for their first images. To add a comparison, render the same 1280 × 820 camera, save the new WebP with the `-after` suffix and enter the new revision in that view's `revision` field.
@@ -55,6 +76,7 @@ Rebuild the local catalogue and run the optional offline browser checks.
 node tools/build-reviews.mjs
 node tools/build-reviews.mjs --check
 node tests/reviews.cjs
+node tests/checks.cjs
 node tests/routes.cjs
 ```
 

@@ -136,6 +136,7 @@
   function populate(id, slug, number) {
     review = reviews.find(r => r.id === id) || reviews[0];
     picker.value = review.id;
+    document.querySelector('.checks-link').href = 'checks.html' + (review.checks ? '#' + review.id : '');
     filter.disabled = !review.scenes.some(p => p.issues.length);
     if (filter.disabled) filter.checked = false;
     visible = review.scenes.filter(p => !filter.checked || p.issues.length);

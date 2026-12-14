@@ -96,7 +96,18 @@ for (const id of readdirSync(root)
       };
     }
   }
-  rounds.push({ id, captured, revision: followUp?.commit?.slice(0, 8), scenes, notes, results, closeups });
+  const checksFile = join(folder, 'checks.json');
+  const checks = existsSync(checksFile) ? JSON.parse(readFileSync(checksFile, 'utf8')) : undefined;
+  if (
+    checks &&
+    (+id !== checks.round ||
+      !/^[a-f0-9]{40}$/.test(checks.revision) ||
+      checks.fixed?.sites !== 119 ||
+      checks.continuity.review.views !== 10 ||
+      checks.rotating?.seeds !== 20)
+  )
+    throw Error('Invalid check summary for ' + id);
+  rounds.push({ id, captured, revision: followUp?.commit?.slice(0, 8), scenes, notes, results, closeups, checks });
 }
 if (!rounds.length) throw Error('Missing review data');
 const path = join(root, 'catalog.js');

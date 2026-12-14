@@ -412,8 +412,19 @@ p {
   padding-bottom: 16px;
   scroll-margin-top: 14px;
 }
-#find-open {
+.checks-link {
   margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 9px 0;
+}
+@media (max-width: 735px) {
+  .checks-link span {
+    display: none;
+  }
+}
+#find-open {
   gap: 8px;
   padding: 9px 13px;
   font-weight: 600;
@@ -655,8 +666,14 @@ body:has(dialog[open]) {
     padding: 6px;
   }
 }
-@media (max-width: 435px) {
+@media (max-width: 480px) {
   .subtitle {
     display: none;
+  }
+}
+@media (max-width: 355px) {
+  header {
+    gap: 7px;
+    padding: 0 8px;
   }
 }
