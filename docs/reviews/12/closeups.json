@@ -1,0 +1,115 @@
+{
+  "original": "ba91881f",
+  "views": [
+    {
+      "issue": 141,
+      "name": "Water identity east of the island chain",
+      "file": "sea-readout",
+      "seed": "Survey-f158c0a9",
+      "x": -13693309.2,
+      "y": -9495054.67,
+      "z": 6.35,
+      "match": "Western Pacific, East China Sea and the Ryukyu Islands",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#5.83/27.05/127.63"
+    },
+    {
+      "issue": 142,
+      "name": "Forest margin north of Campo di Mezzo",
+      "file": "taiga-grid",
+      "seed": "Survey-d4be2920",
+      "x": 3267100,
+      "y": -3540180,
+      "z": 9.94,
+      "match": "Boreal woods inland of the Varangerfjord",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#8.07/69.59/29.54"
+    },
+    {
+      "issue": 143,
+      "name": "Warehouses behind the bay",
+      "file": "industrial-overview",
+      "seed": "Survey-89a5bda2",
+      "x": 15843.8,
+      "y": 287621.53,
+      "z": 12.86,
+      "match": "Dockside industry at Sewri, Mumbai",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#12.43/18.993/72.858"
+    },
+    {
+      "issue": 144,
+      "name": "Industrial land at 上平",
+      "file": "steppe-industry",
+      "seed": "Survey-6fa401aa",
+      "x": 3247315,
+      "y": -1513959,
+      "z": 15.63,
+      "match": "Altanbulag in Töv Province",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.71/47.7001/106.40675"
+    },
+    {
+      "issue": 145,
+      "name": "Three restaurants named 四季餐厅",
+      "file": "three-restaurants",
+      "seed": "Survey-de01223c",
+      "x": -17781969,
+      "y": 3944820,
+      "z": 16.51,
+      "match": "Shops and restaurants in Mong Kok, Hong Kong",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.04/22.3188/114.172"
+    },
+    {
+      "issue": 146,
+      "name": "Rail crossing at Jolier",
+      "file": "station-crossing",
+      "seed": "Survey-68271ec3",
+      "x": 239795.44,
+      "y": -61693.24,
+      "z": 17.6,
+      "match": "West Worthing station and the crossing on South Street",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.58/50.81835/-0.39265"
+    },
+    {
+      "issue": 147,
+      "name": "The junction with two incoming arms",
+      "file": "one-way-trap",
+      "seed": "Survey-5041e70f",
+      "x": -65304.392,
+      "y": 32384.821,
+      "z": 17.3,
+      "match": "Short side streets in central Kolkata",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.83/22.5567/88.3522"
+    },
+    {
+      "issue": 148,
+      "name": "The bus stop by a private shop walk",
+      "file": "bus-stop-access",
+      "seed": "Survey-8412b356",
+      "x": -147394.51,
+      "y": 279378.3,
+      "z": 18.45,
+      "match": "Walking along a shopping street in Maadi",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.89/29.96041/31.25678"
+    },
+    {
+      "issue": 149,
+      "name": "Two street ends above the water",
+      "file": "shore-gap",
+      "seed": "Survey-ff0222a0",
+      "x": 13056321.71,
+      "y": 19803695.49,
+      "z": 18.6,
+      "match": "Waterside paths in Banani, Dhaka",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#18.12/23.7954/90.4088"
+    },
+    {
+      "issue": 150,
+      "name": "Gaps between homes in Дубино",
+      "file": "terrace-gaps",
+      "seed": "Survey-3b7783a1",
+      "x": 4279181.77,
+      "y": -10735291.03,
+      "z": 19,
+      "match": "Rows of terraced homes in York",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.88/53.95005/-1.09445"
+    }
+  ]
+}

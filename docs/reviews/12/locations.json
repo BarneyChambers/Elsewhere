@@ -1,0 +1,432 @@
+{
+  "round": 12,
+  "captured": "2026-12-14T14:45:43.113Z",
+  "viewport": [
+    1280,
+    820
+  ],
+  "initialBundleSHA256": "65b5d942ad32db58febeaff604272eac267061803438e825664c2038142941b8",
+  "picks": [
+    {
+      "slug": "01-world",
+      "category": "world",
+      "seed": "Survey-f158c0a9",
+      "name": "Open water",
+      "type": "untargeted",
+      "x": -14600336,
+      "y": -10205484,
+      "z": 4.89,
+      "camera": "#seed=Survey-f158c0a9&x=-14600336&y=-10205484&z=4.89",
+      "mpp": 3372.588239076336,
+      "terrain": "Open water",
+      "language": "zh",
+      "site": {
+        "x": -14880805,
+        "y": -10177899
+      },
+      "fallback": null,
+      "offsetMetres": 281822.2705642689,
+      "bearingRadians": 6.18514906327835,
+      "maximumOffset": 520000,
+      "biome": "ocean",
+      "elevation": 0,
+      "water": true,
+      "ocean": true,
+      "reference": {
+        "slug": "01-world",
+        "name": "Western Pacific archipelagos and mainland East Asia",
+        "lat": 23.9,
+        "lon": 123,
+        "z": 4.41,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#4.41/23.9/123",
+        "mpp": 3366.110107038403,
+        "nominalScaleOffsetPercent": -0.192
+      },
+      "issues": [
+        141
+      ]
+    },
+    {
+      "slug": "02-capital",
+      "category": "capital",
+      "seed": "Survey-d4be2920",
+      "name": "Campo di Mezzo",
+      "type": "regional capital",
+      "x": 3286623,
+      "y": -3477931,
+      "z": 8.41,
+      "camera": "#seed=Survey-d4be2920&x=3286623&y=-3477931&z=8.41",
+      "mpp": 293.99350535372406,
+      "terrain": "Tundra",
+      "language": "it",
+      "site": {
+        "id": "p0/61/-66",
+        "x": 3246736.44629053,
+        "y": -3505688.3972497103
+      },
+      "fallback": null,
+      "offsetMetres": 48594.34400109415,
+      "bearingRadians": 0.6079683826072134,
+      "maximumOffset": 52300,
+      "biome": "tundra",
+      "elevation": 276,
+      "water": false,
+      "ocean": false,
+      "reference": {
+        "slug": "02-capital",
+        "name": "Finnmark tundra and towns along the Varangerfjord",
+        "lat": 70.02,
+        "lon": 29.18,
+        "z": 6.51,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#6.51/70.02/29.18",
+        "mpp": 293.4495359388312,
+        "nominalScaleOffsetPercent": -0.185
+      },
+      "issues": [
+        142
+      ]
+    },
+    {
+      "slug": "03-metro",
+      "category": "metro",
+      "seed": "Survey-89a5bda2",
+      "name": "রাজহাট",
+      "type": "bay",
+      "x": 14678,
+      "y": 288153,
+      "z": 11.51,
+      "camera": "#seed=Survey-89a5bda2&x=14678&y=288153&z=11.51",
+      "mpp": 34.2882049740722,
+      "terrain": "Temperate forest",
+      "language": "bn",
+      "site": {
+        "x": 26616.712095583185,
+        "y": 283368.3484033644,
+        "z": 10.88,
+        "region": "Bay megacity · 14.3M"
+      },
+      "fallback": null,
+      "offsetMetres": 12861.793708593355,
+      "bearingRadians": 2.7604152113529743,
+      "maximumOffset": 13300,
+      "biome": "forest",
+      "elevation": 58,
+      "water": false,
+      "ocean": false,
+      "reference": {
+        "slug": "03-metro",
+        "name": "Greater Mumbai around the harbour, railway districts and airport",
+        "lat": 19.0424,
+        "lon": 72.893,
+        "z": 11.08,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#11.08/19.0424/72.893",
+        "mpp": 34.17831664981821,
+        "nominalScaleOffsetPercent": -0.32
+      },
+      "issues": [
+        143
+      ]
+    },
+    {
+      "slug": "04-village",
+      "category": "village",
+      "seed": "Survey-6fa401aa",
+      "name": "青门",
+      "type": "terraces",
+      "x": 3246358,
+      "y": -1516754,
+      "z": 13.1,
+      "camera": "#seed=Survey-6fa401aa&x=3246358&y=-1516754&z=13.1",
+      "mpp": 11.389562884970797,
+      "terrain": "Steppe",
+      "language": "zh",
+      "site": {
+        "id": "p2/777/-363",
+        "draws": 10,
+        "x": 3247485.453547934,
+        "y": -1517108.6354289732,
+        "region": "Southern terraces"
+      },
+      "fallback": null,
+      "offsetMetres": 1181.9127676068813,
+      "bearingRadians": 2.836799061014589,
+      "maximumOffset": 1470,
+      "biome": "steppe",
+      "elevation": 210,
+      "water": false,
+      "ocean": false,
+      "reference": {
+        "slug": "04-village",
+        "name": "Steppe roads near Altanbulag in Töv Province",
+        "lat": 47.6857,
+        "lon": 106.4046,
+        "z": 12.18,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#12.18/47.6857/106.4046",
+        "mpp": 11.355352867722912,
+        "nominalScaleOffsetPercent": -0.3
+      },
+      "issues": [
+        144
+      ]
+    },
+    {
+      "slug": "05-town",
+      "category": "town",
+      "seed": "Survey-de01223c",
+      "name": "鹿州",
+      "type": "valley",
+      "x": -17781794,
+      "y": 3944125,
+      "z": 15.12,
+      "camera": "#seed=Survey-de01223c&x=-17781794&y=3944125&z=15.12",
+      "mpp": 2.8081898517604844,
+      "terrain": "Rainforest",
+      "language": "zh",
+      "site": {
+        "id": "p1/-1133/251",
+        "draws": 3,
+        "x": -17782172.903873507,
+        "y": 3944392.598000447,
+        "region": "River lowlands"
+      },
+      "fallback": null,
+      "offsetMetres": 463.87157188351597,
+      "bearingRadians": 5.667276534127837,
+      "maximumOffset": 1230,
+      "biome": "rainforest",
+      "elevation": 267,
+      "water": false,
+      "ocean": false,
+      "reference": {
+        "slug": "05-town",
+        "name": "Shuili in the forested Nantou valley",
+        "lat": 23.8117,
+        "lon": 120.8544,
+        "z": 14.64,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.64/23.8117/120.8544",
+        "mpp": 2.8047066193127987,
+        "nominalScaleOffsetPercent": -0.124
+      },
+      "issues": [
+        145
+      ]
+    },
+    {
+      "slug": "06-coast",
+      "category": "coast",
+      "seed": "Survey-68271ec3",
+      "name": "Jolier",
+      "type": "port",
+      "x": 239785,
+      "y": -62280,
+      "z": 15.55,
+      "camera": "#seed=Survey-68271ec3&x=239785&y=-62280&z=15.55",
+      "mpp": 2.084412012869865,
+      "terrain": "Grassland",
+      "language": "fr",
+      "site": {
+        "x": 239813.38432837007,
+        "y": -62558.97563570101,
+        "z": 15.12,
+        "region": "Working harbour",
+        "offshore": [
+          239814.21309945392,
+          -62598.967049010505
+        ]
+      },
+      "fallback": null,
+      "offsetMetres": 280.41589721662297,
+      "bearingRadians": 1.671099322753401,
+      "maximumOffset": 466,
+      "biome": "grass",
+      "elevation": 39,
+      "water": false,
+      "ocean": false,
+      "reference": {
+        "slug": "06-coast",
+        "name": "Courseulles-sur-Mer, Normandy seafront and marina",
+        "lat": 49.333,
+        "lon": -0.46,
+        "z": 14.58,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.58/49.333/-0.46",
+        "mpp": 2.0826129867982197,
+        "nominalScaleOffsetPercent": -0.086
+      },
+      "issues": [
+        146
+      ]
+    },
+    {
+      "slug": "07-river",
+      "category": "river",
+      "seed": "Survey-5041e70f",
+      "name": "সুবর্ণবাড়ি",
+      "type": "river",
+      "x": -59282,
+      "y": 35755,
+      "z": 13,
+      "camera": "#seed=Survey-5041e70f&x=-59282&y=35755&z=13",
+      "mpp": 12.20703125,
+      "terrain": "Temperate forest",
+      "language": "bn",
+      "site": {
+        "id": "river/-1/4",
+        "x": -59278.62751831696,
+        "y": 35615.029921659116
+      },
+      "fallback": null,
+      "offsetMetres": 140.01070124621106,
+      "bearingRadians": 1.5957554154099378,
+      "maximumOffset": 260,
+      "biome": "forest",
+      "elevation": 149,
+      "water": false,
+      "ocean": false,
+      "reference": {
+        "slug": "07-river",
+        "name": "Malbazar, tea plantations and foothill rivers in the Dooars",
+        "lat": 26.8462,
+        "lon": 88.7485,
+        "z": 12.48,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#12.48/26.8462/88.7485",
+        "mpp": 12.224252627177831,
+        "nominalScaleOffsetPercent": 0.141
+      },
+      "issues": [
+        147
+      ]
+    },
+    {
+      "slug": "08-ward",
+      "category": "ward",
+      "seed": "Survey-8412b356",
+      "name": "Garden suburb",
+      "type": "garden",
+      "x": -147109,
+      "y": 279427,
+      "z": 17.01,
+      "camera": "#seed=Survey-8412b356&x=-147109&y=279427&z=17.01",
+      "mpp": 0.7576694453712728,
+      "terrain": "Grassland",
+      "language": "ar",
+      "site": {
+        "x": -147251.77853827924,
+        "y": 279774.4414801821,
+        "z": 15.96
+      },
+      "fallback": null,
+      "offsetMetres": 375.6345207036908,
+      "bearingRadians": 5.101956538505811,
+      "maximumOffset": 410,
+      "biome": "grass",
+      "elevation": 132,
+      "water": false,
+      "ocean": false,
+      "reference": {
+        "slug": "08-ward",
+        "name": "Maadi garden suburb in Cairo",
+        "lat": 29.9586,
+        "lon": 31.2585,
+        "z": 16.45,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.45/29.9586/31.2585",
+        "mpp": 0.757481410286659,
+        "nominalScaleOffsetPercent": -0.025
+      },
+      "issues": [
+        148
+      ]
+    },
+    {
+      "slug": "09-shopping",
+      "category": "shopping",
+      "seed": "Survey-ff0222a0",
+      "name": "আলমচর ক্যাফে",
+      "type": "cafe",
+      "x": 13056351,
+      "y": 19803762,
+      "z": 17.96,
+      "camera": "#seed=Survey-ff0222a0&x=13056351&y=19803762&z=17.96",
+      "mpp": 0.392194300329615,
+      "terrain": "Dry scrub",
+      "language": "bn",
+      "site": {
+        "id": "p0/245/371/b1ma5s8q~abaaabbbba/lot2-0/business",
+        "x": 13056352.8898844,
+        "y": 19803727.603114896
+      },
+      "fallback": null,
+      "offsetMetres": 34.44876438906262,
+      "bearingRadians": 1.627046266479528,
+      "maximumOffset": 122,
+      "biome": "scrub",
+      "elevation": 3,
+      "water": false,
+      "ocean": false,
+      "reference": {
+        "slug": "09-shopping",
+        "name": "Banani and lakeside businesses in Dhaka",
+        "lat": 23.7954,
+        "lon": 90.4095,
+        "z": 17.48,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.48/23.7954/90.4095",
+        "mpp": 0.39175698963651984,
+        "nominalScaleOffsetPercent": -0.112
+      },
+      "issues": [
+        149
+      ]
+    },
+    {
+      "slug": "10-street",
+      "category": "street",
+      "seed": "Survey-3b7783a1",
+      "name": "Дубино",
+      "type": "riverside",
+      "x": 4279170,
+      "y": -10735324,
+      "z": 18.85,
+      "camera": "#seed=Survey-3b7783a1&x=4279170&y=-10735324&z=18.85",
+      "mpp": 0.21163358155590897,
+      "terrain": "Steppe",
+      "language": "ru",
+      "site": {
+        "id": "p0/80/-201",
+        "draws": 1,
+        "x": 4279160.722112123,
+        "y": -10735013.40227807,
+        "region": "Central uplands"
+      },
+      "fallback": null,
+      "offsetMetres": 310.7362612762369,
+      "bearingRadians": 4.741338417878153,
+      "maximumOffset": 427,
+      "biome": "steppe",
+      "elevation": 102,
+      "water": false,
+      "ocean": false,
+      "reference": {
+        "slug": "10-street",
+        "name": "Mixed residential streets in central Samara",
+        "lat": 53.1996,
+        "lon": 50.116,
+        "z": 17.76,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.76/53.1996/50.116",
+        "mpp": 0.21123166022068154,
+        "nominalScaleOffsetPercent": -0.19
+      },
+      "issues": [
+        150
+      ]
+    }
+  ]
+}
