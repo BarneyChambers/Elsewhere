@@ -309,17 +309,96 @@ export function pondSeed(w, x, y) {
     return true;
   });
 }
-// The caller has already checked the analytical water level. A pool can
-// reach across half a grid interval, so test all four enclosing corners.
-export function inPond(w, x, y) {
+// A flooded lattice alone can miss an outlet narrower than one cell.
+// Check for a dry rim at 2.5 m intervals. A wider rim can include
+// another small, isolated pool when the coast curves inward.
+function dryLakeRim(w, x0, y0, x1, y1) {
+  function dry(d, step) {
+    for (let a = x0 - d; a <= x1 + d; a += step)
+      if (continentalField(w, a, y0 - d) <= 0 || continentalField(w, a, y1 + d) <= 0) return false;
+    for (let b = y0 - d; b <= y1 + d; b += step)
+      if (continentalField(w, x0 - d, b) <= 0 || continentalField(w, x1 + d, b) <= 0) return false;
+    return true;
+  }
+  return [50, 65, 100, 150, 200, 300].some(d => dry(d, 10) && dry(d, 2.5));
+}
+
+// Work across sheet boundaries on the same wet vertices as the street
+// contours. The bound limits the work near open water, where the lattice
+// is unbounded. Cache both outcomes for every connected vertex visited.
+function enclosedWater(w, x, y) {
+  const cache = w.waterBodies,
+    d = shoreStep;
+  const id = x + '/' + y;
+  if (cache.map.has(id)) return cache.map.get(id);
+  const first = continentalField(w, x, y);
+  if (first >= 0) return null;
+  if (first < -0.08) return 'ocean';
+  const queue = [[x, y, id]],
+    seen = new Set([id]);
+  function save(result) {
+    for (const p of queue) cache.get(p[2], () => result);
+    return result;
+  }
+  let x0 = x,
+    y0 = y,
+    x1 = x,
+    y1 = y,
+    anchor = queue[0];
+  for (let i = 0; i < queue.length; i++) {
+    const [u, v] = queue[i];
+    for (let a = u - d; a <= u + d; a += d)
+      for (let b = v - d; b <= v + d; b += d) {
+        const key = a + '/' + b;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        if (cache.map.has(key)) return save(cache.map.get(key));
+        const h = continentalField(w, a, b);
+        if (h >= 0) continue;
+        const p = [a, b, key];
+        queue.push(p);
+        if (a < anchor[0] || (a === anchor[0] && b < anchor[1])) anchor = p;
+        x0 = Math.min(x0, a);
+        y0 = Math.min(y0, b);
+        x1 = Math.max(x1, a);
+        y1 = Math.max(y1, b);
+        if (h < -0.08 || queue.length > 1100 || x1 - x0 > 2200 || y1 - y0 > 2200) return save('ocean');
+      }
+  }
+  if (queue.length === 1) return save(pondSeed(w, x, y) ? 'pond' : 'ocean');
+  return save(dryLakeRim(w, x0, y0, x1, y1) ? 'lake/' + anchor[2] : 'ocean');
+}
+export function coastalBody(w, x, y) {
   const a = Math.floor(x / shoreStep) * shoreStep,
     b = Math.floor(y / shoreStep) * shoreStep;
   return (
-    pondSeed(w, a, b) ||
-    pondSeed(w, a + shoreStep, b) ||
-    pondSeed(w, a, b + shoreStep) ||
-    pondSeed(w, a + shoreStep, b + shoreStep)
+    enclosedWater(w, a, b) ||
+    enclosedWater(w, a + shoreStep, b) ||
+    enclosedWater(w, a, b + shoreStep) ||
+    enclosedWater(w, a + shoreStep, b + shoreStep)
   );
+}
+export function coastalWater(w, x, y) {
+  let body = coastalBody(w, x, y);
+  // The analytical waterline can include a small finger between all four
+  // dry samples. Follow wet ground to a neighbouring sampled lake only.
+  if (!body) {
+    const a = Math.round(x / shoreStep) * shoreStep,
+      b = Math.round(y / shoreStep) * shoreStep;
+    for (let u = a - shoreStep; u <= a + shoreStep; u += shoreStep)
+      for (let v = b - shoreStep; v <= b + shoreStep; v += shoreStep) {
+        if (!enclosedWater(w, u, v)?.startsWith('lake/')) continue;
+        let wet = true;
+        for (let i = 1; i < 32; i++)
+          if (continentalField(w, mix(x, u, i / 32), mix(y, v, i / 32)) >= 0) {
+            wet = false;
+            break;
+          }
+        if (wet) return 'lake';
+      }
+    return 'ocean';
+  }
+  return body.startsWith('lake/') ? 'lake' : body;
 }
 export function shoreMarginAt(w, p) {
   return continentalSample(w, p[0], p[1], true);

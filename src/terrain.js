@@ -1,6 +1,6 @@
 import { naturalCovers, coverScores } from './habitat.js';
 import { climatePoint, rangeName } from './relief.js';
-import { continentalField, pondSeed, shoreStep, shoreMarginAt } from './geography.js';
+import { continentalField, pondSeed, shoreStep, shoreMarginAt, coastalBody } from './geography.js';
 import {
   roll,
   dist2,
@@ -287,7 +287,19 @@ function fieldSheet(w, x, y, step, type, occupied) {
       occupied
     );
     const sea = contourAreas(rings, id, step * 0.015, { natural: 'water', water: 'sea' }, 'sea');
-    return step === shoreStep ? sea.flatMap(f => refinedWater(w, f)) : sea;
+    if (step !== shoreStep) return sea;
+    for (const f of sea) {
+      // A contour vertex lies on a wet/dry edge or on a wet sheet rim.
+      // Keep the existing shoreline and islands, with one component ID
+      // and a unique piece ID per sheet for clipped exports.
+      const body = coastalBody(w, ...f.p[0]);
+      if (!body?.startsWith('lake/')) continue;
+      f.id = body + '/' + f.id.slice(4);
+      f.coastalLake = body;
+      f.surface = 'basin';
+      f.tags = { natural: 'water', water: 'lake' };
+    }
+    return sea.flatMap(f => (f.coastalLake ? [f] : refinedWater(w, f)));
   }
   const N = 32,
     total = (N + 1) ** 2;

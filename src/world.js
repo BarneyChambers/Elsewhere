@@ -22,7 +22,7 @@ import { terrainRaster, biomeDestinations, summits } from './relief.js';
 import { nearby } from './search.js';
 import { coastalPlaces, coastBelt, waterfront, passengerFerries } from './coast.js';
 import { populateMetro, metroLayout, cityExamples, metroLandmarks } from './metro.js';
-import { makeGeography, inPond } from './geography.js';
+import { makeGeography, coastalWater } from './geography.js';
 import { sheets, regionAt, land, protectedAreas } from './terrain.js';
 import { civicPlace, politicalMap, countryAt, countriesIn } from './politics.js';
 import { makeBasin, rivers, watercourseAt, riverProfile, terrainAt } from './drainage.js';
@@ -106,6 +106,7 @@ export class World {
       atlasSheets: 1440,
       sheets: 620,
       poolRims: 256,
+      waterBodies: 16384,
       towns: 83,
       blocks: 2800,
       fields: 1350
@@ -210,8 +211,7 @@ export class World {
   }
   habitatAt(x, y) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) throw new TypeError('Expected world coordinates');
-    if (land(this, x, y) < 0)
-      return { natural: 'water', biome: inPond(this, x, y) ? 'pond' : 'ocean', fertile: 0 };
+    if (land(this, x, y) < 0) return { natural: 'water', biome: coastalWater(this, x, y), fertile: 0 };
     const cover = habitatAt(this, x, y),
       channel = this.watercourseAt(x, y);
     if (channel?.bankDistance <= 0)
@@ -523,7 +523,7 @@ export class World {
     const subways = [];
     basins = waters.filter(f => f.surface === 'basin' && hits(f.box, surroundings));
     const detailedSea = z >= 14 ? sheets(this, pad(b, 680), 14, 'sea') : [];
-    const ponds = detailedSea.filter(f => f.tags.water === 'pond');
+    const ponds = detailedSea.filter(f => f.surface === 'basin');
     basins.push(...ponds);
     if (z >= 10 && inside(e.head.p, pad(b, 22500)))
       for (const f of coastBelt(this)) {

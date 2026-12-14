@@ -760,6 +760,7 @@ export function watercourseAt(w, x, y) {
 export function terrainAt(w, x, y) {
   const ground = naturalTerrain(w, x, y);
   if (ground.ocean || ground.biome === 'pond') return ground;
+  if (ground.biome === 'lake') return { ...ground, water: 'lake' };
   const channel = sampleWater(w, x, y, ground);
   if (channel) {
     const t = clamp(channel.bankDistance / bankMargin);

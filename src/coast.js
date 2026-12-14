@@ -28,7 +28,7 @@ import {
   smooth,
   simplify
 } from './math.js';
-import { coastRay, shoreMarginAt } from './geography.js';
+import { coastRay, shoreMarginAt, coastalWater } from './geography.js';
 import { coastAlignment } from './alignment.js';
 import { avenueNumbering } from './addresses.js';
 import { segments } from './topology.js';
@@ -42,7 +42,7 @@ import { sheets, land } from './terrain.js';
 // its rim should reserve its own site, without changing blocks kilometres
 // away. The street and building checks still use the fine pond contours.
 export function trimShore(w, ps, center) {
-  const water = sheets(w, pad(bounds(ps), 65), 14, 'sea').filter(f => f.surface === 'sea');
+  const water = sheets(w, pad(bounds(ps), 65), 14, 'sea').filter(f => f.surface === 'sea' || f.coastalLake);
   if (!water.length) return ps;
   const dry = booleanRings([ps], water.map(ringExterior), 'subtract');
   const choices = dry.filter(f => f[0].length >= 3).sort((a, b) => Math.abs(area(b[0])) - Math.abs(area(a[0])));
@@ -789,7 +789,7 @@ export function waterfront(w, t) {
       v = normal(u),
       id = t.id + '/waterfront',
       r = random(t.s + 400);
-    const port = t.port,
+    const port = t.port && coastalWater(w, ...add(shore, u, 170)) === 'ocean',
       scale = t.metro ? 2.65 : t.t === 0 ? 1.72 : 1;
     const roads = [],
       out = [],

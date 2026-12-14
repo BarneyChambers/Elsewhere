@@ -2,7 +2,7 @@
 // sample grid for each resolution and a one-sample halo for slope shading.
 import { clamp, noise, gridHash, roll, eachCell, mix, pad, inside, add, dir, pick, point, TAU } from './math.js';
 import { languageAt, languages } from './languages.js';
-import { continentalField, capeAxis, inPond, coastalCeiling } from './geography.js';
+import { continentalField, capeAxis, coastalWater, coastalCeiling } from './geography.js';
 export const biomePalette = {
   ice: ['Permanent ice', '#fcfdff'],
   alpine: ['Alpine rock', '#e1deda'],
@@ -19,6 +19,7 @@ export const biomePalette = {
   upland: ['Highland', '#c7d9ba'],
   wetland: ['Wet lowland', '#abe2d4'],
   pond: ['Pond', '#aad3df'],
+  lake: ['Lake', '#aad3df'],
   ocean: ['Open water', '#95cfe0']
 };
 const biomeRGB = Object.fromEntries(
@@ -186,7 +187,7 @@ export function naturalTerrain(w, x, y) {
   if (!Number.isFinite(x) || !Number.isFinite(y)) throw new TypeError('Expected world coordinates');
   const a = climatePoint(w, x, y, {}),
     shore = coastalCeiling(w, x, y, 1.35 * a.height),
-    biome = shore < 0 ? (inPond(w, x, y) ? 'pond' : 'ocean') : a.biome;
+    biome = shore < 0 ? coastalWater(w, x, y) : a.biome;
   return {
     biome,
     name: biomePalette[biome][0],
