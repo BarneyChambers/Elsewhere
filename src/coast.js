@@ -792,16 +792,25 @@ function marinaPlan(w, t, size) {
       // Follow each arm back from open water. On a curved promontory its
       // nominal landing can be beyond a headland or on a different beach.
       function arm(a, tip) {
-        const root = landing(a),
-          n = Math.ceil(dist(root, tip) / 3);
-        for (let j = 1; j < n; j++) {
-          const p = lerp(tip, root, j / n);
-          if (land(w, ...p) > 0) return p;
+        for (const shift of [0, -12, 12, -24, 24, -40, 40]) {
+          const root = landing(a + shift),
+            n = Math.ceil(dist(root, tip));
+          let chartEdge = 0;
+          for (let j = 1; j <= n; j++) {
+            const p = lerp(tip, root, j / n);
+            if (land(w, ...p) > 0) {
+              if (!chartEdge || j - chartEdge <= 8) return p;
+              break;
+            }
+            if (!chartEdge && !wet(p)) chartEdge = j;
+          }
         }
-        return root;
       }
-      outer.unshift(arm(-125, outer[0]));
-      wall.unshift(arm(158, wall[0]));
+      const longArm = arm(-125, outer[0]),
+        shortArm = arm(158, wall[0]);
+      if (!longArm || !shortArm) continue;
+      outer.unshift(longArm);
+      wall.unshift(shortArm);
       const water = navigableBasin(w, ring, at(0, 135));
       if (!water) continue;
       return { at, landing, outer, wall, basin: water, channel, wet };
