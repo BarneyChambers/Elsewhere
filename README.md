@@ -72,6 +72,10 @@ These are two landmarks from the seed `Halcyon`. Change the seed to get new name
 
 [How landmark placement, search and exports work →](docs/Landmarks.md)
 
+### What changes when you hide the labels?
+
+[Compare six neighbourhoods at the same scale](docs/Neighbourhoods.md). Look for the narrow brick terraces, the deep open courts and the long shaded porches. The same gallery compares street lengths and junctions in twelve town centres before and after the street redesign.
+
 ### Follow the water downhill
 
 ![The selected Bengali river and its interactive water-level profile](docs/images/river.webp)

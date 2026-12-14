@@ -27,6 +27,31 @@ node tools/harbour-audit.mjs 72 3
 node --test tests/harbour-audit.test.js tests/marina-shore.test.js tests/pier-shore.test.js tests/passenger-ferries.test.js
 ```
 
+## turns
+
+Across 70 seeds the [motorway audit](../tools/interchange-audit.mjs) found 85 corridors and 194 exits. All 776 ramps carried the intended journey. At the merges and diverges the router took 776 legal manoeuvres and refused 776 prohibited ones starting part-way along the road. It took no wrong exits or merges.
+
+A [separate XML reader](../tools/turn-xml.py) checked directions, bearings and the order of roads and via nodes in the exported restrictions. It verified 1,164 restrictions across 194 full exports and another 1,164 across 388 small crops with no discrepancies. Removing a relation in memory triggered the expected failure. This exercise covers motorway turns. Other driving rules still need separate testing.
+
+Run these commands on the [tested revision](https://github.com/BarneyChambers/Elsewhere/tree/ddb3fc89d6187e45e5d01df740882cb6ae551ef7) using an empty output directory.
+
+```sh
+node --test tests/slip-turns.test.js tests/motorway-forks.test.js
+node tools/interchange-audit.mjs 65 --turns --osm=qa/exits
+python tools/turn-xml.py qa/exits
+```
+
+## housing
+
+[Six neighbourhoods photographed without labels](Neighbourhoods.md) show the effect of narrow attached fronts, projecting entrance bays, side wings, detached gables, open courts and broad porches at a common scale. The examples are selected to illustrate those differences. Individual homes can look alike across regions.
+
+On the [audited build](https://github.com/BarneyChambers/Elsewhere/tree/580c4d0393cae7daf84157e7f1e7992fd5817e46) the [housing audit](../tools/housing-audit.mjs) checked 67,136 homes, 37,828 doors and 9,678 tenants. The 72 reference windows included urban, village and coastal sites. A further 40 fresh windows contributed 32,770 of the homes. Five of the 112 windows had no relevant homes. No material, outline, placement or compact representation discrepancies remained. One building had an enclosed courtyard. The test checks the reversed inner outline separately. This check ends at the building wall. Street access is measured separately.
+
+```sh
+node --test tests/architecture.test.js tests/housing-audit.test.js
+node tools/housing-audit.mjs 40 3
+```
+
 The basin check samples every two metres inside the polygon. Walks and ferry channels are checked every metre and at the last vertex. Decks and walls cross the uncertain shoreline, so their overwater checks start 26 metres from the root and always include the tip. These tests establish local geometry. The journey checks separately cover routing from town to the landing.
 
 ## identity
