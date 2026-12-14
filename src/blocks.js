@@ -1,3 +1,4 @@
+import { frontageAddress } from './addresses.js';
 import { worship } from './languages.js';
 import {
   add,
@@ -7,7 +8,6 @@ import {
   unit,
   normal,
   dir,
-  dot,
   lerp,
   roll,
   hashInt,
@@ -301,32 +301,6 @@ function civic(b, town, corridors, out, detail) {
       })
     );
 }
-function address(p, road, side) {
-  if (road.numbering) {
-    const { origin, u } = road.numbering;
-    const meters = dot(sub(p, origin), u),
-      block = Math.floor(Math.abs(meters) / 5.75);
-    // Count outward from the common baseline, distinguishing opposite halves.
-    return String(2 * block + 1 + (dot(normal(u), side) < 0 ? 1 : 0)) + (meters < 0 ? 'A' : '');
-  }
-  let best = Infinity,
-    along = 0,
-    d = 0,
-    left = false;
-  for (let i = 1; i < road.p.length; i++) {
-    const a = road.p[i - 1],
-      b = road.p[i],
-      distance = segDist2(p, a, b);
-    if (distance < best) {
-      best = distance;
-      const u = unit(sub(b, a));
-      along = d + dot(sub(p, a), u);
-      left = dot(normal(u), side) < 0;
-    }
-    d += dist(a, b);
-  }
-  return String(2 * Math.floor(Math.max(0, along) / 5.75) + 1 + (left ? 1 : 0));
-}
 function houseShape(origin, u, w, h, type, r) {
   const v = normal(u);
   const pt = (x, y) => add(add(origin, u, (x - 0.5) * w), v, y * h);
@@ -490,7 +464,7 @@ export function develop(b, town, corridors, detail = 19) {
       if (terraced && building === 'house') tags.house = 'terraced';
       if (road.tags.name) {
         tags['addr:street'] = road.tags.name;
-        tags['addr:housenumber'] = address(origin, road, v);
+        tags['addr:housenumber'] = frontageAddress(road.numbering?.path ? roadPt : origin, road, v);
         tags['addr:city'] = town.name;
       }
       const center = add(origin, v, h * 0.36);

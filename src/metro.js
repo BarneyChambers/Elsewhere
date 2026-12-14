@@ -1,3 +1,4 @@
+import { avenueNumbering } from './addresses.js';
 import { reserveLandmarks } from './landmarks.js';
 import { roadSettlements, trimLocalStreets } from './fringe.js';
 import { languages, languageRoads, labelled } from './languages.js';
@@ -262,6 +263,7 @@ export function metroLayout(w, t) {
         if (start) rd.p = path.reverse();
       }
       rd.box = bounds(rd.p);
+      rd.numbering = avenueNumbering(rd.p, t.p);
     }
     const approaches = [];
     for (const a of nearby) {

@@ -32,6 +32,7 @@ const core = [
   'topology',
   'landmarks',
   'city',
+  'addresses',
   'blocks',
   'display',
   'country',
