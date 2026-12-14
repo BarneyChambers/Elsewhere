@@ -15,6 +15,40 @@ import {
   segDist2
 } from '../src/math.js';
 import { rivers } from '../src/drainage.js';
+import { metroLayout, metroLandmarks } from '../src/metro.js';
+
+test('a river detour does not renumber unrelated wards when it splits or removes a face', () => {
+  // Compare the same graph before and after moving its riverside connector.
+  // Include a lost ward and a net gain so both ordinal shifts are exercised.
+  for (const [seed, delta] of [
+    ['Survey-22e0779f', -1],
+    ['Survey-297319e3', 2]
+  ]) {
+    const w = new World(seed);
+    const getWards = () => {
+      metroLandmarks(w, w.home);
+      const values = w.subdivisions.map.get(w.home.id).parcels;
+      assert.equal(new Set(values.map(d => d.id)).size, values.length);
+      return new Map(values.map(d => [JSON.stringify(d.face.ps), d.id]));
+    };
+    const actual = getWards();
+    w.subdivisions.clear();
+    const model = metroLayout(w, w.home);
+    assert.ok(model.survey?.size);
+    model.network = model.network.map(road => model.survey.get(road.id) ?? road);
+    model.survey = null;
+    const original = getWards();
+    assert.equal(actual.size - original.size, delta);
+    let unchanged = 0;
+    for (const [outline, id] of actual) {
+      if (!original.has(outline)) continue;
+      assert.equal(id, original.get(outline));
+      unchanged++;
+    }
+    assert.ok(unchanged > 700);
+    assert.ok(unchanged < actual.size);
+  }
+});
 
 const seed = 'Survey-60472282';
 const prefix = 'p0/0/0/metro/connector/';

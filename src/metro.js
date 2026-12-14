@@ -183,14 +183,17 @@ function alignRiverLinks(w, links) {
       return { a, b, box: bounds([a, b]), width: f.widths[i + 1] };
     })
   }));
+  const survey = new Map();
   for (const f of links) {
     if (!followsChannel(f, channels)) continue;
     const path = bankDetour(w, f);
     if (path) {
+      survey.set(f.id, { ...f });
       f.p = path;
       f.box = bounds(path);
     }
   }
+  return survey.size ? survey : null;
 }
 
 // Retain each terminal station as a vertex. A short overrun follows the
@@ -516,7 +519,7 @@ export function metroLayout(w, t, roadsOnly = false) {
       // through corridors below, where they can persist across intersections.
       roads.push(line(id + '/connector/' + eid, p, tags, { tier: main ? 1 : 2 }));
     }
-    alignRiverLinks(w, roads);
+    const survey = alignRiverLinks(w, roads);
     for (const h of hubs.slice(1)) {
       if (h.level !== 3 || roll(h.s, 3) < 0.28) {
         const tag = {
@@ -636,12 +639,41 @@ export function metroLayout(w, t, roadsOnly = false) {
     for (const f of water)
       if (f.kind === 'line' && f.tags.highway && f.tags.highway !== 'footway' && !f.quay) network.push(f);
     if (bay) network = coastalArteries(w, t, network);
-    return { ground, hubs, stops, districts, network, water, hubIndex, nearby };
+    return { ground, hubs, stops, districts, network, water, hubIndex, nearby, survey };
   });
   // Expressways ask for the approaches while their own geometry is being
   // planned. Finalise the rail ends only once the regional roads are ready.
   if (!roadsOnly) model.buffers ??= railTermini(w, t, model.network, model.stops, model.ground.planning);
   return model;
+}
+
+// Rerouting one bridge can split or remove a small riverside ward.
+// The directed first edge uniquely identifies an unaffected face in the
+// planar graph. Reserve those original IDs before assigning changed wards,
+// so a local detour cannot renumber distant streets or move a landmark.
+function retainWardIds(t, parcels, survey) {
+  const edge = d => key(d.face.ps[0], 100) + '/' + key(d.face.ps[1], 100);
+  const available = new Map(survey.map(d => [edge(d), d]));
+  const changed = [];
+  for (const d of parcels) {
+    const k = edge(d),
+      existing = available.get(k);
+    if (!existing) changed.push(d);
+    else {
+      d.id = existing.id;
+      available.delete(k);
+    }
+  }
+  let next = survey.length;
+  for (const d of changed) {
+    let nearest = null;
+    for (const old of available.values())
+      if (hits(old.box, d.box) && (!nearest || dist2(old.c, d.c) < dist2(nearest.c, d.c))) nearest = old;
+    if (nearest) {
+      d.id = nearest.id;
+      available.delete(edge(nearest));
+    } else d.id = t.id + '/ward/' + (next++).toString(36);
+  }
 }
 
 function metroSubdivision(w, t, model) {
@@ -694,43 +726,51 @@ function metroSubdivision(w, t, model) {
         const p = Object.assign(f.p.slice(), f.reservation);
         return { ...f, p, box: bounds(p) };
       });
-    const districtFaces = faces([rim, ...dividers], limit);
     const wet = segments(hydro, 242, limit).grid;
     const corridors = segments(
       primary.filter(f => f.tags.highway && f.tags.highway !== 'motorway' && f.tags.highway !== 'motorway_link'),
       380,
       limit
     ).grid;
-    const parcels = [];
-    let i = 0;
-    for (const face of districtFaces) {
-      const a = face.ps[0],
-        b = face.ps[1],
-        m = add(lerp(a, b, 0.5), normal(unit(sub(b, a))), 0.18);
-      if (!contains(m, surface)) continue;
-      // Leave the narrow land between a slip road and the main carriageway
-      // clear, even when the face looks large enough to hold houses.
-      if (
-        area(face.ps) < 136000 &&
-        face.roads.some(f => f.tags.highway === 'motorway_link') &&
-        face.roads.some(f => f.tags.highway === 'motorway')
-      )
-        continue;
-      const e = face.roads.findIndex(f => f.bank);
-      if (e !== -1) {
-        const p = face.ps[e],
-          q = face.ps[(e + 1) % face.ps.length],
-          mid = lerp(p, q, 0.5);
-        const near = wet
-          .query(centerBox(mid, 129))
-          .filter(g => g.f.width > 19)
-          .sort((a, b) => segDist2(mid, a.a, a.b) - segDist2(mid, b.a, b.b))[0];
-        if (near && dot(sub(nearest(mid, near.a, near.b), mid), normal(sub(q, p))) > 0) continue;
+    function wards(roads) {
+      const districtFaces = faces([rim, ...roads], limit);
+      const parcels = [];
+      let i = 0;
+      for (const face of districtFaces) {
+        const a = face.ps[0],
+          b = face.ps[1],
+          m = add(lerp(a, b, 0.5), normal(unit(sub(b, a))), 0.18);
+        if (!contains(m, surface)) continue;
+        // Leave the narrow land between a slip road and the main carriageway
+        // clear, even when the face looks large enough to hold houses.
+        if (
+          area(face.ps) < 136000 &&
+          face.roads.some(f => f.tags.highway === 'motorway_link') &&
+          face.roads.some(f => f.tags.highway === 'motorway')
+        )
+          continue;
+        const e = face.roads.findIndex(f => f.bank);
+        if (e !== -1) {
+          const p = face.ps[e],
+            q = face.ps[(e + 1) % face.ps.length],
+            mid = lerp(p, q, 0.5);
+          const near = wet
+            .query(centerBox(mid, 129))
+            .filter(g => g.f.width > 19)
+            .sort((a, b) => segDist2(mid, a.a, a.b) - segDist2(mid, b.a, b.b))[0];
+          if (near && dot(sub(nearest(mid, near.a, near.b), mid), normal(sub(q, p))) > 0) continue;
+        }
+        const c = centroid(face.ps),
+          box = bounds(face.ps);
+        if (!Number.isFinite(c[0]) || area(face.ps) < 320) continue;
+        parcels.push({ face, c, box, id: t.id + '/ward/' + (i++).toString(36) });
       }
-      const c = centroid(face.ps),
-        box = bounds(face.ps);
-      if (!Number.isFinite(c[0]) || area(face.ps) < 320) continue;
-      parcels.push({ face, c, box, id: t.id + '/ward/' + (i++).toString(36) });
+      return parcels;
+    }
+    const parcels = wards(dividers);
+    if (model.survey) {
+      const reference = dividers.map(f => model.survey.get(f.id) ?? f);
+      retainWardIds(t, parcels, wards(reference));
     }
     const landmarks = reserveLandmarks(
       w,
