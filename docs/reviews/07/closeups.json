@@ -1,0 +1,115 @@
+{
+  "original": "4db4f210",
+  "views": [
+    {
+      "issue": 90,
+      "name": "Marina and school grounds",
+      "file": "marina-basin",
+      "seed": "Survey-52b668ea",
+      "x": 12117462,
+      "y": 17394108,
+      "z": 16.7,
+      "match": "Balaklava harbour and marina",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.86/44.4999/33.5994"
+    },
+    {
+      "issue": 91,
+      "name": "Direction of travel at exit 31",
+      "file": "ramp-turn",
+      "seed": "Survey-a27172ef",
+      "x": 9423.986,
+      "y": 1626.854,
+      "z": 16.45,
+      "match": "Motorway slip roads in Salford",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.35/53.4817/-2.2901"
+    },
+    {
+      "issue": 92,
+      "name": "Access from Blumenweg",
+      "file": "museum-gate",
+      "seed": "Survey-7c776457",
+      "x": -1867,
+      "y": 127,
+      "z": 17.38,
+      "match": "Berlin’s museum gardens",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.31/52.5193/13.3993"
+    },
+    {
+      "issue": 93,
+      "name": "Where the museum walk meets the street",
+      "file": "entrance-tree",
+      "seed": "Survey-7c776457",
+      "x": -1858.48,
+      "y": 227.89,
+      "z": 19,
+      "match": "Lustgarten and the Altes Museum",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.93/52.51885/13.39895"
+    },
+    {
+      "issue": 94,
+      "name": "Apartment entrances",
+      "file": "door-path",
+      "seed": "Survey-8f0e547f",
+      "x": -170580,
+      "y": 287435,
+      "z": 19,
+      "match": "Residential streets by El Raml",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#18.42/31.2005/29.9029"
+    },
+    {
+      "issue": 95,
+      "name": "Missing regional links across the desert",
+      "file": "city-corridor",
+      "seed": "Survey-95354931",
+      "x": -6065412,
+      "y": 1744321,
+      "z": 7.93,
+      "match": "Roads through the Mangystau region",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#7.1/44.214/53.055"
+    },
+    {
+      "issue": 96,
+      "name": "Homes in Puncak Maju",
+      "file": "village-housing",
+      "seed": "Survey-27879f9c",
+      "x": -17693751.31,
+      "y": -10495122.53,
+      "z": 16.84,
+      "match": "Housing along village streets in Penglipuran, Bali",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.47/-8.4226/115.35935"
+    },
+    {
+      "issue": 97,
+      "name": "Shared mainline tracks at the station",
+      "file": "rail-junction",
+      "seed": "Survey-278a9113",
+      "x": -15132374.62,
+      "y": 9201267.05,
+      "z": 17.27,
+      "match": "Station throat at Kathgodam",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.72/29.2615/79.5447"
+    },
+    {
+      "issue": 98,
+      "name": "The main station and its nearest street",
+      "file": "rail-platform",
+      "seed": "Survey-278a9113",
+      "x": -15132374.62,
+      "y": 9201267.05,
+      "z": 18.71,
+      "match": "Station approach and platform at Kathgodam",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#18.16/29.266/79.54665"
+    },
+    {
+      "issue": 99,
+      "name": "Where the school path reaches the classroom",
+      "file": "school-door",
+      "seed": "Survey-8f0e547f",
+      "x": -170777.6,
+      "y": 287460.4,
+      "z": 18.89,
+      "match": "Educational grounds and paths in Cambridge",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.83/52.20433/0.1164"
+    }
+  ]
+}
