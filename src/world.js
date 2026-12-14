@@ -40,7 +40,7 @@ export class World {
     this.earth=makeGeography(this.s);
     this.oceanName=placeName(1,this.s+52)+' Ocean';this.straitName=placeName(2,this.s+174)+' Sea';this.basin=makeBasin(this);this.version=VERSION;
     const cache=clamp(options.cacheScale??1,.04,5);
-    for(const [id,n] of Object.entries({campuses:84,relief:342,formations:26,places:19800,conurbations:9,shorelines:40,subdivisions:3,wards:280,shapes:1400,routes:5800,hydro:950,sheets:620,towns:83,blocks:2800,fields:1350}))
+    for(const [id,n] of Object.entries({urbanCover:21,avenues:4700,campuses:84,relief:342,formations:26,places:19800,conurbations:9,shorelines:40,subdivisions:3,wards:280,shapes:1400,routes:5800,hydro:950,sheets:620,towns:83,blocks:2800,fields:1350}))
       this[id]=new LRU(Math.ceil(n*cache));
   }
   clear(){for(const v of Object.values(this))if(v instanceof LRU)v.map.clear()}

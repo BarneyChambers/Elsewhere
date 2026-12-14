@@ -1,5 +1,5 @@
 import {TAU,add,sub,dir,normal,random,dist2,dot,smooth,noise,contains,segDist2,clamp} from './math.js';
-import {land} from './terrain.js';
+import {land,contour,contourAreas} from './terrain.js';
 
 // Settlement influence is computed independently of streets. This lets towns
 // reserve only the actual planning area of a nearby city before roads exist.
@@ -28,19 +28,18 @@ function buildGround(w,t){
     }
     return cost+.098*noise(t.s+41,p[0]/4760,p[1]/4760)+.065*noise(t.s+52,p[0]/1490,p[1]/1490)+.046*noise(t.s+61,p[0]/662,p[1]/662);
   };
-  // Coarse boundary is the last connected interval along each ray. Sections
-  // of countryside between commuter corridors survive as green wedges.
-  const coast=[],outer=[];
+  // Locate the outermost developable land in each direction. This envelope
+  // bounds subdivision work only. It is never painted as a city boundary.
+  const outer=[];
   for(let i=0;i<288;i++){
     const u=dir(a+i/288*TAU);let end=8000;
     for(let d=8300;d<t.extent-500;d+=405)if(score(add(t.p,u,d))<1.023)end=d;
-    coast.push(add(t.p,u,end));
     // The working boundary is outside the last high-demand blocks. Streets
     // and estates tail off over several kilometres well inside this envelope.
     outer.push(add(t.p,u,Math.min(t.extent-115,end+1970+580*noise(t.s+37,u[0]*3,u[1]*3))));
   }
-  const raw=smooth(coast,1,true),planning=smooth(outer,1,true);
-  return {axis,n,loc,w0,h0,raw,planning,score,lobes,a};
+  const planning=smooth(outer,1,true);
+  return {axis,n,loc,w0,h0,planning,score,lobes,a};
 }
 
 export function metroOverlap(w,t,p,r){
@@ -57,3 +56,49 @@ export function fringeValue(s,x,y,value,access=0){
     +.042*noise(s+751,x/201,y/201);
   return clamp((value-.585+local-access)/.531);
 }
+
+// Use the same occupancy function for individual blocks and for the contour
+// shown at regional zoom. At coarse resolution the lot-level jitter averages out.
+export function buildingDemand(s,x,y,fringe,lot=0){
+  const vacant=.181*fringe+fringe**2.35*.932;
+  const patch=.53+.43*noise(s+122,x/562,y/562)+.21*noise(s+123,x/239,y/239)+lot;
+  return fringe>=.995?-.8:patch-vacant;
+}
+export function settlementCover(w,t,ground,model,z){
+  const n=z<8?40:z<10?124:254,step=72000/n;
+  return w.urbanCover.get(t.id+'/'+n,()=>{
+    const left=t.p[0]-36000,top=t.p[1]-36000,stride=n+1;
+    const access=new Float32Array(stride*stride);
+    // Paint short-range accessibility into a temporary grid. Sample near each
+    // actual route, never every road at every point in the region.
+    function influence(a,b,width,strength){
+      const x0=Math.max(0,Math.ceil((Math.min(a[0],b[0])-width-left)/step));
+      const x1=Math.min(n,Math.floor((Math.max(a[0],b[0])+width-left)/step));
+      const y0=Math.max(0,Math.ceil((Math.min(a[1],b[1])-width-top)/step));
+      const y1=Math.min(n,Math.floor((Math.max(a[1],b[1])+width-top)/step));
+      for(let j=y0;j<=y1;j++)for(let i=x0;i<=x1;i++){
+        const offset=j*stride+i;
+        const q=segDist2([left+i*step,top+j*step],a,b)/(width*width);
+        if(q<1)access[offset]=Math.max(access[offset],strength*(1-q));
+      }
+    }
+    if(model){
+      for(const f of model.network)if(f.tags.highway){
+        const width=(f.tier===1?327:271)+step*.24;
+        for(let k=1;k<f.p.length;k++)influence(f.p[k-1],f.p[k],width,.157);
+      }
+      for(const a of model.hubs)if(a.level<=2)influence(a.p,a.p,1050,.126);
+    }
+    let offset=0;
+    const rings=contour(left/(n*step),top/(n*step),n,step,(x,y)=>{
+      const bonus=access[offset++],score=ground.score([x,y]);
+      if(score<.45)return .55;
+      if(score>1.261)return -.85;
+      if(z<8)return .916-score;
+      const fringe=fringeValue(t.s,x,y,score,bonus);
+      return buildingDemand(t.s,x,y,fringe);
+    });
+    return contourAreas(rings,t.id+'/built/'+n,step*.10,{landuse:'residential'},'metro',step*step*1.37);
+  });
+}
+

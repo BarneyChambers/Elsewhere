@@ -119,3 +119,15 @@ test('airports and military areas have stable footprints, names and regional sea
   assert.deepEqual(w.startingFacilities()[0].zone,a.zone);
 });
 
+test('regional and street detail keep unique feature keys across recursive cuts',()=>{
+  const w=new World('barney');
+  const fs=w.query(centerBox([0,0],37000),11);
+  assert.equal(new Set(fs.map(f=>f.id)).size,fs.length);
+  const overview=fs.filter(f=>f.surface==='metro');
+  assert.ok(overview.length>1);
+  assert.ok(overview.some(f=>f.holes?.length));
+  assert.ok(fs.some(f=>f.surface==='districtGreen'));
+  const blocks=w.query(centerBox([0,0],1550),16);
+  assert.equal(new Set(blocks.map(f=>f.id)).size,blocks.length);
+  assert.ok(!blocks.some(f=>f.surface==='metro'));
+});

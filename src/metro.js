@@ -7,7 +7,7 @@ import {TAU,add,sub,lerp,normal,unit,dir,dist2,dist,dot,clamp,random,roll,hash,h
 import {profiles,placeName,streetName,facilityName} from './names.js';
 import {land,rivers,riverEdge} from './terrain.js';
 import {dryParts,dryCorridors,trimShore,waterfront} from './coast.js';
-import {metroGround,fringeValue} from './growth.js';
+import {metroGround,fringeValue,buildingDemand,settlementCover} from './growth.js';
 import {transport,anchors,findSites} from './network.js';
 import {segments,faces} from './topology.js';
 import {parcelate} from './city.js';
@@ -25,7 +25,7 @@ export function metroLayout(w,t){
   return w.conurbations.get(t.id,()=>{
     const ground=metroGround(w,t),bay=t.form==='bay',r=random(t.s+572),pr=languageRoads(t.l,profiles);
     const {loc,score,lobes}=ground;
-    const hubs=[],stops=[],roads=[],rails=[],districts=[],parks=[];
+    const hubs=[],stops=[],roads=[],rails=[],districts=[];
     const id=t.id+'/metro',hubIndex=new Grid(2300);
     function hub(p,level,space){
       if(land(w,...p)<.003||hubIndex.test(centerBox(p,space),q=>dist2(q.p,p)<space*space))return;
@@ -162,8 +162,7 @@ export function metroLayout(w,t){
     network=network.concat(rails);
     const water=waterfront(w,t);
     for(const f of water)if(f.kind==='line'&&f.tags.highway&&!f.id.includes('quay-access'))network.push(f);
-    const built=polygon(id+'/extent',ground.raw,{landuse:'residential'},{surface:'metro'});
-    return {ground,hubs,stops,districts,network,built,water,hubIndex,parks,nearby};
+    return {ground,hubs,stops,districts,network,water,hubIndex,nearby};
   });
 }
 
@@ -210,8 +209,9 @@ function metroSubdivision(w,t,model) {
 }
 // A face can use a local grid, a rotated housing estate or an older irregular
 // alignment. It shares its actual enclosing arterial roads with both neighbours.
-function ward(w,t,district,model,subdivision){
-  return w.wards.get(district.id,()=>{
+function ward(w,t,district,model,subdivision,overview=false){
+  const cache=overview?w.avenues:w.wards;
+  return cache.get(district.id,()=>{
     const {face,c,id}=district,s=hash(id,t.s),r=random(s),bay=t.form==='bay';
     const hubs=model.hubIndex.query(pad(district.box,4800));
     const hub=hubs.reduce((best,h)=>!best||dist2(h.p,c)<dist2(best.p,c)?h:best,null);
@@ -235,8 +235,28 @@ function ward(w,t,district,model,subdivision){
     const A=area(face.ps),n=roll(s,81);
     if(A>75000&&A<1200000&&n<.072&&relative>640){
       const garden=polygon(id+'/green',face.ps,n<.041?{leisure:'park',name:facilityName(t.l,s,'park',t.name)}:{natural:'wood'});
-      extra.push(garden);
+      garden.surface='districtGreen';extra.push(garden);
       return {plan,blocks,extra};
+    }
+    if(overview){
+      // Stop the same sequence of subdivision cuts before minor streets.
+      // This retains the real collectors, parks and commercial centres in the
+      // regional drawing without allocating every individual house parcel.
+      zone.minimumCutArea=179000;
+      if(strength<.973&&A>zone.minimumCutArea)parcelate(zone,face,plan,blocks,id);
+      for(const f of plan){
+        const mid=f.p[Math.floor(f.p.length/2)];
+        if(model.ground.score(mid)>1||f.tags.highway==='service')continue;
+        if(bay&&f.p.some(p=>land(w,...p)<.004))continue;
+        if(subdivision.wet.test(pad(f.box,80),g=>g.f.width>17&&f.p.some((p,j)=>j&&intersection(f.p[j-1],p,g.a,g.b))))continue;
+        extra.push(f);
+      }
+      if(A>8000&&A<440000&&strength<.83){
+        const near=hub&&dist2(hub.p,c)<(hub.level<2?740:430)**2;
+        const style=relative<1340||near?'commercial':noise(s+77,c[0]/820,c[1]/820)>.56?'industrial':null;
+        if(style)extra.push(polygon(id+'/district-use',face.ps,{landuse:style},{surface:'ward'}));
+      }
+      return {plan:[],blocks,extra};
     }
     parcelate(zone,face,plan,blocks,id);
     const sites={};
@@ -249,9 +269,7 @@ function ward(w,t,district,model,subdivision){
         b.fringe=fringe;
         // Correlated patches form fingers of growth and country wedges. The
         // final few houses prefer a road frontage over an isolated clearing.
-        const vacant=.181*fringe+fringe**2.35*.932;
-        const patch=.53+.43*noise(t.s+122,x/562,y/562)+.21*noise(t.s+123,x/239,y/239)+.20*(roll(b.s,981)-.5);
-        if(fringe>=.995||patch<vacant){
+        if(buildingDemand(t.s,x,y,fringe,.20*(roll(b.s,981)-.5))<0){
           b.kind=roll(b.s,47)<.092?'meadow':'open';continue;
         }
         if(fringe>.47&&!station&&['commercial','retail','hospital'].includes(b.kind)&&roll(b.s,262)<fringe)b.kind='residential';
@@ -272,12 +290,13 @@ function ward(w,t,district,model,subdivision){
 }
 export function populateMetro(w,t,b,z,streets,plans,append){
   if(z<8){
-    const id=t.id+'/agglomeration';
-    const ps=Array.from({length:24},(_,i)=>add(t.p,dir(i*TAU/24),17500*(.79+roll(t.s,i)*.42)));
-    append(polygon(id,ps,{landuse:'residential'}));return;
+    if(hits(centerBox(t.p,36000),b))
+      for(const f of settlementCover(w,t,metroGround(w,t),null,z))append(f);
+    return;
   }
   const m=metroLayout(w,t);
-  if(z<=12)append(m.built);
+  if(z<=12&&hits(centerBox(t.p,36000),b))
+    for(const f of settlementCover(w,t,m.ground,m,z))append(f);
   const around=pad(b,2100);
   if(z>=11){
     m.ribbon??=roadSettlements(w,t,m.network,m.nearby);
@@ -293,9 +312,19 @@ export function populateMetro(w,t,b,z,streets,plans,append){
       else if(f.id.includes('quay-access')&&hits(f.box,around))streets.push(f);
     }
   }
-  if(z<13)return;
+  if(z<10)return;
   const subdivision=metroSubdivision(w,t,m),near=pad(b,210);
-  for(const f of subdivision.banks)if(hits(f.box,around))streets.push(f);
+  if(z>=12)for(const f of subdivision.banks)if(hits(f.box,around))streets.push(f);
+  if(z<13){
+    for(const district of subdivision.parcels)if(hits(district.box,near)){
+      const summary=ward(w,t,district,m,subdivision,true);
+      for(const f of summary.extra){
+        if(f.kind==='area')append(f);
+        else if((z>=12||f.tags.highway==='tertiary')&&hits(f.box,near))streets.push(f);
+      }
+    }
+    return;
+  }
   for(const district of subdivision.parcels)if(hits(district.box,near)){
     const u=ward(w,t,district,m,subdivision);
     for(const f of u.plan)if(hits(near,f.box))streets.push(f);

@@ -9,7 +9,7 @@ const major=['motorway','trunk','primary','secondary'];
 const palette={
   aerodrome:[C['transportation-area'],'#858b99'],apron:[C.apron,'#b9b9c8'],
   military:['#f3dfd8','#dd6969'],
-  field:[C.farmland,C['farmland-line']],farmland:[C.farmland,C['farmland-line']],farmyard:[C.farmyard,C['farmyard-line']],
+  districtWood:[C.forest,'#9abd8b'],field:[C.farmland,C['farmland-line']],farmland:[C.farmland,C['farmland-line']],farmyard:[C.farmyard,C['farmyard-line']],
   meadow:[C.grass,'#acc98f'],park:[C.park,'#8abe92'],allotments:[C.allotments,'#b4c7a6'],pitch:[C.pitch,'#65b796'],
   recreation_ground:['#d4fed8','#a3c597'],playground:['#ccfff1','#93c5b8'],garden:[C.grass,'#b1cf93'],grass:[C.grass,'#b0ce8b'],
   vineyard:[C.orchard,'#9dc493'],orchard:[C.orchard,'#9dc493'],wood:[C.forest,'#9abd8b'],forest:[C.forest,'#9abd8b'],
@@ -18,8 +18,9 @@ const palette={
   hospital:[C.societal_amenities,'#c9b875'],parking:[C.parking,'#bbb'],water:[C['water-color'],'#8db8ca'],
   building:[C['building-fill'],'#b9a99c'],landmark:['#c9bdb1','#a99888']
 };
-const order=['farmland','meadow','farmyard','orchard','vineyard','wood','forest','residential','retail','commercial','industrial','aerodrome','military','apron','allotments','recreation_ground','park','pitch','school','hospital','religious','parking','playground','grass','garden','water','building','landmark'];
+const order=['farmland','meadow','farmyard','orchard','vineyard','wood','forest','residential','retail','commercial','industrial','districtWood','aerodrome','military','apron','allotments','recreation_ground','park','pitch','school','hospital','religious','parking','playground','grass','garden','water','building','landmark'];
 function fillType(f){
+  if(f.surface==='districtGreen'&&f.tags.natural==='wood')return 'districtWood';
   const t=f.tags;
   return t.building?(t.building==='church'?'landmark':'building'):t.natural||t.landuse||t.leisure||t.amenity||t.aeroway;
 }
@@ -153,7 +154,9 @@ export function renderMap(ctx,features,camera,opts={}) {
     if(!list?.length)return;
     let [color,border]=palette[cls],outline=z>=15?.45:0;
     if(cls==='water'&&z<10)color=z<7?'#95cfe0':z<8?'#9ad0df':'#a0d1df';
-    if(cls==='residential'&&z<13)color=z<12?'#d0d0d0':'#ddd';
+    if(cls==='residential'&&z<13)color=z<12?'#e0ddda':'#e3e1df';
+    if(cls==='commercial'&&z<13)color='#ead4d6';
+    if(cls==='industrial'&&z<13)color='#ded2e0';
     if(cls==='building'||cls==='landmark'){
       outline=z<15?0:.72;
       if(z<15)color='#cfc4bb';
@@ -352,7 +355,7 @@ function drawLabels(ctx,{places,roads,rivers,pois,labels,addresses,facilities,pr
     const {place:k,name,capital}=f.tags,[x,y]=project(f.p[0]);
     const [min,max,size,weight]=({
       language:[4,10.1,z<7?14:16,700],sea:[4,9,16,450],state:[4,9,12,500],city:[capital?4:6,17,Number(f.tags.population)>5000000?(z>=10?20:16):z<8?12:z<11?14:16,capital?650:550],
-      town:[8,17,z<10?11:14,500],suburb:[12,17,z<14?12:15,400],
+      town:[8,17,z<10?11:14,500],suburb:[11,17,z<14?12:15,400],
       village:[10,18,z<12?10:z<14?12:14,450],neighbourhood:[15,19,12,400],hamlet:[12,17,z<14?10:12,400]
     })[k];
     if(z<min||z>=max||!inside([x,y],view))continue;

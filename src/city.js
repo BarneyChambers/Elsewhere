@@ -5,9 +5,9 @@ import {footprint,anchors} from './network.js';
 import {riverEdge} from './terrain.js';
 import {faces,segments} from './topology.js';
 
-function localRoad(town,id,ps,type='residential'){
+function localRoad(town,id,ps,type='residential',seedKey=id){
   const major=type==='tertiary'||type==='secondary';
-  const s=hash(id,town.s);
+  const s=hash(seedKey,town.s);
   const tags={highway:type,name:streetName(town.l,s,major),surface:'asphalt',maxspeed:major?'50':'30'};
   if(major)tags.lanes='2';
   if(!major&&town.k!==5&&roll(s,7)<.12)tags.oneway='yes';
@@ -180,11 +180,14 @@ function divide(ps,roads,axis,ratio,s,spacing,warp) {
   }
   return best;
 }
-export function parcelate(town,face,plan,blocks,base,depth=0,orientation=null) {
+// Keep the subdivision path separate from the base-36 ward identifier. For
+// instance, branch a of ward e and the root of ward ea must never share a key.
+export function parcelate(town,face,plan,blocks,root,branch='',orientation=null) {
+  const depth=branch.length,base=branch?root+'~'+branch:root,seedKey=root+branch;
   const {ps,roads}=face,A=area(ps),prof=profiles[town.k];
-  if(A<115)return;
+  if(A<115||town.minimumCutArea&&A<town.minimumCutArea)return;
   const c=centroid(ps),density=town.intensity?town.intensity(c):dist(c,town.p)/town.r;
-  const s=hash(base,town.s),rnd=random(s);
+  const s=hash(seedKey,town.s),rnd=random(s);
   const spacing=(town.blockScale||1)*prof.spacing*(density<.24?.78:density>.63?1.23:1)*(town.t===2?1.29:town.t===1?1.09:1);
   let axis=dir(town.rotation);
   if((town.pattern??prof.grid)<.85){
@@ -209,13 +212,14 @@ export function parcelate(town,face,plan,blocks,base,depth=0,orientation=null) {
       let type=A>195000&&rnd()<.43?'tertiary':density<.31&&rnd()<.16?'living_street':'residential';
       const kindRoll=roll(s,340);
       if(A<56500&&kindRoll<(density<.4?.28:.14))type=kindRoll<.037?'footway':'service';
-      const f=localRoad(town,base+'/s',cut,type);plan.push(f);
+      const f=localRoad(town,base+'/s',cut,type,seedKey+'/s');plan.push(f);
       for(let i=1;i<cut.length;i++){left.push(f);right.push(f)}
-      parcelate(town,{ps:m1,roads:left},plan,blocks,base+'a',depth+1,chosen);
-      parcelate(town,{ps:m2,roads:right},plan,blocks,base+'b',depth+1,chosen);
+      parcelate(town,{ps:m1,roads:left},plan,blocks,root,branch+'a',chosen);
+      parcelate(town,{ps:m2,roads:right},plan,blocks,root,branch+'b',chosen);
       return;
     }
   }
+  if(town.minimumCutArea)return;
   const actual=roads.filter(f=>f.tags.highway&&!['motorway','path','footway','cycleway'].includes(f.tags.highway));
   if(!actual.length||A<315)return;
   const near=dist(town.stop,c)<town.r*.205,centre=density<.302;

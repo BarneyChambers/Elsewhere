@@ -27,7 +27,7 @@ export function wood(w,x,y,k) {
 }
 // Trace a signed scalar field on a fixed triangulation. The edge keys are local
 // grid indexes, so neighbouring sheets use exactly the same interpolated vertices.
-function contour(ix,iy,N,step,value) {
+export function contour(ix,iy,N,step,value) {
   const stride=N+1,v=[],xy=[],paths=new Map(),edge=new Map();
   for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){
     const x=(ix*N+i)*step,y=(iy*N+j)*step;
@@ -75,13 +75,22 @@ function contour(ix,iy,N,step,value) {
 function fieldSheet(w,x,y,step,type) {
   const sea=type==='sea',k=regionAt(w,[(x+.5)*step*32,(y+.5)*step*32]).k;
   const rings=contour(x,y,32,step,sea?((a,b)=>-land(w,a,b)):((a,b)=>wood(w,a,b,k)+profiles[k].woods-.15+.18*noise(w.s+299,a/76000,b/76000)));
-  const out=[];
-  for(const ring of rings)if(area(ring)>0){
-    let p=simplify(ring,step*.015);
+  const tags=sea?{natural:'water',water:'sea'}:{natural:'wood',leaf_type:k===4?'needleleaved':'mixed'};
+  return contourAreas(rings,type+'/'+step+'/'+x+'/'+y,step*.015,tags,type);
+}
+// Keep islands and interior clearings associated with the smallest containing
+// outer ring. The same rule applies to water, vegetation and built-up areas.
+export function contourAreas(rings,id,tolerance,tags,surface,minArea=0){
+  const out=[],holes=[];
+  for(const ring of rings){
+    const a=area(ring);
+    if(Math.abs(a)<minArea)continue;
+    if(a<0){holes.push(ring);continue}
+    let p=simplify(ring,tolerance);
     if(p.length<3)p=ring;
-    out.push(polygon(type+'/'+step+'/'+x+'/'+y+'/'+out.length,p,sea?{natural:'water',water:'sea'}:{natural:'wood',leaf_type:k===4?'needleleaved':'mixed'},{surface:type}));
+    out.push(polygon(id+'/'+out.length,p,tags,{surface}));
   }
-  for(const ring of rings)if(area(ring)<0){
+  for(const ring of holes){
     const parent=out.filter(f=>inside(ring[0],f.box)&&contains(ring[0],f.p)).sort((a,b)=>area(a.p)-area(b.p))[0];
     if(parent){parent.holes??=[];parent.holes.push(ring)}
   }
