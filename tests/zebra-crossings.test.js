@@ -51,11 +51,15 @@ test('zebras avoid ramp mouths and water even when the midpoint leaves the crop'
   assert.deepEqual(crossings([main, overlap], box), []);
 });
 
-for (const [seed, at, street] of [
-  ['Survey-986148f6', [12641415.07, 5494722.47], 'p0/237/103~p2/3023/1315:0'],
+for (const [seed, at, street, shift] of [
+  // The former side junction is gone with the new hillside street plan.
+  // Check the cleared midpoint and two genuine conflicts in that city.
+  ['Survey-986148f6', [12641415.07, 5494722.47], 'p0/237/103~p2/3023/1315:0', 0],
+  ['Survey-986148f6', [12641070.755727, 5494777.87566], 'p0/237/103/b1q2hwhp~b/s', 12],
+  ['Survey-986148f6', [12641480.758311, 5495602.43289], 'p0/236/103~p0/237/103:91', 12],
   ['Survey-a87bd493', [-10253848.4, -16991250.59], 'p0/-192/-318/inner']
 ])
-  test(seed + ' retains the street and orientation when shifting a zebra away from a junction', () => {
+  test(seed + ' retains the street and safe zebra placement on ' + street, () => {
     const w = new World(seed),
       view = centerBox(at, 440),
       fs = w.query(pad(view, 40), 17);
@@ -84,7 +88,8 @@ for (const [seed, at, street] of [
     const zebra = zebras.find(f => dist(f.p[0], at) < 25);
     assert.ok(zebra);
     const p = zebra.p[0];
-    assert.ok(dist(p, at) > 8);
+    if (shift == null) assert.ok(dist(p, at) > 8);
+    else assert.ok(Math.abs(dist(p, at) - shift) < 0.01);
     const crop = [p[0] - 0.01, p[1] - 3, p[0] + 8, p[1] + 2];
     assert.deepEqual(
       new World(seed).query(crop, 18).find(f => f.id === zebra.id),

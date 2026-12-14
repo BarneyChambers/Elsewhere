@@ -7,9 +7,10 @@ import { corridorIndex } from '../src/blocks.js';
 
 test('paired pavements connect through the marked street node in the graph and OSM', () => {
   const w = new World('Survey-986148f6'),
-    at = [12641728.65759, 5494413.80465];
-  const a = [12641728.844929, 5494409.658877],
-    b = [12641728.470252, 5494417.950416];
+    // The terrace plan moves the paired sidewalks along the hillside.
+    at = [12641925.671878, 5494425.269629];
+  const a = [12641926.091419, 5494421.14089],
+    b = [12641925.252337, 5494429.398368];
   const box = centerBox(at, 25),
     opts = { maxSnap: 0.3, mode: 'walk' };
   const fs = w.query(box, 17),

@@ -87,7 +87,10 @@ test('regional numbering starts at the local end and follows bends past intermed
 
 test('regional addresses agree in four towns, independent queries and exports', () => {
   for (const [seed, p, id, number] of [
-    ['Survey-986148f6', [12643349, 5495203], 'p0/237/103/b19zpgda~aba/lot2-3', '86'],
+    // The contour plan replaced the old rectangular block. Two adjacent
+    // frontages still count from the same end of the original route.
+    ['Survey-986148f6', [12643351, 5495194], 'p0/237/103/b16yq5nw~bba/lot0-6', '90'],
+    ['Survey-986148f6', [12643348, 5495186], 'p0/237/103/b16yq5nw~bba/lot0-5', '92'],
     ['Survey-10e39129', [-549, -1067], 'p0/0/0/ward/4i~baaaa/lot1-4', '39'],
     ['Survey-a87bd493', [-10253143, -16990811], 'p0/-192/-318/bxdf3hd~baaababb/lot0-6', '6'],
     ['Halcyon', [-542, -967], 'p0/0/0/ward/2v~ba/lot1-1', '13']
