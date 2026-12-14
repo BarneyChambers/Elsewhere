@@ -386,6 +386,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
     boundaries = [],
     sea = [],
     hedges = [],
+    gates = [],
     labels = [],
     addresses = [],
     summitLabels = [],
@@ -489,7 +490,8 @@ export function renderMap(ctx, features, camera, opts = {}) {
     } else if (t.natural === 'tree') trees.push(f);
     else if (t.natural === 'peak') {
       if (layers.land !== false && layers.terrain !== false) summitLabels.push(f);
-    } else if (t.railway === 'buffer_stop') buffers.push(f);
+    } else if (t.barrier === 'gate' && f.posts) gates.push(f);
+    else if (t.railway === 'buffer_stop') buffers.push(f);
     else if (t.highway === 'turning_circle') turns.push(f);
     else if (t.highway === 'motorway_junction') junctions.push(f);
     else if (t.place) places.push(f);
@@ -812,6 +814,18 @@ export function renderMap(ctx, features, camera, opts = {}) {
         }
       tracks(rail.filter(f => !!f.tags.bridge === (level === 'b')));
     }
+  if (layers.roads !== false && z >= 16 && gates.length) {
+    const bars = gates.map(f => ({ p: f.posts }));
+    stroke(bars, '#fff', 3.4);
+    stroke(bars, '#64605a', 1.4);
+    ctx.fillStyle = '#494641';
+    for (const gate of gates)
+      for (const p of gate.posts) {
+        ctx.beginPath();
+        ctx.arc(X(p[0]), Y(p[1]), clamp(px * 0.36, 1.2, 3), 0, Math.PI * 2);
+        ctx.fill();
+      }
+  }
   if (layers.roads !== false && z >= 15 && buffers.length) {
     // A short transverse bar marks the actual endpoint of the track.
     const span = clamp(px * 1.9, 3.2, 9);

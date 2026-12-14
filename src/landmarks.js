@@ -827,6 +827,50 @@ function drawEstate(t, plot, kind) {
       tree(x, y);
     }
   }
+  // Leave some frontages open. Work after the planting pass so the new
+  // gate does not renumber paths or displace any existing trees.
+  if (priv && roll(seed, 712) < 0.65) {
+    const drive = parts.find(f => f.tags.service === 'driveway');
+    const axis = unit(sub(drive.p[1], q)),
+      side = normal(axis);
+    const setback = Math.min(dist(...drive.p) * 0.42, 17 + roll(seed, 713) * 6);
+    const gate = add(q, axis, setback),
+      half = Number(drive.tags.width) / 2 + 0.85;
+    const posts = two.map(s => add(gate, side, s * half));
+    const clear = (a, b) =>
+      contains(a, plot.face.ps) &&
+      contains(b, plot.face.ps) &&
+      !plot.face.ps.some((p, i) => {
+        const next = plot.face.ps[(i + 1) % plot.face.ps.length];
+        return (
+          intersection(a, b, p, next) ||
+          Math.min(segDist2(a, p, next), segDist2(b, p, next), segDist2(p, a, b)) < 9 ** 2
+        );
+      }) &&
+      !parts.some(f => f.tags.natural === 'tree' && segDist2(f.p[0], a, b) < 3.25 ** 2);
+    if (setback >= 12 && clear(...posts)) {
+      drive.p.splice(1, 0, gate);
+      parts.push(
+        point(
+          id + '/gate',
+          gate,
+          { barrier: 'gate', access: 'private', width: (2 * half).toFixed(1) },
+          { ...generated(16), posts }
+        )
+      );
+      for (const [index, s] of two.entries()) {
+        const a = posts[index];
+        for (let width = 13 + roll(seed, 714) * 12; width >= 5; width -= 3) {
+          const b = add(a, side, s * width);
+          if (!clear(a, b)) continue;
+          parts.push(
+            line(id + '/front-hedge/' + index, [a, b], { barrier: 'hedge', height: '1.5' }, generated(16))
+          );
+          break;
+        }
+      }
+    }
+  }
   main.city = t.name;
   main.design = { axis: u, centre: c, scale };
   return {
