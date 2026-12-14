@@ -3,6 +3,7 @@ import {
   add,
   normal,
   unit,
+  dot,
   sub,
   nearest,
   dir,
@@ -90,16 +91,77 @@ export function dryCorridors(w, fs, step = 86, preserve = false, threshold = 0.0
   }
   return out;
 }
+// Only compare the straight public port access with the town's own avenues.
+// Do this after trimming the last junctions, since a residential tail may
+// cover the last few metres of an approach. Keep each shared strip on the
+// avenue and show that same strip at z11 before other local streets load.
+function shareApproach(plan, waterfront) {
+  const shore = [],
+    preview = [];
+  for (const road of waterfront) {
+    if (!road.id.includes('/waterfront/access') || road.p.length !== 2) {
+      shore.push(road);
+      continue;
+    }
+    const [a, b] = road.p,
+      axis = unit(sub(b, a)),
+      side = normal(axis),
+      span = dist(a, b);
+    const covered = [];
+    for (const f of plan) {
+      if (!f.id.includes('/spine/') || !f.tags.highway || f.bank) continue;
+      if (!f.p.every(p => Math.abs(dot(sub(p, a), side)) < 0.001)) continue;
+      const start = dot(sub(f.p[0], a), axis),
+        end = dot(sub(f.p.at(-1), a), axis);
+      const lo = Math.max(0, Math.min(start, end)),
+        hi = Math.min(span, Math.max(start, end));
+      if (hi - lo < 0.001) continue;
+      covered.push([lo, hi]);
+      const segment = [add(a, axis, lo), add(a, axis, hi)];
+      if (start > end) segment.reverse();
+      preview.push({ ...f, p: segment, box: bounds(segment) });
+      // Preserve existing junctions even for a collinear pier walk.
+      for (const q of [a, b]) {
+        const i = f.p.findIndex(
+          (p, k) =>
+            k > 0 &&
+            dist(p, q) > 0.001 &&
+            dist(f.p[k - 1], q) > 0.001 &&
+            dist(nearest(q, f.p[k - 1], p), q) < 0.001
+        );
+        if (i > 0) f.p.splice(i, 0, q);
+      }
+    }
+    if (!covered.length) {
+      shore.push(road);
+      continue;
+    }
+    let cursor = 0,
+      part = 0;
+    function gap(until) {
+      if (until - cursor < 0.001) return;
+      const p = [add(a, axis, cursor), add(a, axis, until)];
+      shore.push({ ...road, id: road.id + (part ? '/part' + part : ''), p, box: bounds(p) });
+      part++;
+    }
+    for (const [lo, hi] of covered.sort((x, y) => x[0] - y[0])) {
+      gap(lo);
+      cursor = Math.max(cursor, hi);
+    }
+    gap(span);
+  }
+  return { plan, shore, preview };
+}
 export function coastalStreets(w, streets, approaches, shore) {
   const dry = dryCorridors(w, streets, 38, true);
   // A cove can split a promenade into several dry streets. Only the
   // established approaches and inner roads can seed the connected network.
   const promenades = new Set(shore.filter(f => f.id.includes('/promenade')).map(f => f.id));
-  if (!promenades.size && !dry.some(f => f.id.includes('_shore'))) return { plan: dry, shore };
+  if (!promenades.size && !dry.some(f => f.id.includes('_shore'))) return shareApproach(dry, shore);
   const graph = roadGraph([...dry, ...approaches], { mode: 'walk' });
   const linked = new Set(approaches.map(f => f.id).filter(id => !promenades.has(id)));
   const stack = graph.edges.filter(e => linked.has(e.way)).map(e => e.a);
-  if (!stack.length) return { plan: dry, shore };
+  if (!stack.length) return shareApproach(dry, shore);
   const seen = new Set();
   while (stack.length) {
     const i = stack.pop();
@@ -125,7 +187,7 @@ export function coastalStreets(w, streets, approaches, shore) {
       if (target) retained[i] = line(f.id, [target, root], f.tags);
     }
   }
-  return { plan, shore: retained };
+  return shareApproach(plan, retained);
 }
 function coastalPlace(w, id, hit, r, t, k, s, port, cityName) {
   const p = add(hit.shore, hit.u, -Math.min(420, r * 0.218)),

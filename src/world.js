@@ -540,6 +540,7 @@ export class World {
       const detailed = z >= 12 && hits(pad(fp.box, t.t < 2 ? townMargin : 250), b);
       const shore = t.coast && z >= 11 && (detailed || waterfront(this, t).some(f => hits(f.box, b)));
       const town = detailed || shore ? this.townPlan(t, trunks, waters) : null;
+      if (shore && !detailed) streets.push(...town.preview);
       if (shore)
         for (const f of town.shore) {
           if (f.tags.highway) streets.push(f);
