@@ -13,6 +13,7 @@ import {
   along,
   Grid,
   hash,
+  key,
   centerBox,
   segDist2
 } from './math.js';
@@ -1107,6 +1108,18 @@ function drawLabels(
     ctx.fillText(text, x, y);
   }
   const labelledPlaces = new Map();
+  // At z11 local lanes are still hidden. Give a signed arterial with no
+  // other visible continuation its actual destination, even if tiny.
+  let roadEnds;
+  if (z >= 11 && z < 12 && layers.roads !== false) {
+    roadEnds = new Map();
+    for (const type of ['trunk', 'primary', 'secondary', 'tertiary'])
+      for (const f of roads['g' + type] || [])
+        for (const p of [f.p[0], f.p.at(-1)]) {
+          const id = key(p);
+          roadEnds.set(id, !roadEnds.has(id) && !!f.tags.ref && (type === 'trunk' || type === 'primary'));
+        }
+  }
   const rank = {
     language: 12,
     country: 11,
@@ -1126,6 +1139,7 @@ function drawLabels(
   for (const f of places) {
     const { place: k, name, capital } = f.tags,
       [x, y] = project(f.p[0]);
+    const destination = k === 'hamlet' && roadEnds?.get(key(f.p[0]));
     const [min, max, size, weight] = {
       language: [4, 10.1, z < 7 ? 14 : 16, 700],
       country: [4, 7.65, z < 5 ? 16 : z < 7 ? 18 : 19, 700],
@@ -1153,7 +1167,7 @@ function drawLabels(
       suburb: [11, 17, z < 14 ? 12 : 15, 400],
       village: [10, 18, z < 12 ? 10 : z < 14 ? 12 : 14, 450],
       neighbourhood: [15, 19, 12, 400],
-      hamlet: [12, 17, z < 14 ? 10 : 12, 400]
+      hamlet: [destination ? 11 : 12, 17, z < 14 ? 10 : 12, 400]
     }[k];
     if (z < min || z >= max || !inside([x, y], view)) continue;
     if ((layers.languages || layers.boundaries === false) && (k === 'state' || k === 'country')) continue;
@@ -1164,7 +1178,7 @@ function drawLabels(
     // give the more significant centre priority when both labels are close.
     const prior = labelledPlaces.get(name);
     if (prior?.some(p => (p[0] - x) ** 2 + (p[1] - y) ** 2 < (z < 9 ? 530 : 275) ** 2)) continue;
-    const dot = z < 9 && k !== 'country' && k !== 'state' && k !== 'sea' && k !== 'language',
+    const dot = destination || (z < 9 && k !== 'country' && k !== 'state' && k !== 'sea' && k !== 'language'),
       secondary = k === 'suburb' || k === 'neighbourhood';
     textStyle(size, weight, k === 'state' || k === 'sea');
     const W = ctx.measureText(name).width;
@@ -1184,7 +1198,7 @@ function drawLabels(
       dot ? size + 13 : size,
       secondary ? 4 : k === 'country' ? 8 : 5
     );
-    if (!showName && dot && capital === 'yes') {
+    if (!showName && dot && (capital === 'yes' || destination)) {
       showName = reserve(x, y - 6, W, size + 13, 5);
       yy = y - 11;
       if (!showName && !reserve(x, y, 8, 8, 3)) continue;
