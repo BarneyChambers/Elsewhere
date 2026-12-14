@@ -392,6 +392,37 @@ const reservedEdge = f =>
 const linksCars = f =>
   !!f.tags.highway &&
   !['motorway', 'motorway_link', 'footway', 'path', 'track', 'cycleway'].includes(f.tags.highway);
+
+// A long district between railways may have road access only at its ends.
+// If all ordinary cuts fail, try a street along the district's long axis.
+// Reuse the ramp, frontage and minimum-area tests for every alternative.
+function longitudinalStreet(ps, roads, axis, A, spacing, seed) {
+  const along = axial(ps, axis),
+    across = normal(along);
+  let best,
+    score = 0;
+  for (const tilt of [0, 0.18, -0.18, 0.48, -0.48]) {
+    const u = tilt ? unit(add(across, along, tilt)) : across;
+    for (const ratio of [0.5, 1 / 3, 2 / 3, 0.2, 0.8]) {
+      const trial = divide(ps, roads, u, ratio, seed, spacing, null);
+      if (!trial) continue;
+      const a = linksCars(trial.sideA),
+        b = linksCars(trial.sideB);
+      if (!a && !b) continue;
+      if ((!a && !reservedEdge(trial.sideA)) || (!b && !reservedEdge(trial.sideB))) continue;
+      // Prefer two real junctions. A single approach gets a turning head
+      // short of its railway or controlled-access boundary in emitStreet.
+      const quality = trial.q * (a && b ? 1 : 0.5) * (1.15 - trial.largerArea / A);
+      if (quality > score) {
+        score = quality;
+        best = { choice: trial, axis: u };
+      }
+    }
+    if (score > 0.42) break;
+  }
+  return best;
+}
+
 // Suburban streets sometimes end in a turning head. Pedestrians can still
 // pass through to the next street. Both blocks share every vertex of the
 // cut, including the transition between the road and the short passage.
@@ -563,6 +594,13 @@ export function parcelate(town, face, plan, blocks, root, branch = '', orientati
         choice.latticeKey = latticeKey;
       }
       if (choice?.q > (grid ? 0.6 : 0.798)) break;
+    }
+    if (!choice && A > 195000) {
+      const alternative = longitudinalStreet(ps, roads, axis, A, spacing, s);
+      if (alternative) {
+        choice = alternative.choice;
+        chosen = alternative.axis;
+      }
     }
     if (choice) {
       if (!plan && choice.largerArea < town.minimumCutArea) return;
