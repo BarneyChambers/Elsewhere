@@ -17,10 +17,15 @@ test('Woodcombe drops its four field cuts while keeping the last occupied block 
   const ids = ['aaa', 'aaaa', 'aaaaa', 'aaaaab'].map(x => t.id + '/bqmc1nn~' + x + '/s');
   const roads = w.query(box, 13, { roadsOnly: true }),
     scene = w.query(centerBox(c, 700), 18);
-  const through = roads.find(f => f.id === t.id + '~p2/3633/203'),
+  const source = t.id + '~p2/3633/203',
+    through = roads.find(f => f.source === source && f.tags.maxspeed === '50'),
     link = roads.find(f => f.id === t.id + '/bqmc1nn~aa/s');
   assert.equal(through.tags.name, 'Woodview Way');
-  assert.ok(length(through.p) > 4700);
+  const sections = w.query(centerBox(t.p, 6100), 13, { roadsOnly: true }).filter(f => f.source === source);
+  assert.deepEqual(sections.map(f => f.tags.maxspeed), ['50', '60', '50']);
+  assert.ok(sections.every(f => f.tags.name === through.tags.name));
+  assert.ok(sections.reduce((s, f) => s + length(f.p), 0) > 4700);
+  for (let i = 1; i < sections.length; i++) assert.deepEqual(sections[i - 1].p.at(-1), sections[i].p[0]);
   assert.ok(length(link.p) > 210 && length(link.p) < 230);
   assert.ok(onRoad(link.p.at(-1), through));
   assert.ok(roads.some(f => f.tags.name === 'Main Street' && onRoad(link.p[0], f)));
