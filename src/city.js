@@ -1101,11 +1101,20 @@ export function planTown(w, town, transport, waters) {
     // small gridded towns where a fixed-width corridor filled the whole rim.
     const edge =
       town.t === 2 ? 1.46 : Math.max(0.52, (town.t === 1 ? 0.73 : 0.802) + rough + (connected ? 0.48 : 0));
-    const bluff = hill?.gradient && b.density > 0.52 && !connected && Math.hypot(...hill.gradient(b.c, 94)) > 0.31;
+    const slope = hill?.gradient ? Math.hypot(...hill.gradient(b.c, 94)) : 0;
+    const bluff = b.density > 0.52 && !connected && slope > 0.31;
     if (b.density > edge || bluff) {
       b.fringe = 1;
       b.kind = roll(b.s, 806) < 0.67 ? 'open' : 'meadow';
     } else {
+      if (hill?.gradient && b.kind === 'residential') {
+        // Irregular hillside districts have fewer blocks per kilometre.
+        // Reserve some sloping plots for neighbourhood parks, and keep
+        // most of the extra housing near routes on gentler ground.
+        if (slope > 0.14 && slope < 0.3 && b.A > 3000 && b.A < 50000 && roll(b.s, 816) < 0.18) b.kind = 'park';
+        else if (slope <= 0.2 && b.density < 0.79 && (connected || b.density < 0.6) && b.A < 92000)
+          b.urbanTerrace = true;
+      }
       b.fringe = Math.min(1, Math.max(0, (b.density - 0.41 - rough * 0.48 - (connected ? 0.12 : 0)) / 0.61));
       for (const road of b.roads) occupied.add(road.id);
     }

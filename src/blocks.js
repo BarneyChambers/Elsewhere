@@ -909,6 +909,8 @@ export function develop(b, town, corridors, detail = 19, world, packLot) {
         'building:levels': String(levels),
         'roof:shape': industry || office || town.k === 3 ? 'flat' : lr.pick(['gabled', 'hipped', 'gabled'])
       };
+      if (b.urbanTerrace && levels < (flats ? 6 : 4))
+        tags['building:levels'] = String(Math.max(levels + 1, terraced && density < 0.52 ? 3 : 2));
       if (terraced && building === 'house') tags.house = 'terraced';
       if (town.t === 2 && kind === 'residential') villageHome(tags, town, b, seed, w, main, terraced);
       if (local) residentialMaterials(tags, local, seed, style === 'rect' && w / h > 0.77 && w / h < 1.3);

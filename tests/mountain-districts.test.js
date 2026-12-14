@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { World, metersPerPixel, route } from '../src/index.js';
 import { site } from '../src/network.js';
 import { hillside } from '../src/climbs.js';
-import { centerBox, pad, inside, dist, along, length } from '../src/math.js';
+import { centerBox, pad, inside, dist, along, length, area, centroid } from '../src/math.js';
 
 for (const [seed, i, j, minimum, limit] of [
   ['Survey-69b9c19b', 198, -168, 2700, 0.055],
@@ -45,9 +45,17 @@ for (const [seed, i, j, minimum, limit] of [
     assert.ok(extreme / intervals < limit);
     assert.ok(high / intervals < 0.34);
     if (i === 198) {
+      const floor = fs
+        .filter(
+          f =>
+            ['house', 'detached', 'semidetached_house', 'apartments'].includes(f.tags.building) &&
+            inside(centroid(f.p), b)
+        )
+        .reduce((sum, f) => sum + area(f.p) * Number(f.tags['building:levels']), 0);
+      assert.ok(floor > 3600000);
       const a = [10567009.51, -8986070.345],
-        b = [10566910.404, -8986057.001];
-      assert.ok(w.terrainAt(...a).elevation - w.terrainAt(...b).elevation >= 98);
+        end = [10566910.404, -8986057.001];
+      assert.ok(w.terrainAt(...a).elevation - w.terrainAt(...end).elevation >= 98);
       assert.ok(!roads.some(f => f.id === t.id + '/bckruam/s'));
     }
     const station = fs.find(f => f.id === t.id + '/station');
