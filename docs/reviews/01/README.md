@@ -48,7 +48,7 @@ The follow-up uses commit `07659cd4` and viewer checksum `43f5590823d9`. Each pa
 
 - [#9](https://github.com/BarneyChambers/Elsewhere/issues/9) Keep the collector network connected in metropolitan overview maps — At zoom 11.76 the inland and bay views went from 1,680 and 1,366 unsupported collector ends to zero across 7,200 in-frame endpoints, with both zoom 16 driving graphs unchanged.
 - [#16](https://github.com/BarneyChambers/Elsewhere/issues/16) Keep substantial green spaces visible at metropolitan zoom
-- [#17](https://github.com/BarneyChambers/Elsewhere/issues/17) Distinguish short local connectors from numbered national corridors
+- [#17](https://github.com/BarneyChambers/Elsewhere/issues/17) Distinguish short local connectors from numbered national corridors — Review 02 removed 17 short national references. The test preserves 206 connector alignments and 11 through routes.
 - [#18](https://github.com/BarneyChambers/Elsewhere/issues/18) Vary street and block density across downtown districts
 
 ## 04 · গোপালগঞ্জ
@@ -111,7 +111,7 @@ The follow-up uses commit `07659cd4` and viewer checksum `43f5590823d9`. Each pa
 
 - [#4](https://github.com/BarneyChambers/Elsewhere/issues/4) Show one-way travel direction on street maps — All 17 arrows drawn on 13 one-way sections in views 08–10 pointed along the correct street direction, and layer, bend, reversal and short-link tests passed.
 - [#5](https://github.com/BarneyChambers/Elsewhere/issues/5) Give nearby independent shops distinguishable names — Matching venue-name pairs within 250 m fell from 92 to one across 916 Portuguese, English and Italian venues, and the three sample restaurants now have distinct names in Nearby, GeoJSON and OSM XML.
-- [#15](https://github.com/BarneyChambers/Elsewhere/issues/15) Disambiguate intersecting streets with identical house numbers
+- [#15](https://github.com/BarneyChambers/Elsewhere/issues/15) Disambiguate intersecting streets with identical house numbers — Review 02 gave the intersecting branches distinct Portuguese names. All four properties now have different addresses in the map, Nearby and both exports.
 
 ## 09 · Olden House
 

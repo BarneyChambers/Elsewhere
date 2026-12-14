@@ -119,7 +119,9 @@
         "mpp": 29.348408811420253,
         "nominalScaleOffsetPercent": -0.307
       },
-      "issues": []
+      "issues": [
+        24
+      ]
     },
     {
       "slug": "04-village",
@@ -199,7 +201,9 @@
         "mpp": 7.6812077894253,
         "nominalScaleOffsetPercent": 0.117
       },
-      "issues": []
+      "issues": [
+        28
+      ]
     },
     {
       "slug": "06-coast",
@@ -238,7 +242,10 @@
         "mpp": 1.929619271290514,
         "nominalScaleOffsetPercent": -0.092
       },
-      "issues": []
+      "issues": [
+        19,
+        20
+      ]
     },
     {
       "slug": "07-station",
@@ -276,7 +283,11 @@
         "mpp": 1.5856133578205132,
         "nominalScaleOffsetPercent": -0.318
       },
-      "issues": []
+      "issues": [
+        20,
+        22,
+        25
+      ]
     },
     {
       "slug": "08-ward",
@@ -314,7 +325,11 @@
         "mpp": 0.7164601754552781,
         "nominalScaleOffsetPercent": -0.047
       },
-      "issues": []
+      "issues": [
+        23,
+        25,
+        26
+      ]
     },
     {
       "slug": "09-landmark",
@@ -353,7 +368,10 @@
         "mpp": 0.7182296877910552,
         "nominalScaleOffsetPercent": 0.2
       },
-      "issues": []
+      "issues": [
+        20,
+        27
+      ]
     },
     {
       "slug": "10-street",
@@ -393,7 +411,10 @@
         "mpp": 0.5210720665006242,
         "nominalScaleOffsetPercent": -0.006
       },
-      "issues": []
+      "issues": [
+        20,
+        21
+      ]
     }
   ]
 }

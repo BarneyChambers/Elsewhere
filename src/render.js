@@ -16,7 +16,7 @@ import {
   segDist2
 } from './math.js';
 import { metersPerPixel } from './world.js';
-import { colors as C, widths, icons } from './style.js';
+import { colors as C, widths, icons, shopIcons } from './style.js';
 
 const landmarkGlyphs = {
   palace:
@@ -152,12 +152,21 @@ function fillType(f) {
     : t.natural || t.landuse || t.leisure || t.amenity || t.aeroway;
 }
 const symbolCache = new Map();
-function symbol(t) {
-  const ico =
-    t.shop ||
-    t.tourism ||
-    (t.amenity === 'place_of_worship' ? 'christian' : t.amenity) ||
-    (t.highway === 'bus_stop' ? 'bus_stop' : t.railway);
+// Select by the place's explicit tags. The shape of the building and local
+// language alone cannot tell the renderer how a site is used.
+const worshipMarkers = new Map([
+  ['christian', 'christian'],
+  ['muslim', 'muslim'],
+  ['hindu', 'hinduist'],
+  ['buddhist', 'buddhist'],
+  ['shinto', 'shintoist']
+]);
+export function poiSymbol(t) {
+  if (t.amenity === 'place_of_worship') {
+    return [worshipMarkers.get(t.religion) || 'place_of_worship', C['religious-icon']];
+  }
+  if (t.railway === 'subway_entrance') return ['entrance', C['transportation-icon']];
+  const ico = t.shop || t.tourism || t.amenity || (t.highway === 'bus_stop' ? 'bus_stop' : t.railway);
   const col = t.shop
     ? C['shop-icon']
     : t.railway || ['aerodrome', 'parking', 'bus_stop', 'hotel'].includes(ico)
@@ -166,14 +175,11 @@ function symbol(t) {
         ? C['gastronomy-icon']
         : ['dentist', 'doctors', 'pharmacy', 'hospital'].includes(ico)
           ? C['health-color']
-          : ico === 'christian'
-            ? '#252525'
-            : C['amenity-brown'];
+          : C['amenity-brown'];
   return [ico, col];
 }
-function iconImage(t) {
-  const [name, col] = symbol(t),
-    id = name + col;
+function iconImage([name, col]) {
+  const id = name + col;
   if (!icons[name]) return null;
   if (!symbolCache.has(id)) {
     const data = icons[name].replace('<svg ', '<svg fill="' + col + '" ').replace(/#000000/g, col);
@@ -185,12 +191,19 @@ function iconImage(t) {
 }
 export async function loadSymbols() {
   const arr = [];
-  for (const n of Object.keys(icons)) {
-    for (const t of [{ shop: n }, { amenity: n }]) {
-      const im = iconImage(t);
-      if (im) arr.push(im.decode().catch(() => {}));
-    }
+  function preload(tags) {
+    const im = iconImage(poiSymbol(tags));
+    if (im) arr.push(im.decode().catch(() => {}));
   }
+  const special = new Set(['entrance', 'place_of_worship', ...worshipMarkers.values()]);
+  for (const n of Object.keys(icons)) {
+    if (special.has(n)) continue;
+    // Each upstream symbol has exactly one role and one palette.
+    preload(shopIcons.includes(n) ? { shop: n } : { amenity: n });
+  }
+  preload({ railway: 'subway_entrance' });
+  preload({ amenity: 'place_of_worship' });
+  for (const religion of worshipMarkers.keys()) preload({ amenity: 'place_of_worship', religion });
   return Promise.all(arr);
 }
 function atZoom(data, z) {
@@ -882,7 +895,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
         ctx.restore();
       } else if (t.highway === 'traffic_signals') {
         if (z < 17) continue;
-        const im = iconImage({ amenity: 'traffic_light' });
+        const im = iconImage(poiSymbol({ amenity: 'traffic_light' }));
         if (im?.complete) ctx.drawImage(im, p[0] - 6, p[1] - 7, 12, 14);
       } else if (t.highway === 'street_lamp') {
         ctx.lineWidth = 0.72;
@@ -1198,7 +1211,7 @@ function drawLabels(
       sz = gate ? 10 : z < 12 ? 11 : z < 14 ? 12 : 14;
     textStyle(sz, gate ? 600 : 550);
     if (air && layers.pois !== false && reserve(x, y, 17, 17, 2)) {
-      const image = iconImage({ amenity: 'aerodrome' });
+      const image = iconImage(poiSymbol({ amenity: 'aerodrome' }));
       if (image?.complete && image.naturalWidth) {
         ctx.save();
         ctx.shadowBlur = 3;
@@ -1357,37 +1370,26 @@ function drawLabels(
     }
   }
   if (z >= 12) pathLabels(rivers, true);
-  const priorities = { station: 14, christian: 12, hospital: 12, pharmacy: 10, bus_stop: 8, parking: 4, bench: 1 };
-  const ordered = pois.map(f => [f, priorities[symbol(f.tags)[0]] || 5]);
+  const priorities = { station: 14, entrance: 13, hospital: 12, pharmacy: 10, bus_stop: 8, parking: 4, bench: 1 };
+  const minimumZoom = { station: 12, entrance: 17, bench: 18 };
+  const ordered = pois.map(f => {
+    const marker = poiSymbol(f.tags);
+    return [f, f.tags.amenity === 'place_of_worship' ? 12 : priorities[marker[0]] || 5, marker];
+  });
   ordered.sort((a, b) => b[1] - a[1] || hash(a[0].id) - hash(b[0].id));
   function businesses(high) {
     if (layers.pois === false || z < 12) return;
-    for (const [f, score] of ordered) {
+    for (const [f, score, marker] of ordered) {
       if (score >= 9 !== high) continue;
-      const [ico, col] = symbol(f.tags);
-      if (
-        !ico ||
-        z <
-          (ico === 'station'
-            ? 12
-            : ico === 'christian'
-              ? 14
-              : ico === 'bench'
-                ? 18
-                : ico === 'bus_stop'
-                  ? 15
-                  : ico === 'parking'
-                    ? 15
-                    : f.tags.shop
-                      ? 16
-                      : 15)
-      )
-        continue;
+      const [ico, col] = marker,
+        worshipSite = f.tags.amenity === 'place_of_worship';
+      const firstZoom = minimumZoom[ico] ?? (worshipSite ? 14 : f.tags.shop ? 16 : 15);
+      if (!ico || z < firstZoom) continue;
       const [x, y] = here(f);
       if (!inside([x, y], view)) continue;
       const size = ico === 'station' ? 13 : ico === 'bench' ? 9 : z >= 17 ? 14 : 12;
       if (!reserve(x, y, size, size, z >= 17 ? 2.4 : z >= 16 ? 4.5 : 8.5)) continue;
-      const im = iconImage(f.tags);
+      const im = iconImage(marker);
       if (im && im.complete && im.naturalWidth) {
         ctx.save();
         ctx.shadowColor = '#fff';
@@ -1406,7 +1408,7 @@ function drawLabels(
       const name = f.tags.name;
       if (
         !name ||
-        z < (ico === 'station' ? 13 : ico === 'christian' ? 15 : ico === 'bus_stop' ? 17 : f.tags.shop ? 17 : 16.4)
+        z < (ico === 'station' ? 13 : worshipSite ? 15 : ico === 'bus_stop' ? 17 : f.tags.shop ? 17 : 16.4)
       )
         continue;
       const fs = z > 18 ? 11 : 10;

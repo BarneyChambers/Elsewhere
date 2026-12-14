@@ -67,7 +67,7 @@ World positions are generated on demand on a planar coordinate system. The viewe
 
 ## Source and style boundary
 
-The [style extractor](../tools/extract-style.py) collects 23 highway classes, 118 colour entries and 46 SVGs from the pinned [CC0 stylesheet](https://github.com/openstreetmap-carto/openstreetmap-carto/blob/104dc51f8a98517010e3954109675559904db179/LICENSE.txt). The viewer makes its own choices about width, visibility, labels and additional symbols. The engine generates its geography from seeds. The [OSM comparison data](https://www.openstreetmap.org/copyright) used in validation stays separate.
+The [style extractor](../tools/extract-style.py) collects 23 highway classes, 118 colour entries and 52 SVGs from the pinned [CC0 stylesheet](https://github.com/openstreetmap-carto/openstreetmap-carto/blob/104dc51f8a98517010e3954109675559904db179/LICENSE.txt). The viewer makes its own choices about width, visibility, labels and additional symbols. The engine generates its geography from seeds. The [OSM comparison data](https://www.openstreetmap.org/copyright) used in validation stays separate.
 
 The original site, a shared tile cache and a world database are optional parts of a hosted service. This game runs without them. Use the [local rendering guide](../carto/) to check the stylesheet. The viewer never streams the public OSM tile layer. See the [tile usage policy](https://operations.osmfoundation.org/policies/tiles/).
 

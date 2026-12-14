@@ -367,7 +367,7 @@ function civic(b, town, corridors, out, detail) {
   if (A < 5400 && !sport)
     out.push(
       point(id + '/poi', c, {
-        amenity: church ? 'place_of_worship' : kind,
+        ...(church ? { amenity: 'place_of_worship', religion: worship(town.l)[1] } : { amenity: kind }),
         name: facilityName(town.l, s, kind, town.name)
       })
     );
