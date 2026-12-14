@@ -408,7 +408,12 @@ export function toOSM(bundle) {
   const routeMembers = new Map();
   for (const f of bundle.features) {
     if (f.kind === 'point') {
-      node(f.p[0], f.tags, false, subwayService(f), f.tags.layer);
+      // A station describes the whole site. At a surface crossing, a
+      // shared node would lose its railway tag to the street or track.
+      // Underground stops still belong to their individual services.
+      if (f.tags.railway === 'station' && f.tags.station !== 'subway')
+        node(f.p[0], f.tags, false, 'station/' + f.id);
+      else node(f.p[0], f.tags, false, subwayService(f), f.tags.layer);
       continue;
     }
     if (f.kind === 'line') {
