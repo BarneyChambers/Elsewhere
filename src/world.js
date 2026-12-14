@@ -848,7 +848,11 @@ export class World {
                   else if (
                     walkAccess &&
                     f.tags.highway === 'footway' &&
-                    (block.kind === 'school' || block.kind === 'pitch' || f.tags.access === 'customers' || f.court)
+                    (block.kind === 'school' ||
+                      block.kind === 'church' ||
+                      block.kind === 'pitch' ||
+                      f.tags.access === 'customers' ||
+                      f.court)
                   )
                     append(f, 17);
                   if (fixtures && f.kind === 'line' && f.tags.highway && hits(f.box, fixtures.box))

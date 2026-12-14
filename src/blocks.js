@@ -479,15 +479,16 @@ function civic(b, town, corridors, out, detail) {
         'building:levels': '2'
       };
     } else tags = { building: school ? 'school' : 'hospital', 'building:levels': school ? '2' : '4' };
-    // The front wall, paved approach and tagged school entrance share a
+    // The front wall, paved approach and tagged entrance share a
     // single point. Preserve the wall vertex even in compact overviews.
-    const entry = school && campusEntrance(ps, sides, ps2, corridors);
+    const publicCampus = school || church,
+      entry = publicCampus && campusEntrance(ps, sides, ps2, corridors);
     if (entry) ps2.splice(entry.wall + 1, 0, entry.door);
     out.push(polygon(id + '/main', ps2, tags));
     if (entry) {
       out.push(line(id + '/walk0', [entry.gate, entry.door], path));
       out.push(point(id + '/main/door', entry.door, { entrance: 'main' }, { detail: 17 }));
-    } else if (!school && sides.length) link(add(c, normal(u), -h * 0.5), 0, path);
+    } else if (!publicCampus && sides.length) link(add(c, normal(u), -h * 0.5), 0, path);
     if (A > 4000) {
       // Close part of the gap behind the school before reducing play space.
       for (const [scale, gap] of school
