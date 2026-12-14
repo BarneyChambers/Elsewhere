@@ -509,7 +509,26 @@ export function localStreet(l, s, major, dest, distinctive = false) {
     value = (l === 11 ? 'de ' : 'di ') + value;
   return pick(major ? a.major : a.minor, s, 11).replace('@', value);
 }
-// These shop types used to share the same generic Casa or Emporio label.
+// Keep a proprietor's stem and distinguish nearby trades on the sign.
+Object.assign(lexicons[7].business, {
+  beauty: '@美容院',
+  optician: '@眼镜店',
+  bicycle: '@自行车行',
+  butcher: '@鲜肉店',
+  shoes: '@鞋店',
+  hairdresser: '@理发店',
+  jewelry: '@珠宝店',
+  deli: '@熟食店',
+  laundry: '@洗衣店',
+  greengrocer: '@果蔬店',
+  electronics: '@数码店',
+  ice_cream: '@冰淇淋店',
+  gift: '@礼品店',
+  convenience: '@便利店',
+  pub: '@小酒馆',
+  fast_food: '@快餐店',
+  dentist: '@口腔诊所'
+});
 Object.assign(lexicons[11].business, {
   beauty: 'Estética @',
   optician: 'Óptica @',
@@ -566,7 +585,7 @@ export function localFacility(l, s, type, town) {
     dentist: 'doctors',
     convenience: 'supermarket'
   };
-  const pattern = a.business[alt[type] || type] || a.business.shop;
+  const pattern = a.business[type] || a.business[alt[type]] || a.business.shop;
   return pattern.replace('@', brand);
 }
 export function worship(l) {
