@@ -2,6 +2,26 @@
 
 The worker generates the world. The main thread keeps a painted map under the pointer while the next area loads. The most expensive request is often a dense city just as individual buildings appear. Both a street close-up and a wider regional view can be much cheaper.
 
+## Regional search
+
+A search for one airport used to generate every eligible airport and its approach roads in a square up to 500 km wide. The planner knows the minimum and maximum distance of each site from the town it serves. The search visits towns in order of their closest possible match. Once enough results are available, it skips towns that cannot beat the current last place. Door searches use the actual door. Equidistant sites remain eligible.
+
+The comparison below used [the previous search](https://github.com/BarneyChambers/Elsewhere/tree/b36a4c9) and the search change alone. Each trial started with a new world. The run alternated the version that ran first. All 120 paired results matched when hashed as complete JSON, including site geometry and access. Times include site construction in Node.js 24.22.3, on a shared machine, with no browser painting. The last column counts host plans across the twelve seeds, including empty plans.
+
+| Query | Radius | Limit | Median before | Median after | Plans before → after |
+| :-- | --: | --: | --: | --: | --: |
+| Nearest airport | 250 km | 1 | 1,203 ms | 366 ms | 136 → 12 |
+| Passenger door | 250 km | 1 | 1,244 ms | 393 ms | 136 → 12 |
+| Regional airports of all active types | 250 km | 12 | 1,213 ms | 888 ms | 136 → 92 |
+| Default airport search | 80 km | 12 | 373 ms | 374 ms | 24 → 22 |
+| Inland airport search | 215 km | 3 | 713 ms | 455 ms | 89 → 36 |
+
+The default search usually needs every result. No consistent speedup is expected for a short list of rare sites. The other checks cover private fields, reference misses, water bases, closed sites and a freight query with an opening time. The comparison uses the historical engine on both sides. Later changes to layouts or access rules can intentionally change the digests.
+
+```sh
+node tools/facility-benchmark.mjs /path/to/previous-checkout 12
+```
+
 ## V2 • Building the neighbourhood view
 
 The first V2 profile found that the worker was constructing full building features only to unpack them again for display. Ordinary frontage lots now write directly to the existing compact representation at zooms 14 and 15. Courtyards, unfamiliar tags and other complex geometry still travel as complete features. An existing spatial index already includes the corridor buffer. Asking it to search a second margin added unnecessary work. Non-overlapping sibling intervals on a single straight frontage also avoid a polygon intersection.

@@ -392,11 +392,11 @@ function campusSites(w, t) {
 export function facilitiesFor(w, t) {
   return w.campuses.get(t.id, () => campusSites(w, t));
 }
-export function facilitiesIn(w, b) {
+function facilityHosts(w, b) {
   const hosts = findSites(w, pad(b, 42200), 0);
   const head = headHost(w);
   if (head && hits(centerBox(head.p, 12900), b)) hosts.push(head);
-  const sites = [];
+  const eligible = [];
   for (const t of hosts) {
     if (!hits(centerBox(t.p, campusReach(t)), b)) continue;
     if (!(t.metro || t.head || regionalHost(t) || outlyingHost(w, t))) continue;
@@ -407,9 +407,32 @@ export function facilitiesIn(w, b) {
         radius * radius
     )
       continue;
+    eligible.push(t);
+  }
+  return eligible;
+}
+export function facilitiesIn(w, b) {
+  const sites = [];
+  for (const t of facilityHosts(w, b)) {
     for (const c of facilitiesFor(w, t)) if (hits(c.box, b)) sites.push(c);
   }
   return sites;
+}
+// Campus centres and terminal doors both lie in the host's annulus.
+// A host beyond the current farthest match cannot improve a complete
+// result. Keep equal distances so IDs still decide ties. Don't build
+// the campus, runways and access routes until the lower bound passes.
+export function* nearestFacilities(w, origin, radius, cutoff) {
+  const b = centerBox(origin, radius);
+  const queue = facilityHosts(w, b).map(t => {
+    const distance = dist(t.p, origin);
+    return { t, lower: Math.max(0, distance - campusReach(t), minimumRadius(t) - distance) };
+  });
+  queue.sort((a, b) => a.lower - b.lower);
+  for (const { t, lower } of queue) {
+    if (lower > cutoff() + 0.001) break;
+    for (const site of facilitiesFor(w, t)) if (hits(site.box, b)) yield site;
+  }
 }
 function buildCampus(t, plan) {
   const { kind, p, gate, u, v, length, width, s } = plan,

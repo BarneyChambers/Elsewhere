@@ -1,5 +1,6 @@
 // Category search is local to a game world. No external places API is used.
 import { landmarkKinds } from './landmarks.js';
+import { nearestFacilities } from './facilities.js';
 import { atLocalTime, categorySchedules } from './commerce.js';
 import { centerBox, dist2, centroid } from './math.js';
 
@@ -137,6 +138,7 @@ export function categoryLabel(type) {
       .replace(/^./, c => c.toUpperCase())
   );
 }
+const closer = (a, b) => a.distance - b.distance || a.id.localeCompare(b.id, 'en');
 const landmarkCategory = type => type === 'landmark' || landmarkKinds.includes(type);
 const airSearch = {
   aerodrome: () => true,
@@ -205,10 +207,11 @@ export function nearby(world, origin, query = '', options = {}) {
           feature: s.feature
         });
     }
-    return matches.sort((a, b) => a.distance - b.distance || a.id.localeCompare(b.id, 'en')).slice(0, limit);
+    return matches.sort(closer).slice(0, limit);
   }
   if (regional) {
-    for (const site of world.facilitiesIn(centerBox(origin, radius))) {
+    const cutoff = () => (matches.length < limit ? radius : matches[limit - 1].distance);
+    for (const site of nearestFacilities(world, origin, radius, cutoff)) {
       const a = site.aviation;
       if (open && !open(site.zone.tags)) continue;
       if (a) {
@@ -234,8 +237,9 @@ export function nearby(world, origin, query = '', options = {}) {
         feature,
         ...(a ? { airportId: site.id, aviation: a, city: a.context.city } : {})
       });
+      if (matches.length >= limit) matches.sort(closer).length = limit;
     }
-    return matches.sort((a, b) => a.distance - b.distance || a.id.localeCompare(b.id, 'en')).slice(0, limit);
+    return matches.sort(closer);
   }
   const seen = new Set();
   for (let r = Math.min(radius, 360); ; r = Math.min(radius, r * 2.6)) {
