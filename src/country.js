@@ -198,7 +198,7 @@ function extendFieldTrack(w, farm, ps) {
 // Carry a farm entrance through the yard, then turn along an actual cultivated
 // edge. The ray and the field search depend only on this farm's position.
 function fieldTrack(w, farm, obstacles, corridors, reserved, inTown) {
-  const { p, c, rd, n, sign, id, yard, s } = farm;
+  const { p, c, rd, n, sign, id, s } = farm;
   if (roll(s, 617) > 0.63 || rd.tags.bridge || rd.tags.tunnel) return;
   const start = add(c, n, sign * 48),
     end = add(c, n, sign * 325),
@@ -235,7 +235,7 @@ function fieldTrack(w, farm, obstacles, corridors, reserved, inTown) {
       lane = rectangle(lerp(a, b, 0.5), unit(sub(b, a)), span, 3.5);
     const box = bounds(lane);
     if (reserved?.(lane, box) || !clearOfCorridors(lane, box, corridors, entry)) return false;
-    if (obstacles.test(box, f => f.p !== yard && hits(f.box, box) && ringsIntersect(lane, f.p))) return false;
+    if (obstacles.test(box, f => f.id !== id && hits(f.box, box) && ringsIntersect(lane, f.p))) return false;
     if (inTown(b) || inTown(lerp(a, b, 0.5))) return false;
     const steps = Math.ceil(span / 15);
     for (let j = 0; j <= steps; j++) if (land(w, ...lerp(a, b, j / steps)) < 0.009) return false;
@@ -267,6 +267,93 @@ function fieldTrack(w, farm, obstacles, corridors, reserved, inTown) {
   return branch?.length >= 3
     ? [track, line(track.id + '/spur', branch, { ...track.tags, tracktype: 'grade4' }, { detail: 13 })]
     : [track];
+}
+
+// Keep the road entrance and the axis into the fields fixed. On fertile
+// lowlands a holding can use a deeper machinery court. Marginal sites
+// favour a smaller yard and a single barn.
+function farmPlot(c, p, roadAxis, sign, s, env, compact = false) {
+  const r = random(hash('farm plot', s)),
+    size = clamp(0.82 * r() + 0.42 * (env.fertile - 0.4) - 0.22 * clamp((env.height - 650) / 950)),
+    scale = compact ? size * 0.23 : size,
+    w = compact ? r(23, 24.5) : r(27, 31) + 13 * scale,
+    h = compact ? r(19, 20) : r(20, 24) + 8 * scale,
+    u = sign > 0 ? roadAxis : [-roadAxis[0], -roadAxis[1]],
+    v = normal(u),
+    at = (x, y) => add(add(c, u, x), v, y);
+  const back = [];
+  for (const side of [1, -1]) {
+    const x = side * w;
+    if (r() < 0.46) back.push(at(x, h));
+    else {
+      const trim = r(3, 8);
+      const corner = [at(x, h - trim), at(x - side * trim, h)];
+      back.push(...(side > 0 ? corner : corner.reverse()));
+    }
+  }
+  const yard = [at(-w, -h), at(w, -h), ...back],
+    apron = [at(-4, -h), add(p, u, -4), add(p, u, 4), at(4, -h)];
+  const reserve = [yard[0], ...apron, ...yard.slice(1)];
+  return { w, h, scale, u, at, yard, apron, reserve, box: bounds(reserve), wet: env.wet };
+}
+
+function farmBuildings(farm, tracks, z, out) {
+  const { id, p, c, s, rd, d, plot } = farm;
+  const { w, h, scale, u, at, yard, wet } = plot,
+    r = random(hash('farm buildings', s));
+  out.push(polygon(id, yard, { landuse: 'farmyard' }));
+  // Two rows around the original drive. Leave four metres either side
+  // of it, four at the front and room for a windbreak behind the sheds.
+  const houseSide = r() < 0.5 ? -1 : 1;
+  function building(suffix, side, width, depth, front, tags) {
+    const offset = r(4 + width / 2, w - 4 - width / 2);
+    const shape = rectangle(at(side * offset, front + depth / 2), u, width, depth);
+    out.push(polygon(id + suffix, shape, tags));
+    return front + depth;
+  }
+  const house = building('/house', houseSide, r(13, Math.min(22, w - 8)), r(9, 14), -h + r(4, 6), {
+    building: 'farm',
+    'building:levels': r() < 0.42 ? '1' : '2',
+    'addr:street': rd.tags.name || rd.tags.ref,
+    'addr:housenumber': String(Math.round(d / 16) + 1)
+  });
+  const transverse = r() < 0.4;
+  const barnWidth = transverse ? w - r(8, 10) : r(14, Math.min(24, w - 8));
+  const barnDepth = transverse ? r(12, 16) : r(20, Math.min(40, 2 * h - 13));
+  const barn = building('/barn', -houseSide, barnWidth, barnDepth, -h + r(4, 6), { building: 'barn' });
+  function shed(side, behind, suffix) {
+    const space = h - 7 - behind - 4;
+    if (space >= 6)
+      building(suffix, side, r(9, Math.min(21, w - 8)), r(6, Math.min(14, space)), behind + 4, {
+        building: 'shed'
+      });
+  }
+  if (scale > 0.42) shed(houseSide, house, '/shed');
+  if (scale > 0.68 && transverse) shed(-houseSide, barn, '/store');
+  if (!tracks) {
+    const path = [p];
+    if (r() < 0.55) path.push(add(lerp(p, c, 0.56), u, r(-2, 2)));
+    path.push(c);
+    out.push(
+      line(id + '/drive', path, {
+        highway: 'service',
+        service: 'driveway',
+        access: 'private',
+        surface: wet < 0.37 ? 'compacted' : scale > 0.8 ? 'asphalt' : 'gravel'
+      })
+    );
+  }
+  if (z < 16) return;
+  const step = r(5.4, 8.3),
+    start = r(4, 6),
+    plant = clamp(0.31 + wet * 0.9);
+  let i = 0;
+  for (const side of [1, -1]) {
+    for (let x = start; x < w - 7; x += step) {
+      const tree = id + '/t' + i++;
+      if (r() < plant) out.push(point(tree, at(side * x, h - r(1.8, 2.9)), { natural: 'tree' }));
+    }
+  }
 }
 
 // Endpoints well inside a settlement cannot be served by a field track.
@@ -335,7 +422,8 @@ export function countryside(w, b, z, towns, roads, corridors, reserved, tracksOn
   if (z < 13) return out;
   // Collect neighbouring yards before testing tracks. A farm beyond the
   // viewport is still an obstacle when only the end of a lane is visible.
-  const farms = [];
+  const farms = [],
+    plots = new Grid(170);
   for (const rd of roads) {
     if (rd.approach || rd.id.includes('/artery')) continue;
     if (!['unclassified', 'tertiary', 'secondary', 'primary'].includes(rd.tags.highway)) continue;
@@ -353,19 +441,50 @@ export function countryside(w, b, z, towns, roads, corridors, reserved, tracksOn
         n = normal(u),
         sign = r() < 0.5 ? 1 : -1,
         c = add(p, n, r(39, 70) * sign);
-      if (inTown(c) || land(w, ...c) < 0.011 || inTown(p, 100) || habitatAt(w, ...c).fertile < 0.28) continue;
+      if (inTown(c) || land(w, ...c) < 0.011 || inTown(p, 100) || rd.tags.bridge || rd.tags.tunnel) continue;
+      const env = habitatAt(w, ...c);
+      if (env.fertile < 0.28) continue;
       const id = rd.id + '/farm' + i,
-        yard = rectangle(c, u, 67, 48),
-        box = bounds(yard);
-      if (reserved?.(yard, box) || reserved?.([p, c], bounds([p, c])) || !clearOfCorridors(yard, box, corridors))
-        continue;
-      obstacles.add(box, { p: yard, box });
-      if (hits(pad(box, extendedHolding(s) ? fieldReach : 410), b))
-        farms.push({ id, p, c, u, n, sign, rd, d, r, s, yard, box });
+        plot = farmPlot(c, p, u, sign, s, env);
+      const farm = { id, p, c, u, n, sign, rd, d, s, plot, env };
+      plots.add(plot.box, farm);
+      farms.push(farm);
     }
   }
+  function blocked({ yard, apron, box, reserve }, rd, p) {
+    return (
+      reserved?.(reserve, box) ||
+      reserve.some(q => land(w, ...q) <= 0) ||
+      !clearOfCorridors(yard, bounds(yard), corridors) ||
+      !clearOfCorridors(apron, bounds(apron), corridors, { street: rd, p }) ||
+      obstacles.test(box, f => hits(box, f.box) && ringsIntersect(reserve, f.p))
+    );
+  }
+  // Survey both neighbours at full size first. Each can retreat from a
+  // stream or a shared boundary without moving the entrance to its fields.
+  const conflict = (a, b) => hits(a.box, b.box) && ringsIntersect(a.reserve, b.reserve);
+  const constrained = farms.filter(
+    f => plots.test(f.plot.box, g => g !== f && conflict(f.plot, g.plot)) || blocked(f.plot, f.rd, f.p)
+  );
+  for (const f of constrained) {
+    const plot = farmPlot(f.c, f.p, f.u, f.sign, f.s, f.env, true);
+    f.plot = blocked(plot, f.rd, f.p) ? null : plot;
+  }
+  // Resolve adjacent yards in stable ID order, independent of which road
+  // entered the query first. Reserve all accepted yards before any tracks.
+  const accepted = [];
   for (const farm of farms) {
-    const { id, p, c, u, n, sign, rd, d, r, yard, box } = farm;
+    if (!farm.plot) continue;
+    const {
+      id,
+      s,
+      plot: { reserve, box }
+    } = farm;
+    if (plots.test(box, f => f.id < id && f.plot && conflict(farm.plot, f.plot))) continue;
+    obstacles.add(box, { id, p: reserve, box });
+    if (hits(pad(box, extendedHolding(s) ? fieldReach : 410), b)) accepted.push(farm);
+  }
+  for (const farm of accepted) {
     const tracks = fieldTrack(w, farm, obstacles, corridors, reserved, inTown);
     // A short spur can reach the trip endpoint while its parent track
     // lies outside the endpoint box. Keep the entire connection in that case.
@@ -374,32 +493,9 @@ export function countryside(w, b, z, towns, roads, corridors, reserved, tracksOn
       continue;
     }
     if (tracks) for (const f of tracks) if (hits(f.box, b)) out.push(f);
-    if (z < 14 || !hits(pad(box, 70), b)) continue;
-    out.push(polygon(id, yard, { landuse: 'farmyard' }));
-    out.push(
-      polygon(id + '/house', rectangle(add(c, u, -17), u, 17, 12), {
-        building: 'farm',
-        'building:levels': '2',
-        'addr:street': rd.tags.name,
-        'addr:housenumber': String(Math.round(d / 16) + 1)
-      })
-    );
-    out.push(polygon(id + '/barn', rectangle(add(c, u, 16), u, 21, 33), { building: 'barn' }));
-    if (!tracks)
-      out.push(
-        line(id + '/drive', [p, c], {
-          highway: 'service',
-          service: 'driveway',
-          access: 'private',
-          surface: 'gravel'
-        })
-      );
-    if (z >= 16)
-      for (let o = 0; o < 8; o++) {
-        const offset = r(-32, 32);
-        if (!tracks || Math.abs(offset) > 3)
-          out.push(point(id + '/t' + o, add(add(c, u, offset), n, 20 * sign), { natural: 'tree' }));
-      }
+    if (z >= 14 && hits(farm.plot.box, b)) farmBuildings(farm, tracks, z, out);
   }
-  return out;
+  return out.filter(
+    f => !f.tags.barrier || !obstacles.test(f.box, g => g.id && hits(f.box, g.box) && ringsIntersect(f.p, g.p))
+  );
 }
