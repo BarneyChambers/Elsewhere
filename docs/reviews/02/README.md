@@ -90,7 +90,7 @@ The follow-up uses commit `ff5a7518` and viewer checksum `e02e11820ed2`. Each pa
 - [#20](https://github.com/BarneyChambers/Elsewhere/issues/20) Place bus platforms beside the road and outside buildings — All 23 bus platforms stayed on their original serving streets. Minimum road centreline clearance was 3.37 m. Six former conflicts also passed 30 cm crops, the compact viewer and both exports.
 - [#22](https://github.com/BarneyChambers/Elsewhere/issues/22) Give subway stations a street entrance and pedestrian approach — All 131 underground stops in the sample’s home city have surface entrances. Six metropolitan networks produced 622 entrances for 626 underground stops. Four bay stations lacked a suitable public approach within 170 m.
 - [#25](https://github.com/BarneyChambers/Elsewhere/issues/25) Balance neighbourhood services and shops by frontage and local demand — Twelve central windows now have a median 0.78 post offices and 3.91 pharmacies per km², down from 10.16 and 9.57. View 08 has two pharmacies and 19 cafés, down from 15 and 59. Search and both exports agree.
-- [#29](https://github.com/BarneyChambers/Elsewhere/issues/29) Reconnect four stations found during the bay follow-up and subdivide the two oversized retail blocks
+- [#29](https://github.com/BarneyChambers/Elsewhere/issues/29) Reconnect four stations found during the bay follow-up and subdivide the two oversized retail blocks — Added lengthwise streets where a rail corridor blocked subdivision. Across 24 metro windows, ten developed blocks above 1 km² fell to zero. Entrances rose from one to six at the six sampled stops, with unchanged station locations.
 
 ## 08 · Terraced streets
 
@@ -155,24 +155,48 @@ These extra views use `d6a94a3`. Compare the station detail with [HarbourFront i
 
 The waterfront investigation led to three additional locations. Each large block sits beside a railway, an expressway or both. At Sumber Mas the surrounding 370-metre square had no buildings or subway entrance. The railway aligns with the edge of the empty residential strip in seed `Twelve`. In seed `Grid8`, the school grounds covered over a square kilometre.
 
-On build `4ea69b8` we checked 27 × 27 km windows centred on the main and coastal cities of twelve seeds. Among planned blocks intersecting those windows, ten were larger than 1 km² after excluding parks, woodland and landmark sites. Six of twelve coastal views contained such blocks. The twelve inland views contained none. These are sample counts, not a world-wide estimate.
+On build `4ea69b8` we checked 27 × 27 km windows centred on the main and coastal cities of twelve seeds. Among planned blocks intersecting those windows, ten were larger than 1 km² after excluding parks, woodland and landmark sites. Six of twelve coastal views contained such blocks. The twelve inland views contained none. These counts apply to the sampled windows.
 
 The sample used `barney`, `Halcyon`, `Survey-951a746e`, `Survey-8dfade37`, `Survey-7db42ee9`, `Orion`, `Survey-bff20ace`, `Mara`, `Talus-05`, `Delta-4`, `Grid8` and `Twelve`.
+
+The follow-up images below use `50585b1`. Repeating the same 24 windows found no remaining developed blocks above 1 km² after the same exclusions. Of the six subway stops in blocks larger than 200,000 m², one previously had an entrance. All six now have one, with no station relocation or entrance inside a building. The long empty blocks gain a street parallel to the railways when the usual cross-street cannot reach a road.
+
+### Bay overview
+
+`#seed=barney&x=48780&y=294130&z=13.19`
+
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Bay overview](bay-overview.webp)](bay-overview.webp) | [![Bay overview after subdivision](bay-overview-after.webp)](bay-overview-after.webp) |
+
+### Station detail
+
+`#seed=barney&x=48198.72&y=294104.08&z=15.45`
+
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Station detail](bay-inset.webp)](bay-inset.webp) | [![Station detail after subdivision](bay-inset-after.webp)](bay-inset-after.webp) |
 
 ### Sumber Mas
 
 `#seed=Survey-8dfade37&x=-25626.6&y=320965.23&z=14.6`
 
-[![Sumber Mas](check-sumber.webp)](check-sumber.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Sumber Mas](check-sumber.webp)](check-sumber.webp) | [![Sumber Mas after subdivision](check-sumber-after.webp)](check-sumber-after.webp) |
 
 ### Housing between two railway lines
 
 `#seed=Twelve&x=-26218&y=319763&z=14.57`
 
-[![Housing between two railway lines](check-residential.webp)](check-residential.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Housing between two railway lines](check-residential.webp)](check-residential.webp) | [![Housing between two railway lines after subdivision](check-residential-after.webp)](check-residential-after.webp) |
 
 ### School and adjacent park
 
 `#seed=Grid8&x=-4701&y=302750&z=15.04`
 
-[![School and adjacent park](check-school.webp)](check-school.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![School and adjacent park](check-school.webp)](check-school.webp) | [![School and adjacent park after subdivision](check-school-after.webp)](check-school-after.webp) |
