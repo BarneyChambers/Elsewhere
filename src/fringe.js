@@ -357,6 +357,51 @@ export function trimTownEnds(streets, blocks, approaches, rim, limit) {
   return out;
 }
 
+// One-way choices are made when a block is first divided. Later frontage,
+// river and shoreline cuts can remove the street that supplied an exit.
+// Resolve the final public ends on the complete plan, before any view clip.
+export function balanceStreetEnds(plan, approaches) {
+  const usable = f => {
+    const t = f.tags;
+    return (
+      t.highway &&
+      !['path', 'footway', 'cycleway', 'steps', 'pedestrian', 'track', 'motorway', 'motorway_link'].includes(
+        t.highway
+      ) &&
+      !['private', 'customers', 'no'].includes(t.access) &&
+      t.motor_vehicle !== 'no' &&
+      t.vehicle !== 'no'
+    );
+  };
+  const choices = plan.filter(
+    f => f.tags.oneway === 'yes' && ['residential', 'living_street'].includes(f.tags.highway) && usable(f)
+  );
+  if (!choices.length) return;
+  const limit = pad(bounds(choices.flatMap(f => [f.p[0], f.p.at(-1)])), 0.01);
+  const grid = segments([...plan, ...approaches].filter(usable), 180, limit).grid;
+  function connected(f, p, departure) {
+    return grid.test(pad(bounds([p]), 0.01), g => {
+      const road = g.f;
+      if (road === f || road.id === f.id || segDist2(p, g.a, g.b) > 0.000001) return false;
+      if (
+        (road.tags.layer || '0') !== (f.tags.layer || '0') &&
+        dist2(p, g.a) > 0.000001 &&
+        dist2(p, g.b) > 0.000001
+      )
+        return false;
+      if (road.tags.oneway !== 'yes') return true;
+      return dist2(p, departure ? g.b : g.a) > 0.000001;
+    });
+  }
+  // The first repair also supplies the missing direction for the other
+  // arms. Prefer the shortest local street and retain every valid one-way.
+  for (const f of choices.sort((a, b) => length(a.p) - length(b.p))) {
+    if (connected(f, f.p[0], false) && connected(f, f.p.at(-1), true)) continue;
+    f.tags = { ...f.tags };
+    delete f.tags.oneway;
+  }
+}
+
 // A zoning edge can leave a turning head in the woods, or two empty streets
 // running out to an acute point and doubling back. Prune the unserved ends
 // on the real junction graph. Never trade an inhabited frontage, footpath

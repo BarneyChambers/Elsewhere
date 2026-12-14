@@ -1,6 +1,6 @@
 import { avenueNumbering } from './addresses.js';
 import { reserveLandmarks } from './landmarks.js';
-import { roadSettlements, trimLocalStreets } from './fringe.js';
+import { roadSettlements, trimLocalStreets, balanceStreetEnds } from './fringe.js';
 import { languages, languageRoads, labelled } from './languages.js';
 // The metropolis is a network of centres, not a scaled-up town. A bounded
 // district graph is cached at regional scale. Only intersecting faces are
@@ -1495,6 +1495,7 @@ function ward(w, t, district, model, subdivision, overview = false, parks = true
     const local = trimLocalStreets(plan, blocks, extra, zone.parents, usable);
     let streets = riversideStreets(local, zone.parents, subdivision.wet);
     if (shore) streets = dryCorridors(w, streets, 55, true, 0.00065, true);
+    balanceStreetEnds(streets, face.roads);
     return { plan: streets, blocks, extra };
   });
 }

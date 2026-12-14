@@ -49,7 +49,14 @@ import { profiles, streetName, facilityName, distinctName, gridStreetName, stree
 import { footprint, anchors, townGrid, findSites } from './network.js';
 import { riverEdge } from './drainage.js';
 import { faces, segments, nodeLines } from './topology.js';
-import { finishSpines, trimTownEnds, townOutskirts, pruneVacantStreets, retireEmptyEnds } from './fringe.js';
+import {
+  finishSpines,
+  trimTownEnds,
+  townOutskirts,
+  pruneVacantStreets,
+  retireEmptyEnds,
+  balanceStreetEnds
+} from './fringe.js';
 
 // Use one width threshold when placing quays, choosing the dry side and
 // suppressing accidental bridges. Otherwise an intermediate-width river
@@ -1453,6 +1460,10 @@ export function planTown(w, town, transport, waters) {
       limit,
       extra
     );
+  balanceStreetEnds(
+    roads.plan,
+    shore ? [...approaches.filter(f => !shore.includes(f)), ...roads.shore] : approaches
+  );
   if (station || (town.head && shore)) {
     const platform = passengerPlatform(w, town, roads, approaches, waters, extra, station);
     if (platform) {
