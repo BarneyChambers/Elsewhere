@@ -269,13 +269,18 @@ function fieldTrack(w, farm, obstacles, corridors, reserved, inTown) {
     : [track];
 }
 
-export function countryside(w, b, z, towns, roads, corridors, reserved) {
+// Endpoints well inside a settlement cannot be served by a field track.
+export function mayReachFarm(towns, p) {
+  return !towns.some(t => dist2(p, t.p) < (t.metro ? 8600 : Math.max(0, t.r * 1.47 - 230)) ** 2);
+}
+
+export function countryside(w, b, z, towns, roads, corridors, reserved, tracksOnly = false) {
   const out = [];
   const reach = z >= 13 ? pad(b, fieldReach + 240) : b,
     obstacles = new Grid(170);
   const inTown = (p, margin = 170) =>
     towns.some(t => (t.metro ? metroOverlap(w, t, p, margin) : dist2(p, t.p) < (t.r * 1.47 + 90) ** 2));
-  if (z >= 12)
+  if (!tracksOnly && z >= 12)
     eachCell(pad(b, 1040), 899, (i, j) => {
       const items = w.fields.get(i + '/' + j, () => fields(w, i, j));
       for (const f of items)
@@ -318,7 +323,7 @@ export function countryside(w, b, z, towns, roads, corridors, reserved) {
       const box = bounds(ps);
       if (!hits(box, reach) || reserved?.(ps, box) || !clearOfCorridors(ps, box, corridors)) return;
       if (z >= 13) obstacles.add(box, { p: ps, box });
-      if (!hits(box, b)) return;
+      if (tracksOnly || !hits(box, b)) return;
       const tags = { natural: 'water', water: size < 145 ? 'pond' : 'lake' };
       if (size > 235) tags.name = placeName(namingStyle(w, c, k), s);
       const extra =
@@ -362,6 +367,12 @@ export function countryside(w, b, z, towns, roads, corridors, reserved) {
   for (const farm of farms) {
     const { id, p, c, u, n, sign, rd, d, r, yard, box } = farm;
     const tracks = fieldTrack(w, farm, obstacles, corridors, reserved, inTown);
+    // A short spur can reach the trip endpoint while its parent track
+    // lies outside the endpoint box. Keep the entire connection in that case.
+    if (tracksOnly) {
+      if (tracks?.some(f => hits(f.box, b))) out.push(...tracks);
+      continue;
+    }
     if (tracks) for (const f of tracks) if (hits(f.box, b)) out.push(f);
     if (z < 14 || !hits(pad(box, 70), b)) continue;
     out.push(polygon(id, yard, { landuse: 'farmyard' }));

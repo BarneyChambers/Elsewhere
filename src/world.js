@@ -30,7 +30,7 @@ import { site, findSites, regionalCities, footprint, transport, anchors, pitches
 import { townMargin } from './fringe.js';
 import { planTown } from './city.js';
 import { corridorIndex, develop, zone } from './blocks.js';
-import { countryside } from './country.js';
+import { countryside, mayReachFarm } from './country.js';
 import { splitBridges, lakesideStreets } from './topology.js';
 import { streetDetails, busPlatforms, entranceRadius, subwayEntrance } from './detail.js';
 import { profiles, placeName } from './names.js';
@@ -600,7 +600,11 @@ export class World {
     const fixtures = z >= 18 && !opts.roadsOnly && !opts.poisOnly ? { box: pad(b, 20), paths: [] } : null;
     let corridors;
     if (z >= 10 && (!opts.roadsOnly || access)) {
-      const neighbourhoods = access && access.map(box => pad(box, 680));
+      // Check only the trip ends for farm access. Use the same full
+      // surroundings that keep a long field track clear of obstacles.
+      const farmEnds = walkAccess && access.filter((_, i) => mayReachFarm(towns, opts.accessPoints[i]));
+      const neighbourhoods =
+        access && access.map(box => pad(box, farmEnds && farmEnds.includes(box) ? 2100 : 680));
       const relevant = f => !access || neighbourhoods.some(box => hits(f.box, box));
       const constraints = local
         .filter(f => f.tags.tunnel !== 'yes' && relevant(f))
@@ -615,6 +619,16 @@ export class World {
       if (fixtures) fixtures.corridors = corridors;
       if (!opts.poisOnly && !opts.roadsOnly)
         for (const f of countryside(this, b, z, towns, local, corridors, facilityReservations(sites))) append(f);
+      else if (farmEnds?.length) {
+        const seen = new Set(),
+          reserved = facilityReservations(sites);
+        for (const end of farmEnds)
+          for (const f of countryside(this, end, 13, towns, local, corridors, reserved, true)) {
+            if (seen.has(f.id)) continue;
+            seen.add(f.id);
+            append(f);
+          }
+      }
       for (const [t, town] of plans) {
         for (const block of town.blocks)
           if (block.kind !== 'landmark' && hits(block.box, fixtures?.box || b)) {
