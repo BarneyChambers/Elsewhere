@@ -110,6 +110,7 @@ export class World {
       wards: 280,
       shapes: 1400,
       routes: 5800,
+      atlasRoads: 1200,
       hydro: 950,
       atlasSheets: 1440,
       atlasChannels: 2300,
@@ -495,7 +496,13 @@ export class World {
         )
           return;
         if (z < 16 && t.shop) return;
-        if (z < 8 && f.kind === 'line' && (t.railway || ['tertiary', 'residential'].includes(t.highway))) return;
+        if (
+          z < 8 &&
+          f.kind === 'line' &&
+          !f.atlasConnector &&
+          (t.railway || ['tertiary', 'residential'].includes(t.highway))
+        )
+          return;
       }
       if (t.place === 'city' && z >= 6) {
         const { tags, countryId, countryName, provinceId } = civicPlace(world, {
@@ -538,7 +545,7 @@ export class World {
     const regional = findSites(this, pad(b, 55300), 0);
     for (const m of regional) if (m.metro && !seenSites.has(m.id)) towns.push(m);
     const waters = rivers(this, surroundings, z),
-      trunks = transport(this, surroundings, tier, !opts.display || z >= 8);
+      trunks = transport(this, surroundings, tier, !opts.display || z >= 8, z === 7 && !opts.poisOnly);
     const stationBox = z >= 17 && !opts.poisOnly && !opts.roadsOnly ? pad(b, entranceRadius) : null;
     const subways = [];
     const passages = [],

@@ -104,6 +104,25 @@ test('regional links appear below zoom eight without bringing local streets into
   assert.deepEqual(draw(link, 7.84), draw({ ...link, tags: { ...link.tags, bridge: 'yes' } }, 7.84));
 });
 
+test('regional secondary corridors remain visible through zoom eight with the roads layer enabled', () => {
+  const f = line(
+    'connection',
+    [
+      [0, 0],
+      [50, 20]
+    ],
+    { highway: 'secondary' },
+    { from: 'city', to: 'town', tier: 1 }
+  );
+  const draw = (z, features = [f], layers = {}) => record(features, layers, z).strokes;
+  assert.deepEqual(draw(6.9), []);
+  assert.deepEqual(draw(7.6, [f], { roads: false }), []);
+  assert.deepEqual(draw(7.6, [{ ...f, tier: 2 }]), []);
+  const widths = [7, 7.7, 8, 8.6, 9].map(z => draw(z)[0].width);
+  for (let i = 1; i < widths.length; i++) assert.ok(widths[i] > widths[i - 1]);
+  assert.equal(draw(7.7)[0].color, draw(9).at(-1).color);
+});
+
 test('white collectors grow continuously into street-scale roads above thinner overview links', () => {
   const support = line(
     'connector',

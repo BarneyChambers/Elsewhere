@@ -526,6 +526,10 @@ export function renderMap(ctx, features, camera, opts = {}) {
           group(roads, 'regional', f);
           continue;
         }
+        if (z >= 7 && z < 9 && (f.atlasConnector || (t.highway === 'secondary' && f.tier === 1 && f.from))) {
+          group(roads, 'townLinks', f);
+          continue;
+        }
         const support = z < 12 && (f.overviewLink || f.bank) && t.highway !== 'tertiary';
         group(roads, support ? 'overview' : (t.bridge ? 'b' : 'g') + t.highway, f);
       } else if (t.railway === 'subway') subways.push(f);
@@ -829,6 +833,8 @@ export function renderMap(ctx, features, camera, opts = {}) {
     stroke(roads.overview, '#b5b4b3', 0.55 * 2 ** ((z - Math.floor(z)) * 0.58));
   if (layers.roads !== false && roads.regional)
     stroke(roads.regional, C['primary-low-zoom'], mix(0.44, 0.82, z - 7));
+  if (layers.roads !== false && roads.townLinks)
+    stroke(roads.townLinks, C['secondary-low-zoom'], mix(0.36, 1, (z - 7) / 2));
   if (layers.roads !== false)
     for (const level of ['g', 'b']) {
       const steps = roads[level + 'steps'];

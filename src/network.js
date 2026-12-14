@@ -1,4 +1,5 @@
 import { motorwayLayout, motorwayFork } from './express.js';
+import { Heap } from './path.js';
 import { alignRoad, alignRail } from './alignment.js';
 import { settlementSuitability } from './habitat.js';
 import { metroOverlap } from './growth.js';
@@ -565,15 +566,118 @@ function routePair(w, { id, x, y, s, ruralLink = false }, t, includeRail) {
     }
   return result;
 }
-export function transport(w, b, maxTier = 2, includeRail = true) {
+function linkGeometry(w, edge, tier, includeRail) {
+  // The continental display hides railways. Avoid laying a second
+  // parallel alignment, keeping a full route if it is already cached.
+  const key = !includeRail && tier === 0 && !w.routes.map.has(edge.id) ? edge.id + '/road-only' : edge.id;
+  return w.routes.get(key, () => routePair(w, edge, tier, includeRail));
+}
+
+// A city with no viable direct highway may still be connected through
+// several market towns. Select one corridor in a fixed neighbourhood so
+// a pan over its middle agrees with the view at either end.
+const cityReach = 200000,
+  corridorMargin = 32000;
+function atlasPeer(w, source, connected) {
+  if (connected(source)) return null;
+  const peers = findSites(w, pad(bounds([source.p]), cityReach), 0)
+    .filter(t => t.id !== source.id && dist(source.p, t.p) < cityReach - corridorMargin)
+    .sort((a, b) => dist2(source.p, a.p) - dist2(source.p, b.p));
+  for (const peer of peers) {
+    if ([0.25, 0.5, 0.75].some(f => land(w, ...lerp(source.p, peer.p, f)) < -0.03)) continue;
+    if (connected(peer)) return peer;
+  }
+  return null;
+}
+function townCorridor(w, source, peer, reach) {
+  const adjacency = new Map();
+  for (const edge of edgesNear(w, reach, 1)) {
+    if (!inside(edge.x.p, reach) || !inside(edge.y.p, reach)) continue;
+    for (const site of [edge.x, edge.y]) {
+      if (!adjacency.has(site.id)) adjacency.set(site.id, []);
+      adjacency.get(site.id).push(edge);
+    }
+  }
+  // Rank on the cheap neighbourhood graph. Only lay out the winning
+  // chain. A failed coastal crossing invalidates that edge on the retry.
+  const blocked = new Set();
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const queue = new Heap(),
+      seen = new Set();
+    queue.put({ town: source, distance: 0, via: null }, 0);
+    let winner;
+    while (queue.items.length) {
+      const q = queue.pop();
+      if (seen.has(q.town.id)) continue;
+      seen.add(q.town.id);
+      if (q.town.id === peer.id) {
+        winner = q;
+        break;
+      }
+      for (const edge of adjacency.get(q.town.id) || []) {
+        const town = edge.x.id === q.town.id ? edge.y : edge.x;
+        if (!town.t && town.id !== peer.id) continue;
+        // A town crossing costs about as much as 4.5 km of open road.
+        const distance = q.distance + Math.sqrt(edge.d2) + 4500;
+        if (!seen.has(town.id) && distance <= cityReach && !blocked.has(edge.id))
+          queue.put({ town, distance, edge, via: q }, distance);
+      }
+    }
+    if (!winner) return [];
+    const roads = [];
+    for (let q = winner; q.via; q = q.via) {
+      const [road] = linkGeometry(w, q.edge, 1, false);
+      if (!road || road.p.some(p => !inside(p, reach))) {
+        blocked.add(q.edge.id);
+        break;
+      }
+      roads.push(road);
+      if (!q.via.via) return roads;
+      for (const f of anchors(w, q.via.town)) {
+        if (!f.tags.highway) continue;
+        if (!f.p.every(p => inside(p, reach))) return [];
+        roads.push({ ...f, atlasConnector: true });
+      }
+    }
+  }
+  return [];
+}
+export function transport(w, b, maxTier = 2, includeRail = true, connectCities = false) {
   const map = new Map();
   for (let t = 0; t <= maxTier; t++) {
     for (const edge of edgesNear(w, b, t)) {
-      // The continental display hides railways. Avoid laying a second
-      // parallel alignment, keeping a full route if it is already cached.
-      const key = !includeRail && t === 0 && !w.routes.map.has(edge.id) ? edge.id + '/road-only' : edge.id;
-      const paths = w.routes.get(key, () => routePair(w, edge, t, includeRail));
+      const paths = linkGeometry(w, edge, t, includeRail);
       for (const f of paths) if (hits(f.box, b)) map.set(f.id, f);
+    }
+  }
+  if (connectCities && maxTier === 0) {
+    const served = new Map();
+    for (const f of map.values())
+      if (f.from) {
+        served.set(f.from, true);
+        served.set(f.to, true);
+      }
+    const connected = t => {
+      if (!served.has(t.id)) {
+        const direct = edgesNear(w, bounds([t.p]), 0).filter(e => e.x.id === t.id || e.y.id === t.id);
+        served.set(t.id, false);
+        for (const e of direct) {
+          if (!linkGeometry(w, e, 0, false).length) continue;
+          served.set(e.x.id, true);
+          served.set(e.y.id, true);
+          break;
+        }
+      }
+      return served.get(t.id);
+    };
+    for (const town of findSites(w, pad(b, cityReach), 0)) {
+      if (served.get(town.id)) continue;
+      const peer = w.atlasRoads.get(town.id, () => atlasPeer(w, town, connected));
+      if (!peer) continue;
+      const reach = pad(bounds([town.p, peer.p]), corridorMargin);
+      if (!hits(b, reach)) continue;
+      const roads = w.atlasRoads.get(town.id + '/path', () => townCorridor(w, town, peer, reach));
+      for (const f of roads) if (hits(f.box, b)) map.set(f.id, f);
     }
   }
   return [...map.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
