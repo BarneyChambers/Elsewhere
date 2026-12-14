@@ -246,6 +246,92 @@ export function reserveLandmarks(w, t, districts, wet, waterAreas, visit) {
   return sites;
 }
 
+// Join an existing public walk to a street behind a large garden. Work
+// from the main entrance outwards, so an isolated service yard or a path
+// inside a closed court can never attract a second entrance.
+function gardenApproach(plot, main, parts) {
+  const { face, c, q, v, u } = plot;
+  const paths = parts.filter(f => f.tags.highway === 'footway' && !f.tags.access);
+  const reachable = [q];
+  for (const p of reachable) {
+    for (let i = paths.length - 1; i >= 0; i--)
+      if (paths[i].p.some(x => dist2(p, x) < 1e-6)) {
+        reachable.push(...paths[i].p);
+        paths.splice(i, 1);
+      }
+  }
+  const obstacles = [
+    main,
+    ...parts.filter(
+      f =>
+        f.tags.landuse === 'flowerbed' || f.tags.natural === 'water' || f.tags.barrier || f.tags.natural === 'tree'
+    )
+  ];
+  const candidates = [];
+  for (let i = 0; i < face.ps.length; i++) {
+    const a = face.ps[i],
+      b = face.ps[(i + 1) % face.ps.length],
+      road = face.roads[i],
+      tags = road.tags;
+    if (
+      !streetGrade[tags.highway] ||
+      tags.bridge ||
+      tags.tunnel ||
+      tags.access === 'private' ||
+      tags.foot === 'no' ||
+      road === plot.road
+    )
+      continue;
+    for (const end of reachable) {
+      if (dot(sub(end, c), v) < plot.radius * 0.3) continue;
+      const start = nearest(end, a, b);
+      const run = dist(start, end);
+      if (
+        run < 17 ||
+        run > 170 ||
+        Math.min(dist(a, start), dist(b, start)) < 12 ||
+        dot(sub(start, end), v) < run * 0.52
+      )
+        continue;
+      candidates.push({ start, end, i, score: run + 0.8 * Math.abs(dot(sub(end, c), u)) });
+    }
+  }
+  for (const { start, end, i } of candidates.sort((a, b) => a.score - b.score)) {
+    if (face.ps.some((p, j) => j !== i && intersection(start, end, p, face.ps[(j + 1) % face.ps.length])))
+      continue;
+    if (
+      obstacles.some(f =>
+        f.p.some((p, j) => {
+          if (f.kind === 'point') return segDist2(p, start, end) < 3 ** 2;
+          if (!j && f.kind !== 'area') return false;
+          const a = f.p.at(j - 1);
+          return (
+            intersection(start, end, a, p) ||
+            Math.min(segDist2(p, start, end), segDist2(start, a, p), segDist2(end, a, p)) < 2 ** 2
+          );
+        })
+      )
+    )
+      continue;
+    const gate = add(start, unit(sub(end, start)), 10);
+    parts.push(
+      line(
+        main.id + '/garden-walk',
+        [start, gate, end],
+        { highway: 'footway', surface: 'paving_stones', width: '2.6' },
+        { site: main.id, detail: 14 }
+      ),
+      point(
+        main.id + '/garden-gate',
+        gate,
+        { barrier: 'entrance', foot: 'yes', width: '2.6' },
+        { site: main.id, detail: 16 }
+      )
+    );
+    return;
+  }
+}
+
 // Local coordinates use 100 units from the site centre to the setback. -Y
 // always faces the street. Distinct paths meet at shared real coordinates.
 function drawEstate(t, plot, kind) {
@@ -818,6 +904,7 @@ function drawEstate(t, plot, kind) {
   }
   // Leave some frontages open. Work after the planting pass so the new
   // gate does not renumber paths or displace any existing trees.
+  if (!priv && plot.A >= 45000) gardenApproach(plot, main, parts);
   if (priv && roll(seed, 712) < 0.65) {
     const drive = parts.find(f => f.tags.service === 'driveway');
     const axis = unit(sub(drive.p[1], q)),
