@@ -37,9 +37,11 @@ import { placeName, streetName, distinctName } from './names.js';
 import { ringExterior, booleanRings } from './geometry.js';
 import { sheets, land } from './terrain.js';
 
-// Clip a real neighbourhood at the same resolution as the street-scale sea mask.
+// Use only the coastline to shape the settlement. An isolated pond touching
+// its rim should reserve its own site, without changing blocks kilometres
+// away. The street and building checks still use the fine pond contours.
 export function trimShore(w, ps, center) {
-  const water = sheets(w, pad(bounds(ps), 65), 14, 'sea');
+  const water = sheets(w, pad(bounds(ps), 65), 14, 'sea').filter(f => f.surface === 'sea');
   if (!water.length) return ps;
   const dry = booleanRings([ps], water.map(ringExterior), 'subtract');
   const choices = dry.filter(f => f[0].length >= 3).sort((a, b) => Math.abs(area(b[0])) - Math.abs(area(a[0])));
