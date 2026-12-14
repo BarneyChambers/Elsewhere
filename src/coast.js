@@ -751,6 +751,54 @@ function marinaPlan(w, t, size) {
     }
   }
 }
+// A sheltered creek may have room for a few timber fingers even when the
+// basin, lighthouse and harbour entrance would all run onto the other shore.
+// Fit the docks between both coast models and leave the channel unblocked.
+function creekPiers(w, t, approaches) {
+  const { shore, u } = t.coast,
+    v = normal(u);
+  const water = sheets(w, pad(bounds([shore]), 260), 14, 'sea').filter(f => f.surface === 'sea');
+  const wet = p => water.some(f => contains(p, f.p) && !f.holes?.some(h => contains(p, h)));
+  const tried = new Map();
+  function dock(offset) {
+    if (tried.has(offset)) return tried.get(offset);
+    tried.set(offset, null);
+    const ray = coastRay(w, add(add(shore, v, offset), u, -86), u, 174, 3);
+    if (!ray) return;
+    const root = add(ray.shore, u, -0.04);
+    const end = landingTarget(w, root, approaches);
+    if (!end || dist(end, root) < 1 || dist(end, root) > 190) return;
+    const joint = pierJoint(w, end, root);
+    for (let j = 0, n = Math.max(1, Math.ceil(dist(end, joint) / 2)); j <= n; j++) {
+      const p = lerp(end, joint, j / n);
+      if (wet(p) || land(w, ...p) < 0) return;
+    }
+    let depth = 0,
+      run = 0;
+    for (let d = 1; d <= 64; d++) {
+      const p = add(root, u, d);
+      if (land(w, ...p) > 0) break;
+      if (!wet(p)) {
+        if (run || d >= 12) break;
+        continue;
+      }
+      run++;
+      depth = d;
+    }
+    if (run < 24) return;
+    const tip = add(root, u, depth - Math.max(8, run * 0.26));
+    const result = { root, tip };
+    tried.set(offset, result);
+    return result;
+  }
+  for (const spacing of [30, 18, 12])
+    for (const side of [0, -1, 1, -2, 2]) {
+      const group = [-1, 0, 1].map(n => dock((n + side) * spacing));
+      if (group.every(Boolean)) return group;
+    }
+  return [];
+}
+
 // Approach a port through its actual opening. All approaches and candidate
 // bends are validated in world space, independently of the requested crop.
 function passengerRoute(w, a, b, id) {
@@ -1112,7 +1160,9 @@ export function waterfront(w, t) {
             }
           }
     } else {
-      pier('', add(shore, u, -0.04), [add(shore, u, 116)], { name: labelled(t.l, 'pier', t.name) });
+      const docks = port && creekPiers(w, t, approaches);
+      if (docks?.length) docks.forEach(({ root, tip }, i) => pier(i - 1, root, [tip], { material: 'wood' }));
+      else pier('', add(shore, u, -0.04), [add(shore, u, 116)], { name: labelled(t.l, 'pier', t.name) });
     }
     return [...approaches, ...out];
   });

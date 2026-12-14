@@ -4,7 +4,19 @@ import { World, extract, toOSM, route } from '../src/index.js';
 import { site } from '../src/network.js';
 import { waterfront } from '../src/coast.js';
 import { sheets } from '../src/terrain.js';
-import { area, along, length, key, centerBox, lerp, contains, intersection, overlaps, hits } from '../src/math.js';
+import {
+  area,
+  along,
+  length,
+  dist,
+  key,
+  centerBox,
+  lerp,
+  contains,
+  intersection,
+  overlaps,
+  hits
+} from '../src/math.js';
 
 const wetAt = (w, b) => {
   const sea = sheets(w, b, 14, 'sea').filter(f => f.surface === 'sea');
@@ -75,3 +87,28 @@ for (const [seed, x, y] of [
     }
   });
 }
+
+test('a narrow creek keeps three accessible timber decks and room for boats', () => {
+  const w = new World('coast-check-35'),
+    t = site(w, 0, -343, 395),
+    port = waterfront(w, t),
+    wet = wetAt(w, centerBox(t.coast.shore, 510));
+  assert.ok(!port.some(f => f.tags.leisure === 'marina' || f.tags.man_made === 'breakwater'));
+  const piers = port.filter(f => f.tags.man_made === 'pier');
+  assert.equal(piers.length, 3);
+  const tips = [];
+  for (const pier of piers) {
+    const landing = port.find(f => f.id === pier.id.replace('/pier', '/landing'));
+    assert.equal(pier.tags.material, 'wood');
+    assert.deepEqual(pier.p[0], landing.p.at(-1));
+    for (let d = 0; d < length(landing.p); d++) assert.ok(!wet(along(landing.p, d)));
+    assert.ok(!wet(pier.p[0]));
+    const tip = pier.p.at(-1);
+    assert.ok(length(pier.p) >= 30);
+    for (let d = 13; d <= length(pier.p); d++) assert.ok(wet(along(pier.p, d)));
+    assert.ok(wet(tip) && wet(lerp(pier.p[0], tip, 1.15)));
+    for (const other of tips) assert.ok(dist(tip, other) > 11);
+    tips.push(tip);
+    assert.ok(route(w, t.p, tip, { mode: 'walk', maxSnap: 0.05, buffer: 800 }));
+  }
+});
