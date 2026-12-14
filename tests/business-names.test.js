@@ -35,8 +35,9 @@ test('distinct local trade names limit duplicate pairs within 250 metres', () =>
     ['Survey-10d7022a', 797, 192, 1.2055, 16.34],
     ['Survey-6fa9cce3', 78, 186, 0.2871, 18.41]
   ]) {
+    // Include the full duplicate-check radius on both axes even at street zoom.
     const shops = new World(seed)
-      .query(centerBox([x, y], 640 * mpp, 377.5 * mpp), z)
+      .query(centerBox([x, y], Math.max(250, 640 * mpp), Math.max(250, 377.5 * mpp)), z)
       .filter(f => f.id.endsWith('/business'));
     assert.ok(shops.length >= 30);
     let pairs = 0;

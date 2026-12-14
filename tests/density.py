@@ -14,13 +14,19 @@ def survey(source, samples):
     def xy(x,y,lat,lon):
         return ((x-lon)*111319.49*math.cos(math.radians(lat)),(y-lat)*111319.49)
     def poi(t): return any(key in t for key in ['shop','tourism','amenity','office','leisure','craft'])
+    def count_poi(counts, tags):
+        if not poi(tags): return
+        counts['poi']+=1
+        for key in ('amenity','shop','tourism'):
+            value=tags.get(key)
+            if value: counts[key+'='+value]+=1
     class Handler(osmium.SimpleHandler):
         def node(self,n):
             if not len(n.tags): return
             for name, lat, lon, rect, counts in windows:
                 x,y=xy(n.location.lon,n.location.lat,lat,lon)
                 if max(abs(x),abs(y))<=rect.bounds[2]:
-                    if poi(n.tags): counts['poi']+=1
+                    count_poi(counts, n.tags)
                     if n.tags.get('addr:housenumber'):counts['addresses']+=1
         def way(self,w):
             if len(w.nodes)<2: return
@@ -42,7 +48,7 @@ def survey(source, samples):
                 if w.is_closed() and len(coords)>=4:
                     shape=Polygon(coords)
                     if rect.covers(shape.centroid):
-                        if poi(w.tags):counts['poi']+=1
+                        count_poi(counts, w.tags)
                         if w.tags.get('building') and w.tags.get('building')!='no':
                             counts['buildings']+=1
                             counts['footprint_pct']+=shape.area/rect.area*100

@@ -519,8 +519,7 @@ Object.assign(lexicons[11].business, {
   greengrocer: 'Frutaria @',
   electronics: 'Eletrónica @',
   ice_cream: 'Gelataria @',
-  gift: 'Presentes @',
-  post_office: 'Correios @'
+  gift: 'Presentes @'
 });
 Object.assign(lexicons[16].business, {
   beauty: 'Estetica @',
@@ -535,8 +534,7 @@ Object.assign(lexicons[16].business, {
   greengrocer: 'Ortofrutta @',
   electronics: 'Elettronica @',
   ice_cream: 'Gelateria @',
-  gift: 'Regali @',
-  post_office: 'Poste @'
+  gift: 'Regali @'
 });
 const proprietors = {
   11: 'Santos Silva Sousa Pereira Oliveira Costa Rodrigues Almeida Correia Neves Dias Marques Carvalho Fernandes Alves Lopes Soares Martins Araújo Cunha Rocha Gomes Nunes Ribeiro'.split(
@@ -561,7 +559,6 @@ export function localFacility(l, s, type, town) {
   const alt = {
     pub: 'bar',
     fast_food: 'restaurant',
-    pharmacy: 'pharmacy',
     dentist: 'doctors',
     convenience: 'supermarket'
   };

@@ -46,11 +46,33 @@ The middle **1.6 × 1.6 km** of the export was measured with the same script use
 
 Northwick’s building density and footprint coverage fall inside the urban sample range. Its ordinary street length is about a third higher than the densest street network in this small sample. For the game this suggests looking at short blocks, street spacing and the balance between shared and individual access. It does not establish a universal target. The six reference places come from a single country.
 
-A second pass over twelve generated city centres found 12.55 to 21.70 km of streets per km², with a median of 18.52. Ten exceeded the highest of the four urban Luxembourg measurements. Their typical site coverage was 24.65%. Repeat that pass with `python tools/density-audit.py`. The script takes an optional list of seeds.
+A second pass over twelve generated city centres on 1.3.0 found 12.55 to 21.70 km of streets per km², with a median of 18.52. Ten exceeded the highest of the four urban Luxembourg measurements. Their typical site coverage was 24.65%. Repeat that pass with `python tools/density-audit.py`. The script takes an optional list of seeds.
 
 [The survey script](../tests/density.py) counts simple closed building ways by centroid. It excludes buildings represented only by relations. It clips street centrelines to the sampling box, counts service roads separately, and excludes paths from the ordinary street column. Extremely long ways starting over 5 km outside the measurement margin can be missed. Footprint percentages sum areas of buildings selected by centroid. Different local mapping practices affect the counts.
 
 To repeat the reference calculation, run `python tests/density.py /path/to/luxembourg.osm.pbf`. The measured snapshot was dated 12 December 2026 at 21:21:21 UTC. Its SHA-256 was `ed71d0e9970d231061dc1ec9c85ad94fa12e9baaadfe6d364c545aa42f3fd607`. Current extracts will differ.
+
+## What changed after the second visual review
+
+The [second review](reviews/02/) identified tight blocks, repeated services and very small supermarkets. We ran the same twelve seeds and measurement windows on [the incoming build](https://github.com/BarneyChambers/Elsewhere/tree/d6a94a3) and again after revising street spacing and commerce. Values below are medians per km². The last column spans the four urban reference windows above.
+
+| Measure | Before | After | Luxembourg urban range |
+| --- | ---: | ---: | ---: |
+| Ordinary streets, km | 18.52 | 15.29 | 12.70–16.36 |
+| Service roads, km | 2.00 | 1.59 | 2.95–5.76 |
+| Buildings | 1,056 | 936 | 754–1,606 |
+| Post offices | 10.16 | 0.78 | 0–0.78 |
+| Pharmacies | 9.57 | 3.91 | 0.78–4.86 |
+| Banks | 21.68 | 8.20 | 1.17–10.55 |
+| Restaurants | 65.04 | 59.97 | 7.81–66.67 |
+| Cafés | 51.76 | 16.99 | 1.17–14.58 |
+| Bookshops | 14.64 | 2.54 | 0.39–2.34 |
+| Supermarkets | 13.67 | 3.32 | 0.78–9.03 |
+| Hotels | 10.75 | 7.81 | 0.78–16.67 |
+
+Only three generated centres now exceed the highest reference street density. Commercial areas still lean toward cafés and bookshops. Service roads are particularly sparse. These measurements are useful for finding implausible concentrations. Different regions can sustain very different mixes.
+
+The scripts count tags on nodes and on simple closed ways whose centroids fall inside each window. They do not combine separate OSM objects describing the same establishment. The source for the comparison is the Geofabrik snapshot credited above. Run `python tools/density-audit.py` for the current world rules.
 
 ## Regression checks
 

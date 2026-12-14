@@ -287,7 +287,27 @@ const trades = {
   bar: ['Bar @', '@ Bar', '@ Bar', 'Bar @', 'Bar @'],
   bank: ['Banque @', '@ Bank', '@ Bank', 'Banco @', '@ Bank']
 };
+const branches = [
+  'Bureau de poste de @',
+  'Postfiliale @',
+  '@ Post Office',
+  'Oficina de Correos de @',
+  'Postombud @',
+  '@ Post Office',
+  '@郵便局',
+  '@邮局',
+  '@ डाकघर',
+  'مكتب بريد @',
+  '@ ডাকঘর',
+  'Correios @',
+  'Kantor Pos @',
+  '@ ڈاک خانہ',
+  'Почтовое отделение «@»',
+  '@ Postanesi',
+  'Ufficio postale @'
+];
 export function facilityName(k, s, type, town) {
+  if (type === 'post_office') return placePhrase(k, branches[k], placeName(k, hashInt(s)));
   if (k >= 6) return localFacility(k, s, type, town);
   const p = profiles[k],
     name = placeName(k, hashInt(s)),

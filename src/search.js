@@ -48,7 +48,8 @@ const searchAliases = {
   doctors: 'doctor|clinic|medical',
   dentist: 'dental|dentists',
   bank: 'banks|banking',
-  post_office: 'post|post office|post offices',
+  post_office:
+    'post|post office|post offices|poste|bureau de poste|postfiliale|correos|oficina de correos|postombud|郵便局|邮局|डाकघर|مكتب بريد|ডাকঘর|correios|kantor pos|ڈاک خانہ|почтовое отделение|почта|postanesi|ufficio postale',
   hotel: 'hotels|lodging|accommodation',
   shop: 'shops|store|stores|retail|shopping|all shops',
   station: 'rail|railway station|train station|subway|metro|stations',

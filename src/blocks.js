@@ -1,8 +1,10 @@
 import { frontageAddress } from './addresses.js';
 import { insetRing } from './geometry.js';
+import { marketPlan, tenant } from './commerce.js';
 import { worship } from './languages.js';
 import {
   add,
+  area,
   sub,
   dist,
   dist2,
@@ -13,7 +15,6 @@ import {
   clamp,
   dir,
   lerp,
-  roll,
   hashInt,
   random,
   contains,
@@ -31,54 +32,6 @@ import {
 } from './math.js';
 import { profiles, facilityName } from './names.js';
 
-const shops = [
-  'bakery',
-  'florist',
-  'beauty',
-  'clothes',
-  'optician',
-  'bicycle',
-  'convenience',
-  'books',
-  'butcher',
-  'shoes',
-  'hairdresser',
-  'jewelry',
-  'deli',
-  'gift',
-  'supermarket',
-  'laundry',
-  'greengrocer',
-  'electronics'
-];
-const services = [
-  'bank',
-  'cafe',
-  'restaurant',
-  'pharmacy',
-  'pub',
-  'bar',
-  'doctors',
-  'cafe',
-  'post_office',
-  'restaurant',
-  'dentist',
-  'fast_food',
-  'restaurant',
-  'ice_cream',
-  'cafe',
-  'hotel',
-  'restaurant',
-  'pub',
-  'bar',
-  'fast_food',
-  'cafe',
-  'restaurant',
-  'cafe',
-  'restaurant',
-  'bar',
-  'bank'
-];
 const realWidths = {
   motorway_link: 6,
   motorway: 15,
@@ -431,6 +384,7 @@ export function develop(b, town, corridors, detail = 19) {
           ? r(0.92, 3.4)
           : r(dense ? 0.52 : 1.35, dense ? 3.3 : town.k === 5 ? 12 : 7)) +
     fringe * 5.8;
+  let market;
   const venueNames = new Set(),
     candidates = [],
     convex = convexBlock(ps);
@@ -550,24 +504,22 @@ export function develop(b, town, corridors, detail = 19) {
       out.push(polygon(fid, shape, tags, holes ? { holes } : undefined));
       taken.add(box, { box, test });
       if (!industry && lr() < (shop ? 0.88 : office ? 0.58 : busy * (main ? 1.93 : 0.68))) {
-        const service = lr() < 0.5,
-          type = !service && roll(seed, 967) < 0.0038 ? 'weapons' : lr.pick(service ? services : shops);
-        // Work through the whole block in stable lot order, including stores
-        // hidden at this zoom. Search, exports and nested views must all agree.
-        let name = facilityName(town.l, seed, type, town.name);
-        for (let n = 1; n <= 8 && venueNames.has(name); n++)
-          name = facilityName(town.l, hashInt(seed + n * 2654435769), type, town.name);
-        venueNames.add(name);
-        if (detail < 16 && !service) break;
-        const tags = {
-          [service ? (type === 'hotel' ? 'tourism' : 'amenity') : 'shop']: type,
-          name
-        };
-        for (const key of ['addr:street', 'addr:housenumber', 'addr:city'])
-          if (out.at(-1).tags[key]) tags[key] = out.at(-1).tags[key];
-        if (type === 'restaurant')
-          tags.cuisine = lr.pick(['regional', 'pizza', 'italian', 'asian', 'indian', 'local']);
-        out.push(point(fid + '/business', holes ? add(origin, v, 3.5) : center, tags));
+        const occupant = tenant((market ??= marketPlan(b, town)), seed, lr, main, Math.abs(area(shape)));
+        if (occupant) {
+          const { key, type, cuisine } = occupant;
+          // Work through the whole block in stable lot order, including stores
+          // hidden at this zoom. Search, exports and nested views must all agree.
+          let name = facilityName(town.l, seed, type, town.name);
+          for (let n = 1; n <= 8 && venueNames.has(name); n++)
+            name = facilityName(town.l, hashInt(seed + n * 2654435769), type, town.name);
+          venueNames.add(name);
+          if (detail < 16 && key === 'shop') break;
+          const business = { [key]: type, name };
+          for (const address of ['addr:street', 'addr:housenumber', 'addr:city'])
+            if (tags[address]) business[address] = tags[address];
+          if (cuisine) business.cuisine = cuisine;
+          out.push(point(fid + '/business', holes ? add(origin, v, 3.5) : center, business));
+        }
       }
       // All remaining draws use a lot-specific RNG. Lower-detail requests
       // can stop here without changing the next building or its business.

@@ -34,7 +34,11 @@ if __name__ == '__main__':
     with ThreadPoolExecutor(max_workers=2) as pool:
         rows = list(pool.map(measure, sys.argv[1:] or SEEDS))
     summary = {}
-    for key in ['roads_km', 'footprint_pct', 'buildings', 'service_km', 'poi']:
+    for key in [
+        'roads_km', 'footprint_pct', 'buildings', 'service_km', 'poi',
+        'amenity=post_office', 'amenity=pharmacy', 'amenity=restaurant',
+        'amenity=cafe', 'amenity=bank', 'shop=books', 'shop=supermarket', 'tourism=hotel'
+    ]:
         values = [row.get(key, 0) for row in rows]
         summary[key] = {'min': min(values), 'median': round(median(values), 2), 'max': max(values)}
     print(json.dumps({'width_m': 1600, 'samples': rows, 'summary': summary}, indent=2))

@@ -35,6 +35,7 @@ const core = [
   'landmarks',
   'city',
   'addresses',
+  'commerce',
   'blocks',
   'display',
   'country',
