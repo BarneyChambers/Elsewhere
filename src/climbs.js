@@ -349,9 +349,13 @@ export function hillside(w, town) {
       (height([x, y + reach]) - height([x, y - reach])) / (2 * reach)
     ];
   }
-  const g = gradient(p, d),
+  // Keep the through street in a level centre even if its outskirts
+  // reach a ridge. A terrace needs one sustained direction of ascent.
+  const g = gradient(p, Math.min(236, r * 0.56)),
     m = Math.hypot(...g);
   if (m < 0.057) return;
+  const outer = gradient(p, d);
+  if (Math.hypot(...outer) < 0.057 || dot(g, outer) <= 0) return;
   const up = unit(g),
     across = normal(up);
   return { height, up, across, grade: m };
