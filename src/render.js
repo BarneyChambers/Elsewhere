@@ -5,6 +5,7 @@ import {
   hits,
   inside,
   contains,
+  area,
   centroid,
   dist,
   clamp,
@@ -1554,24 +1555,49 @@ function drawLabels(
     textStyle(size - 1);
     label(alt, x, y + (name ? size * 2.1 : size) + 2, '#805838');
   }
-  if (z >= 9 && z < 15)
+  if (z >= 8 && z < 15) {
+    // At regional scale only the largest visible parks can support a
+    // readable name. Reserve both lines together after placing settlements.
+    if (z < 9) reserves.sort((a, b) => area(b.p) - area(a.p));
     for (const f of reserves) {
       const size = z < 11 ? 10 : 12,
         name = f.tags.name;
       textStyle(size, 550, true);
-      const width = ctx.measureText(name).width;
+      let lines = [name],
+        width = ctx.measureText(name).width;
+      if (z < 9) {
+        const extent = Math.sqrt(area(f.p)) * px;
+        if (extent < 44) continue;
+        if (width > extent * 1.7) {
+          const words = name.split(' ');
+          for (let k = 1; k < words.length; k++) {
+            const pair = [words.slice(0, k).join(' '), words.slice(k).join(' ')];
+            const measured = Math.max(...pair.map(t => ctx.measureText(t).width));
+            if (measured < width) {
+              width = measured;
+              lines = pair;
+            }
+          }
+        }
+        if (width > extent * 3.3) continue;
+      }
+      const height = size + (lines.length - 1) * (size + 2);
+      const safe = z < 9 ? [width / 2 + 3, height / 2 + 2, w - width / 2 - 3, h - height / 2 - 2] : view;
       const centre = f.focus || centroid(f.p);
       for (const p of [centre, ...f.p.filter((_, i) => !(i % 10)).map(q => lerp(centre, q, 0.45))]) {
         const [x, y] = project(p);
-        if (!inside([x, y], view) || !reserve(x, y, width, size, 5)) continue;
-        label(name, x, y, '#276d40', 3.4, '#ffffffeb');
+        if (!inside([x, y], safe) || !contains(p, f.p) || !reserve(x, y, width, height, 5)) continue;
+        lines.forEach((t, i) =>
+          label(t, x, y + (i - (lines.length - 1) / 2) * (size + 2), '#276d40', 3.4, '#ffffffeb')
+        );
         placeLabels?.push({
           feature: f,
-          box: [x - width / 2 - 3, y - size / 2 - 2, x + width / 2 + 3, y + size / 2 + 2]
+          box: [x - width / 2 - 3, y - height / 2 - 2, x + width / 2 + 3, y + height / 2 + 2]
         });
         break;
       }
     }
+  }
   // A single named street or route can be split into many short ways. Keep
   // their projected labels apart even when every way gets a centre candidate.
   const repetitions = new Map();
