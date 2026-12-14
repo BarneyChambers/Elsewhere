@@ -81,7 +81,7 @@ The follow-up uses commit `ff5a7518` and viewer checksum `e02e11820ed2`. Each pa
 
 `#seed=Survey-5e84131d&x=5423&y=291&z=15.94`
 
-[Compare with Aeroport metro station, Moscow](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.76/55.8004/37.5329) · 1.59 m/px · [#20](https://github.com/BarneyChambers/Elsewhere/issues/20) · [#22](https://github.com/BarneyChambers/Elsewhere/issues/22) · [#25](https://github.com/BarneyChambers/Elsewhere/issues/25)
+[Compare with Aeroport metro station, Moscow](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.76/55.8004/37.5329) · 1.59 m/px · [#20](https://github.com/BarneyChambers/Elsewhere/issues/20) · [#22](https://github.com/BarneyChambers/Elsewhere/issues/22) · [#25](https://github.com/BarneyChambers/Elsewhere/issues/25) · [#29](https://github.com/BarneyChambers/Elsewhere/issues/29)
 
 | Reviewed | Follow-up |
 | --- | --- |
@@ -90,6 +90,7 @@ The follow-up uses commit `ff5a7518` and viewer checksum `e02e11820ed2`. Each pa
 - [#20](https://github.com/BarneyChambers/Elsewhere/issues/20) Place bus platforms beside the road and outside buildings — All 23 bus platforms stayed on their original serving streets. Minimum road centreline clearance was 3.37 m. Six former conflicts also passed 30 cm crops, the compact viewer and both exports.
 - [#22](https://github.com/BarneyChambers/Elsewhere/issues/22) Give subway stations a street entrance and pedestrian approach — All 131 underground stops in the sample’s home city have surface entrances. Six metropolitan networks produced 622 entrances for 626 underground stops. Four bay stations lacked a suitable public approach within 170 m.
 - [#25](https://github.com/BarneyChambers/Elsewhere/issues/25) Balance neighbourhood services and shops by frontage and local demand — Twelve central windows now have a median 0.78 post offices and 3.91 pharmacies per km², down from 10.16 and 9.57. View 08 has two pharmacies and 19 cafés, down from 15 and 59. Search and both exports agree.
+- [#29](https://github.com/BarneyChambers/Elsewhere/issues/29) Reconnect four stations found during the bay follow-up and subdivide the two oversized retail blocks
 
 ## 08 · Terraced streets
 
