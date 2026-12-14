@@ -419,15 +419,19 @@ function buildCampus(t, plan, biome) {
       if (!exits.some(k => stations[k] === x)) path.push([x, taxiLevel]);
       tw('cross' + j, local(path), 'C' + (j + 1));
     }
+  // Extend one concrete apron right to the maintenance fronts. The rear
+  // lane and its driveways use the opposite face of each building.
+  const hangars = [-0.58, -0.479, -0.382, 0.4, 0.499, 0.598];
+  const front = 0.593 - 0.121 / 2;
   const apron = local([
     [-0.66, 0.258],
     [0.64, 0.258],
-    [0.64, 0.517],
-    [0.36, 0.517],
+    [0.64, front],
+    [0.36, front],
     [0.34, 0.683],
-    [-0.35, 0.683],
-    [-0.35, 0.531],
-    [-0.66, 0.531]
+    [-0.34, 0.683],
+    [-0.34, front],
+    [-0.66, front]
   ]);
   areaFeature('apron', apron, { aeroway: 'apron', surface: 'concrete' }, 11);
   const accesses = [-0.46, -0.23, 0, 0.23, 0.46];
@@ -440,7 +444,10 @@ function buildCampus(t, plan, biome) {
       ]),
       'P' + (i + 1)
     );
-  tw('apron', local([[-0.57, 0.36], ...accesses.map(x => [x, 0.36]), [0.57, 0.36]]), 'P');
+  const stands = [-0.23, -0.177, -0.115, -0.057, 0, 0.056, 0.11, 0.172, 0.23];
+  // Keep the actual junctions even in the uncut, unexported game network.
+  const apronJunctions = [...hangars, ...accesses, ...stands.map(x => x - 0.009)].sort((a, b) => a - b);
+  tw('apron', local(apronJunctions.map(x => [x, 0.36])), 'P');
   const terminal = local([
     [-0.27, 0.556],
     [-0.127, 0.556],
@@ -466,7 +473,7 @@ function buildCampus(t, plan, biome) {
     12
   );
   let number = 1;
-  for (const x of [-0.23, -0.177, -0.115, -0.057, 0, 0.056, 0.11, 0.172, 0.23]) {
+  for (const x of stands) {
     flight(
       'stand/' + number,
       local([
@@ -482,13 +489,34 @@ function buildCampus(t, plan, biome) {
       point(id + '/gate' + number, relative(x, y), { aeroway: 'gate', ref: String(number++) }, { detail: 16 })
     );
   }
-  const hangars = [-0.58, -0.479, -0.382, 0.4, 0.499, 0.598];
   const backLane = 0.675;
   for (const [i, x] of hangars.entries()) {
     const ring = rectangle(relative(x, 0.593), u, w * 0.075, h * 0.121);
     const door = lerp(ring[2], ring[3], 0.5);
+    const threshold = relative(x, front);
     ring.splice(3, 0, door);
+    ring.splice(1, 0, threshold);
+    flight(
+      'taxi/hangar' + i,
+      [relative(x, 0.36), threshold],
+      {
+        aeroway: 'taxiway',
+        ref: 'H' + (i + 1),
+        width: String(taxiWidth),
+        surface: 'concrete',
+        access: 'private'
+      },
+      13
+    );
     areaFeature('hangar' + i, ring, { building: 'hangar', aeroway: 'hangar' }, 13);
+    features.push(
+      point(
+        id + '/hangar' + i + '/airside',
+        threshold,
+        { entrance: 'yes', door: 'sliding', access: 'private', foot: 'no' },
+        { detail: 13, entranceFor: id + '/hangar' + i }
+      )
+    );
     features.push(
       point(id + '/hangar' + i + '/door', door, { entrance: 'service', access: 'private' }, { detail: 16 })
     );

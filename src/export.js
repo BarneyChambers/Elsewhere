@@ -154,7 +154,7 @@ function attachEntrances(fs) {
   const doors = new Map();
   for (const f of fs) {
     const id = f.tags.entrance
-      ? f.id.slice(0, -5)
+      ? (f.entranceFor ?? f.id.slice(0, -5))
       : f.tags.aeroway === 'gate'
         ? f.id.split('/gate')[0] + '/terminal'
         : null;
