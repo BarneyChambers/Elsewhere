@@ -1,4 +1,4 @@
-import { motorwayLayout, motorwayFork, terminalBend } from './express.js';
+import { motorwayLayout, motorwayFork, terminalBend, motorwayTerminal } from './express.js';
 import { Heap } from './path.js';
 import { climatePoint } from './relief.js';
 import { segments } from './topology.js';
@@ -751,6 +751,8 @@ function routePair(w, { id, x, y, s, ruralLink = false }, t, includeRail) {
       );
       result.push(access);
       if (layout?.neighbours?.length === 1) result.push(...terminalBend(w, result[0], town === x, access));
+      else if (layout?.neighbours?.length > 1)
+        result.push(...motorwayTerminal(w, layout, result[0], town === x, access));
     }
   return result;
 }

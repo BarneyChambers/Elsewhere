@@ -330,6 +330,77 @@ export function terminalBend(w, branch, atStart, access) {
   ];
 }
 
+// Compact terminals have no continuous bypass. End the fast roads before
+// the town, with one shared low-speed circulatory lane. Orient its first
+// vertex on the town road so adjacent plans and cropped queries agree.
+function terminalIsland(w, access) {
+  const c = access.p.at(-1),
+    a = access.p.at(-2),
+    r = Math.min(22, dist(c, a) * 0.5);
+  if (r < 10) return false;
+  const u = unit(sub(a, c)),
+    v = normal(u),
+    ps = [];
+  for (let i = 0; i < 28; i++) {
+    const angle = (-i * Math.PI) / 14;
+    ps.push(add(add(c, u, r * Math.cos(angle)), v, r * Math.sin(angle)));
+  }
+  ps.push(ps[0]);
+  if (!staysDry(w, ps) || !clearForExit(c, ps[0], ps[14], w.riversIn(centerBox(c, 500)))) return false;
+  return line(
+    access.id + '/roundabout',
+    ps,
+    {
+      highway: 'motorway_link',
+      junction: 'roundabout',
+      oneway: 'yes',
+      maxspeed: '25',
+      lanes: '1',
+      surface: 'asphalt'
+    },
+    { tier: 0 }
+  );
+}
+export function motorwayTerminal(w, plan, branch, atStart, access) {
+  const ring = (plan.island ??= terminalIsland(w, access));
+  const i = atStart ? 0 : branch.p.length - 1,
+    c = branch.p[i],
+    q = branch.p[atStart ? 1 : i - 1];
+  const links = [];
+  let entry = c;
+  if (ring) {
+    for (let k = 1; k < ring.p.length; k++) {
+      const hit = intersection(c, q, ring.p[k - 1], ring.p[k]);
+      if (hit) {
+        entry = hit.p;
+        break;
+      }
+    }
+    links.push(ring);
+  }
+  setBackEnd(access, access.p.length - 1, ring ? ring.p[0] : c);
+  access.tags.maxspeed = ring ? '50' : '40';
+  // Keep the surveyed route in place across constrained banks. If there
+  // is no dry turning island, drop speeds before the at-grade junction.
+  const axis = unit(sub(q, c)),
+    d = Math.min(206, dist(c, q) * 0.89);
+  const slow = add(c, axis, d * 0.48),
+    fast = add(c, axis, d);
+  setBackEnd(branch, i, fast);
+  const tags = { ...branch.tags, highway: 'motorway_link' },
+    id = branch.id + (atStart ? '/start' : '/end');
+  links.push(
+    line(
+      id + '/approach',
+      [entry, slow],
+      { ...tags, maxspeed: ring ? '40' : '30', lanes: '2' },
+      { tier: 0, parent: branch.id }
+    ),
+    line(id + '/taper', [slow, fast], { ...tags, maxspeed: '80' }, { tier: 0, parent: branch.id })
+  );
+  return links;
+}
+
 // A third intercity approach meets the middle of the bypass. Retain both
 // through lanes and fan the branch into four directional carriageways.
 // The far-side pair crosses above the spine, clear of ordinary local bridges.
