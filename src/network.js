@@ -4,7 +4,7 @@ import { settlementSuitability } from './habitat.js';
 import { metroOverlap } from './growth.js';
 import { namingStyle, languages, languageRoads } from './languages.js';
 import '../vendor/delaunator.min.js';
-import { coastalPlaces, trimShore } from './coast.js';
+import { coastalPlaces, dryCorridors, trimShore } from './coast.js';
 import { coastNear } from './geography.js';
 import {
   add,
@@ -536,5 +536,7 @@ export function anchors(w, town) {
         { tier: 2 }
       )
     );
-  return out;
+  // An indented coast can reach through the inner avenue. Clip before
+  // using it as a block boundary, a route or the baseline for pavements.
+  return a.coast && !a.metro ? dryCorridors(w, out, 16, true, 0.0015) : out;
 }

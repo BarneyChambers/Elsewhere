@@ -78,14 +78,14 @@ export function dryParts(w, ps, threshold = 0.0015, step = 72, preserve = false)
   complete();
   return out;
 }
-export function dryCorridors(w, fs, step = 86, preserve = false) {
+export function dryCorridors(w, fs, step = 86, preserve = false, threshold = 0.00065) {
   const out = [];
   for (const f of fs) {
     if (f.kind !== 'line' || f.tags.man_made || f.tags.route) {
       out.push(f);
       continue;
     }
-    const parts = dryParts(w, f.p, 0.00065, step, preserve);
+    const parts = dryParts(w, f.p, threshold, step, preserve);
     parts.forEach((p, i) => out.push({ ...f, p, box: bounds(p), id: f.id + (i ? '_shore' + i : '') }));
   }
   return out;
