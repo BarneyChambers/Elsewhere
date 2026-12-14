@@ -5,10 +5,12 @@ import { join } from 'node:path';
 import { Script } from 'node:vm';
 import * as publicAPI from '../src/index.js';
 const base = fileURLToPath(new URL('../', import.meta.url));
-const read = p => readFileSync(join(base, p), 'utf8');
+// Git may check out text files with different line endings on Windows.
+// Normalise before embedding scripts and notices so review hashes agree.
+const read = p => readFileSync(join(base, p), 'utf8').replace(/\r\n/g, '\n');
 const code = p =>
   read(p)
-    .replace(/^import\s+(?:[^;'"]*?from\s+)?['"][^'"]+['"];?\r?$/gm, '')
+    .replace(/^import\s+(?:[^;'"]*?from\s+)?['"][^'"]+['"];?$/gm, '')
     .replace(/^export /gm, '');
 const vendor = ['delaunator.min', 'clipper']
   .map(n => read('vendor/' + n + '.js').replace(/^\/\/# sourceMappingURL=.*$/gm, ''))
