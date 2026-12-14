@@ -278,7 +278,11 @@ function bayJunctions(w, t, network, survey) {
         )
       )
         continue;
-      if (splitBridges([joined], water, joined.box).some(f => f.tags.bridge && length(f.p) > 160)) continue;
+      // Sharing the avenue must not send the district road over a river
+      // and straight back again. Compare both courses on the same water.
+      const decks = road => splitBridges([road], water, road.box).filter(f => f.tags.bridge);
+      const next = decks(joined);
+      if (next.some(f => length(f.p) > 160) || next.length > decks(link).length) continue;
       avenue ??= anchors(w, t).find(f => f.kind === 'line');
       survey ??= new Map();
       if (!survey.has(link.id)) survey.set(link.id, { ...link });
