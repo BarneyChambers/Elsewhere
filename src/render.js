@@ -575,7 +575,9 @@ export function renderMap(ctx, features, camera, opts = {}) {
       continue;
     }
     if (
-      (!f.landmark && t.man_made) ||
+      t.man_made === 'pier' ||
+      t.man_made === 'breakwater' ||
+      t.man_made === 'lighthouse' ||
       t.natural === 'beach' ||
       t.leisure === 'marina' ||
       t.amenity === 'ferry_terminal'

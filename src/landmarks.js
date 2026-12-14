@@ -673,7 +673,7 @@ function drawEstate(t, plot, kind) {
         ];
         shape(
           foot.map(([x, y]) => [a * (span + x * k), b * (span + y * k)]),
-          { 'building:part': 'yes', 'building:material': 'stone', height: '6' },
+          { man_made: 'column', material: 'stone', height: '6', area: 'yes' },
           'stone',
           13
         );
