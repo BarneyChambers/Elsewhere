@@ -1,4 +1,4 @@
-import { reserveLot, surveyPlots } from './parcels.js';
+import { reserveLot, surveyPlots, joinTerraces } from './parcels.js';
 import { regionalHouse, regionalPlans, residentialMaterials } from './architecture.js';
 import { frontageAddress } from './addresses.js';
 import { insetRing, booleanRings } from './geometry.js';
@@ -969,7 +969,6 @@ function villageHome(tags, town, block, seed, width, main, terraced) {
       return;
     }
     tags.building = terraced ? 'house' : width >= 14 && roll(seed, 685) < 0.54 ? 'semidetached_house' : 'detached';
-    if (terraced) tags.house = 'terraced';
   }
   if (+tags['building:levels'] > 2) {
     tags['building:levels'] =
@@ -1115,6 +1114,11 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
   const onLand =
     town.coast && corridors.onLand && corridors.test(pad(b.box, 65), g => g.area) ? corridors.onLand : null;
   const busy = (urban ? (density < 0.22 ? 0.44 : density < 0.48 ? 0.22 : 0.085) : 0.064) * (1 - fringe * 0.92);
+  // A village can convert a planned flat into a house after the plot
+  // is placed. Keep that physical row stable across population changes.
+  const rowEdges = terraced && kind === 'residential' && (!flats || town.t === 2) ? [] : null;
+  const clearPlot = (p, box) =>
+    contained(p, ps, convex) && (!onLand || p.every(onLand)) && clearOfCorridors(p, box, corridors);
   for (const lot of candidates) {
     const { u, v, road, main, k, i } = lot,
       suffix = k + '-' + i;
@@ -1179,7 +1183,6 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
       };
       if (b.urbanTerrace && levels < (flats ? 6 : 4))
         tags['building:levels'] = String(Math.max(levels + 1, terraced && density < 0.52 ? 3 : 2));
-      if (terraced && building === 'house') tags.house = 'terraced';
       if (town.t === 2 && kind === 'residential') villageHome(tags, town, b, seed, w, main, terraced);
       if (local) residentialMaterials(tags, local, seed, style === 'rect' && w / h > 0.77 && w / h < 1.3);
       if (road.tags.name) {
@@ -1197,11 +1200,17 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
       // A display packet can consume the ordinary lot directly. Keep more
       // complex footprints and any extended tags as regular features.
       inhabited = true;
-      const packed = packLot && detail < 16 && !holes && packLot(suffix, outline, tags);
+      // Hold full-width neighbours until the last site on this block is
+      // known. A smaller retry has lost its party wall and stands alone.
+      const inRow = rowEdges && m === 1 && !holes && lot.interval - w <= 0.25;
+      if (rowEdges && tags.building === 'house') tags.building = 'detached';
+      const packed = !inRow && packLot && detail < 16 && !holes && packLot(suffix, outline, tags);
       let fid;
       if (!packed) {
         fid = id + '/lot' + suffix;
-        out.push(polygon(fid, outline, tags, holes ? { holes } : undefined));
+        const home = polygon(fid, outline, tags, holes ? { holes } : undefined);
+        if (inRow) (rowEdges[k] ??= [])[i] = { site, home, interval: lot.interval, suffix };
+        if (!inRow || !packLot || detail >= 16) out.push(home);
       }
       if (fronts) fronts[k].push({ p: roadPt, origin, w });
       let customer = false;
@@ -1275,6 +1284,15 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
       break;
     }
   }
+  if (rowEdges) {
+    joinTerraces(rowEdges, taken, clearPlot);
+    if (packLot && detail < 16)
+      for (const edge of rowEdges)
+        if (edge)
+          for (const member of edge) {
+            if (member && !packLot(member.suffix, member.home.p, member.home.tags)) out.push(member.home);
+          }
+  }
   const court = fronts && sharedCourt(b, town, fronts, taken, corridors, out, detail, convex, onLand);
   if (!court && kind === 'residential' && A > 2900 && r() < 0.39) {
     rearGarden(b, taken, corridors, out, detail, convex, onLand);
@@ -1306,15 +1324,6 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
     }
     return true;
   });
-  if (sites?.length)
-    surveyPlots(
-      b,
-      town,
-      sites,
-      taken,
-      visible,
-      (p, box) => contained(p, ps, convex) && (!onLand || p.every(onLand)) && clearOfCorridors(p, box, corridors),
-      survey
-    );
+  if (sites?.length) surveyPlots(b, town, sites, taken, visible, clearPlot, survey);
   return visible;
 }

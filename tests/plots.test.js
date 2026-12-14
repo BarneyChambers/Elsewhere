@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { World, route } from '../src/index.js';
+import { sharesPartyWall } from '../tools/parcel-contact.mjs';
 import { area, centerBox, contains, dist, Grid, hits, lerp, pad, ringsIntersect, segDist2 } from '../src/math.js';
 
 test('a narrow coastal opening retains its shop, entrance and customer car park', () => {
@@ -78,7 +79,7 @@ test('river frontage reaches the side street along dry land outside other title 
         walk = by.get(lot.accessId),
         street = by.get(lot.streetId);
       assert.ok(walk?.p.length >= 3 && on(walk.p[0], street) && !street.tags.bridge, id);
-      assert.equal(walk.tags.access, by.has(id+'/business')?'customers':'private');
+      assert.equal(walk.tags.access, by.has(id + '/business') ? 'customers' : 'private');
       assert.deepEqual(walk.p.at(-1), by.get(lot.entranceId).p[0]);
       for (let i = 1; i < walk.p.length; i++) {
         const segment = [walk.p[i - 1], walk.p[i]];
@@ -98,6 +99,7 @@ test('frontage titles are reproducible across the edge of a crop, even after evi
   assert.ok(plots.length > 130);
   assert.ok(plots.filter(f => f.tenantIds.length).length > 30);
   const seen = new Grid(48);
+  const shared = [];
   for (const plot of plots) {
     const { p, box } = plot,
       home = by.get(plot.buildingId),
@@ -114,9 +116,15 @@ test('frontage titles are reproducible across the edge of a crop, even after evi
     assert.equal(home.tags['addr:housenumber'], plot.address.number);
     assert.equal(home.tags['addr:street'], plot.address.street);
     for (const id of plot.tenantIds) assert.ok(inside(by.get(id).p[0], home));
-    assert.ok(!seen.test(box, f => hits(f.box, box) && ringsIntersect(p, f.p)), plot.id);
+    for (const f of seen.query(box))
+      if (hits(f.box, box) && ringsIntersect(p, f.p)) {
+        assert.ok(sharesPartyWall(plot, f, by), plot.id);
+        shared.push([plot.buildingId, f.buildingId].sort());
+      }
     seen.add(box, plot);
   }
+  const frontage = 'p0/0/0/ward/2k~babababbaa/lot6-';
+  assert.deepEqual(shared, [[frontage + '1', frontage + '2']]);
   w.clear();
   const other = centerBox([105, -123], 245);
   const cold = new World('Halcyon').parcelsIn(other);

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { World } from '../src/index.js';
 import { area, centerBox, pad, segDist2, hits, contains, ringsIntersect, Grid } from '../src/math.js';
 import { drawSites } from './settlement-audit.mjs';
+import { sharesPartyWall } from './parcel-contact.mjs';
 const [count = '10', series = '11'] = process.argv.slice(2);
 if (!/^\d+$/.test(count) || Number(count) > 500 || !/^\d+$/.test(series) || !Number.isSafeInteger(+series))
   throw Error('Use node tools/parcel-audit.mjs [fresh seed count] [series]');
@@ -69,7 +70,7 @@ function inspect(w, category, p, r) {
       else counts.street++;
     } else if (f.accessId || f.entranceId) flag('no walk', f.streetId);
     for (const g of used.query(f.box))
-      if (hits(f.box, g.box) && ringsIntersect(f.p, g.p)) {
+      if (hits(f.box, g.box) && ringsIntersect(f.p, g.p) && !sharesPartyWall(f, g, by)) {
         counts.collisions++;
         flag('collision', g.id);
       }
