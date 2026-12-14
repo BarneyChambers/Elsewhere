@@ -50,7 +50,7 @@ import { dryParts, dryCorridors, trimShore, waterfront, coastalArteries, dryBeac
 import { metroGround, fringeValue, buildingDemand, settlementCover } from './growth.js';
 import { transport, anchors, findSites } from './network.js';
 import { segments, faces, splitBridges, lakesideStreets } from './topology.js';
-import { parcelate, districtPlan, collectorCutArea } from './city.js';
+import { parcelate, districtPlan, collectorCutArea, landmarkCutArea, neighbourhoodParkArea } from './city.js';
 
 function metroCurve(a, b, s, factor = 0.114) {
   const l = dist(a, b),
@@ -614,7 +614,7 @@ function metroSubdivision(w, t, model) {
       water.filter(f => f.tags.natural === 'water'),
       (d, visitPlot) => {
         const { zone, green } = wardZone(t, d, model);
-        if (!green) parcelate({ ...zone, minimumCutArea: 142000, visitPlot }, d.face, [], [], d.id);
+        if (!green) parcelate({ ...zone, minimumCutArea: landmarkCutArea, visitPlot }, d.face, [], [], d.id);
       }
     );
     return {
@@ -749,7 +749,6 @@ function overviewCollectors(ways, parents, subdivision) {
   return { plan, junctions: [...junctions] };
 }
 
-const neighbourhoodParkArea = 23500;
 function refineFringe(t, b, hub, model, subdivision) {
   const value = model.ground.score(b.c);
   if (value <= 0.473) return true;

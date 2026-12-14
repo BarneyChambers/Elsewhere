@@ -45,6 +45,8 @@ import { finishSpines, trimTownEnds, townOutskirts, pruneVacantStreets } from '.
 // deletes entire parent roads after their side streets have been allocated.
 const needsQuays = f => f.width > 10;
 export const collectorCutArea = 179000;
+export const landmarkCutArea = 142000;
+export const neighbourhoodParkArea = 23500;
 function localRoad(town, id, ps, type = 'residential', seedKey = id) {
   const major = type === 'tertiary' || type === 'secondary';
   const s = hash(seedKey, town.s);
@@ -515,9 +517,77 @@ function emitStreet(town, choice, plan, base, type, seedKey, endStreet, latticeK
     right.push(i === split ? walk : f);
   }
 }
+// Two sides of a street are subdivided independently. Within this face
+// an older lane can meet a street from the opposite side at one junction.
+// Do not rely on which neighbouring wards have been loaded into the cache.
+function alignStreets(choice, face, history, buffers, size) {
+  const { cut, m1, m2, left, right, sideA, sideB } = choice;
+  const { ps, roads } = face;
+  if (size >= landmarkCutArea || roads.some(reservedEdge)) return;
+  for (const start of [true, false]) {
+    const options = history.get(start ? sideA : sideB);
+    if (!options) continue;
+    const lo = start ? m2[right.length - 1] : m1[left.length - 1],
+      hi = start ? m1[1] : m2[1],
+      i = start ? 0 : cut.length - 1,
+      joint = cut[i],
+      end = cut[start ? 1 : cut.length - 2];
+    let best = Math.min(64, dist(joint, end) * 0.77) ** 2,
+      winner;
+    for (const { p, q, local } of options) {
+      // A cut omitted at overview scale must not affect a larger park.
+      if (local && size >= neighbourhoodParkArea) continue;
+      const d = dist2(joint, p);
+      if (d >= best || d < 1e-8 || segDist2(p, lo, hi) > 1e-8) continue;
+      if (Math.min(dist2(lo, p), dist2(hi, p)) < 6 ** 2 || dist2(p, end) < 20 ** 2) continue;
+      const arm = unit(sub(end, p));
+      if (dot(arm, unit(sub(q, p))) > -0.42 || Math.abs(dot(arm, unit(sub(hi, lo)))) > 0.83) continue;
+      if (blocksTerminus(buffers, [p, end])) continue;
+      // Concave faces and bent streets need two independent checks.
+      if (
+        ps.some((a, j) => {
+          const b = ps[(j + 1) % ps.length];
+          if ((a === lo && b === hi) || segDist2(end, a, b) < 1e-9) return false;
+          return intersection(p, end, a, b);
+        })
+      )
+        continue;
+      if (cut.some((a, j) => j > 0 && (start ? j > 2 : j < cut.length - 2) && intersection(p, end, cut[j - 1], a)))
+        continue;
+      best = d;
+      winner = p;
+    }
+    if (!winner) continue;
+    const a = start ? 0 : left.length,
+      b = start ? right.length : 0;
+    const x = area(m1),
+      y = area(m2);
+    // The same endpoint belongs to both children and the new street.
+    m1[a] = m2[b] = winner;
+    if (area(m1) < 0.65 * x || area(m2) < 0.65 * y) m1[a] = m2[b] = joint;
+    else cut[i] = winner;
+  }
+}
+function recordStreet({ cut, sideA, sideB }, size, history) {
+  function record(parent, p, q) {
+    if (!history.has(parent)) history.set(parent, []);
+    history.get(parent).push({ p, q, local: size < neighbourhoodParkArea });
+  }
+  record(sideA, cut[0], cut[1]);
+  record(sideB, cut.at(-1), cut.at(-2));
+}
 // Keep the subdivision path separate from the base-36 ward identifier. For
 // instance, branch a of ward e and the root of ward ea must never share a key.
-export function parcelate(town, face, plan, blocks, root, branch = '', orientation = null) {
+export function parcelate(
+  town,
+  face,
+  plan,
+  blocks,
+  root,
+  branch = '',
+  orientation = null,
+  history = town.metro ? new WeakMap() : null
+) {
   const depth = branch.length,
     base = branch ? root + '~' + branch : root,
     seedKey = root + branch;
@@ -551,7 +621,7 @@ export function parcelate(town, face, plan, blocks, root, branch = '', orientati
   // Keep arterial cuts and the central market intact. Later downtown blocks
   // have wider frontages. Blend the transition over several streets.
   let localScale = 1;
-  if (A < 142000 && town.renewal >= 0.24 && !town.lattice && density < 0.24) {
+  if (A < landmarkCutArea && town.renewal >= 0.24 && !town.lattice && density < 0.24) {
     const d = dist(c, town.p);
     if (d > 330 && d < 2120 && !ps.some((p, i) => segDist2(town.p, p, ps[(i + 1) % ps.length]) < 255 ** 2))
       localScale += Math.min(1, (d - 330) / 275, (2120 - d) / 450) * (0.24 + town.renewal * 0.48);
@@ -628,7 +698,8 @@ export function parcelate(town, face, plan, blocks, root, branch = '', orientati
       }
     }
     if (choice) {
-      if (!plan && choice.largerArea < town.minimumCutArea) return;
+      // Even the final cut can be an opposite-side junction for a park.
+      if (!plan && town.minimumCutArea >= landmarkCutArea && choice.largerArea < town.minimumCutArea) return;
       const { m1, m2, left, right, sideA, sideB, latticeKey } = choice;
       let type =
         A > 195000 && rnd() < 0.43
@@ -652,9 +723,13 @@ export function parcelate(town, face, plan, blocks, root, branch = '', orientati
       const endStreet =
         type === 'residential' &&
         ((style === 'garden' && A < 106000 && roll(s, 877) < 0.583) || ((!a || !b) && A < 67500));
+      if (history && !endStreet && type !== 'footway' && type !== 'service' && a && b) {
+        if (style === 'historic') alignStreets(choice, face, history, town.buffers, A);
+        recordStreet(choice, A, history);
+      }
       emitStreet(town, choice, plan, base, type, seedKey, endStreet, latticeKey, A >= collectorCutArea);
-      parcelate(town, { ps: m1, roads: left }, plan, blocks, root, branch + 'a', chosen);
-      parcelate(town, { ps: m2, roads: right }, plan, blocks, root, branch + 'b', chosen);
+      parcelate(town, { ps: m1, roads: left }, plan, blocks, root, branch + 'a', chosen, history);
+      parcelate(town, { ps: m2, roads: right }, plan, blocks, root, branch + 'b', chosen, history);
       return;
     }
   }
@@ -902,7 +977,7 @@ export function planTown(w, town, transport, waters) {
       waters.filter(f => f.tags.natural === 'water' && hits(f.box, limit)),
       (d, visitPlot) => {
         parcelate(
-          { ...d.zone, parents: null, streetNames: null, minimumCutArea: 142000, visitPlot },
+          { ...d.zone, parents: null, streetNames: null, minimumCutArea: landmarkCutArea, visitPlot },
           d.face,
           [],
           [],
