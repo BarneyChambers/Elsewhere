@@ -32,7 +32,7 @@ import {
   smooth
 } from './math.js';
 import { reserveLandmarks, landmarkProgramme } from './landmarks.js';
-import { dryCorridors, coastalStreets, waterfront, coastBelt, dryBeaches } from './coast.js';
+import { reconnectSchools, dryCorridors, coastalStreets, waterfront, coastBelt, dryBeaches } from './coast.js';
 import { roadGraph } from './path.js';
 import { land, sheets } from './terrain.js';
 import { profiles, streetName, facilityName, distinctName, gridStreetName, streetRegister } from './names.js';
@@ -1209,6 +1209,7 @@ export function planTown(w, town, transport, waters) {
   // A simplified town boundary can extend a little past the analytic
   // shore. Keep the existing junction vertices when trimming its streets.
   const roads = shore ? coastalStreets(w, finished, approaches, shore) : { plan: finished };
+  if (shore) reconnectSchools(w, roads.plan, approaches, blocks, waters);
   if (station || (town.head && shore)) {
     const platform = passengerPlatform(w, town, roads, approaches, waters, extra, station);
     if (platform) {

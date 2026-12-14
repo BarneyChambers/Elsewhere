@@ -456,6 +456,13 @@ export class World {
       features: this.query(bounds, zoom)
     };
   }
+  // Optional game data. Derive complete frontage plots separately, so a
+  // street query or display cache does not have to hold every land title.
+  parcelsIn(b) {
+    const survey = { bounds: b, records: [] };
+    this.query(b, 19, { survey });
+    return survey.records.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  }
   query(b, zoom = 16, opts = {}) {
     if (!Array.isArray(b) || b.length !== 4 || !b.every(Number.isFinite) || b[2] <= b[0] || b[3] <= b[1])
       throw new RangeError('Expected [west,north,east,south] in metres, with south positive');
@@ -677,6 +684,38 @@ export class World {
     const access =
       opts.roadsOnly && z >= 13 && (opts.accessPoints?.map(p => centerBox(p, 35)) || (opts.walkAccess && []));
     const walkAccess = access && opts.walkAccess;
+    // Establish structures before placing gates. A road may pass a house
+    // on a bridge or in a cutting. The building plan, travel graph and map
+    // must use the same dry street segments on either side of a span.
+    const visible = pad(streetBox, 230);
+    const detailed = z >= 14 || access;
+    const reach = detailed ? pad(streetBox, 680) : visible;
+    let ways, cut, gradeAccess;
+    if (z >= 12) {
+      ways = physicalMainlines(
+        local.filter(f => hits(f.box, reach) || f.tags.usage === 'main').flatMap(sections)
+      ).filter(f => hits(f.box, reach));
+      const motorways = trunks.filter(f => f.tags.highway === 'motorway').flatMap(sections);
+      cut = splitBridges(ways, ponds.length ? waters.concat(ponds) : waters, pad(b, 9200), motorways);
+      if (detailed) {
+        // Keep each original way in the main corridor index. A farm's
+        // reserved driveway identifies its own frontage by that object.
+        // Only the few ways cut into structures need an access overlay.
+        const parents = new Map();
+        for (const f of ways) if (f.tags.highway && f.parent) parents.set(f.id, f.parent);
+        const changed = new Set(),
+          parts = [];
+        for (const f of cut) {
+          if (!f.tags.highway) continue;
+          const source = f.source ?? f.id;
+          const original = parents.get(source) ?? source;
+          if (f.id === original) continue;
+          changed.add(original);
+          if (!f.tags.bridge && !f.tags.tunnel) parts.push(f);
+        }
+        if (changed.size) gradeAccess = { changed, parts: corridorIndex(parts, reach, 92) };
+      }
+    }
     const mainlines = passages.length
       ? local.filter(f => f.tags.railway === 'rail' && f.tags.usage === 'main')
       : [];
@@ -707,6 +746,7 @@ export class World {
       if (access) for (const box of neighbourhoods) constraints.push(...sheets(this, box, 14, 'sea'));
       else if (z >= 14) constraints.push(...detailedSea);
       corridors = corridorIndex(constraints, corridorBox, z < 12 ? 590 : 92, p => land(this, ...p) > 0);
+      if (gradeAccess) corridors.gradeAccess = gradeAccess;
       // A park in the middle of a trip needs the same bank geometry as its
       // detailed map, even when the endpoints are in other districts.
       if (z >= 14 || walkAccess)
@@ -780,7 +820,9 @@ export class World {
                 if (cached.data.length) opts.compact.push(cached);
                 for (const f of cached.rest) append(f);
               } else {
-                const fs = this.blocks.get(block.id, () => develop(block, t, corridors, 19, this));
+                const fs = opts.survey
+                  ? develop(block, t, corridors, 19, this, undefined, opts.survey)
+                  : this.blocks.get(block.id, () => develop(block, t, corridors, 19, this));
                 for (const f of fs) {
                   if (!access || f.tags.service === 'parking_aisle') append(f);
                   else if (
@@ -799,12 +841,10 @@ export class World {
     }
     if (opts.poisOnly) return out;
     if (z >= 12) {
-      const visible = pad(streetBox, 230);
-      const ways = physicalMainlines(
-        local.filter(f => hits(f.box, visible) || f.tags.usage === 'main').flatMap(sections)
-      ).filter(f => hits(f.box, visible));
-      const motorways = trunks.filter(f => f.tags.highway === 'motorway').flatMap(sections);
-      const cut = splitBridges(ways, ponds.length ? waters.concat(ponds) : waters, pad(b, 9200), motorways);
+      if (detailed) {
+        ways = ways.filter(f => hits(f.box, visible));
+        cut = cut.filter(f => hits(f.box, visible));
+      }
       for (const station of subways) append(subwayEntrance(this, station, cut, corridors, plans));
       if (z >= 14)
         for (const f of ways)

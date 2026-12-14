@@ -44,6 +44,7 @@ const core = [
   'addresses',
   'commerce',
   'architecture',
+  'parcels',
   'blocks',
   'display',
   'country',

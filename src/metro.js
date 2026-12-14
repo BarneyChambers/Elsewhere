@@ -47,7 +47,15 @@ import { profiles, placeName, streetName, facilityName, distinctName, streetRegi
 import { land } from './terrain.js';
 import { rivers, riverEdge } from './drainage.js';
 import { bankStreetExtent } from './detail.js';
-import { dryParts, dryCorridors, trimShore, waterfront, coastalArteries, dryBeaches } from './coast.js';
+import {
+  drySections,
+  dryParts,
+  dryCorridors,
+  trimShore,
+  waterfront,
+  coastalArteries,
+  dryBeaches
+} from './coast.js';
 import { metroGround, fringeValue, buildingDemand, settlementCover } from './growth.js';
 import { transport, anchors, findSites, avenueApproaches } from './network.js';
 import { segments, faces, splitBridges, lakesideStreets } from './topology.js';
@@ -997,6 +1005,65 @@ function localSpan(way, streets, parents, wet) {
   return needed;
 }
 
+// A long subdivision cut may serve dozens of dry lots before it reaches
+// a channel. Retain the connected portions on either bank. No bridge or
+// new junction may be invented to connect an isolated fragment.
+function riversideStreets(local, parents, wet) {
+  const through = [],
+    trimmed = [];
+  for (const f of local) {
+    if (!crossesWideRiver(f, wet) || localSpan(f, local, parents, wet)) {
+      through.push(f);
+      continue;
+    }
+    const edges = wet.query(pad(f.box, 92)).filter(g => g.f.width > 17 && hits(f.box, pad(g.box, 92)));
+    const near = p =>
+      edges.some(g => segDist2(p, g.a, g.b) < (Math.max(g.f.widths[g.i], g.f.widths[g.i - 1]) / 2 + 5.2) ** 2);
+    const tags = { ...f.tags };
+    delete tags.oneway;
+    if (tags.highway === 'tertiary') tags.highway = 'residential';
+    for (const [i, p] of drySections(f.p, near, 5).entries()) {
+      if (length(p) < 12) continue;
+      const part = { ...f, id: f.id + '/bank/' + i, tags, p, box: bounds(p) };
+      if (!crossesWideRiver(part, wet)) trimmed.push(part);
+    }
+  }
+  if (!trimmed.length) return through;
+  const base = new Set(through),
+    localIds = new Set([...parents.keys()].map(f => f.id));
+  for (const ends of parents.values())
+    for (const f of ends)
+      if (f?.tags.highway && !localIds.has(f.id) && !f.tags.bridge && !f.tags.tunnel) base.add(f);
+  const grid = segments([...base, ...trimmed], 130).grid;
+  const remaining = new Set(trimmed);
+  for (const f of trimmed) {
+    if (!remaining.delete(f)) continue;
+    const group = [f];
+    let served = false;
+    for (const street of group)
+      for (let i = 1; i < street.p.length; i++) {
+        const a = street.p[i - 1],
+          b = street.p[i],
+          box = pad(bounds([a, b]), 0.05);
+        for (const g of grid.query(box)) {
+          if (street === g.f || !hits(g.box, box)) continue;
+          if (
+            !intersection(a, b, g.a, g.b) &&
+            segDist2(a, g.a, g.b) > 0.01 ** 2 &&
+            segDist2(b, g.a, g.b) > 0.01 ** 2 &&
+            segDist2(g.a, a, b) > 0.01 ** 2 &&
+            segDist2(g.b, a, b) > 0.01 ** 2
+          )
+            continue;
+          if (base.has(g.f)) served = true;
+          else if (remaining.delete(g.f)) group.push(g.f);
+        }
+      }
+    if (served) through.push(...group);
+  }
+  return through;
+}
+
 function overviewCollectors(ways, parents, subdivision) {
   // Parents are emitted before their children. Reject unsupported descendants
   // first, then work back from each collector to retain just its dependencies.
@@ -1254,9 +1321,7 @@ function ward(w, t, district, model, subdivision, overview = false, parks = true
       return parts.length === 1 && parts[0][0] === p[0] && parts[0].at(-1) === p.at(-1);
     };
     const local = trimLocalStreets(plan, blocks, extra, zone.parents, usable);
-    let streets = local.filter(
-      f => !crossesWideRiver(f, subdivision.wet) || localSpan(f, local, zone.parents, subdivision.wet)
-    );
+    let streets = riversideStreets(local, zone.parents, subdivision.wet);
     if (shore) streets = dryCorridors(w, streets, 55, true, 0.00065, true);
     return { plan: streets, blocks, extra };
   });

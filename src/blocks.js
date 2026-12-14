@@ -1,3 +1,4 @@
+import { reserveLot, surveyPlots } from './parcels.js';
 import { regionalHouse, regionalPlans, residentialMaterials } from './architecture.js';
 import { frontageAddress } from './addresses.js';
 import { insetRing, booleanRings } from './geometry.js';
@@ -211,8 +212,9 @@ function customerParking(block, suffix, plot, goal, corridors, taken, out) {
   }
   sides.sort((a, b) => a.d - b.d);
   for (const { a, u, span, offset } of sides) {
-    for (let i = 0; i < 37; i++) {
-      const position = offset + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * 2.5;
+    const refine = [];
+    for (let i = 0; i < 37 + refine.length; i++) {
+      const position = i < 37 ? offset + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * 2.5 : refine[i - 37];
       if (position < 6 || position > span - 6) continue;
       const curb = curbAt(add(a, u, position), u, corridors);
       if (!curb) continue;
@@ -223,6 +225,18 @@ function customerParking(block, suffix, plot, goal, corridors, taken, out) {
       const lane = rectangle(lerp(p, goal, 0.5), axis, length, 3.8),
         box = bounds(lane);
       if (taken.test(box, e => hits(e.box, box) && ringsIntersect(lane, e.test))) continue;
+      // A small move along the curb can clear the path to an existing door.
+      // Refine only near real openings after trying the normal approaches.
+      if (
+        taken.test(
+          pad(box, 15),
+          e => e.roadPt && (segDist2(e.roadPt, p, goal) < 2.2 ** 2 || ringsIntersect(lane, [e.roadPt, e.origin]))
+        )
+      ) {
+        if (i < 37)
+          for (const d of [0.5, 1, 1.5, 2, 0.25, 0.75, 1.25, 1.75, 2.25]) refine.push(position - d, position + d);
+        continue;
+      }
       const edge = add(p, axis, curb.gap);
       if (!contained(rectangle(lerp(edge, goal, 0.5), axis, length - curb.gap, 3.8), ps)) continue;
       if (!clearOfCorridors(lane, box, corridors, curb)) continue;
@@ -326,6 +340,27 @@ function recreation(b, sides, corridors, out, link, path) {
   // Leave an irregular recreation ground open for informal games.
   if (clearOfCorridors([c], bounds([c]), corridors)) link(c, 0, path);
 }
+// Recessed plots and abutments can make the longest side of a campus
+// unusable. Try nearby positions on that side before the next frontage.
+// Every candidate has to face the street and stay inside the actual site.
+function campusEntrance(ps, sides, ring, corridors) {
+  for (const { a, b } of sides) {
+    for (const t of [0.5, 0.46, 0.54, 0.39, 0.61, 0.28, 0.72, 0.15, 0.85]) {
+      const gate = lerp(a, b, t);
+      for (const wall of [0, 1, 3, 2]) {
+        const p = ring[wall],
+          q = ring[(wall + 1) % 4],
+          door = lerp(p, q, 0.5);
+        if (dot(sub(gate, door), normal(unit(sub(q, p)))) > -0.2) continue;
+        if (ps.some((z, i) => intersection(z, ps.at(i - 1), door, lerp(door, gate, 0.9999)))) continue;
+        const road = clearGate(corridors, gate, door);
+        if (!road || road.tags.access === 'customers') continue;
+        return { wall, gate, door };
+      }
+    }
+  }
+}
+
 function civic(b, town, corridors, out, detail) {
   const { c, id, ps, kind, axis, A, s } = b,
     r = random(s);
@@ -370,7 +405,6 @@ function civic(b, town, corridors, out, detail) {
       if (park && corridors.banks?.length && corridors.test(pad(walk.box, 5), g => g.f?.tags.waterway))
         out.push(...parkCrossing(walk, corridors.banks));
       else out.push(walk);
-      if (kind === 'school') out.push(point(id + '/main/door', q, { entrance: 'main' }, { detail: 17 }));
       return true;
     }
   };
@@ -447,10 +481,13 @@ function civic(b, town, corridors, out, detail) {
     } else tags = { building: school ? 'school' : 'hospital', 'building:levels': school ? '2' : '4' };
     // The front wall, paved approach and tagged school entrance share a
     // single point. Preserve the wall vertex even in compact overviews.
-    const front = add(c, normal(u), -h * 0.5);
-    if (school && sides.length) ps2.splice(1, 0, front);
+    const entry = school && campusEntrance(ps, sides, ps2, corridors);
+    if (entry) ps2.splice(entry.wall + 1, 0, entry.door);
     out.push(polygon(id + '/main', ps2, tags));
-    if (sides.length) link(front, 0, path);
+    if (entry) {
+      out.push(line(id + '/walk0', [entry.gate, entry.door], path));
+      out.push(point(id + '/main/door', entry.door, { entrance: 'main' }, { detail: 17 }));
+    } else if (!school && sides.length) link(add(c, normal(u), -h * 0.5), 0, path);
     if (A > 4000) {
       // Close part of the gap behind the school before reducing play space.
       for (const [scale, gap] of school
@@ -464,6 +501,7 @@ function civic(b, town, corridors, out, detail) {
         const q = add(c, normal(u), h * 0.5 + gap + 7.5 * scale);
         const yard = rectangle(q, u, w * 0.88 * scale, 15 * scale);
         if (!fits(yard) || (grounds && !contained(yard, grounds))) continue;
+        if (entry && ringsIntersect(yard, [entry.gate, entry.door])) continue;
         if (school) out.push(polygon(id + '/yard', yard, { leisure: 'playground' }));
         else {
           const taken = new Grid(33),
@@ -511,26 +549,37 @@ function coastalFrontage(corridors, gate, front, onLand) {
   );
 }
 
-// Some plot edges survive after clipping a street or shifting a railway.
-// Require the actual street at the gate and a clear walk to the front wall.
-function homeFrontage(corridors, gate, front) {
+// A street's structural setback need not apply to the paving at a gate.
+// Keep the walk outside the rail bed and at least 1.2 m back from a bank.
+function groundStreet(t) {
+  return (
+    t?.highway &&
+    !t.bridge &&
+    !t.tunnel &&
+    t.access !== 'private' &&
+    t.access !== 'no' &&
+    t.foot !== 'no' &&
+    !t.highway.startsWith('motorway')
+  );
+}
+function clearGate(corridors, gate, front, requireStreet = true) {
   const path = [gate, front],
     box = bounds(path);
-  let street = false;
+  let street;
+  const grade = corridors.gradeAccess;
+  const contact = g => {
+    if (!groundStreet(g.f?.tags) || segDist2(gate, g.a, g.b) >= 1e-6) return false;
+    street = g.f;
+    return true;
+  };
   const blocked = corridors.test(box, g => {
-    if (!hits(box, g.buffer)) return false;
+    if (!hits(g.buffer, box)) return false;
     if (g.area) return !g.holes?.some(h => contained(path, h)) && ringsIntersect(g.area, path);
     const t = g.f?.tags;
     if (!t || t.bridge || t.tunnel) return false;
-    if (
-      t.highway &&
-      t.access !== 'private' &&
-      !t.highway.startsWith('motorway') &&
-      segDist2(gate, g.a, g.b) < 1e-6
-    )
-      street = true;
+    if (requireStreet && !grade?.changed.has(g.f.id)) contact(g);
     if (!t.railway && !t.waterway && !t.barrier) return false;
-    const r = g.w ** 2;
+    const r = (t.railway ? Math.min(g.w, 4.6) : t.waterway ? Math.max(1.5, g.w - 1.8) : g.w) ** 2;
     return (
       intersection(gate, front, g.a, g.b) ||
       segDist2(gate, g.a, g.b) < r ||
@@ -539,7 +588,117 @@ function homeFrontage(corridors, gate, front) {
       segDist2(g.b, gate, front) < r
     );
   });
-  return street && !blocked;
+  if (requireStreet && !blocked && !street && grade) grade.parts.test(box, contact);
+  return !blocked && (street || !requireStreet);
+}
+
+// Keep a walk on the same side of the same street. A bridge or rail
+// crossing can leave just part of a frontage at grade. Prefer a gate
+// inside the lot, otherwise follow the verge to the nearest dry approach.
+function placeGate(corridors, gate, front, u, width, onLand) {
+  let road = clearGate(corridors, gate, front);
+  if (road) return { path: [gate, front], road };
+  const path = [gate, front],
+    box = bounds(path);
+  let facing;
+  if (
+    corridors.test(box, g => {
+      if (!hits(g.buffer, box)) return false;
+      if (g.area) return !g.holes?.some(h => contained(path, h)) && ringsIntersect(g.area, path);
+      const t = g.f?.tags;
+      if (t?.barrier && intersection(gate, front, g.a, g.b)) return true;
+      if (
+        t?.highway &&
+        !t.tunnel &&
+        segDist2(gate, g.a, g.b) < 0.12 ** 2 &&
+        Math.abs(dot(unit(sub(g.b, g.a)), u)) > 0.997
+      )
+        facing = g;
+      return false;
+    }) ||
+    !facing
+  )
+    return;
+  const limit = width * 0.5 - 0.55,
+    v = normal(u),
+    reach = 55;
+  const vicinity = pad(bounds([gate]), reach),
+    grade = corridors.gradeAccess;
+  let near = corridors.query(vicinity);
+  if (grade) near = near.filter(g => !grade.changed.has(g.f?.id)).concat(grade.parts.query(vicinity));
+  const options = [];
+  for (const g of near) {
+    if (!groundStreet(g.f?.tags) || segDist2(gate, g.a, g.b) > reach * reach) continue;
+    const dir = unit(sub(g.b, g.a));
+    // On a bend only the surviving approach to the same physical street
+    // may use a relaxed bearing. Other roads still need collinear verges.
+    const approach = g.f.source === facing.f.id;
+    if (Math.abs(dot(dir, u)) < (approach ? 0.95 : 0.997)) continue;
+    for (const offset of [0, 2, -2, 4, -4, 6, -6, 9, -9, 12, -12, 16, -16, 22, -22, 30, -30, 40, -40]) {
+      let a = nearest(add(gate, u, offset), g.a, g.b);
+      // Leave clearance at the abutment for people turning onto a ramp.
+      if (grade && g.f.source && dist2(g.a, g.b) > 9) {
+        const p = dist(a, g.a) < 1.25 ? g.a : dist(a, g.b) < 1.25 ? g.b : null;
+        if (p) a = add(p, dir, p === g.a ? 1.25 : -1.25);
+      }
+      const delta = sub(a, gate);
+      const across = dot(delta, v);
+      if (Math.abs(across) > (approach ? 1.8 : 0.32) || Math.abs(dot(delta, u)) > reach) continue;
+      options.push({ a, d: dist(a, gate), across });
+    }
+  }
+  const dry = p => !onLand || onLand(p);
+  const valid = (a, b) => dry(a) && dry(lerp(a, b, 0.5)) && dry(b);
+  options.sort((l, r) => l.d - r.d);
+  let prev;
+  for (const { a, d, across } of options) {
+    if (prev && dist2(prev, a) < 1e-6) continue;
+    prev = a;
+    if (d < limit && valid(a, front) && (road = clearGate(corridors, a, front))) return { path: [a, front], road };
+    if (d < limit || d < 1) continue;
+    // Try the public verge first, then available setbacks along the bank.
+    // The completed block still has to leave the path unobstructed.
+    const end = dist(gate, front) - 0.75;
+    for (let span = Math.min(facing.w - 0.45, end); ; span = Math.min(span + 1.35, end)) {
+      if (span <= 0) break;
+      const p = add(a, v, span - across),
+        q = add(gate, v, span);
+      if (
+        valid(a, p) &&
+        valid(p, q) &&
+        valid(q, front) &&
+        (road = clearGate(corridors, a, p)) &&
+        clearGate(corridors, p, q, false) &&
+        clearGate(corridors, q, front, false)
+      )
+        return { path: [a, p, q, front], road };
+      if (span >= end) break;
+    }
+  }
+  // A bridge can occupy the whole frontage. Take a dry walk back along
+  // the bank to a public side street, stopping short of its own bridge.
+  // The route stays on this block's side and never enters the channel.
+  if (!grade?.changed.has(facing.f.id)) return;
+  const end = dist(gate, front) - 0.75;
+  for (const span of [Math.min(end, 6.25), end, Math.min(end, 4.25)]) {
+    if (span < 1) continue;
+    const q = add(gate, v, span);
+    if (!valid(q, front) || !clearGate(corridors, q, front, false)) continue;
+    const lo = add(q, u, -reach),
+      hi = add(q, u, reach);
+    const crossings = [];
+    for (const g of near) {
+      const t = g.f?.tags;
+      if (!groundStreet(t) || t.access === 'customers' || Math.abs(dot(unit(sub(g.b, g.a)), u)) > 0.86) continue;
+      const hit = intersection(lo, hi, g.a, g.b);
+      if (!hit || dist2(hit.p, q) < 0.25) continue;
+      if (g.f.source && Math.min(dist2(g.a, hit.p), dist2(g.b, hit.p)) < 1.2 ** 2) continue;
+      crossings.push({ a: hit.p, d: dist2(q, hit.p) });
+    }
+    crossings.sort((a, b) => a.d - b.d);
+    for (const { a } of crossings)
+      if (valid(a, q) && (road = clearGate(corridors, a, q))) return { path: [a, q, front], road };
+  }
 }
 
 // Look for real gaps in the completed frontage. A shared courtyard may
@@ -618,6 +777,22 @@ function sharedCourt(b, fronts, taken, corridors, out, detail, convex, onLand) {
         );
       });
       if (!clear) break;
+      // Preserve the garden and the wing at a bridge abutment. Only the
+      // short approach across the verge needs to move down to street level.
+      if (corridors.gradeAccess?.changed.has(curb.street.id)) {
+        const threshold = add(curb.p, v, curb.gap + 1.3);
+        const entry = placeGate(corridors, curb.p, threshold, u, 10, onLand);
+        if (!entry) break;
+        if (dist2(entry.path[0], curb.p) > 0.0001) {
+          const safe = entry.path.every((q, i) => {
+            if (!i) return true;
+            const a = entry.path[i - 1];
+            return vacant(rectangle(lerp(a, q, 0.5), unit(sub(q, a)), dist(a, q), 2.4), curb);
+          });
+          if (!safe) break;
+          passage.splice(0, 1, ...entry.path);
+        }
+      }
       const id = b.id + '/court';
       const wing = h >= 34 && w >= 32 && r() < 0.77;
       const back = wing ? r(10, 13) : 0,
@@ -748,7 +923,8 @@ function villageHome(tags, town, block, seed, width, main, terraced) {
 
 // Place frontages along the actual edges of the block. Corner lots compete
 // for area by deterministic priority and are tested against the whole block.
-export function develop(b, town, corridors, detail = 19, world, packLot) {
+export function develop(b, town, corridors, detail = 19, world, packLot, survey) {
+  const sites = survey ? [] : null;
   const out = [],
     { id, kind, ps, s, density, A, c } = b;
   if (kind === 'open') return [];
@@ -843,6 +1019,7 @@ export function develop(b, town, corridors, detail = 19, world, packLot) {
         v,
         w,
         h,
+        interval,
         road,
         roadPt,
         setback,
@@ -860,29 +1037,41 @@ export function develop(b, town, corridors, detail = 19, world, packLot) {
     town.coast && corridors.onLand && corridors.test(pad(b.box, 65), g => g.area) ? corridors.onLand : null;
   const busy = (urban ? (density < 0.22 ? 0.44 : density < 0.48 ? 0.22 : 0.085) : 0.064) * (1 - fringe * 0.92);
   for (const lot of candidates) {
-    const { u, v, roadPt, road, setback, main, k, i } = lot,
+    const { u, v, road, main, k, i } = lot,
       suffix = k + '-' + i;
     const seed = hashInt(s ^ Math.imul(37783, k) ^ Math.imul(i, 3779)),
       lr = random(seed);
-    const origin = add(roadPt, v, setback);
-    if (!contains(origin, ps)) continue;
-    if (town.coast && !coastalFrontage(corridors, roadPt, origin, onLand)) continue;
     const style = lr() < (rows ? 0.71 : garden ? 0.34 : 0.51) ? 'rect' : lr.pick(['T', 'U', 'L', 'L']);
-    for (const m of [1, 0.77, 0.53]) {
-      const w = lot.w * (m === 1 ? 1 : 0.894),
-        h = lot.h * m;
-      if (w < 4.45 || h < 5.7 || w * h < (industry ? 118 : 39)) break;
+    let corner = false;
+    for (const m of [1, 0.77, 0.53, -1, -2, -3]) {
+      if (m < 0 && !corner) break;
+      const tight = m < 0;
+      const w = tight ? Math.min(lot.interval * 0.91, Math.max(lot.w, 7)) : lot.w * (m === 1 ? 1 : 0.894);
+      const shift = m >= -1 ? 0 : (m === -2 ? 1 : -1) * Math.max(0, (lot.interval - w) / 2 - 0.07);
+      const roadPt = shift ? add(lot.roadPt, u, shift) : lot.roadPt;
+      const edge = Math.max(rightOfWay(road), b.roadOffset || 0);
+      const setback = tight ? Math.min(lot.setback, edge + 0.8) : lot.setback;
+      const origin = add(roadPt, v, setback);
+      const h = tight ? Math.max(5.8, (industry ? 119 : 40) / w, lot.h * 0.48) : lot.h * m;
+      if (w < 4.45 || h < 5.7 || w * h < (industry ? 118 : 39) || h > lot.h) continue;
+      if (!contains(origin, ps)) continue;
+      if (town.coast && !coastalFrontage(corridors, roadPt, origin, onLand)) continue;
+      const vergePoint = add(roadPt, v, Math.min(setback, edge));
       const test = rectangle(add(origin, v, h / 2), u, w, h),
         box = bounds(test);
       if (
         !contained(test, ps, convex) ||
         (onLand && !test.every(onLand)) ||
-        // Plots on this side have the same axes. Their width is capped
-        // below the spacing of the gates, even for an attached terrace.
         taken.test(box, e => e.edge !== k && hits(e.box, box) && ringsIntersect(e.test, test)) ||
         !clearOfCorridors(test, box, corridors)
       )
         continue;
+      const site = reserveLot(taken, k, u, origin, vergePoint, test, box);
+      if (!site) {
+        corner = true;
+        continue;
+      }
+      site.roadPt = roadPt;
       const shape = houseShape(origin, u, w, h, style, lr);
       const building = industry
         ? lr.pick(['warehouse', 'industrial', 'industrial'])
@@ -934,7 +1123,6 @@ export function develop(b, town, corridors, detail = 19, world, packLot) {
         fid = id + '/lot' + suffix;
         out.push(polygon(fid, outline, tags, holes ? { holes } : undefined));
       }
-      taken.add(box, { box, test, edge: k });
       if (fronts) fronts[k].push({ p: roadPt, origin, w });
       let customer = false;
       if (!industry && lr() < (shop ? 0.88 : office ? 0.58 : busy * (main ? 1.93 : 0.68))) {
@@ -962,19 +1150,25 @@ export function develop(b, town, corridors, detail = 19, world, packLot) {
       if (detail < 16) break;
       // The front-wall midpoint is shared by the entrance and its approach.
       // Keep the lot's existing random draws for gardens and private drives.
-      const hasDoor = lr() < 0.51 || customer;
-      if (hasDoor) {
-        const door = customer ? { entrance: 'main', access: 'customers' } : { entrance: 'main' };
-        out.push(point(fid + '/door', origin, door, { detail: customer ? 17 : 18 }));
-      }
+      lr(); // Keep the historic draw for the optional entrance.
+      const door = customer ? { entrance: 'main', access: 'customers' } : { entrance: 'main' };
+      out.push(point(fid + '/door', origin, door, { detail: customer ? 17 : 18 }));
       const approach = setback > 4.5 && lr() < (terraced ? 0.38 : 0.74);
       const isDrive = approach && !terraced && !flats && setback > 6 && lr() < 0.76 && !customer;
-      if (approach || customer || (hasDoor && kind === 'residential' && homeFrontage(corridors, roadPt, origin))) {
+      const entry = placeGate(corridors, roadPt, origin, u, w, onLand);
+      if (sites) {
+        site.id = fid;
+        site.interval = lot.interval;
+        site.streetId = entry?.road?.id;
+        site.setback = dist(origin, vergePoint);
+        sites.push(site);
+      }
+      if (entry) {
         out.push(
           line(
             fid + '/access',
-            [roadPt, origin],
-            isDrive
+            entry.path,
+            isDrive && entry.path.length === 2
               ? { highway: 'service', service: 'driveway', access: 'private' }
               : { highway: 'footway', surface: 'paving_stones', access: customer ? 'customers' : 'private' },
             { detail: isDrive ? 16 : 17 }
@@ -1011,16 +1205,27 @@ export function develop(b, town, corridors, detail = 19, world, packLot) {
     }
   }
   if (detail < 16) return out;
-  return out.filter(f => {
+  const visible = out.filter(f => {
     if (f.tags.natural) return !taken.test(f.box, e => contains(f.p[0], e.test));
     if (f.kind === 'line' && f.id.endsWith('/access')) {
-      const a = f.p[0],
-        p = lerp(a, f.p[1], 0.992);
-      return !taken.test(
-        f.box,
-        e => hits(f.box, e.box) && e.test.some((q, i) => intersection(q, e.test[(i + 1) % 4], a, p))
-      );
+      for (let i = 1; i < f.p.length; i++) {
+        const a = f.p[i - 1],
+          b = i === f.p.length - 1 ? lerp(a, f.p[i], 0.999) : f.p[i];
+        if (taken.test(f.box, e => hits(e.box, f.box) && ringsIntersect(e.test, [a, b]))) return false;
+      }
+      return true;
     }
     return true;
   });
+  if (sites?.length)
+    surveyPlots(
+      b,
+      town,
+      sites,
+      taken,
+      visible,
+      (p, box) => contained(p, ps, convex) && (!onLand || p.every(onLand)) && clearOfCorridors(p, box, corridors),
+      survey
+    );
+  return visible;
 }

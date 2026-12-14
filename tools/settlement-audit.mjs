@@ -135,15 +135,15 @@ export function checkSite(world, category, p, r, owner) {
 // Choose each location before inspecting the features being measured.
 // A port destination may have no viable basin, and a rail site may have
 // no station. Such sites stay in the plan but do not count as successes.
-export function drawSites(i, series = 0) {
+export function drawSites(i, series = 0, inspect = checkSite) {
   const token = sample(i, series);
   const w = new World('Audit-' + token.slice(0, 8));
   const random = (n, r) => Math.floor((parseInt(token.slice(n, n + 6), 16) / 2 ** 24 - 0.5) * r);
   const port = w.destinations().find(t => t.type === 'port');
   const centre = i % 2 ? w.earth.bay.p : w.home.p;
   const district = [centre[0] + random(20, 8200), centre[1] + random(26, 8200)];
-  const rows = [checkSite(w, 'urban', district, 480)];
-  if (port) rows.push(checkSite(w, 'port', port.p, 610));
+  const rows = [inspect(w, 'urban', district, 480)];
+  if (port) rows.push(inspect(w, 'port', port.p, 610));
   // Rural and coastal samples use independent cell draws around the wider
   // world. They include places far outside the curated starting area.
   for (const tier of [2, 0]) {
@@ -156,10 +156,10 @@ export function drawSites(i, series = 0) {
       if (!spot) continue;
       if (tier === 2) {
         if (!(spot.population > 0 && spot.population < 1000)) continue;
-        rows.push(checkSite(w, code, spot.p, Math.max(820, spot.r + 388), spot));
+        rows.push(inspect(w, code, spot.p, Math.max(820, spot.r + 388), spot));
       } else {
         if (!spot.port || !spot.coast || spot.metro) continue;
-        rows.push(checkSite(w, code, spot.coast.shore, 630));
+        rows.push(inspect(w, code, spot.coast.shore, 630));
       }
       break;
     }
@@ -172,7 +172,7 @@ export function drawSites(i, series = 0) {
   const candidate = findSites(w, region, 0)
     .filter(t => t.stop && !t.metro && counts.has(t.id))
     .sort((a, b) => dist2(a.p, railCentre) - dist2(b.p, railCentre))[0];
-  if (candidate) rows.push(checkSite(w, 'station', candidate.stop, 425));
+  if (candidate) rows.push(inspect(w, 'station', candidate.stop, 425));
   return rows;
 }
 

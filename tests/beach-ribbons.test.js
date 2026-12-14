@@ -1,7 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { World, extract, route, toOSM } from '../src/index.js';
-import { centerBox, hits, area, along, intersection, contains, pad, ringsIntersect } from '../src/math.js';
+import {
+  centerBox,
+  hits,
+  area,
+  along,
+  intersection,
+  contains,
+  pad,
+  ringsIntersect,
+  segDist2
+} from '../src/math.js';
 import { booleanRings, ringExterior } from '../src/geometry.js';
 import { sheets } from '../src/terrain.js';
 
@@ -55,8 +65,27 @@ test('headland beaches leave dry space outside developed frontages at both towns
   for (const id of ['cape/1/', 'cape/2/']) {
     const parts = sand.filter(f => f.id.startsWith(id));
     assert.ok(parts.reduce((n, g) => n + Math.abs(area(g.p)), 0) > 8000);
-    assert.ok(parts.some(f => f.holes?.length));
+    // The first beach still encloses development. On the second, the
+    // former island in the sand is now joined to the street by its own
+    // walk. Test both geometries and the actual destination of that walk.
+    if (id === 'cape/1/') assert.ok(parts.some(f => f.holes?.length));
   }
+  const lot = 'cape/2/b1ilegzj~abbaab/lot7-3';
+  const store = fs.find(f => f.id === lot),
+    walk = fs.find(f => f.id === lot + '/access');
+  assert.equal(store.tags.building, 'retail');
+  assert.equal(walk.tags.highway, 'footway');
+  const [gate, wall] = walk.p;
+  assert.ok(store.p.some((a, i) => segDist2(wall, store.p.at(i - 1), a) < 0.001 ** 2));
+  assert.ok(
+    fs.some(
+      f =>
+        f.tags.highway &&
+        !f.tags.access &&
+        f.tags.name === store.tags['addr:street'] &&
+        f.p.some((a, i) => i && segDist2(gate, f.p[i - 1], a) < 0.001 ** 2)
+    )
+  );
   assert.ok(fs.some(g => g.id.endsWith('b1ilegzj~abbaab/lot3-0')));
   assert.ok(fs.some(g => g.id.includes('/waterfront/promenade') && g.tags.highway));
 });

@@ -57,15 +57,20 @@ export function trimShore(w, ps, center) {
 // Clip curved lines to a sampled shore. A small setback keeps ordinary streets
 // off the high-water line. Piers and breakwaters bypass this function.
 export function dryParts(w, ps, threshold = 0.0015, step = 72, preserve = false) {
+  const sample = Math.abs(threshold) <= 0.085 ? shoreMarginAt : (world, p) => land(world, ...p);
+  return drySections(ps, p => sample(w, p) <= threshold, step, preserve);
+}
+// The predicate can also describe a buffered river channel. Preserve all
+// original junctions in a retained section and refine only its new ends.
+export function drySections(ps, submerged, step, preserve = true) {
   const out = [];
   let current = [];
   const complete = () => {
     if (current.length >= 2) out.push(preserve ? current : simplify(current, 1.15));
     current = [];
   };
-  const sample = Math.abs(threshold) <= 0.085 ? shoreMarginAt : (world, p) => land(world, ...p);
   let last = ps[0],
-    wet = sample(w, last) <= threshold;
+    wet = submerged(last);
   if (!wet) current.push(last);
   for (let i = 1; i < ps.length; i++) {
     const a = ps[i - 1],
@@ -73,13 +78,13 @@ export function dryParts(w, ps, threshold = 0.0015, step = 72, preserve = false)
       n = Math.ceil(dist(a, q) / step);
     for (let k = 1; k <= n; k++) {
       const p = k === n ? q : lerp(a, q, k / n);
-      const adjacent = sample(w, p) <= threshold;
+      const adjacent = submerged(p);
       if (adjacent !== wet) {
         let l = last,
           r = p;
         for (let j = 0; j < 12; j++) {
           const mid = lerp(l, r, 0.5);
-          if (sample(w, mid) <= threshold === wet) l = mid;
+          if (submerged(mid) === wet) l = mid;
           else r = mid;
         }
         current.push(wet ? r : l);
@@ -401,6 +406,77 @@ export function coastalStreets(w, streets, approaches, shore) {
     }
   }
   return shareApproach(plan, retained);
+}
+// A clipped coastal road can disappear together with its detached streets.
+// Give an occupied campus a dry approach from a surviving public street.
+// Reserve it before frontage, so no neighbouring lot can block it.
+export function reconnectSchools(w, plan, approaches, blocks, water) {
+  let grid;
+  for (const b of blocks) {
+    if (b.kind !== 'school') continue;
+    let n = 0,
+      gate;
+    b.roads.forEach(({ tags }, i) => {
+      if (!tags.highway || tags.highway.startsWith('motorway')) return;
+      const a = b.ps[i],
+        z = b.ps[(i + 1) % b.ps.length],
+        span = dist(a, z);
+      if (span > n) {
+        n = span;
+        gate = lerp(a, z, 0.5);
+      }
+    });
+    if (!gate) continue;
+    grid ??= segments([...plan, ...approaches], 130).grid;
+    const edges = grid.query(pad(bounds([gate]), 100));
+    let target,
+      best = 90;
+    for (const g of edges) {
+      const t = g.f.tags;
+      if (
+        !t.highway ||
+        t.highway.startsWith('motorway') ||
+        t.tunnel ||
+        t.bridge ||
+        t.foot === 'no' ||
+        ['private', 'no', 'customers'].includes(t.access)
+      )
+        continue;
+      const p = nearest(gate, g.a, g.b),
+        d = dist(gate, p);
+      if (d >= best) continue;
+      if (d < 0.05) {
+        target = null;
+        break;
+      }
+      if (!dryFrontage(w, [p, gate], 1.35)) continue;
+      if (
+        edges.some(
+          h =>
+            (h.f.tags.railway || h.f.tags.highway?.startsWith('motorway')) &&
+            !h.f.tags.tunnel &&
+            !h.f.tags.bridge &&
+            intersection(gate, p, h.a, h.b)
+        )
+      )
+        continue;
+      const strip = rectangle(lerp(gate, p, 0.5), unit(sub(p, gate)), d, 2.7);
+      const box = bounds(strip);
+      const wet = sheets(w, box, 14, 'sea').concat(
+        water.filter(f => f.tags.natural === 'water' && hits(box, f.box))
+      );
+      if (wet.length && booleanRings([strip], wet.map(ringExterior), 'intersect').length) continue;
+      target = p;
+      best = d;
+    }
+    if (target)
+      plan.push(
+        line(b.id + '/approach', [target, gate], {
+          highway: 'footway',
+          surface: 'paving_stones'
+        })
+      );
+  }
 }
 function coastalPlace(w, id, hit, r, t, k, s, port, cityName) {
   const p = add(hit.shore, hit.u, -Math.min(420, r * 0.218)),
