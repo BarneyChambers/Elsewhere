@@ -61,7 +61,7 @@ const core = [
 const engine = vendor + '\n;\n' + core;
 const render = code('src/style.js') + '\nconst C=colors;\n' + code('src/render.js');
 const workerApp = read('app/worker.js');
-const viewerApp = ['architecture', 'river', 'viewer'].map(n => read('app/' + n + '.js')).join('\n');
+const viewerApp = ['architecture', 'river', 'survey', 'viewer'].map(n => read('app/' + n + '.js')).join('\n');
 const worker = engine + '\n' + workerApp;
 // Concatenated scripts allow two function declarations to silently replace
 // one another. Compile each application in a strict block before shipping,

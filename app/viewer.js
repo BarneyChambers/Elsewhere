@@ -112,6 +112,7 @@ let lookupWorld,
   active = '',
   picked = null,
   riverPoint = null,
+  riverLine = null,
   routeMode = false,
   travelMode = 'drive',
   routeSnap = 80,
@@ -284,10 +285,18 @@ function paintOverlay() {
       ctx.stroke();
     }
   } else if (picked) {
-    const f = picked;
+    const f = riverLine || picked;
     if (f.kind === 'point') {
       ctx.beginPath();
       ctx.arc(...screen(f.p[0]), f.landmark ? 15 : 10, 0, Math.PI * 2);
+    } else if (riverLine) {
+      // Avoid drawing sub-pixel bends on every pan. The original course
+      // remains available for a return to street level.
+      if (f.zoom !== Math.floor(state.z)) {
+        f.zoom = Math.floor(state.z);
+        f.path = f.zoom >= 14 ? f.p : simplify(f.p, metersPerPixel(f.zoom) * 0.25);
+      }
+      trace(f.path);
     } else trace(f.p);
     if (f.kind === 'area') {
       ctx.closePath();
@@ -303,9 +312,32 @@ function paintOverlay() {
       ctx.fillStyle = f.surface === 'campus' || f.landmark ? '#0e987c08' : '#0e987c36';
       ctx.fill('evenodd');
     }
-    ctx.strokeStyle = f.landmark ? '#116556a3' : '#0d6b5b';
+    if (riverLine) {
+      ctx.strokeStyle = '#ffffffed';
+      ctx.lineWidth = 6;
+      ctx.stroke();
+    }
+    ctx.strokeStyle = riverLine ? '#137b9d' : f.landmark ? '#116556a3' : '#0d6b5b';
     ctx.lineWidth = f.landmark ? 1.65 : 3;
     ctx.stroke();
+    if (riverLine) {
+      for (const end of [false, true]) {
+        const [x, y] = screen(end ? f.p.at(-1) : f.p[0]);
+        ctx.beginPath();
+        ctx.arc(x, y, 5.4, 0, Math.PI * 2);
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.fillStyle = end ? '#0a7391' : '#26644e';
+        ctx.fill();
+        if (!end) {
+          ctx.beginPath();
+          ctx.arc(x, y, 2, 0, Math.PI * 2);
+          ctx.fillStyle = '#fff';
+          ctx.fill();
+        }
+      }
+    }
     if (riverPoint) {
       ctx.beginPath();
       ctx.arc(...screen(riverPoint), 6, 0, Math.PI * 2);
@@ -586,9 +618,12 @@ function stopZoom() {
   zTarget = state.z;
 }
 function jumpTo(x, y, z) {
-  stopZoom();
   closePanel();
   setRoute(false);
+  focusMap(x, y, z);
+}
+function focusMap(x, y, z) {
+  stopZoom();
   lastUpdate = 0;
   state.x = clamp(x, -(2 ** 39), 2 ** 39);
   state.y = clamp(y, -(2 ** 39), 2 ** 39);
@@ -695,6 +730,8 @@ function closePanel() {
   active = '';
   picked = null;
   riverPoint = null;
+  riverLine = null;
+  clearSurvey();
   $('profile-range').oninput = null;
   for (const el of all('[data-panel]')) el.setAttribute('aria-expanded', 'false');
   requestPaint();
@@ -850,6 +887,12 @@ function refreshPlaces() {
     return;
   }
   if (mode === 'biomes') {
+    if (!q) {
+      const locate = el('button', 'small wide', 'Survey map centre');
+      locate.id = 'survey-centre';
+      locate.onclick = () => surveyAt([state.x, state.y]);
+      list.append(locate);
+    }
     list.append(el('div', 'eyebrow', 'Explore land cover'));
     for (const a of lookupWorld.biomeDestinations()) {
       if (q && !searchText(a.name).includes(q)) continue;
@@ -1156,7 +1199,8 @@ function hitTest(p) {
 function selectFeature(p) {
   const f = hitTest(p);
   if (!f) {
-    closePanel();
+    if (active) closePanel();
+    else surveyAt(p);
     return;
   }
   const parent = f.site && shot.fs.find(q => q.id === f.site && q.landmark);
@@ -1190,10 +1234,8 @@ function inspectFeature(f, back = null, selection = null) {
       : null;
   const profile = river || (hillside && hillside.max - hillside.min >= 15 ? hillside : null);
   $('inspect').classList.toggle('has-facts', landmark || !!profile);
-  showHeightProfile(profile, selection, p => {
-    riverPoint = p;
-    requestPaint();
-  });
+  $('tag-group').hidden = false;
+  showSurvey(profile, selection, f);
   const nation = f.tags.place === 'country' && f.capital;
   $('kind').textContent = nation
     ? 'Capital · ' + nation.name + ' · ' + nation.population.toLocaleString('en-GB') + ' people'
@@ -1310,6 +1352,7 @@ function buildToggles() {
     ['E', 'Export'],
     ['R', 'Random seed'],
     ['D', 'Route'],
+    ['S', 'Survey'],
     ['M', 'Map only'],
     ['Home', 'Start'],
     ['Esc', 'Close']
@@ -1587,6 +1630,7 @@ function release(e) {
   if (!drag.moved && e.type === 'pointerup' && e.detail < 2) {
     const p = worldAt(local(e));
     if (routeMode) pickRoute(p);
+    else if (e.shiftKey) surveyAt(p);
     else if (active === 'places' && nearbyRows.some(r => dist(r.p, p) < metersPerPixel(state.z) * 13)) {
       const i = nearbyRows.findIndex(r => dist(r.p, p) < metersPerPixel(state.z) * 13);
       openNearby(nearbyRows[i]);
@@ -1730,6 +1774,7 @@ window.addEventListener('keydown', e => {
     e: () => panel('export'),
     '?': () => panel('help'),
     d: () => setRoute(!routeMode),
+    s: () => surveyAt([state.x, state.y]),
     r: randomize,
     m: () => cleanView(!document.body.classList.contains('clean')),
     home: resetCamera,

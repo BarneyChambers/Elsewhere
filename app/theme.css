@@ -1228,6 +1228,132 @@ body.clean #scale {
   font-size: 13px;
   font-weight: 625;
 }
+#trace-controls {
+  margin-top: 13px;
+  font-size: 12px;
+}
+#trace-about {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 9px 0;
+  color: #196579;
+  font-weight: 600;
+}
+#trace-nodes {
+  display: flex;
+  gap: 6px;
+  margin-top: 5px;
+}
+#trace-nodes button {
+  flex: 1;
+  font-size: 12px;
+  padding: 4px;
+}
+#trace-river[aria-pressed='true'] {
+  color: #10697c;
+  background: #eaf5f8;
+}
+#ground {
+  margin: 9px 0 12px;
+  border-top: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+#ground summary {
+  cursor: pointer;
+  padding: 11px 0 3px;
+  color: var(--green);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+#ground-data h3 {
+  font-size: 14px;
+  margin: 8px 0 3px;
+}
+#ground-data dl {
+  margin: 8px 0 12px;
+}
+#ground-data dd {
+  text-align: right;
+}
+#ground-data small {
+  display: block;
+  line-height: 1.45;
+}
+#ground-data .resource {
+  display: grid;
+  grid-template-columns: 1fr minmax(65px, 1.3fr) 30px;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  margin: 8px 0;
+}
+#ground-data .resource b {
+  font-weight: 550;
+  text-align: right;
+}
+#ground-data .resource i {
+  background: #e8f0ee;
+  height: 6px;
+  border-radius: 5px;
+}
+#ground-data .resource span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #338571;
+}
+#survey-centre {
+  margin-top: 6px;
+}
+@media (max-width: 710px) {
+  #inspect.whole-river {
+    padding: 12px 16px;
+    max-height: min(57%, 365px);
+  }
+  #inspect.whole-river.trace-close {
+    max-height: 44%;
+  }
+  .trace-close #trace-about {
+    display: none;
+  }
+  .whole-river .heading {
+    margin-bottom: 10px;
+  }
+  .whole-river #profile {
+    margin: 5px 0;
+  }
+  .whole-river .profile-chart {
+    margin: 3px auto 4px;
+    width: min(100%, 212px);
+  }
+  .whole-river #trace-controls,
+  .whole-river #trace-about {
+    margin: 5px 0;
+  }
+  .whole-river #trace-controls {
+    display: flex;
+    flex-direction: column;
+  }
+  .whole-river #trace-nodes {
+    order: -1;
+    margin: 0;
+  }
+  .whole-river #trace-controls button {
+    height: 31px;
+    font-size: 12px;
+  }
+  .whole-river #trace-about {
+    font-size: 11px;
+    margin: 4px 0;
+  }
+  .whole-river #trace-river {
+    background: transparent;
+  }
+  .whole-river #ground {
+    margin: 3px 0 6px;
+  }
+}
 #elevation {
   display: block;
   width: 100%;

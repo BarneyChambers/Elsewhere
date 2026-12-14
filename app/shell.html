@@ -123,7 +123,8 @@
       <li>Drag or use the arrow keys to pan.</li>
       <li>Scroll, pinch or double-click to zoom.</li>
       <li>Open Places to explore regions or find nearby cafés, shops and services.</li>
-      <li>Click a feature to see its tags.</li>
+      <li>Select a feature to inspect its tags or a river to follow it downstream.</li>
+      <li>Press S to survey the map centre. Shift-click a point to inspect the ground there.</li>
       <li>Press D and choose two points to plan a route. Switch between Drive and Walk to compare the same trip.</li>
     </ul>
     <div class="eyebrow">Shortcuts</div>
@@ -158,6 +159,15 @@
         <div><small>Elevation</small><b id="river-level"></b></div>
         <div><small id="profile-measure">Width</small><b id="river-width"></b></div>
       </div>
+      <div id="trace-controls" hidden>
+        <div id="trace-about" hidden><span id="trace-length"></span><span id="trace-end"></span></div>
+        <button id="trace-river" class="small wide" aria-pressed="false">Follow full river</button>
+        <div id="trace-nodes" hidden>
+          <button id="trace-source" class="small">Source</button>
+          <button id="trace-fit" class="small">Overview</button>
+          <button id="trace-outlet" class="small">Outlet</button>
+        </div>
+      </div>
     </section>
     <section id="illustration" hidden>
       <canvas id="elevation" role="img" aria-label="Architectural sketch of this landmark"></canvas>
@@ -166,6 +176,10 @@
     <details id="tag-group" open>
       <summary>Map tags</summary>
       <dl id="tags"></dl>
+    </details>
+    <details id="ground" hidden>
+      <summary>Landscape</summary>
+      <div id="ground-data"></div>
     </details>
     <button id="return-results" class="wide small" hidden>Back to results</button>
     <button id="centre" class="wide small">Centre on feature</button>
