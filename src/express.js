@@ -198,7 +198,7 @@ export function motorwayLayout(w, t, others, curve) {
     used = new Set(),
     clear = [];
   const waters = w.riversIn(centerBox(t.p, 23100));
-  const options = junctionOptions(w.cityNetwork(t), at, u, t.p, half, positions, waters);
+  const options = junctionOptions(w.cityNetwork(t, { roadsOnly: true }), at, u, t.p, half, positions, waters);
   // Smooth the line between fixed ramp tips. No interpolation step may
   // move these vertices or the pathfinder will lose the connection.
   const n = half > 14600 ? 3 : 2;

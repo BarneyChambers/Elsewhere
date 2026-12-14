@@ -75,6 +75,93 @@ function subwayExtent(ps, indices, seed) {
   const overrun = (i, j) => lerp(ps[i], ps[j], Math.min(1, (65 + roll(seed, i) * 50) / dist(ps[i], ps[j])));
   return [overrun(first, first - 1), ...ps.slice(first, last + 1), overrun(last, last + 1)];
 }
+// Some station approaches end inside an urban block. A surface railway
+// can continue past a station to another line or an established crossing.
+// Retain those junctions and shorten only the free end in developed land.
+function railTermini(w, t, network, stops, boundary) {
+  const ends = [];
+  const stations = new Set(stops.map(f => f.p[0]));
+  const tracks = network.filter(f => f.tags.railway === 'rail');
+  const cuts = [];
+  let regional;
+  for (const rail of tracks) {
+    const ps = rail.p;
+    // A detached spur with a lone station may depend on both tails.
+    if (ps.filter(p => stations.has(p)).length < 2) continue;
+    for (const reverse of [false, true]) {
+      const route = reverse ? ps.slice().reverse() : ps;
+      if (!contains(route[0], boundary)) continue;
+      let d = 0,
+        free = Infinity;
+      for (let i = 1; i < route.length; i++) {
+        const a = route[i - 1],
+          b = route[i],
+          bound = bounds([a, b]);
+        regional ??= [
+          ...network,
+          ...transport(w, pad(bounds(boundary), 320), 2),
+          ...anchors(w, t).filter(f => f.kind === 'line')
+        ];
+        for (const other of regional) {
+          if (other === rail || other.tags.tunnel || !hits(bound, other.box)) continue;
+          for (let j = 1; j < other.p.length; j++) {
+            const crossing = intersection(a, b, other.p[j - 1], other.p[j]);
+            if (crossing) free = Math.min(free, d + dist(a, crossing.p));
+          }
+        }
+        d += dist(a, b);
+        if (stations.has(b)) free = Math.min(free, d);
+        if (Number.isFinite(free)) break;
+      }
+      if (!Number.isFinite(free) || free < 125) continue;
+      const overrun = 48 + roll(hash(rail.id, t.s), reverse ? 1 : 0) * 35;
+      // A shallow approach may still run parallel to a street for a while.
+      // Leave room for the stop and a pair of pavements alongside that road.
+      for (const extra of [overrun, 92, 115, 148, 192, 245]) {
+        if (extra + 10 > free) break;
+        const cut = free - extra,
+          p = along(route, cut),
+          local = centerBox(p, 12);
+        if (
+          regional.some(
+            f =>
+              f !== rail &&
+              !f.tags.tunnel &&
+              hits(f.box, local) &&
+              f.p.some((v, i) => i && segDist2(p, f.p[i - 1], v) < 12 ** 2)
+          )
+        )
+          continue;
+        cuts.push({ rail, reverse, cut });
+        break;
+      }
+    }
+  }
+  // Resolve all junctions before shortening either end of any track.
+  for (const { rail, reverse, cut } of cuts) {
+    const route = reverse ? rail.p.slice().reverse() : rail.p;
+    const p = along(route, cut);
+    let d = 0;
+    for (let i = 1; i < route.length; i++) {
+      d += dist(route[i - 1], route[i]);
+      if (d <= cut + 0.001) continue;
+      const trace = [p, ...route.slice(i)];
+      ends.push(
+        point(
+          rail.id + '/buffer' + Number(reverse),
+          p,
+          { railway: 'buffer_stop' },
+          { direction: normal(unit(sub(p, route[i]))) }
+        )
+      );
+      rail.p = reverse ? trace.reverse() : trace;
+      rail.box = bounds(rail.p);
+      break;
+    }
+  }
+  return ends;
+}
+
 // Two arterials sometimes select the same village from nearly the same
 // direction. Keep the stronger road into town and branch from one of its
 // existing vertices where the other alignment has room to turn away.
@@ -168,8 +255,8 @@ function shareVillageRoads(arteries, dry, centre, planning) {
     f.numbering = avenueNumbering(f.p, centre);
   }
 }
-export function metroLayout(w, t) {
-  return w.conurbations.get(t.id, () => {
+export function metroLayout(w, t, roadsOnly = false) {
+  const model = w.conurbations.get(t.id, () => {
     const ground = metroGround(w, t),
       bay = t.form === 'bay',
       r = random(t.s + 572),
@@ -425,6 +512,10 @@ export function metroLayout(w, t) {
     if (bay) network = coastalArteries(w, t, network);
     return { ground, hubs, stops, districts, network, water, hubIndex, nearby };
   });
+  // Expressways ask for the approaches while their own geometry is being
+  // planned. Finalise the rail ends only once the regional roads are ready.
+  if (!roadsOnly) model.buffers ??= railTermini(w, t, model.network, model.stops, model.ground.planning);
+  return model;
 }
 
 function metroSubdivision(w, t, model) {
@@ -552,6 +643,7 @@ function wardZone(t, district, model) {
     n = roll(s, 81);
   const green = A > 75000 && A < 1200000 && n < 0.072 && relative > 640;
   zone.reserved = district.reserved;
+  for (const end of model.buffers) if (hits(pad(end.box, 12), district.box)) (zone.buffers ??= []).push(end.p[0]);
   return { zone, green, hub, relative, strength, A, n };
 }
 function crossesWideRiver(way, wet) {
@@ -735,6 +827,7 @@ export function populateMetro(w, t, b, z, streets, plans, append, junctionRoads)
   if (z >= 9) for (const f of m.districts) append(f);
   if (z >= 12) {
     for (const f of m.stops) append(f);
+    if (z >= 15) for (const f of m.buffers) append(f);
     for (const f of m.water) {
       if (!f.tags.highway) append(f);
       else if ((f.tags.highway === 'footway' || f.id.includes('quay-access')) && hits(f.box, around))

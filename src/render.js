@@ -375,6 +375,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
     roads = {},
     rivers = [],
     rail = [],
+    buffers = [],
     trees = [],
     furniture = [],
     zebras = [],
@@ -488,7 +489,8 @@ export function renderMap(ctx, features, camera, opts = {}) {
     } else if (t.natural === 'tree') trees.push(f);
     else if (t.natural === 'peak') {
       if (layers.land !== false && layers.terrain !== false) summitLabels.push(f);
-    } else if (t.highway === 'turning_circle') turns.push(f);
+    } else if (t.railway === 'buffer_stop') buffers.push(f);
+    else if (t.highway === 'turning_circle') turns.push(f);
     else if (t.highway === 'motorway_junction') junctions.push(f);
     else if (t.place) places.push(f);
     else if (
@@ -810,6 +812,23 @@ export function renderMap(ctx, features, camera, opts = {}) {
         }
       tracks(rail.filter(f => !!f.tags.bridge === (level === 'b')));
     }
+  if (layers.roads !== false && z >= 15 && buffers.length) {
+    // A short transverse bar marks the actual endpoint of the track.
+    const span = clamp(px * 1.9, 3.2, 9);
+    ctx.beginPath();
+    for (const f of buffers) {
+      const [x, y] = project(f.p[0]),
+        [dx, dy] = f.direction;
+      ctx.moveTo(x - dx * span, y - dy * span);
+      ctx.lineTo(x + dx * span, y + dy * span);
+    }
+    ctx.lineWidth = 3.8;
+    ctx.strokeStyle = '#fff';
+    ctx.stroke();
+    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = '#585858';
+    ctx.stroke();
+  }
   if (layers.roads !== false && z >= 11) {
     const seen = new Set();
     for (const f of junctions) {

@@ -271,6 +271,19 @@ function civic(b, town, corridors, out, detail) {
     if (!sides.length) return;
     const e = sides[idx % sides.length],
       junction = lerp(e.a, e.b, 0.5);
+    if (
+      park &&
+      corridors.test(
+        pad(bounds([junction, q]), 5),
+        g =>
+          g.f?.tags.railway === 'rail' &&
+          (intersection(g.a, g.b, q, junction) ||
+            segDist2(g.a, q, junction) < 25 ||
+            segDist2(g.b, q, junction) < 25 ||
+            segDist2(q, g.a, g.b) < 25)
+      )
+    )
+      return;
     if (!ps.some((a, j) => intersection(a, ps[(j + 1) % ps.length], q, lerp(q, junction, 0.99))))
       out.push(line(id + '/walk' + idx, [junction, q], tags));
   };

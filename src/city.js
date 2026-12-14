@@ -403,10 +403,15 @@ const linksCars = f =>
   !!f.tags.highway &&
   !['motorway', 'motorway_link', 'footway', 'path', 'track', 'cycleway'].includes(f.tags.highway);
 
+// Apply the same setback during the overview, landmark and detailed walks.
+function blocksTerminus(buffers, cut) {
+  return buffers?.some(p => cut.some((q, i) => i && segDist2(p, cut[i - 1], q) < 12 ** 2));
+}
+
 // A long district between railways may have road access only at its ends.
 // If all ordinary cuts fail, try a street along the district's long axis.
 // Reuse the ramp, frontage and minimum-area tests for every alternative.
-function longitudinalStreet(ps, roads, axis, A, spacing, seed) {
+function longitudinalStreet(ps, roads, axis, A, spacing, seed, buffers) {
   const along = axial(ps, axis),
     across = normal(along);
   let best,
@@ -415,7 +420,7 @@ function longitudinalStreet(ps, roads, axis, A, spacing, seed) {
     const u = tilt ? unit(add(across, along, tilt)) : across;
     for (const ratio of [0.5, 1 / 3, 2 / 3, 0.2, 0.8]) {
       const trial = divide(ps, roads, u, ratio, seed, spacing, null);
-      if (!trial) continue;
+      if (!trial || blocksTerminus(buffers, trial.cut)) continue;
       const a = linksCars(trial.sideA),
         b = linksCars(trial.sideB);
       if (!a && !b) continue;
@@ -601,7 +606,7 @@ export function parcelate(town, face, plan, blocks, root, branch = '', orientati
         grid ? Math.sqrt(step * crossStep) * 0.77 : spacing,
         !grid && rnd() > (style === 'historic' ? 0.235 : pattern) ? style : null
       );
-      if (trial && (!choice || trial.q > choice.q)) {
+      if (trial && (!choice || trial.q > choice.q) && !blocksTerminus(town.buffers, trial.cut)) {
         choice = trial;
         chosen = u;
         choice.latticeKey = latticeKey;
@@ -609,7 +614,7 @@ export function parcelate(town, face, plan, blocks, root, branch = '', orientati
       if (choice?.q > (grid ? 0.6 : 0.798)) break;
     }
     if (!choice && A > 195000) {
-      const alternative = longitudinalStreet(ps, roads, axis, A, spacing, s);
+      const alternative = longitudinalStreet(ps, roads, axis, A, spacing, s, town.buffers);
       if (alternative) {
         choice = alternative.choice;
         chosen = alternative.axis;

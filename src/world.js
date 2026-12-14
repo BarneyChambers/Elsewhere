@@ -300,8 +300,10 @@ export class World {
   startingFacilities() {
     return facilitiesFor(this, this.home);
   }
-  cityNetwork(town = this.home) {
-    return town.metro ? metroLayout(this, town).network : [];
+  cityNetwork(town = this.home, { roadsOnly = false } = {}) {
+    if (!town.metro) return [];
+    const roads = metroLayout(this, town, roadsOnly).network;
+    return roadsOnly ? roads.filter(f => f.tags.highway) : roads;
   }
   neighbourhoods(x = 0, y = 0) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) throw new TypeError('Expected world coordinates');
