@@ -217,6 +217,45 @@ function customerParking(block, suffix, plot, goal, corridors, taken, out) {
   }
 }
 
+// Keep play areas between the walks. Search around the centre at full size
+// before trying a smaller court on a narrow or irregular plot.
+function parkPlayground(c, u, span, boundary, walks, corridors) {
+  const start = Math.atan2(u[1], u[0]) + Math.PI / 2;
+  for (const [scale, radius] of [
+    [1, 0.21],
+    [1, 0.31],
+    [0.8, 0.27],
+    [0.65, 0.24]
+  ]) {
+    for (let i = 0; i < 16; i++) {
+      const p = add(c, dir(start + (i * Math.PI) / 8), radius * span);
+      const buffer = rectangle(p, u, 26 * scale + 3.2, 16 * scale + 3.2);
+      if (walks.some(f => ringsIntersect(buffer, f.p))) continue;
+      const shape = rectangle(p, u, 26 * scale, 16 * scale);
+      if (contained(shape, boundary) && clearOfCorridors(shape, bounds(shape), corridors)) return shape;
+    }
+  }
+}
+
+function parkBench(c, boundary, walks, play, corridors) {
+  const suitable = p =>
+    contains(p, boundary) &&
+    (!play || !contains(p, play)) &&
+    walks.every(f => segDist2(p, f.p[0], f.p[1]) >= 1.6 ** 2) &&
+    clearOfCorridors([p], bounds([p]), corridors);
+  if (!walks.length && suitable(c)) return c;
+  for (const fraction of [0.35, 0.6, 0.18]) {
+    for (const f of walks) {
+      const q = lerp(c, f.p[0], fraction),
+        side = normal(unit(sub(f.p[0], c)));
+      for (const offset of [2.2, -2.2]) {
+        const p = add(q, side, offset);
+        if (suitable(p)) return p;
+      }
+    }
+  }
+}
+
 function civic(b, town, corridors, out, detail) {
   const { c, id, ps, kind, axis, A, s } = b,
     r = random(s);
@@ -239,23 +278,19 @@ function civic(b, town, corridors, out, detail) {
   if (park) {
     for (let j = 0; j < Math.min(sides.length, 4); j++) link(c, j, path);
     const w = Math.sqrt(A);
-    if (A > 5600 && r() < 0.51) {
-      const pt = add(c, normal(u), w * 0.21),
-        shape = rectangle(pt, u, 26, 16);
-      if (contained(shape, ps)) out.push(polygon(id + '/play', shape, { leisure: 'playground' }));
-    }
-    if (detail < 16) return;
     const parkBoundary = outline(b);
     const walks = out.filter(f => f.tags.highway === 'footway');
-    const play = out.find(f => f.tags.leisure === 'playground');
-    const bench = add(c, u, 2);
+    const play = A > 5600 && r() < 0.51 && parkPlayground(c, u, w, parkBoundary, walks, corridors);
+    if (play) out.push(polygon(id + '/play', play, { leisure: 'playground' }));
+    if (detail < 16) return;
+    const bench = parkBench(c, parkBoundary, walks, play, corridors);
     const trees = [];
     // Each park owns its paths and candidate order. Rejecting a trunk does
     // not change the next candidate or depend on the current map window.
     for (let i = 0; i < Math.min(142, A / 206); i++) {
       const q = add(c, dir(r(0, Math.PI * 2)), w * r(0.08, 0.73));
-      if (!contains(q, parkBoundary) || dist2(q, bench) < 2.5 ** 2) continue;
-      if (play && contains(q, play.p)) continue;
+      if (!contains(q, parkBoundary) || (bench && dist2(q, bench) < 2.5 ** 2)) continue;
+      if (play && contains(q, play)) continue;
       if (walks.some(f => segDist2(q, f.p[0], f.p[1]) < 2.7 ** 2)) continue;
       if (trees.some(p => dist2(p, q) < 3.8 ** 2)) continue;
       if (!clearOfCorridors([q], bounds([q]), corridors)) continue;
@@ -269,7 +304,7 @@ function civic(b, town, corridors, out, detail) {
         )
       );
     }
-    out.push(point(id + '/bench', bench, { amenity: 'bench', backrest: 'yes' }, { detail: 17 }));
+    if (bench) out.push(point(id + '/bench', bench, { amenity: 'bench', backrest: 'yes' }, { detail: 17 }));
     return;
   }
   if (kind === 'parking') {
