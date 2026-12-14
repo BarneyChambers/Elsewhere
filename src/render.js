@@ -471,6 +471,12 @@ export function renderMap(ctx, features, camera, opts = {}) {
       if (t.water === 'lake' && z >= 12) labels.push(f);
     } else if (f.kind === 'line') {
       if (t.highway) {
+        // Keep intercity routes and motorway approaches one zoom before
+        // the regular primary style. Local primary roads still wait for z8.
+        if (z >= 7 && z < 8 && t.highway === 'primary' && f.tier <= 1) {
+          group(roads, 'regional', f);
+          continue;
+        }
         const support = z < 12 && (f.overviewLink || f.bank) && t.highway !== 'tertiary';
         group(roads, support ? 'overview' : (t.bridge ? 'b' : 'g') + t.highway, f);
       } else if (t.railway === 'subway') subways.push(f);
@@ -748,6 +754,8 @@ export function renderMap(ctx, features, camera, opts = {}) {
   if (layers.roads !== false && z >= 11) stroke(subways, '#70707080', z >= 14 ? 1.3 : 0.82, [5, 4]);
   if (layers.roads !== false && z < 12)
     stroke(roads.overview, '#b5b4b3', 0.55 * 2 ** ((z - Math.floor(z)) * 0.58));
+  if (layers.roads !== false && roads.regional)
+    stroke(roads.regional, C['primary-low-zoom'], mix(0.44, 0.82, z - 7));
   if (layers.roads !== false)
     for (const level of ['g', 'b']) {
       for (const type of ['track', 'path', 'footway', 'cycleway']) {

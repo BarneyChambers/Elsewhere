@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { line, polygon, dist } from '../src/math.js';
+import { line, polygon, dist, centerBox } from '../src/math.js';
 import { renderMap } from '../src/render.js';
-import { metersPerPixel } from '../src/world.js';
+import { metersPerPixel, World } from '../src/world.js';
+import { displayQuery } from '../src/display.js';
 
 // A recording context keeps the map tests dependency-free. Include only the
 // drawing operations exercised by these small, isolated scenes.
-function record(features, layers = {}, zoom = 17) {
+function record(features, layers = {}, zoom = 17, [x, y] = [0, 0]) {
   const paths = [],
     strokes = [],
     rotations = [],
@@ -46,9 +47,37 @@ function record(features, layers = {}, zoom = 17) {
       names.push({ name, p: origin });
     }
   };
-  renderMap(context, features, { x: 0, y: 0, z: zoom, w: 1024, h: 512 }, { layers });
+  renderMap(context, features, { x, y, z: zoom, w: 1024, h: 512 }, { layers });
   return { paths, strokes, rotations, names };
 }
+
+test('regional links appear below zoom eight without bringing local streets into view', () => {
+  const w = new World('Survey-a030d190'),
+    p = [2976968, 1711452],
+    m = metersPerPixel(7.84),
+    b = centerBox(p, 640 * m, 377.5 * m);
+  const primaries = displayQuery(w, b, 7).fs.filter(f => f.tags.highway === 'primary');
+  const link = primaries.find(f => f.id === 'p0/55/32~p0/56/32');
+  const approach = primaries.find(f => f.id === 'p0/59/32/access');
+  assert.ok(link?.from && link.to && approach);
+  assert.ok(primaries.length >= 20);
+  const local = { ...link, tier: 2 };
+  const trunk = { ...link, tags: { highway: 'trunk' } };
+  const draw = (f, zoom, layers) => record([f], layers, zoom, f.p[0]).strokes;
+  for (const f of primaries) {
+    assert.equal(draw(f, 6.99).length, 0);
+    assert.equal(draw(f, 7.84, { roads: false }).length, 0);
+    const widths = [7, 7.84, 7.999, 8].map(z => draw(f, z)[0].width);
+    for (let i = 1; i < widths.length; i++) assert.ok(widths[i] > widths[i - 1]);
+    assert.deepEqual(draw(f, 8), draw(local, 8));
+    assert.equal(draw(f, 7.84)[0].color, draw(local, 8)[0].color);
+    assert.ok(widths[1] < draw(trunk, 7.84)[0].width);
+  }
+  assert.equal(draw(local, 7.84).length, 0);
+  assert.equal(draw({ ...link, tier: undefined }, 7.84).length, 0);
+  assert.equal(draw(approach, 7.84).length, 1);
+  assert.deepEqual(draw(link, 7.84), draw({ ...link, tags: { ...link.tags, bridge: 'yes' } }, 7.84));
+});
 
 test('white collectors grow continuously into street-scale roads above thinner overview links', () => {
   const support = line(
