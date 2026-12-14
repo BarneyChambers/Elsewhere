@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { World, extract, toGeoJSON, toOSM } from '../src/index.js';
-import { centerBox, hits } from '../src/math.js';
+import { centerBox, hits, contains } from '../src/math.js';
 import { land } from '../src/terrain.js';
 
 for (const [seed, p, r, stem, parts] of [
@@ -12,7 +12,7 @@ for (const [seed, p, r, stem, parts] of [
     'p0/342/-339/b2iicoj~',
     ['abbaaababa', 'abbaaababb', 'abbaaabba']
   ],
-  ['r12-shore-1', [170218, 84460], 490, 'p1/11/5/bw60lab~', ['baaab', 'bbbaab', 'bbbabaa', 'bbbabab', 'bbbb']]
+  ['r12-shore-1', [170218, 84460], 490, 'p1/11/5/bw60lab~', ['baaab', 'bbbaa', 'bbbabaa', 'bbbabab', 'bbbb']]
 ]) {
   test(seed + ' leaves coves without street frontage undeveloped', () => {
     const w = new World(seed),
@@ -23,6 +23,16 @@ for (const [seed, p, r, stem, parts] of [
     check(initial);
     const plan = w.towns.map.get(stem.split('/b')[0]);
     for (const part of parts) assert.equal(plan.blocks.find(g => g.id === stem + part).kind, 'open');
+    if (seed === 'r12-shore-1') {
+      // One former cut ran along the coast with no buildable frontage.
+      // Both old sites must remain open across the merged parcel.
+      const merged = plan.blocks.find(g => g.id === stem + 'bbbaa');
+      // Use interior points because the old curved park's centroid lies outside its boundary.
+      assert.ok(contains([170340, 83875], merged.ps));
+      assert.ok(contains([170370, 83915], merged.ps));
+      assert.ok(contains([170377, 84007], merged.ps));
+      assert.ok(!initial.some(f => f.id.startsWith(stem + 'bbbaab/')));
+    }
     const homes = fs => fs.filter(g => g.tags.building && g.id.includes('/lot'));
     assert.ok(homes(initial).length > 130);
     for (const g of initial.filter(f => f.id.endsWith('/access') && f.id.includes('/lot')))

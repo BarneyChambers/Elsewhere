@@ -392,6 +392,41 @@ function bendStreet(a, b, axis, ps, style, size, r) {
   }
   return path;
 }
+// A long block can have substantial area yet be too thin for one row
+// of homes. Test the actual curve against each side of the block. A
+// short taper at a junction is fine. A sustained second road is not.
+function squeezedFrontage(ps, roads, a, b, cut, size, depth, shallow) {
+  if (size < 156) return false;
+  // Use local frontage depth on already thin blocks. A larger block can
+  // still pinch along part of a bend, so check for a full street length
+  // with less than 16 m between centrelines.
+  const clearance = shallow ? depth : 16;
+  const maxRun = shallow ? Math.min(156, size * 0.68) : 156;
+  let left = 0,
+    right = 0;
+  for (let j = 1; j < cut.length; j++) {
+    const start = cut[j - 1],
+      end = cut[j],
+      span = dist(start, end);
+    const n = Math.max(1, Math.ceil(span / 24)),
+      pitch = span / n;
+    for (let s = 0; s < n; s++) {
+      const p = lerp(start, end, (s + 0.5) / n);
+      let l = false,
+        r = false;
+      for (let i = 0; i < ps.length; i++) {
+        if (segDist2(p, ps[i], ps[(i + 1) % ps.length]) >= clearance * clearance) continue;
+        if (!linksCars(roads[i])) continue;
+        if (i >= a && i <= b) l = true;
+        if (i <= a || i >= b) r = true;
+      }
+      left = l ? left + pitch : 0;
+      right = r ? right + pitch : 0;
+      if (left >= maxRun || right >= maxRun) return true;
+    }
+  }
+  return false;
+}
 // Return a chord through a simple face. Prefer genuine cross streets and
 // penalize cuts that create narrow strips, tiny blocks or acute junctions.
 function divide(ps, roads, axis, ratio, s, spacing, style) {
@@ -431,6 +466,9 @@ function divide(ps, roads, axis, ratio, s, spacing, style) {
     const x = area(m1),
       y = area(m2);
     if (Math.min(x, y) < 0.245 * spacing ** 2) continue;
+    const depth = Math.min(32, Math.max(18, spacing * 0.24));
+    const shallow = size > 2.5 * spacing && Math.min(x, y) < size * depth;
+    if (squeezedFrontage(ps, roads, a.i, b.i, cut, size, depth, shallow)) continue;
     const quality =
       (barrier ? 0.79 : !linksCars(roads[a.i]) && !linksCars(roads[b.i]) ? 0.7 : 1) *
       (0.5 + 0.5 * Math.min(a.oblique, b.oblique)) *
