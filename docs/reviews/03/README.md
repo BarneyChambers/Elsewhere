@@ -46,7 +46,7 @@ The follow-up uses commit `c1cf5306` and viewer checksum `f38769321712`. Each pa
 - [#49](https://github.com/BarneyChambers/Elsewhere/issues/49) Trim subway extensions and avoid isolated one-stop services — The first T3 tunnel now ends 91.53 m beyond the platform, down from 7,549.70 m. Across 48 cities all 273 retained subway sections serve at least two stations. All 5,104 retained stations and the surface rail lines matched the originals.
 - [#50](https://github.com/BarneyChambers/Elsewhere/issues/50) Keep independent subway tunnels separate in OSM exports — The 492 false subway junctions found across 48 cities are gone. Adjacent extracts now keep T2 and T3 separate even at coincident crop edges, while same-service tracks, explicit switches, stations and surface intersections still connect.
 - [#51](https://github.com/BarneyChambers/Elsewhere/issues/51) Resolve overlapping approaches to the same village — All 13 near-parallel pairs now share a road into town. No pair of the 84 remaining shared endpoints ran within 10 m after the first 100 m. Р-60 joins Р-41 roughly 1.34 km before Озероречье, with a three-way junction and a drivable path.
-- [#64](https://github.com/BarneyChambers/Elsewhere/issues/64) Reserve rail ends when a district is divided into streets
+- [#64](https://github.com/BarneyChambers/Elsewhere/issues/64) Reserve rail ends when a district is divided into streets — In the original 168 bay windows the 484 local track crossings dropped to 46, with none below 15°. Both closely spaced pairs are gone. Across 48 cities all 150 sampled drives still work and the 133 new buffer stops share a terminal rail node in the export.
 
 ## 04 · Vila das Palmeiras
 
@@ -211,6 +211,8 @@ These follow-up comparisons use the same build as the inset above. The previews 
 | [Railway terminus](rail-end.webp) | [Approach to Odesa-Holovna](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.31/46.46672/30.7406) | The last stretch of the railway overlaps a residential street at an angle of 5.16°.<br>`#seed=Survey-951a746e&x=-24343.07&y=313786.3&z=18.2` |
 
 A follow-up check in another seed found two crossings only 1.46 m apart. See the [town overview](rail-overview.webp) and [junction detail](rail-inset.webp) in `tidal-11` at `x=142011.56&y=298496.73&z=18.11`. Compare the [approach to Penzance](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.55/50.12176/-5.53266) at the scale of the overview.
+
+The same [town](rail-overview-after.webp) and [junction](rail-inset-after.webp) after the change retain the roads and houses. The track now ends near its last station. At `#seed=tidal-11&x=141247.36&y=299635.02&z=18.3`, the small crossbar on the rail is a shared [railway buffer stop](https://wiki.openstreetmap.org/wiki/Tag:railway%3Dbuffer_stop) in the OSM export. [Tests](../../../tests/rail-termini.test.js) cover road access, stations and the shared node.
 
 ### Repeat the checks
 

@@ -130,7 +130,8 @@
       "y": 313786.3,
       "z": 18.2,
       "match": "Streets along Odesa-Holovna station",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.31/46.46672/30.7406"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.31/46.46672/30.7406",
+      "revision": "89ec5015"
     }
   ]
 }
