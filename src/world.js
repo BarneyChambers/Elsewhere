@@ -18,14 +18,14 @@ import {
   overlaps
 } from './math.js';
 import { habitatAt } from './habitat.js';
-import { terrainAt, terrainRaster, biomeDestinations, summits } from './relief.js';
+import { terrainRaster, biomeDestinations, summits } from './relief.js';
 import { nearby } from './search.js';
 import { coastalPlaces, coastBelt, waterfront } from './coast.js';
 import { populateMetro, metroLayout, cityExamples, metroLandmarks } from './metro.js';
 import { makeGeography, inPond } from './geography.js';
 import { sheets, regionAt, land } from './terrain.js';
 import { civicPlace, politicalMap, countryAt, countriesIn } from './politics.js';
-import { makeBasin, rivers, watercourseAt, riverProfile } from './drainage.js';
+import { makeBasin, rivers, watercourseAt, riverProfile, terrainAt } from './drainage.js';
 import { site, findSites, regionalCities, footprint, transport, anchors, pitches } from './network.js';
 import { townMargin } from './fringe.js';
 import { planTown } from './city.js';

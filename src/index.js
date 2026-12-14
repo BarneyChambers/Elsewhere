@@ -5,5 +5,6 @@ export { renderMap, loadSymbols } from './render.js';
 export { landmarkKinds } from './landmarks.js';
 export { profiles } from './names.js';
 export { nearby, categoryOf, regionalCategory, categoryLabel, searchText } from './search.js';
-export { terrainAt, terrainRaster, biomePalette } from './relief.js';
+export { terrainAt } from './drainage.js';
+export { terrainRaster, biomePalette } from './relief.js';
 export { languages, languageList, languageRegions, LANGUAGE_SCALE } from './languages.js';

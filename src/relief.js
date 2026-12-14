@@ -175,7 +175,7 @@ export function passHeight(w, p, detail = true, coast = false) {
   const shore = continentalField(w, x, y);
   return shore <= 0 ? -1 : (height + relief) * easeRange(0, 0.043, shore);
 }
-function naturalTerrain(w, x, y) {
+export function naturalTerrain(w, x, y) {
   if (!Number.isFinite(x) || !Number.isFinite(y)) throw new TypeError('Expected world coordinates');
   const a = climatePoint(w, x, y, {}),
     shore = continentalField(w, x, y),
@@ -189,17 +189,6 @@ function naturalTerrain(w, x, y) {
     temperature: clamp(a.heat),
     ocean: biome === 'ocean'
   };
-}
-export const bankMargin = 180;
-export function terrainAt(w, x, y) {
-  const ground = naturalTerrain(w, x, y);
-  if (ground.ocean || ground.biome === 'pond') return ground;
-  const channel = w.watercourseAt(x, y);
-  if (!channel) return ground;
-  const blend = easeRange(0, bankMargin, channel.bankDistance);
-  ground.elevation = Math.round(mix(channel.elevation, ground.elevation, blend));
-  if (channel.bankDistance <= 0) ground.water = channel.water;
-  return ground;
 }
 const RELIEF_SIZE = 96;
 function reliefBlock(w, i, j, step) {
@@ -305,7 +294,7 @@ export function biomeDestinations(w) {
         z: t.biome === 'ice' ? 5.21 : t.biome === 'alpine' ? 7.29 : 6.49
       });
   }
-  return Array.from(examples.values(), e => ({ ...e, ...terrainAt(w, ...e.p) })).sort((a, b) =>
+  return Array.from(examples.values(), e => ({ ...e, ...w.terrainAt(...e.p) })).sort((a, b) =>
     a.name.localeCompare(b.name, 'en')
   );
 }
@@ -402,7 +391,9 @@ function findSummit(w, i, j) {
       }
     }
   }
-  if (ele < 820 || w.watercourseAt(...top)) return;
+  if (ele < 820) return;
+  const field = w.terrainAt(...top);
+  if (field.water || field.elevation !== ele) return;
   const tags = { natural: 'peak', ele: String(ele) };
   if (relief > 1740 || roll(s, 72) < 0.38) {
     const k = languageAt(w, top);

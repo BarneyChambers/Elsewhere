@@ -30,7 +30,7 @@ import {
   smooth
 } from './math.js';
 import { continentalField } from './geography.js';
-import { climatePoint, bankMargin } from './relief.js';
+import { climatePoint, naturalTerrain } from './relief.js';
 import { languageAt } from './languages.js';
 import { placeName } from './names.js';
 
@@ -490,7 +490,7 @@ export function rivers(w, b, z) {
   }
   return out;
 }
-function nearbyChannels(w, p, visit) {
+function nearbyChannels(w, p, visit, extra = 0) {
   const { axis, side } = w.basin;
   const x = dot(p, side) / reachSize,
     y = dot(p, axis) / reachSize;
@@ -502,10 +502,10 @@ function nearbyChannels(w, p, visit) {
       const q = downstream(w, n);
       if (!q) {
         const gap = dist(p, n.p);
-        if (gap < 3500 && riverRank(w, n) <= 10) visit(n, null, null);
+        if (gap < 3500 + extra && riverRank(w, n) <= 10) visit(n, null, null);
         continue;
       }
-      if (segDist2(p, n.p, q.p) > 5550 ** 2 && !n.stem) continue;
+      if (segDist2(p, n.p, q.p) > (5550 + extra) ** 2 && !n.stem) continue;
       if (riverRank(w, n) > 10) continue;
       visit(n, q, watercourse(w, n));
     }
@@ -668,43 +668,83 @@ export function riverProfile(w, id) {
     points
   };
 }
-export function watercourseAt(w, x, y) {
-  if (!Number.isFinite(x) || !Number.isFinite(y)) throw new TypeError('Expected world coordinates');
-  const p = [x, y];
+// Bound the surrounding relief on both sides of a channel. Combine the
+// bounds from every tributary so switching to another nearest bend does
+// not cut a cliff through the valley. Actual water always has priority.
+const bankMargin = 180,
+  valleyMargin = 3600;
+function sampleWater(w, x, y, ground) {
+  const range = ground ? valleyMargin : bankMargin,
+    p = [x, y];
   let result = null,
-    closest = Infinity;
-  nearbyChannels(w, p, (n, q, course) => {
-    if (!q) {
-      const d = dist(p, n.p);
-      if (d > 2200) return;
-      const lake = (n.lake ??= stillWater(w, n, volume(w, n)));
-      let gap = Infinity;
-      for (let i = 0; i < lake.p.length; i++)
-        gap = Math.min(gap, segDist2(p, lake.p[i], lake.p[(i + 1) % lake.p.length]));
-      gap = Math.sqrt(gap);
-      if (contains(p, lake.p)) gap = -gap;
-      if (gap > bankMargin || gap >= closest) return;
-      closest = gap;
-      result = { id: lake.id, water: 'lake', elevation: waterLevel(w, n), bankDistance: gap };
-      return;
+    closest = Infinity,
+    floor = 0,
+    ceiling = Infinity;
+  function consider(gap, bankDistance, elevation, water, id) {
+    if (ground && bankDistance > 0) {
+      const d = bankDistance;
+      // The constraint weakens continuously towards its outer edge.
+      const flank = 0.145 + (0.087 * d) / Math.max(1, range - d);
+      ceiling = Math.min(ceiling, elevation + d * flank);
+      // Banks just outside the water rise slightly before the floodplain
+      // is free to descend toward a separate valley.
+      floor = Math.max(floor, elevation + 0.035 * Math.min(100, d) - Math.max(0, d - 100) * flank);
     }
-    if (closest < 0) return;
-    if (course.end * course.length < 0.012) return;
-    const projected = clamp(course.project(p), 0, course.end);
-    const d2 = dist2(p, course.pos(projected));
-    if (!course.lateral && d2 > 2400 ** 2) return;
-    const { t, gap } = closeToCourse(p, course, projected, d2);
-    const bankDistance = gap - course.width(t) / 2;
     if (gap >= closest || bankDistance > bankMargin) return;
     closest = gap;
-    const stop = flowingFraction(w, q, course);
-    const elevation = channelHeight(w, n, q, course, t / stop);
-    result = {
-      id: 'river/' + n.i + '/' + n.j,
-      water: course.width(0.5 * course.end) < 10 ? 'stream' : 'river',
-      elevation,
-      bankDistance
-    };
-  });
+    result = { id, water, elevation, bankDistance };
+  }
+  nearbyChannels(
+    w,
+    p,
+    (n, q, course) => {
+      if (!q) {
+        if (dist2(p, n.p) > (1920 + range) ** 2) return;
+        const lake = (n.lake ??= stillWater(w, n, volume(w, n)));
+        let gap = Infinity;
+        for (let i = 0; i < lake.p.length; i++)
+          gap = Math.min(gap, segDist2(p, lake.p[i], lake.p[(i + 1) % lake.p.length]));
+        gap = Math.sqrt(gap);
+        if (contains(p, lake.p)) gap = -gap;
+        if (gap <= range) consider(gap, gap, waterLevel(w, n), 'lake', lake.id);
+        return;
+      }
+      if (closest < 0 || course.end * course.length < 0.012) return;
+      const projected = clamp(course.project(p), 0, course.end);
+      const d2 = dist2(p, course.pos(projected));
+      if (!course.lateral && d2 > (2200 + range) ** 2) return;
+      const { t, gap } = closeToCourse(p, course, projected, d2);
+      const bankDistance = gap - course.width(t) / 2;
+      if (bankDistance > range || (!ground && gap >= closest)) return;
+      const stop = flowingFraction(w, q, course);
+      const elevation = channelHeight(w, n, q, course, t / stop);
+      consider(
+        gap,
+        bankDistance,
+        elevation,
+        course.width(0.5 * course.end) < 10 ? 'stream' : 'river',
+        'river/' + n.i + '/' + n.j
+      );
+    },
+    ground ? range : 0
+  );
+  if (ground)
+    ground.elevation = floor <= ceiling ? clamp(ground.elevation, floor, ceiling) : (floor + ceiling) * 0.5;
   return result;
+}
+export function watercourseAt(w, x, y) {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) throw new TypeError('Expected world coordinates');
+  return sampleWater(w, x, y, null);
+}
+export function terrainAt(w, x, y) {
+  const ground = naturalTerrain(w, x, y);
+  if (ground.ocean || ground.biome === 'pond') return ground;
+  const channel = sampleWater(w, x, y, ground);
+  if (channel) {
+    const t = clamp(channel.bankDistance / bankMargin);
+    ground.elevation = mix(channel.elevation, ground.elevation, t * t * (3 - 2 * t));
+    if (t === 0) ground.water = channel.water;
+  }
+  ground.elevation = Math.round(ground.elevation);
+  return ground;
 }

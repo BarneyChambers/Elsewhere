@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { World, metersPerPixel } from '../src/index.js';
-import { centerBox, inside, lerp, length } from '../src/math.js';
+import { add, centerBox, inside, lerp, length, normal, sub, unit } from '../src/math.js';
 
 test('every complete mountain reach in the survey descends from source to outlet', () => {
   const w = new World('Survey-d0d10597');
@@ -72,6 +72,38 @@ test('the same water level and width survive eviction, camera changes and extern
   assert.equal(w.riverProfile('river/-999999999999/0'), null);
   assert.equal(w.riverProfile(null), null);
   assert.throws(() => w.watercourseAt(Infinity, 1), TypeError);
+});
+
+test('mountain banks descend toward water without a cliff or a suspended channel', () => {
+  const w = new World('Survey-b44b0f74');
+  // The first bank climbed 412 m in 50 m. Ground on the second fell
+  // more than 400 m below the water within the first 200 m.
+  for (const [id, i] of [
+    ['river/342/-286', 512],
+    ['river/341/-287', 204]
+  ]) {
+    const { points } = w.riverProfile(id),
+      q = points[i];
+    const across = normal(unit(sub(points[i + 1].p, points[i - 1].p)));
+    let previous = q.elevation;
+    for (let d = 0; d <= 900; d += 50) {
+      const p = add(q.p, across, -(d + q.width / 2));
+      const { elevation } = w.terrainAt(...p);
+      if (d <= 100) assert.ok(elevation >= q.elevation - 2);
+      assert.ok(Math.abs(elevation - previous) < 25, id + ' at ' + d + ' m');
+      previous = elevation;
+    }
+  }
+  const highway = new World('Survey-d0d10597');
+  const a = [-1285506.5505753292, 3187616.7260904065];
+  const b = [-1285227.064114435, 3188013.880588215];
+  const start = highway.terrainAt(...a);
+  assert.equal(start.water, 'river');
+  const end = highway.terrainAt(...b);
+  assert.ok(end.elevation > start.elevation && end.elevation - start.elevation < 90);
+  highway.clear();
+  assert.deepEqual(highway.terrainAt(...b), end);
+  assert.deepEqual(highway.terrainAt(...a), start);
 });
 
 test('lakes have a common surface, mouths reach zero and displaced tributaries stay on course', () => {
