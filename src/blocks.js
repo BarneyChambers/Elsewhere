@@ -552,7 +552,8 @@ export function develop(b, town, corridors, detail = 19) {
       if (terraced && building === 'house') tags.house = 'terraced';
       if (road.tags.name) {
         tags['addr:street'] = road.tags.name;
-        tags['addr:housenumber'] = frontageAddress(road.numbering?.path ? roadPt : origin, road, v);
+        const frontage = road.numbering?.path || road.from ? roadPt : origin;
+        tags['addr:housenumber'] = frontageAddress(frontage, road, v, town);
         tags['addr:city'] = town.name;
       }
       const center = add(origin, v, h * 0.36);

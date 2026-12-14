@@ -61,6 +61,60 @@ test('Suka Utara house numbers are numeric and agree across street, search and e
   assert.equal(no(venue), expected.get(venue.id.slice(0, -9)));
 });
 
+test('regional numbering starts at the local end and follows bends past intermediate towns', () => {
+  const path = [
+    [0, 0],
+    [60000, 0],
+    [60000, 25000]
+  ];
+  const road = { p: path, from: 'a', to: 'b' };
+  const a = { id: 'a', p: [-12, 0] },
+    b = { id: 'b', p: [60000, 25024] },
+    station = { id: 'c', p: [60000, 10000] };
+  const nearB = [60000, 24986];
+  assert.equal(frontageAddress([14, 0], road, [0, 1], a), '5');
+  assert.equal(frontageAddress(nearB, road, [1, 0], b), '5');
+  const reverse = { p: path.slice().reverse(), from: 'b', to: 'a' };
+  assert.equal(frontageAddress(nearB, reverse, [1, 0], b), '5');
+  assert.equal(frontageAddress(nearB, road, [-1, 0], b), '6');
+  const values = [];
+  for (const d of [-14, 14])
+    for (const sign of [-1, 1]) values.push(frontageAddress([60000, 10000 + d], road, [sign, 0], station));
+  assert.equal(new Set(values).size, 4);
+  assert.ok(values.every(value => +value < 20));
+  assert.equal(frontageAddress([60000, 14], road, [-1, 0], a), String(Math.floor(60014 / 5.75) * 2 + 1));
+});
+
+test('regional addresses agree in four towns, independent queries and exports', () => {
+  for (const [seed, p, id, number] of [
+    ['Survey-986148f6', [12643349, 5495203], 'p0/237/103/b19zpgda~aba/lot2-3', '86'],
+    ['Survey-10e39129', [-549, -1067], 'p0/0/0/ward/4i~baaaa/lot1-4', '39'],
+    ['Survey-a87bd493', [-10253143, -16990811], 'p0/-192/-318/bxdf3hd~baaababb/lot0-6', '6'],
+    ['Halcyon', [-542, -967], 'p0/0/0/ward/2v~ba/lot1-1', '13']
+  ]) {
+    const w = new World(seed),
+      box = centerBox(p, 55);
+    const fresh = w.query(centerBox(p, 3), 17).find(f => f.id === id);
+    const no = f => f.tags['addr:housenumber'];
+    assert.equal(no(fresh), number);
+    const full = w.query(centerBox(p, 310), 18);
+    const found = full.find(f => f.id === id);
+    assert.deepEqual(found, fresh);
+    const pack = extract(w, box);
+    const tags = toGeoJSON(pack).features.find(f => f.id === id).properties;
+    assert.equal(tags['addr:housenumber'], number);
+    assert.equal(tags['addr:street'], fresh.tags['addr:street']);
+    assert.equal(tags['addr:city'], fresh.tags['addr:city']);
+    assert.ok(toOSM(pack).includes('k="addr:housenumber" v="' + number + '"'));
+    const venue = full.find(f => f.id === id + '/business');
+    if (venue) {
+      assert.equal(no(venue), number);
+      const nearby = w.nearby(venue.p[0], venue.tags.name, { radius: 30 });
+      assert.equal(no(nearby.find(r => r.id === venue.id).feature), number);
+    }
+  }
+});
+
 test('avenue numbers follow a bend, keep side parity and survive a split before the origin', () => {
   const path = [
       [-42000, 0],
