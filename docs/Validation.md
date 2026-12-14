@@ -1,0 +1,84 @@
+# How we test a fictional world
+
+[Generator and OSM conventions](OSM-and-generation.md) · [Visual comparisons](reviews/) · [Performance](Performance.md) · [Mapnik rendering](../carto/)
+
+Three checks answer different questions. A route test asks whether a person can reach a building. A data check asks whether mapping tools can read the result. A visual comparison asks whether the important features still make sense when the camera moves away.
+
+## Reference district
+
+The following snapshot records **Elsewhere 1.3.0** with seed `Halcyon`. The 3,200 × 2,600 m window is centred at X 0, Y −165. Regenerate it from the project root.
+
+```sh
+node tools/export.mjs exports Halcyon 0 -165 3200 2600
+python -m pip install osmium shapely
+python tests/geometry.py exports/region.osm exports/region.geojson exports/world.json
+python tests/density.py exports/region.osm 50.63 -30 1600
+```
+
+| Check | Result for this window |
+| --- | ---: |
+| Game features | 32,071 |
+| Building features including multipolygons | 10,038 |
+| Driving graph nodes / edges | 9,066 / 9,989 |
+| OSM nodes / ways / relations | 93,378 / 17,933 / 84 |
+| Missing references, including relation members | 0 |
+| Invalid rings | 0 |
+| Overlapping buildings | 0 |
+| Buildings intersecting water or tested road centrelines | 0 |
+
+The SHA-256 of the uncompressed XML is `236e6cd94517993b4977b1155b9f4bf5e1e26360997d48e1116424d079ca895b`. Regenerating after a generator upgrade can change the expected result. [The import and rendering guide](../carto/) runs Osmium, osm2pgsql, PostGIS and all 81 Carto layers on the extract.
+
+The Python geometry test reconstructs multipolygons, checks way lengths and references, checks winding in GeoJSON and validates local and geographic polygons. It ignores tiny numerical overlaps, bridges and paths in the road collision count. It checks road centrelines, so it cannot certify clearance to every pavement edge. A passing district is evidence for that window.
+
+## Scale comparison
+
+The middle **1.6 × 1.6 km** of the export was measured with the same script used for six real places in Luxembourg. The reference is © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the ODbL through [Geofabrik](https://download.geofabrik.de/europe/luxembourg.html). It was used only for aggregate measurements. No reference features are in the game.
+
+| Area | Side, km | Buildings/km² | Footprint | Street km/km² | Service km/km² |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| **Northwick, generated** | 1.6 | **1,094** | **26.85%** | **21.70** | **3.39** |
+| Luxembourg Centre | 1.6 | 754 | 18.70% | 14.07 | 5.76 |
+| Gare | 1.2 | 1,345 | 33.61% | 16.36 | 4.48 |
+| Belair | 1.6 | 1,208 | 20.95% | 12.70 | 2.95 |
+| Esch-sur-Alzette | 1.6 | 1,606 | 22.76% | 14.12 | 4.67 |
+| Mersch | 1.6 | 563 | 12.59% | 8.10 | 5.70 |
+| Rural west | 3.2 | 51 | 1.22% | 1.33 | 0.18 |
+
+Northwick’s building density and footprint coverage fall inside the urban sample range. Its ordinary street length is about a third higher than the densest street network in this small sample. For the game this suggests looking at short blocks, street spacing and the balance between shared and individual access. It does not establish a universal target. The six reference places come from a single country.
+
+A second pass over twelve generated city centres found 12.55 to 21.70 km of streets per km², with a median of 18.52. Ten exceeded the highest of the four urban Luxembourg measurements. Their typical site coverage was 24.65%. Repeat that pass with `python tools/density-audit.py`. The script takes an optional list of seeds.
+
+[The survey script](../tests/density.py) counts simple closed building ways by centroid. It excludes buildings represented only by relations. It clips street centrelines to the sampling box, counts service roads separately, and excludes paths from the ordinary street column. Extremely long ways starting over 5 km outside the measurement margin can be missed. Footprint percentages sum areas of buildings selected by centroid. Different local mapping practices affect the counts.
+
+To repeat the reference calculation, run `python tests/density.py /path/to/luxembourg.osm.pbf`. The measured snapshot was dated 12 December 2026 at 21:21:21 UTC. Its SHA-256 was `ed71d0e9970d231061dc1ec9c85ad94fa12e9baaadfe6d364c545aa42f3fd607`. Current extracts will differ.
+
+## Regression checks
+
+```sh
+node --test
+node tools/drainage-audit.mjs 32
+node tools/network-audit.mjs --routes
+node tools/interchange-audit.mjs 60
+node tools/mountain-audit.mjs
+node tools/landmark-audit.mjs
+node --expose-gc tools/benchmark.mjs
+```
+
+The browser checks require Playwright and a local Chrome installation. Playwright can be installed separately in a development environment. The game itself has no package installation step.
+
+```sh
+node tools/build.mjs
+node tests/browser.cjs qa
+node tests/viewport.cjs
+node tests/countries.cjs qa
+```
+
+The smoke tests open the local HTML, inspect features, search, plan a route, trigger downloads, exercise layer changes and jump between zooms. The country test uses desktop and phone viewports. It checks that clicking the displaced country label works, searches for a capital by name and visits the actual city.
+
+## How visual reviews work
+
+Each [review](reviews/) preserves the ten camera fragments, dimensions and initial viewer checksum. A repeatable random draw samples different seeds and zooms. The reviewer chooses a comparable setting in OpenMapTiles and checks land use, connectivity, labelling and feature density. A visual difference is a lead. Re-querying the geometry, checking the graph or measuring the rendered pixels establishes what is happening.
+
+For a generated map at zoom z, the camera covers 100,000 ÷ 2ᶻ metres per CSS pixel. For a 512-pixel vector map at latitude φ, the corresponding zoom is log₂(78,271.51696 × cos φ ÷ metres per pixel). At continental scale the centres match only approximately because Mercator scale varies with latitude. The game has a flat coordinate system.
+
+Reproduction steps, evidence and verification targets belong in the [private issue tracker](https://github.com/BarneyChambers/Elsewhere/issues). Reports link to live OpenMapTiles pages. The embedded screenshots show generated data. A follow-up captures the original cameras after a fix so that unrelated changes of seed or scale cannot disguise the result.

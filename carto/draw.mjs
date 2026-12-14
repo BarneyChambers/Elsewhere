@@ -3,7 +3,9 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { resolve, join } from 'node:path';
 import { existsSync, mkdirSync } from 'node:fs';
-const [input = 'sample', output = 'rendered', ...zooms] = process.argv.slice(2);
+const [input = 'sample', output = 'rendered', ...args] = process.argv.slice(2);
+const zooms = args.filter(a => a !== '--check-trees');
+if (zooms.some(z => !/^([0-9]|1[0-9]|2[012])$/.test(z))) throw new Error('Use integer zoom levels from 0 to 22');
 const scripts = fileURLToPath(new URL('.', import.meta.url));
 const style = process.env.CARTO_STYLE || resolve(scripts, '../../Upstream/openstreetmap-carto');
 for (const f of [join(style, 'project.mml'), join(input, 'region.osm'), join(input, 'manifest.json')])
@@ -30,6 +32,7 @@ docker([
   scripts + ':/render:ro',
   '-v',
   style + ':/style:ro',
+  ...(args.includes('--check-trees') ? ['-e', 'ELSEWHERE_CHECK_TREES=1'] : []),
   'elsewhere-carto:local',
   ...zooms
 ]);

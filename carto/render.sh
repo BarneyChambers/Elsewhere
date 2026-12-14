@@ -21,6 +21,9 @@ SQL
 mkdir /tmp/style
 cd /tmp/style
 cp -r /style/{symbols,patterns,style,project.mml,openstreetmap-carto-flex.lua,functions.sql,indexes.sql,common-values.sql,line-widths.sql} .
+# The Mapnik 4.0 SVG parser reports even explicit no-op clip paths as
+# unsupported. Normalise only this no-op on the two temporary pattern files.
+sed -i 's/clip-path="none"//g' symbols/flowerbed_{mid,high}_zoom.svg
 osmium check-refs -r /data/region.osm
 osmium cat /data/region.osm -o /tmp/region.osm.pbf
 osm2pgsql -d gis -O flex -S openstreetmap-carto-flex.lua /tmp/region.osm.pbf

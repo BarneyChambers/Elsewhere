@@ -86,6 +86,8 @@ The search runs against the generated world, including streets beyond the screen
 3. **Build a neighbourhood.** Roads and riverbanks enclose districts. The generator divides these into blocks, assigns land uses and fits buildings to street frontages. Demand falls toward the countryside.
 4. **Ask for a view.** A browser worker generates only the requested area and level of detail. Canvas draws the layers, then places labels where they fit. Game code can query the same world without loading the viewer.
 
+[Read the generation guide](docs/OSM-and-generation.md) for the stages, zoom levels, source files and limitations. The [Carto inventory](docs/carto-layers.csv) indexes the upstream style layer by layer.
+
 ## Use it in a game
 
 ```js
@@ -136,6 +138,8 @@ node tools/export.mjs exports Halcyon 0 -165 3200 2600
 
 [Visual reviews](docs/reviews/) pair ten generated locations at a time with comparable OpenMapTiles views. Each includes the seed, camera and a link to the real place. [Open issues](https://github.com/BarneyChambers/Elsewhere/issues) track the differences that affect how the map looks or plays.
 
+The [validation report](docs/Validation.md) compares Northwick with six real-world sampling windows. Its building coverage falls inside the urban range. Its streets are denser than all six examples, a useful lead for further work.
+
 The [performance notes](docs/Performance.md) explain how to measure a cold start, a pan and the time spent drawing a busy neighbourhood. They also cover checks for incomplete exports and stale views.
 
 ## Inside the repository
@@ -146,7 +150,7 @@ The [performance notes](docs/Performance.md) explain how to measure a cold start
 | [app](app/) | Browser interface, map controls and background worker |
 | [tools](tools/) | Offline packer, exporter, benchmark, font and style tooling |
 | [tests](tests/) | Generator tests, browser checks and independent geometry validation |
-| [docs](docs/) | [Carto layer inventory](docs/carto-layers.csv) and screenshots |
+| [docs](docs/) | [Generation guide](docs/OSM-and-generation.md), [checks](docs/Validation.md), [reviews](docs/reviews/) and screenshots |
 | [vendor](vendor/) | Bundled libraries, fonts and third-party notices |
 
 Run `node --test` for the generator checks and `node --expose-gc tools/benchmark.mjs` to measure cold generation, nearby movement and memory use.
