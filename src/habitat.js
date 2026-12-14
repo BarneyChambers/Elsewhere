@@ -1,7 +1,38 @@
 // Local land cover uses the same continuous climate as the atlas. Scores are
 // relative suitability. Zero leaves open land for fields or settlement.
-import { noise, clamp } from './math.js';
+import { noise, clamp, dist, dist2, gridHash, roll } from './math.js';
 import { climatePoint } from './relief.js';
+
+// Older settlement and farming regions have stable centres independent of
+// any actual town. The distances also describe travel into their hinterlands.
+const REGION = 178000;
+function regionalCentre(world, i, j) {
+  const s = gridHash(world.s ^ 4129, i, j);
+  return {
+    id: 'zone/' + i + '/' + j,
+    s,
+    k: Math.floor(roll(s, 2) * 6),
+    p: [(i + 0.66 * (roll(s, 3) - 0.5)) * REGION, (j + 0.66 * (roll(s, 4) - 0.5)) * REGION]
+  };
+}
+export function regionAt(w, p) {
+  const x = p[0],
+    y = p[1],
+    i = Math.round(x / REGION),
+    j = Math.round(y / REGION);
+  let d = Infinity,
+    nearest;
+  for (let r = i - 1; r <= i + 1; r++)
+    for (let c = j - 1; c <= j + 1; c++) {
+      const a = regionalCentre(w, r, c),
+        cost = dist2(p, a.p);
+      if (cost < d) {
+        d = cost;
+        nearest = a;
+      }
+    }
+  return nearest;
+}
 
 export const naturalCovers = [
   'wood',
@@ -58,6 +89,25 @@ export function coverScores(w, x, y, climate, scores) {
     Math.min(0.289, (height - 2280 + highland * 694) / 808) - 0.43 * exposed + 0.56 * ground - 0.5 * fine;
   return scores;
 }
+// Wet mountain belts can sustain continuous woodland even where a
+// sheltered hollow is flat and fertile. Use the range envelope, not the
+// local gradient alone, so adjacent valleys share the cost of access.
+function transition(t) {
+  const u = clamp(t);
+  return u * u * (3 - 2 * u);
+}
+export function highlandIsolation(w, x, y, { range, wet, height }, region) {
+  if (range <= 0.54 || wet <= 0.545 || height <= 310) return 0;
+  const p = [x, y],
+    distance = dist(p, (region || regionAt(w, p)).p);
+  if (distance <= 82000) return 0;
+  return (
+    transition((range - 0.54) / 0.235) *
+    transition((wet - 0.545) / 0.155) *
+    transition((height - 310) / 450) *
+    transition((distance - 82000) / 24000)
+  );
+}
 // The same sample drives parcels, farmhouses, water and game inspection.
 export function habitatAt(w, x, y) {
   const climate = climatePoint(w, x, y, {}),
@@ -75,10 +125,27 @@ export function habitatAt(w, x, y) {
     high = clamp((2460 - height) / 1210);
   const cleared = clamp((0.162 - strength) * 6.2);
   const fertile = cold * arable * high * cleared * clamp((1.036 - wet) * 5);
-  return { natural, strength, fertile, heat, wet, height, biome: climate.biome };
+  const isolation = highlandIsolation(w, x, y, climate);
+  return {
+    natural,
+    strength,
+    fertile,
+    isolation,
+    cultivation: fertile * (1 - isolation),
+    heat,
+    wet,
+    height,
+    biome: climate.biome
+  };
 }
-export function settlementSuitability(w, p) {
-  const { biome, wet, height, heat } = climatePoint(w, ...p, {});
+export function settlementSuitability(w, p, access, region) {
+  const climate = climatePoint(w, ...p, {});
+  const viable = carryingCapacity(climate);
+  if (!viable) return viable;
+  const remote = highlandIsolation(w, p[0], p[1], climate, region);
+  return !remote || access() ? viable : viable * (1 - remote);
+}
+function carryingCapacity({ biome, wet, height, heat }) {
   if (biome === 'ice' || height > 3780 || heat < 0.065) return 0;
   if (biome === 'alpine') return 0.077;
   if (biome === 'tundra') return 0.085;

@@ -119,9 +119,9 @@ let lookupWorld,
   waypoints = [],
   journey,
   routeId = 0;
-let districtRows = null,
-  mountainTour = false,
-  districtId = 0,
+let tourRows = null,
+  tourKind = 'districts',
+  tourId = 0,
   landmarkRows = null,
   landmarkId = 0;
 let placeMode = 'explore',
@@ -598,8 +598,8 @@ function createWorker() {
       landmarkRows = q.payload || [];
       refreshPlaces();
     }
-    if ((q.cmd === 'districts' || q.cmd === 'climbs') && q.id === districtId && active === 'places') {
-      districtRows = q.payload || [];
+    if (q.cmd === tourKind && tourRows === 'loading' && q.id === tourId && active === 'places') {
+      tourRows = q.payload || [];
       refreshPlaces();
     }
     if (q.cmd === 'airport' && q.id === airRequest && active === 'inspect') showAirport(q.payload);
@@ -750,8 +750,8 @@ function panel(id) {
   if (id === 'places') {
     landmarkRows = null;
     landmarkId++;
-    districtRows = null;
-    districtId++;
+    tourRows = null;
+    tourId++;
     placeMode = 'explore';
     $('search').value = '';
     $('places').scrollTop = 0;
@@ -801,14 +801,18 @@ function nameOf(f) {
 function refreshPlaces() {
   const q = searchText($('search').value),
     list = $('place-list');
-  const inTour = placeMode === 'explore' && (landmarkRows !== null || districtRows !== null);
+  const mountainTour = tourKind === 'climbs',
+    wildernessTour = tourKind === 'wilderness';
+  const inTour = placeMode === 'explore' && (landmarkRows !== null || tourRows !== null);
   const mode = placeMode === 'explore' && !inTour && q && categoryOf(q) ? 'nearby' : placeMode;
   $('search').placeholder = inTour
     ? landmarkRows !== null
       ? 'Landmark, city or type'
-      : mountainTour
-        ? 'Road name or number'
-        : 'Neighbourhood or street style'
+      : wildernessTour
+        ? 'Peak or landscape'
+        : mountainTour
+          ? 'Road name or number'
+          : 'Neighbourhood or street style'
     : {
         countries: 'Country, capital or language',
         languages: 'Language or region',
@@ -870,6 +874,22 @@ function refreshPlaces() {
     } else btn.onclick = () => jumpTo(...p, z);
     list.append(btn);
   }
+  function startTour(cmd) {
+    tourKind = cmd;
+    placeMode = 'explore';
+    $('search').value = '';
+    tourRows = 'loading';
+    worker.postMessage({ cmd, seed: state.seed, id: ++tourId, origin: [state.x, state.y] });
+    refreshPlaces();
+    $('places').scrollTop = 0;
+  }
+  function wildernessButton() {
+    const button = el('button', 'small wide', 'Wilderness');
+    button.id = 'wilderness-tour';
+    button.insertAdjacentHTML('afterbegin', iconSVG('tree', 16));
+    button.onclick = () => startTour('wilderness');
+    return button;
+  }
   if (mode === 'countries') {
     const here = [state.x, state.y];
     const back = el('button', 'small wide', 'Back to all places');
@@ -899,6 +919,7 @@ function refreshPlaces() {
       locate.onclick = () => surveyAt([state.x, state.y]);
       list.append(locate);
     }
+    if (!q || 'wilderness'.includes(q)) list.append(wildernessButton());
     list.append(el('div', 'eyebrow', 'Explore land cover'));
     for (const a of lookupWorld.biomeDestinations()) {
       if (q && !searchText(a.name).includes(q)) continue;
@@ -917,7 +938,8 @@ function refreshPlaces() {
         badge.style.color = '#244940';
       }
     }
-    if (!items.size) list.append(el('p', null, 'No matching landscape.'));
+    if (!items.size && !list.querySelector('#wilderness-tour'))
+      list.append(el('p', null, 'No matching landscape.'));
     return;
   }
   if (mode === 'languages') {
@@ -940,6 +962,10 @@ function refreshPlaces() {
       row(a.language.name, a.language.native + ' · ' + a.name, a.p, a.z, 'town');
     }
     if (!items.size) list.append(el('p', null, 'No matching region in this seed.'));
+    return;
+  }
+  if (!inTour && q === 'wilderness') {
+    list.append(wildernessButton());
     return;
   }
   if (!q || inTour) {
@@ -979,15 +1005,17 @@ function refreshPlaces() {
       }
       return;
     }
-    const open = districtRows !== null,
-      loading = districtRows === 'loading';
+    const open = tourRows !== null,
+      loading = tourRows === 'loading';
     const tour = el(
       'button',
       'small wide',
       loading
-        ? mountainTour
-          ? 'Finding passes…'
-          : 'Finding streets…'
+        ? wildernessTour
+          ? 'Finding remote forests…'
+          : mountainTour
+            ? 'Finding passes…'
+            : 'Finding streets…'
         : open
           ? 'Back to all places'
           : 'Explore city neighbourhoods'
@@ -996,12 +1024,11 @@ function refreshPlaces() {
     tour.disabled = loading;
     tour.onclick = () => {
       if (open) {
-        districtRows = null;
+        tourRows = null;
         $('search').value = '';
       } else {
-        mountainTour = false;
-        districtRows = 'loading';
-        worker.postMessage({ cmd: 'districts', seed: state.seed, id: ++districtId, origin: [state.x, state.y] });
+        startTour('districts');
+        return;
       }
       refreshPlaces();
       $('places').scrollTop = 0;
@@ -1032,20 +1059,35 @@ function refreshPlaces() {
       const mountains = el('button', 'small', 'Mountain roads');
       mountains.id = 'mountain-tour';
       mountains.insertAdjacentHTML('afterbegin', iconSVG('terrain', 16));
-      mountains.onclick = () => {
-        mountainTour = true;
-        districtRows = 'loading';
-        worker.postMessage({ cmd: 'climbs', seed: state.seed, id: ++districtId });
-        refreshPlaces();
-        $('places').scrollTop = 0;
-      };
+      mountains.onclick = () => startTour('climbs');
       atlas.append(icons, tour, mountains, countries);
-      list.append(atlas);
+      list.append(atlas, wildernessButton());
     } else list.append(tour);
     if (open) {
       if (loading) return;
-      list.append(el('div', 'eyebrow', mountainTour ? 'Mountain roads' : districtRows[0]?.city || 'This city'));
-      for (const a of districtRows) {
+      if (wildernessTour) {
+        list.append(el('div', 'eyebrow', 'Wilderness'));
+        for (const a of tourRows) {
+          if (q && !searchText([a.name, a.landscape].join(' ')).includes(q)) continue;
+          // Keep the summit on screen in portrait and keep the viewport
+          // inside the region examined by the worker at any aspect ratio.
+          const [x0, y0, x1, y1] = a.bounds,
+            width = map.clientWidth,
+            height = map.clientHeight;
+          const scale = Math.min((x1 - x0) / width, (y1 - y0) / height);
+          const z = Math.max(12, Math.log2(metersPerPixel(0) / scale) + 0.04);
+          const rx = width * metersPerPixel(z) * 0.5,
+            ry = height * metersPerPixel(z) * 0.5;
+          const centre = [clamp(a.peak[0], x0 + rx, x1 - rx), clamp(a.peak[1], y0 + ry, y1 - ry)];
+          row(a.name, a.landscape + ' · ' + a.elevation.toLocaleString('en-GB') + ' m', centre, z, 'tree');
+        }
+        if (!items.size)
+          list.append(el('p', null, q ? 'No matching peaks.' : 'No remote forests found in this sample.'));
+        else list.append(el('p', null, 'Select a summit to explore the surrounding valleys.'));
+        return;
+      }
+      list.append(el('div', 'eyebrow', mountainTour ? 'Mountain roads' : tourRows[0]?.city || 'This city'));
+      for (const a of tourRows) {
         if (q && !searchText([a.name, a.description, a.layout].join(' ')).includes(q)) continue;
         row(a.name, a.description, a.p, a.z, mountainTour ? 'terrain' : a.layout === 'garden' ? 'tree' : 'road');
       }
@@ -1727,9 +1769,9 @@ $('language').onclick = () => {
 };
 for (const button of all('[data-mode]'))
   button.onclick = () => {
-    landmarkRows = districtRows = null;
+    landmarkRows = tourRows = null;
     landmarkId++;
-    districtId++;
+    tourId++;
     placeMode = button.dataset.mode;
     $('search').value = '';
     refreshPlaces();
@@ -1765,7 +1807,8 @@ $('radius').onchange = refreshPlaces;
 for (const key of ['open-only', 'open-day', 'open-time']) $(key).onchange = refreshPlaces;
 $('search').oninput = refreshPlaces;
 $('search').onkeydown = e => {
-  if (e.key === 'Enter' && !e.isComposing) $('place-list').querySelector('button.place')?.click();
+  if (e.key === 'Enter' && !e.isComposing)
+    ($('place-list').querySelector('button.place') || $('wilderness-tour'))?.click();
 };
 $('jump').onsubmit = e => {
   e.preventDefault();

@@ -19,13 +19,14 @@ import {
   contains,
   overlaps
 } from './math.js';
-import { habitatAt } from './habitat.js';
+import { habitatAt, regionAt } from './habitat.js';
+import { wildernessDestinations } from './wilderness.js';
 import { terrainRaster, biomeDestinations, summits } from './relief.js';
 import { nearby } from './search.js';
 import { coastalPlaces, coastBelt, waterfront, passengerFerries } from './coast.js';
 import { populateMetro, metroLayout, cityExamples, metroLandmarks } from './metro.js';
 import { makeGeography, coastalWater } from './geography.js';
-import { sheets, regionAt, land, protectedAreas } from './terrain.js';
+import { sheets, land, protectedAreas } from './terrain.js';
 import { civicPlace, politicalMap, countryAt, countriesIn, regionalSeas } from './politics.js';
 import { makeBasin, rivers, watercourseAt, riverProfile, traceRiver, terrainAt } from './drainage.js';
 import { contextAt, supportsMeadow } from './landscape.js';
@@ -249,8 +250,19 @@ export class World {
     const cover = habitatAt(this, x, y),
       channel = this.watercourseAt(x, y);
     if (channel?.bankDistance <= 0)
-      return { ...cover, natural: 'water', water: channel.water, height: channel.elevation, fertile: 0 };
+      return {
+        ...cover,
+        natural: 'water',
+        water: channel.water,
+        height: channel.elevation,
+        fertile: 0,
+        cultivation: 0,
+        isolation: 0
+      };
     return cover;
+  }
+  wildernessDestinations() {
+    return (this._wildernessDestinations ??= wildernessDestinations(this));
   }
   mountainRoads() {
     return (this._mountainRoads ??= scenicRoads(this));

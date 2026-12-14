@@ -29,7 +29,7 @@ function easeRange(lo, hi, x) {
   const u = clamp((x - lo) / (hi - lo));
   return u * u * (3 - 2 * u);
 }
-function mountainHeight(w, x, y, ux, vy, ridge, regional, fine) {
+function mountainHeight(w, x, y, ux, vy, ridge, regional, fine, climate) {
   const s = w.s,
     broad = noise(s + 8807, x / 1340000, y / 921000);
   let belt = 1 - easeRange(0.037, 0.447, Math.abs(noise(s + 208, ux / 742000, vy / 1430000)));
@@ -52,6 +52,7 @@ function mountainHeight(w, x, y, ux, vy, ridge, regional, fine) {
       );
     }
   }
+  if (climate) climate.range = belt;
   const fold = 1 - Math.abs(noise(s + 210, ux / 100200, vy / 213000));
   const crease = 1 - Math.abs(noise(s + 219, ux / 7600, vy / 17000));
   const ramp = Math.max(0, 0.255 + 0.38 * broad + 0.27 * regional);
@@ -81,7 +82,7 @@ export function climatePoint(w, x, y, out) {
   let h = 112 + 47 * fine + 69 * ridge;
   if (!weight && !out) return h;
   const regional = noise(s + 8808, x / 348000, y / 193000);
-  if (weight) h = mix(h, mountainHeight(w, x, y, ux, vy, ridge, regional, fine), weight);
+  if (weight) h = mix(h, mountainHeight(w, x, y, ux, vy, ridge, regional, fine, out), weight);
   if (!out) return h;
   const continental = noise(s + 1937, x / 2680000, y / 1640000);
   const lat = (y + continental * 741000 + noise(s + 127, x / 912000, y / 606000) * 187000) / 2920000;
@@ -137,6 +138,7 @@ export function climatePoint(w, x, y, out) {
                             : forest > 0.644
                               ? 'forest'
                               : 'grass';
+  out.range = weight ? out.range * weight : 0;
   out.height = h;
   out.heat = heat;
   out.wet = wet;

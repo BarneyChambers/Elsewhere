@@ -1149,6 +1149,14 @@ body.clean #scale {
   padding: 0 6px;
   gap: 5px;
 }
+#wilderness-tour {
+  grid-column: 1 / -1;
+  background: #e4f1ea;
+  color: #225b48;
+}
+#wilderness-tour:hover {
+  background: #d3eade;
+}
 #mountain-tour {
   color: #235e4a;
   background: #e6f2eb;

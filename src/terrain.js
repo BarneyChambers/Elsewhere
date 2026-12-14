@@ -25,34 +25,6 @@ import {
 import { languageAt, languages, placePhrase } from './languages.js';
 import { placeName } from './names.js';
 
-const REGION = 178000;
-export function climate(world, i, j) {
-  const s = gridHash(world.s ^ 4129, i, j);
-  return {
-    id: 'zone/' + i + '/' + j,
-    s,
-    k: Math.floor(roll(s, 2) * 6),
-    p: [(i + 0.66 * (roll(s, 3) - 0.5)) * REGION, (j + 0.66 * (roll(s, 4) - 0.5)) * REGION]
-  };
-}
-export function regionAt(w, p) {
-  const x = p[0],
-    y = p[1],
-    i = Math.round(x / REGION),
-    j = Math.round(y / REGION);
-  let d = Infinity,
-    nearest;
-  for (let r = i - 1; r <= i + 1; r++)
-    for (let c = j - 1; c <= j + 1; c++) {
-      const a = climate(w, r, c),
-        cost = dist2(p, a.p);
-      if (cost < d) {
-        d = cost;
-        nearest = a;
-      }
-    }
-  return nearest;
-}
 // Analytical coastline. The opening settlement has a broad inland catchment.
 export const land = continentalField;
 

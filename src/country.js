@@ -37,8 +37,8 @@ import {
   point,
   line
 } from './math.js';
-import { habitatAt } from './habitat.js';
-import { regionAt, land } from './terrain.js';
+import { habitatAt, regionAt } from './habitat.js';
+import { land } from './terrain.js';
 import { profiles, placeName } from './names.js';
 import { clearOfCorridors } from './blocks.js';
 
@@ -64,11 +64,11 @@ function fields(w, i, j) {
     if (a < r(31000, 112000) || depth > 5) {
       const m = centroid(p);
       const env = habitatAt(w, ...m);
-      if (land(w, ...m) < 0.001 || env.fertile <= 0.012) return;
+      if (land(w, ...m) < 0.001 || env.cultivation <= 0.012) return;
       // Cultivation forms contiguous patches in lowland, warmer terrain.
       const threshold =
         0.44 + 0.3 * noise(w.s + 907, m[0] / 1860, m[1] / 1860) + 0.22 * noise(w.s + 908, m[0] / 547, m[1] / 547);
-      if (env.fertile < threshold) return;
+      if (env.cultivation < threshold) return;
       const f = r(),
         profile = profiles[k];
       let use =
@@ -514,11 +514,11 @@ export function countryside(w, b, z, towns, roads, corridors, reserved, mode = '
         const along = clamp((next - d + l) / l, 0.12, 0.88);
         next = d + 800 + roll(s, 577) * 540;
         const p = lerp(a, q, along);
-        if (hits(pad(bounds([p]), fieldReach + 24), b) && !inTown(p) && habitatAt(w, ...p).fertile > 0.42) {
+        if (hits(pad(bounds([p]), fieldReach + 24), b) && !inTown(p) && habitatAt(w, ...p).cultivation > 0.42) {
           const n = normal(unit(sub(q, a)));
           for (const sign of [1, -1]) {
             const goal = add(p, n, 1180 * sign);
-            if (inTown(goal) || habitatAt(w, ...goal).fertile < 0.55) continue;
+            if (inTown(goal) || habitatAt(w, ...goal).cultivation < 0.55) continue;
             if (
               corridors.test(
                 pad(bounds([goal]), 520),
@@ -547,7 +547,7 @@ export function countryside(w, b, z, towns, roads, corridors, reserved, mode = '
         c = add(p, n, r(39, 70) * sign);
       if (inTown(c) || land(w, ...c) < 0.011 || inTown(p, 100) || rd.tags.bridge || rd.tags.tunnel) continue;
       const env = habitatAt(w, ...c);
-      if (env.fertile < 0.28) continue;
+      if (env.cultivation < 0.28) continue;
       const id = rd.id + '/farm' + i,
         plot = farmPlot(c, p, u, sign, s, env);
       const farm = { id, p, c, u, n, sign, rd, d, s, plot, env };

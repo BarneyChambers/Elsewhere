@@ -46,6 +46,7 @@ function siteFacts(site) {
     bar('Flood exposure', site.floodRisk);
     if (site.coast) bar('Sea exposure', site.coast.exposure);
     bar('Accessibility', site.access);
+    if (site.isolation >= 0.005) bar('Mountain isolation', site.isolation);
     bar('Crop potential', site.resources.crops);
     bar('Pasture', site.resources.pasture);
     bar('Timber', site.resources.timber);

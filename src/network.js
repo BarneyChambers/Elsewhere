@@ -3,7 +3,7 @@ import { Heap } from './path.js';
 import { climatePoint } from './relief.js';
 import { segments } from './topology.js';
 import { alignRoad, alignRail } from './alignment.js';
-import { settlementSuitability } from './habitat.js';
+import { regionAt, settlementSuitability } from './habitat.js';
 import { metroOverlap, metroGround } from './growth.js';
 import { namingStyle, languages, languageRoads } from './languages.js';
 import '../vendor/delaunator.min.js';
@@ -14,6 +14,7 @@ import {
   sub,
   dist,
   dist2,
+  centerBox,
   dot,
   cross,
   normal,
@@ -43,7 +44,7 @@ import {
   Grid
 } from './math.js';
 import { profiles, placeName, streetName, waterNameKind } from './names.js';
-import { land, regionAt, sheets } from './terrain.js';
+import { land, sheets } from './terrain.js';
 import { riverProximity } from './drainage.js';
 
 export const pitches = [53400, 15700, 4180];
@@ -152,7 +153,8 @@ function makeSite(w, t, i, j) {
     id = 'p' + t + '/' + i + '/' + j;
   const home = !t && !i && !j;
   let p = home ? [0, 0] : [(i + rnd(-0.393, 0.393)) * d, (j + rnd(-0.393, 0.393)) * d];
-  const k = regionAt(w, p).k;
+  const region = regionAt(w, p),
+    k = region.k;
   if (t > 0 && rnd() < (k === 4 ? 0.29 : t === 1 ? 0.075 : 0.15)) return null;
   let r = t === 0 ? (home ? rnd(2570, 3470) : rnd(1700, 3740)) : t === 1 ? rnd(595, 1370) : rnd(129, 425);
   let coast = null;
@@ -169,7 +171,14 @@ function makeSite(w, t, i, j) {
     if (terrain < (coast ? 0.0001 : 0.014)) return null;
     if (metro && terrain < 0.235) return null;
     if (dist2(p, [0, 0]) > 75000 ** 2) {
-      const viable = settlementSuitability(w, p);
+      // Retain established capital and regional routes. A market town
+      // serves a wider hinterland than an isolated hamlet.
+      const hasMarketAccess = () => {
+        if (!t || coast) return true;
+        const reach = t === 1 ? 60000 : 13200;
+        return findSites(w, centerBox(p, reach), 0).some(city => dist2(p, city.p) < reach * reach);
+      };
+      const viable = settlementSuitability(w, p, hasMarketAccess, region);
       // The coast and river valleys concentrate sparse settlement. Permanent
       // ice and the highest mountain belts still have no cities.
       if (viable < 1) {

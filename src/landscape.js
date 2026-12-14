@@ -151,6 +151,7 @@ export function contextAt(w, x, y) {
       irrigable: 0,
       floodRisk: 1,
       access: 0,
+      isolation: 0,
       resources: {
         freshWater: water === 'ocean' ? 0 : channel?.intermittent ? 0.38 : 1,
         marine: water === 'ocean' ? 1 : 0,
@@ -172,5 +173,14 @@ export function contextAt(w, x, y) {
   const system = landSystem(rock, env, ground.elevation, slope, coast, channel);
   const relative = ground.elevation - (h(-510, 0) + h(510, 0) + h(0, -510) + h(0, 510)) / 4;
   const landform = landShape(ground.elevation, slope, relative, coast, channel, system);
-  return { ...common, landform, cover: env.natural || 'open', slope, aspect, coast, ...system };
+  return {
+    ...common,
+    landform,
+    cover: env.natural || 'open',
+    slope,
+    aspect,
+    coast,
+    isolation: env.isolation,
+    ...system
+  };
 }
