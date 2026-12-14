@@ -75,6 +75,70 @@ function subwayExtent(ps, indices, seed) {
   const overrun = (i, j) => lerp(ps[i], ps[j], Math.min(1, (65 + roll(seed, i) * 50) / dist(ps[i], ps[j])));
   return [overrun(first, first - 1), ...ps.slice(first, last + 1), overrun(last, last + 1)];
 }
+// Two arterials sometimes select the same village from nearly the same
+// direction. Keep the stronger road into town and branch from one of its
+// existing vertices where the other alignment has room to turn away.
+function villageFork(main, branch, dry, junctions) {
+  if (dist(along(main, 100), along(branch, 100)) > 10.5) return;
+  const limit = Math.min(2800, length(branch) - 250);
+  let at = 0;
+  for (let i = 1; i < main.length - 1; i++) {
+    const join = main[i];
+    at += dist(main[i - 1], join);
+    if (at > limit) break;
+    if (at < 160 || junctions.some(p => dist2(p, join) < 140 ** 2)) continue;
+    const turn = along(branch, at + 85),
+      resume = along(branch, at + 170);
+    if (
+      main.some(
+        (p, k) => k && (segDist2(turn, main[k - 1], p) < 38 ** 2 || segDist2(resume, main[k - 1], p) < 30 ** 2)
+      )
+    )
+      continue;
+    const tangent = unit(sub(main[i + 1], join)),
+      exit = unit(sub(turn, join));
+    if (Math.abs(dot(tangent, exit)) > 0.94 || dist(join, turn) > 200) continue;
+    const curve = smooth([join, turn, resume], 2);
+    if (!dry(curve)) continue;
+    let d = 0;
+    for (let j = 1; j < branch.length; j++) {
+      d += dist(branch[j - 1], branch[j]);
+      if (d > at + 170.01) {
+        junctions.push(join);
+        return curve.concat(branch.slice(j));
+      }
+    }
+  }
+}
+function shareVillageRoads(arteries, dry, centre) {
+  const ends = new Map(),
+    junctions = [];
+  // The through arteries are two-way. Never collapse a paired carriageway.
+  const ordered = arteries
+    .filter(f => !f.tags.oneway)
+    .sort((a, b) => Number(b.tags.highway === 'trunk') - Number(a.tags.highway === 'trunk'));
+  for (const f of ordered) {
+    for (const reverse of [false, true]) {
+      const branch = reverse ? f.p.slice().reverse() : f.p;
+      const k = key(branch[0]),
+        others = ends.get(k) ?? [];
+      let fork;
+      for (const main of others) {
+        fork = villageFork(main, branch, dry, junctions);
+        if (fork) break;
+      }
+      if (fork) f.p = reverse ? fork.reverse() : fork;
+      else {
+        others.push(branch);
+        ends.set(k, others);
+      }
+    }
+  }
+  for (const f of arteries) {
+    f.box = bounds(f.p);
+    f.numbering = avenueNumbering(f.p, centre);
+  }
+}
 export function metroLayout(w, t) {
   return w.conurbations.get(t.id, () => {
     const ground = metroGround(w, t),
@@ -262,7 +326,8 @@ export function metroLayout(w, t) {
       ps.every((a, i) => land(w, ...a) > 0.002 && (i === 0 || land(w, ...lerp(a, ps[i - 1], 0.5)) > 0.002));
     const endpoint = (a, p) => a.rim.reduce((best, q) => (dist2(p, q) < dist2(p, best) ? q : best));
     // Continue the arterial to a settlement beyond the outermost built block.
-    for (const rd of roads.filter(f => f.id.includes('/artery'))) {
+    const arteries = roads.filter(f => f.id.includes('/artery'));
+    for (const rd of arteries) {
       for (const start of [false, true]) {
         const path = start ? rd.p.slice().reverse() : rd.p;
         const tip = path.at(-1),
@@ -285,9 +350,8 @@ export function metroLayout(w, t) {
         }
         if (start) rd.p = path.reverse();
       }
-      rd.box = bounds(rd.p);
-      rd.numbering = avenueNumbering(rd.p, t.p);
     }
+    shareVillageRoads(arteries, dry, t.p);
     const approaches = [];
     for (const a of nearby) {
       if (linked.has(a.id) || a.head) continue;
