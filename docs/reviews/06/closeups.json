@@ -10,7 +10,8 @@
       "y": 18727701,
       "z": 10.58,
       "match": "Syros and Tinos",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#9.89/37.5/25.055"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#9.89/37.5/25.055",
+      "revision": "2e92f006"
     },
     {
       "issue": 81,
@@ -21,7 +22,8 @@
       "y": -1704.01,
       "z": 16.73,
       "match": "Green space near Sokol in Moscow",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.55/55.8028/37.5192"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.55/55.8028/37.5192",
+      "revision": "2e92f006"
     },
     {
       "issue": 82,
@@ -32,7 +34,8 @@
       "y": -1347.69,
       "z": 17.79,
       "match": "Clapham Junction and the station footbridge",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.75/51.4645/-0.1706"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.75/51.4645/-0.1706",
+      "revision": "2e92f006"
     },
     {
       "issue": 83,
@@ -43,7 +46,8 @@
       "y": 7304857,
       "z": 18.09,
       "match": "Seafront by Whitstable Harbour",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.06/51.36123/1.0231"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.06/51.36123/1.0231",
+      "revision": "2e92f006"
     },
     {
       "issue": 84,
@@ -54,7 +58,8 @@
       "y": -10801342,
       "z": 18.03,
       "match": "Stortorget and the streets of Helsingborg",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.84/56.04716/12.6956"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.84/56.04716/12.6956",
+      "revision": "2e92f006"
     },
     {
       "issue": 85,
@@ -65,7 +70,8 @@
       "y": -20178808,
       "z": 5.81,
       "match": "Yukon River and tributaries",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#4.31/63.17/-139.1"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#4.31/63.17/-139.1",
+      "revision": "2e92f006"
     },
     {
       "issue": 86,
@@ -76,7 +82,8 @@
       "y": -11522.9,
       "z": 15.03,
       "match": "M4 and the Heathrow spur",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#13.99/51.493/-0.455"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#13.99/51.493/-0.455",
+      "revision": "2e92f006"
     },
     {
       "issue": 87,
@@ -87,7 +94,8 @@
       "y": 6692714.63,
       "z": 15.08,
       "match": "Lakes at Watermead Country Park",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14/52.6775/-1.1064"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14/52.6775/-1.1064",
+      "revision": "2e92f006"
     },
     {
       "issue": 88,
@@ -98,7 +106,8 @@
       "y": 849960,
       "z": 16.57,
       "match": "Aylsham and the fields to the north",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.49/52.8011/1.2526"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.49/52.8011/1.2526",
+      "revision": "2e92f006"
     },
     {
       "issue": 89,
@@ -109,7 +118,8 @@
       "y": -3740,
       "z": 15.06,
       "match": "Foreshore east of Whitstable Harbour",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.03/51.3622/1.0342"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.03/51.3622/1.0342",
+      "revision": "2e92f006"
     }
   ]
 }

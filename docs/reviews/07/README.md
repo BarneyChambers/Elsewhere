@@ -8,13 +8,17 @@ Use the camera fragment after the filename in the address bar of the offline vie
 
 All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://openmaptiles.org/) references use data by [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and are hosted by the project.
 
+The follow-up uses commit `2e92f006` and viewer checksum `886c85ea5c02`. Each pair uses the same seed, zoom and camera.
+
 ## 01 · Norhaven
 
 `#seed=Survey-f327cf18&x=12247378&y=6143696&z=5.36`
 
 [Compare with Eastern North America, Atlantic shelf and Appalachians](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#4.57/42.2/-76.3) · 2434.89 m/px
 
-[![Generated 01-world](01-world.webp)](01-world.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 01-world](01-world.webp)](01-world.webp) | [![Follow-up 01-world](01-world-after.webp)](01-world-after.webp) |
 
 ## 02 · Desert
 
@@ -22,7 +26,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Mangystau, the Caspian Desert coast near Aktau](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#6.8/44.67/51.83) · 497.88 m/px · [#95](https://github.com/BarneyChambers/Elsewhere/issues/95)
 
-[![Generated 02-biome](02-biome.webp)](02-biome.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 02-biome](02-biome.webp)](02-biome.webp) | [![Follow-up 02-biome](02-biome-after.webp)](02-biome-after.webp) |
 
 - [#95](https://github.com/BarneyChambers/Elsewhere/issues/95) Show connecting roads for isolated desert cities
 
@@ -32,7 +38,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Greater Stockholm and the Mälaren corridor](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#8.87/59.33/18.07) · 85.61 m/px
 
-[![Generated 03-metro](03-metro.webp)](03-metro.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 03-metro](03-metro.webp)](03-metro.webp) | [![Follow-up 03-metro](03-metro-after.webp)](03-metro-after.webp) |
 
 ## 04 · Puncak Maju
 
@@ -40,7 +48,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Sumbawa, fields and villages southeast of Sumbawa Besar](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#12.56/-8.585/117.526) · 12.81 m/px · [#96](https://github.com/BarneyChambers/Elsewhere/issues/96)
 
-[![Generated 04-village](04-village.webp)](04-village.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 04-village](04-village.webp)](04-village.webp) | [![Follow-up 04-village](04-village-after.webp)](04-village-after.webp) |
 
 - [#96](https://github.com/BarneyChambers/Elsewhere/issues/96) Scale apartment heights and frequency to village size
 
@@ -50,7 +60,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Kathgodam and northeast Haldwani, Uttarakhand](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.36/29.249/79.543) · 3.25 m/px · [#97](https://github.com/BarneyChambers/Elsewhere/issues/97) · [#98](https://github.com/BarneyChambers/Elsewhere/issues/98)
 
-[![Generated 05-town](05-town.webp)](05-town.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 05-town](05-town.webp)](05-town.webp) | [![Follow-up 05-town](05-town-after.webp)](05-town-after.webp) |
 
 - [#97](https://github.com/BarneyChambers/Elsewhere/issues/97) Represent shared mainline tracks once at the station
 - [#98](https://github.com/BarneyChambers/Elsewhere/issues/98) Give mainline stations a platform and walking access
@@ -61,7 +73,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Balaklava harbour and seafront streets](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.46/44.4995/33.5993) · 2.48 m/px · [#90](https://github.com/BarneyChambers/Elsewhere/issues/90)
 
-[![Generated 06-coast](06-coast.webp)](06-coast.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 06-coast](06-coast.webp)](06-coast.webp) | [![Follow-up 06-coast](06-coast-after.webp)](06-coast-after.webp) |
 
 - [#90](https://github.com/BarneyChambers/Elsewhere/issues/90) Fit the marina and its entrance to the actual cove
 
@@ -71,7 +85,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Manchester, M602 junction 3 by Regent Road](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#13.28/53.479/-2.282) · 4.69 m/px · [#91](https://github.com/BarneyChambers/Elsewhere/issues/91)
 
-[![Generated 07-interchange](07-interchange.webp)](07-interchange.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 07-interchange](07-interchange.webp)](07-interchange.webp) | [![Follow-up 07-interchange](07-interchange-after.webp)](07-interchange-after.webp) |
 
 - [#91](https://github.com/BarneyChambers/Elsewhere/issues/91) Keep motorway traffic on the correct side at exit 31
 
@@ -81,7 +97,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Malmö, Möllevången near Triangeln station](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.48/55.5929/13.002) · 0.97 m/px · [#94](https://github.com/BarneyChambers/Elsewhere/issues/94)
 
-[![Generated 08-ward](08-ward.webp)](08-ward.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 08-ward](08-ward.webp)](08-ward.webp) | [![Follow-up 08-ward](08-ward-after.webp)](08-ward-after.webp) |
 
 - [#94](https://github.com/BarneyChambers/Elsewhere/issues/94) Connect residential doors to private approaches
 
@@ -91,7 +109,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Berlin, museum grounds along the Spree](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.21/52.5208/13.3966) · 1.26 m/px · [#92](https://github.com/BarneyChambers/Elsewhere/issues/92) · [#93](https://github.com/BarneyChambers/Elsewhere/issues/93)
 
-[![Generated 09-landmark](09-landmark.webp)](09-landmark.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 09-landmark](09-landmark.webp)](09-landmark.webp) | [![Follow-up 09-landmark](09-landmark-after.webp)](09-landmark-after.webp) |
 
 - [#92](https://github.com/BarneyChambers/Elsewhere/issues/92) Add a public garden approach from Blumenweg
 - [#93](https://github.com/BarneyChambers/Elsewhere/issues/93) Keep roadside trunks clear of pedestrian paths
@@ -102,7 +122,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Alexandria, shopping streets near El Raml](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#18.22/31.2005/29.9029) · 0.22 m/px · [#94](https://github.com/BarneyChambers/Elsewhere/issues/94) · [#99](https://github.com/BarneyChambers/Elsewhere/issues/99)
 
-[![Generated 10-street](10-street.webp)](10-street.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 10-street](10-street.webp)](10-street.webp) | [![Follow-up 10-street](10-street-after.webp)](10-street-after.webp) |
 
 - [#94](https://github.com/BarneyChambers/Elsewhere/issues/94) Connect residential doors to private approaches
 - [#99](https://github.com/BarneyChambers/Elsewhere/issues/99) Join school paths to a mapped doorway

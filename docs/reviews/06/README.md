@@ -20,7 +20,7 @@ The follow-up uses commit `306ebbb4` and viewer checksum `2dc39ca03379`. Each pa
 | --- | --- |
 | [![Reviewed 01-world](01-world.webp)](01-world.webp) | [![Follow-up 01-world](01-world-after.webp)](01-world-after.webp) |
 
-- [#85](https://github.com/BarneyChambers/Elsewhere/issues/85) Keep the longest rivers visible on the continental map
+- [#85](https://github.com/BarneyChambers/Elsewhere/issues/85) Keep the longest rivers visible on the continental map — A 553 km river keeps all 26 reaches through to its lake outlet at zooms 4 and 5. Across 16 windows, all 333 sampled reaches at zoom 5 matched regional drainage at zoom 6. The rivers layer controls them.
 
 ## 02 · Pınarçeşme
 
@@ -32,7 +32,7 @@ The follow-up uses commit `306ebbb4` and viewer checksum `2dc39ca03379`. Each pa
 | --- | --- |
 | [![Reviewed 02-capital](02-capital.webp)](02-capital.webp) | [![Follow-up 02-capital](02-capital-after.webp)](02-capital-after.webp) |
 
-- [#80](https://github.com/BarneyChambers/Elsewhere/issues/80) Connect existing terminals on inhabited islands
+- [#80](https://github.com/BarneyChambers/Elsewhere/issues/80) Connect existing terminals on inhabited islands — Linked two island terminals by a 33.07 km ferry via the harbour mouths. A second crossing spans 39.03 km. Of 74 potential pairs, 33 passed with no dry or breakwater intersections at 1 m checks. Passenger ferries appear at z8 and stay out of walking and driving routes. The viewer now draws the dashed route over the sea and under the decks.
 
 ## 03 · গোপালগ্রাম
 
@@ -44,7 +44,7 @@ The follow-up uses commit `306ebbb4` and viewer checksum `2dc39ca03379`. Each pa
 | --- | --- |
 | [![Reviewed 03-metro](03-metro.webp)](03-metro.webp) | [![Follow-up 03-metro](03-metro-after.webp)](03-metro-after.webp) |
 
-- [#86](https://github.com/BarneyChambers/Elsewhere/issues/86) Give the E54 and E79 motorway fork curved ramps
+- [#86](https://github.com/BarneyChambers/Elsewhere/issues/86) Give the E54 and E79 motorway fork curved ramps — The E54 to E79 turn now follows a 288 m route with a largest bend of 12°. All six movements passed on two forks. Across 102 seeds, 35 of 53 interior approaches had space for flyovers and all 140 ramps routed. Wet or tight sites retain the previous layout.
 
 ## 04 · 兴谷
 
@@ -56,7 +56,7 @@ The follow-up uses commit `306ebbb4` and viewer checksum `2dc39ca03379`. Each pa
 | --- | --- |
 | [![Reviewed 04-village](04-village.webp)](04-village.webp) | [![Follow-up 04-village](04-village-after.webp)](04-village-after.webp) |
 
-- [#87](https://github.com/BarneyChambers/Elsewhere/issues/87) Distinguish enclosed lakes from open sea across tiles
+- [#87](https://github.com/BarneyChambers/Elsewhere/issues/87) Distinguish enclosed lakes from open sea across tiles — All seven enclosed lake centres now agree across habitat, terrain, detailed water shapes and exports. A lake spanning four sheets retained one identity. A 38.7 km winding inlet remains open sea. Coarse contours and very thin edges can still differ at low zoom. The replay also caught and fixed placeholder text on unnamed water.
 
 ## 05 · Woodcombe
 
@@ -68,7 +68,7 @@ The follow-up uses commit `306ebbb4` and viewer checksum `2dc39ca03379`. Each pa
 | --- | --- |
 | [![Reviewed 05-town](05-town.webp)](05-town.webp) | [![Follow-up 05-town](05-town-after.webp)](05-town-after.webp) |
 
-- [#88](https://github.com/BarneyChambers/Elsewhere/issues/88) Match the street network to the settled edge of Woodcombe
+- [#88](https://github.com/BarneyChambers/Elsewhere/issues/88) Match the street network to the settled edge of Woodcombe — Removed 1,312 m of empty road loops in Woodcombe and kept all 3,974 buildings. Across 71 towns the check found 22 unused cuts in 12 towns. All 134,216 building IDs, 75,439 joined frontages and 437 through links remain.
 
 ## 06 · শ্রীতলা
 
@@ -80,8 +80,8 @@ The follow-up uses commit `306ebbb4` and viewer checksum `2dc39ca03379`. Each pa
 | --- | --- |
 | [![Reviewed 06-coast](06-coast.webp)](06-coast.webp) | [![Follow-up 06-coast](06-coast-after.webp)](06-coast-after.webp) |
 
-- [#83](https://github.com/BarneyChambers/Elsewhere/issues/83) Trim dry beaches around buildings and water
-- [#89](https://github.com/BarneyChambers/Elsewhere/issues/89) Give suitable shallow shores a tidal foreshore
+- [#83](https://github.com/BarneyChambers/Elsewhere/issues/83) Trim dry beaches around buildings and water — Clipped dry beaches to the detailed shore and developed frontage. The six-storey apartment and 83.14 m walk to the pier remain. The two test areas retain 19 and 25 patches of dry sand with no measured intrusions into buildings or sea.
+- [#89](https://github.com/BarneyChambers/Elsewhere/issues/89) Give suitable shallow shores a tidal foreshore — A 19,111 m² sand flat now follows the gently sloping shore. Steep, exposed water stays open. All 40 tidal pieces in a three-coast sample avoided dry beaches, buildings, marinas and approaches.
 
 ## 07 · Павловка
 
@@ -93,7 +93,7 @@ The follow-up uses commit `306ebbb4` and viewer checksum `2dc39ca03379`. Each pa
 | --- | --- |
 | [![Reviewed 07-station](07-station.webp)](07-station.webp) | [![Follow-up 07-station](07-station-after.webp)](07-station-after.webp) |
 
-- [#81](https://github.com/BarneyChambers/Elsewhere/issues/81) Add walks and planting to large urban parks
+- [#81](https://github.com/BarneyChambers/Elsewhere/issues/81) Add walks and planting to large urban parks — Four entrances and 64 trees fill the park south of the station. A 523 m walk connects two of its gates without opening a shortcut for cars. A second park gained five entrances and 166 trees.
 
 ## 08 · Old quarter
 
@@ -105,7 +105,7 @@ The follow-up uses commit `306ebbb4` and viewer checksum `2dc39ca03379`. Each pa
 | --- | --- |
 | [![Reviewed 08-ward](08-ward.webp)](08-ward.webp) | [![Follow-up 08-ward](08-ward-after.webp)](08-ward-after.webp) |
 
-- [#82](https://github.com/BarneyChambers/Elsewhere/issues/82) Create a public walk across long rail barriers
+- [#82](https://github.com/BarneyChambers/Elsewhere/issues/82) Create a public walk across long rail barriers — A pedestrian tunnel reduced the walk from 998.37 m to 52.04 m. The drive remains 998.37 m. There are two stair flights, so this crossing is explicitly marked as inaccessible to wheelchairs. A second station gained a 62 m walk.
 
 ## 09 · Кофейня «Лесновск»
 
@@ -117,7 +117,7 @@ The follow-up uses commit `306ebbb4` and viewer checksum `2dc39ca03379`. Each pa
 | --- | --- |
 | [![Reviewed 09-shopping](09-shopping.webp)](09-shopping.webp) | [![Follow-up 09-shopping](09-shopping-after.webp)](09-shopping-after.webp) |
 
-- [#83](https://github.com/BarneyChambers/Elsewhere/issues/83) Trim dry beaches around buildings and water
+- [#83](https://github.com/BarneyChambers/Elsewhere/issues/83) Trim dry beaches around buildings and water — Clipped dry beaches to the detailed shore and developed frontage. The six-storey apartment and 83.14 m walk to the pier remain. The two test areas retain 19 and 25 patches of dry sand with no measured intrusions into buildings or sea.
 
 ## 10 · Järnsta
 
@@ -129,4 +129,4 @@ The follow-up uses commit `306ebbb4` and viewer checksum `2dc39ca03379`. Each pa
 | --- | --- |
 | [![Reviewed 10-street](10-street.webp)](10-street.webp) | [![Follow-up 10-street](10-street-after.webp)](10-street-after.webp) |
 
-- [#84](https://github.com/BarneyChambers/Elsewhere/issues/84) Separate converging roads and pavements in Järnsta
+- [#84](https://github.com/BarneyChambers/Elsewhere/issues/84) Separate converging roads and pavements in Järnsta — A 197 m stretch of overlapping roads has cleared in this view. The closest approaches now last at most 18 m at junctions. All 72 frontages and both car parks still connect. Some addresses and the west car park moved. Five cape towns now use a shared high street.
