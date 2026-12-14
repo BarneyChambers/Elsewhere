@@ -1,18 +1,121 @@
-# Elsewhere
+<p align="center">
+  <img width="100%" src="docs/images/elsewhere.svg" alt="Elsewhere — a procedural atlas for JavaScript games">
+</p>
 
-Elsewhere generates a fictional, scrollable world for JavaScript games. The same seed and coordinates reproduce the same place within a generator version. The offline viewer draws from the same features as the game API.
+<p align="center">
+  <a href="#start-exploring"><b>Quick start</b></a> &nbsp; · &nbsp;
+  <a href="#a-tour-of-the-world"><b>Gallery</b></a> &nbsp; · &nbsp;
+  <a href="#how-the-layers-fit-together"><b>How it works</b></a> &nbsp; · &nbsp;
+  <a href="#use-it-in-a-game"><b>Game API</b></a> &nbsp; · &nbsp;
+  <a href="#export-a-district"><b>Exports</b></a>
+</p>
 
-Use Node.js 20 or later. From the repository root, run `node tools/build.mjs`, then open `Elsewhere.html` in a browser. No server, package installation or API key is needed to build the viewer.
+**Type a seed and explore a fictional world down to the corner café.** Follow a river across a city, take the railway out to the coast, or zoom out until the entire region fits on screen. Elsewhere generates the places you visit as you move, using the same JavaScript engine for the map, search results and game data.
 
-```js
-import { createWorld } from './src/index.js';
+![Northwick, a generated city with a winding river, bridges and individual street blocks](docs/images/hero.png)
 
-const world = createWorld('Halcyon');
-const chunk = world.chunk(0, 0, 16);
-console.log(chunk.id, chunk.features.length);
+<p align="center"><sub>Northwick &nbsp; / &nbsp; Halcyon &nbsp; / &nbsp; Zoom 15.51 &nbsp; / &nbsp; Captured in the offline viewer</sub></p>
+
+## Start exploring
+
+From a checkout, build with **Node.js 20 or later**.
+
+```sh
+node tools/build.mjs
 ```
 
-Coordinates use ground metres, with east positive on X and south positive on Y. Use `node tools/export.mjs exports Halcyon 0 -165 3200 2600` to create a local OSM XML extract, GeoJSON, a road graph and game data. The geographic coordinates are synthetic. Never upload them to OpenStreetMap.
+Open **Elsewhere.html** in a browser. The file contains the engine, viewer, web worker, fonts and symbols. You can copy it to another computer and run it offline without a server, an API key or an install step.
 
-The project uses an original generator, styling and symbols derived from [OpenStreetMap Carto](https://github.com/openstreetmap-carto/openstreetmap-carto), and libraries and fonts under the licences in [vendor](vendor/). The optional reference renderer uses a separate checkout of the upstream style.
+| Try this | What to look for |
+| :-- | :-- |
+| **P** → Explore | Jump from the starting metropolis to a harbour, a peninsula or the open ocean. |
+| **P** → Nearby | Search for cafés, bakeries or pharmacies. Pick a result to inspect the generated feature. |
+| **P** → Languages | Show the language overlay or jump to a city in any of 16 languages. |
+| **L** → Layers | Separate buildings, transport, greenery and labels. Toggle the terrain colours. |
+| **D** → Pick two points | Trace a driving route across the local street network. |
+| **R** · **Home** · **M** · **E** | Roll a new seed, return to the starting city, hide the controls or export the view. |
 
+## A tour of the world
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/world.png" alt="Coasts, highlands and the open sea at continental scale"><br><b>Continental scale</b><br>Climate and elevation colour the land between ocean basins.</td>
+<td width="50%"><img src="docs/images/head.png" alt="A line of coastal towns linked by roads above a harbour"><br><b>Along the coast</b><br>Towns follow the shoreline with rail, a harbour and farmland inland.</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/language.png" alt="Language overlay with Bengali, Hindi, Urdu and Arabic areas"><br><b>Regional names</b><br>Neighbouring settlements share naming traditions across broad areas.</td>
+<td width="50%"><img src="docs/images/route.png" alt="A blue driving route crossing the river between two districts"><br><b>Street network</b><br>Junctions and connected roads become a graph for local pathfinding.</td>
+</tr>
+</table>
+
+### From a search result to a game object
+
+![Cafés in central Northwick with numbered pins, names and distances](docs/images/shops.png)
+
+The search runs against the generated world, including streets beyond the screen. Each result includes its feature ID, tags, coordinates and straight-line distance. Your game can reuse the same café as a meeting point, a delivery address or a saved destination.
+
+## How the layers fit together
+
+![An exploded illustration showing terrain, settlement networks, street blocks and gameplay features](docs/images/layers.svg)
+
+1. **Start with the land.** A seed controls continuous fields for coastlines, relief, moisture and temperature. The engine samples them wherever the player looks.
+2. **Place the population.** The regional network connects settlements at different scales. Large cities grow around several centres and transit stops. Neighbouring towns can merge into the outskirts.
+3. **Build a neighbourhood.** Roads and riverbanks enclose districts. The generator divides these into blocks, assigns land uses and fits buildings to street frontages. Demand falls toward the countryside.
+4. **Ask for a view.** A browser worker generates only the requested area and level of detail. Canvas draws the layers, then places labels where they fit. Game code can query the same world without loading the viewer.
+
+## Use it in a game
+
+```js
+import { createWorld, route } from './src/index.js';
+
+const world = createWorld('Halcyon');
+const player = [0, 0];
+const [cafe] = world.nearby(player, 'cafe', { radius: 1200, limit: 1 });
+
+if (cafe) {
+  const trip = route(world, player, cafe.p);
+  console.log(cafe.name, cafe.feature.tags, trip?.metres);
+}
+
+const chunk = world.chunk(0, 0, 16);
+const buildings = chunk.features.filter(f => f.tags.building);
+console.log(chunk.id, buildings.length);
+```
+
+- **World space** uses metres. X increases eastward and Y increases southward. The origin is the starting city.
+- **Streaming** uses integer chunk indices, including negative ones. Features crossing a boundary can appear in both chunks. Deduplicate by feature ID.
+- **Saves** should keep the seed, generator version, coordinates and player changes. Upgrades can change names and geometry.
+- **Detail** depends on zoom. Use an overview for long journeys and request small windows at street level. Routes are computed within a local window and can return `null`.
+
+## Export a district
+
+Use the viewer for a PNG or local extract. For a reproducible 3.2 × 2.6 km extract around Northwick, run the command below. Arguments are output directory, seed, centre X, centre Y, width and height.
+
+```sh
+node tools/export.mjs exports Halcyon 0 -165 3200 2600
+```
+
+| File | Use |
+| :-- | :-- |
+| `world.json` | Game geometry in local metres with tags and feature IDs |
+| `streets.json` | Nodes and edges for local navigation |
+| `region.geojson` | Inspection in GIS tools |
+| `region.osm` | OSM XML for an isolated import and reference rendering |
+| `manifest.json` | Bounds, feature counts, version and checksum |
+
+> **Fictional geography.** Exports place the local map at synthetic geographic coordinates. Never upload these features to OpenStreetMap. The interactive viewer interprets a selection of Carto styles. The optional [reference renderer](carto/) runs the upstream stylesheet separately.
+
+## Inside the repository
+
+| Directory | What lives here |
+| :-- | :-- |
+| [src](src/) | Seeded geography, regional networks, urban growth, search, rendering and exports |
+| [app](app/) | Browser interface, map controls and background worker |
+| [tools](tools/) | Offline packer, exporter, benchmark, font and style tooling |
+| [tests](tests/) | Generator tests, browser checks and independent geometry validation |
+| [docs](docs/) | [Carto layer inventory](docs/carto-layers.csv) and screenshots |
+| [vendor](vendor/) | Bundled libraries, fonts and third-party notices |
+
+Run `node --test tests/world.test.js` for the core checks and `node --expose-gc tools/benchmark.mjs` to measure cold generation, nearby movement and memory use.
+
+The original world generator uses [OpenStreetMap tagging conventions](https://wiki.openstreetmap.org/wiki/Map_features) and styling derived from [OpenStreetMap Carto](https://github.com/openstreetmap-carto/openstreetmap-carto). It generates its own geometry and names. No live tile service is required.
