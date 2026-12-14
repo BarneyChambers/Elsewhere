@@ -8,13 +8,17 @@ Use the camera fragment after the filename in the address bar of the offline vie
 
 All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://openmaptiles.org/) references use data by [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and are hosted by the project.
 
+The follow-up uses commit `c1cf5306` and viewer checksum `f38769321712`. Each pair uses the same seed, zoom and camera.
+
 ## 01 · Open water
 
 `#seed=Survey-c10e4630&x=17005240&y=8028344&z=4.92`
 
 [Compare with Central Mediterranean, Sardinia, Sicily and North Africa](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#4.21/38.5/11.2) · 3303.18 m/px
 
-[![Generated 01-world](01-world.webp)](01-world.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 01-world](01-world.webp)](01-world.webp) | [![Follow-up 01-world](01-world-after.webp)](01-world-after.webp) |
 
 ## 02 · مرج البحر
 
@@ -22,9 +26,11 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Tunis, Cap Bon and the Gulf of Hammamet](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#7.17/36.76/10.31) · 436.44 m/px · [#41](https://github.com/BarneyChambers/Elsewhere/issues/41)
 
-[![Generated 02-capital](02-capital.webp)](02-capital.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 02-capital](02-capital.webp)](02-capital.webp) | [![Follow-up 02-capital](02-capital-after.webp)](02-capital-after.webp) |
 
-- [#41](https://github.com/BarneyChambers/Elsewhere/issues/41) Keep regional primary links visible at zoom seven
+- [#41](https://github.com/BarneyChambers/Elsewhere/issues/41) Keep regional primary links visible at zoom seven — At zoom 7.84 all 27 regional primary links are now drawn beneath the trunk roads. Cities farther than 1,150 m from any visible road dropped from 23 of 34 to ten.
 
 ## 03 · Лесноград
 
@@ -32,7 +38,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Odesa and the northwestern Black Sea](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#9.64/46.51/30.71) · 67.63 m/px
 
-[![Generated 03-metro](03-metro.webp)](03-metro.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 03-metro](03-metro.webp)](03-metro.webp) | [![Follow-up 03-metro](03-metro-after.webp)](03-metro-after.webp) |
 
 ## 04 · Vila das Palmeiras
 
@@ -40,22 +48,27 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Ribeira de Odivelas near Ferreira do Alentejo, Portugal](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#12.65/38.16/-8.154) · 9.58 m/px · [#37](https://github.com/BarneyChambers/Elsewhere/issues/37) · [#38](https://github.com/BarneyChambers/Elsewhere/issues/38)
 
-[![Generated 04-village](04-village.webp)](04-village.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 04-village](04-village.webp)](04-village.webp) | [![Follow-up 04-village](04-village-after.webp)](04-village-after.webp) |
 
-- [#37](https://github.com/BarneyChambers/Elsewhere/issues/37) Keep benches and play areas clear of pedestrian paths
-- [#38](https://github.com/BarneyChambers/Elsewhere/issues/38) Move zebra crossings out of junctions
+- [#37](https://github.com/BarneyChambers/Elsewhere/issues/37) Keep benches and play areas clear of pedestrian paths — Retained 66 benches across four test areas with at least 2.2 m clearance. None of the 49 play areas intersected a path. The river town alone had 12 conflicts beforehand.
+- [#38](https://github.com/BarneyChambers/Elsewhere/issues/38) Move zebra crossings out of junctions — Moved each reported crossing 12 m along its own street. The nearest other road centreline is now 11.42 m away in the river town and 13.94 m in the shopping district. All 77 crossings in five checked views cleared junctions.
 
 ## 05 · باب الشمس
 
 `#seed=Survey-986148f6&x=12642405&y=5494638&z=14.44`
 
-[Compare with Zagazig, Egypt, around the Bahr Mois canal](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#13.87/30.59/31.509) · 4.50 m/px · [#37](https://github.com/BarneyChambers/Elsewhere/issues/37) · [#38](https://github.com/BarneyChambers/Elsewhere/issues/38) · [#40](https://github.com/BarneyChambers/Elsewhere/issues/40)
+[Compare with Zagazig, Egypt, around the Bahr Mois canal](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#13.87/30.59/31.509) · 4.50 m/px · [#37](https://github.com/BarneyChambers/Elsewhere/issues/37) · [#38](https://github.com/BarneyChambers/Elsewhere/issues/38) · [#40](https://github.com/BarneyChambers/Elsewhere/issues/40) · [#42](https://github.com/BarneyChambers/Elsewhere/issues/42)
 
-[![Generated 05-town](05-town.webp)](05-town.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 05-town](05-town.webp)](05-town.webp) | [![Follow-up 05-town](05-town-after.webp)](05-town-after.webp) |
 
-- [#37](https://github.com/BarneyChambers/Elsewhere/issues/37) Keep benches and play areas clear of pedestrian paths
-- [#38](https://github.com/BarneyChambers/Elsewhere/issues/38) Move zebra crossings out of junctions
-- [#40](https://github.com/BarneyChambers/Elsewhere/issues/40) Measure long road addresses from the local town
+- [#37](https://github.com/BarneyChambers/Elsewhere/issues/37) Keep benches and play areas clear of pedestrian paths — Retained 66 benches across four test areas with at least 2.2 m clearance. None of the 49 play areas intersected a path. The river town alone had 12 conflicts beforehand.
+- [#38](https://github.com/BarneyChambers/Elsewhere/issues/38) Move zebra crossings out of junctions — Moved each reported crossing 12 m along its own street. The nearest other road centreline is now 11.42 m away in the river town and 13.94 m in the shopping district. All 77 crossings in five checked views cleared junctions.
+- [#40](https://github.com/BarneyChambers/Elsewhere/issues/40) Measure long road addresses from the local town — Regional roads now count from the local end. The three examples changed from 33523, 25446 and 18823 to 86, 39 and 6. All three districts have zero addresses above 2,000 in their 1.9 km samples.
+- [#42](https://github.com/BarneyChambers/Elsewhere/issues/42) Distinguish adjacent roads with duplicate addresses — The two Åkerby streets have separate names. Repeated full addresses in the four sample districts fell from 1,558 to 22 across 22,497 addressed buildings. No remaining repeats were within 200 m of one another in those windows.
 
 ## 06 · Заречинск
 
@@ -63,13 +76,15 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Zelenogradsk on the Baltic coast](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#12.86/54.958/20.482) · 6.06 m/px · [#30](https://github.com/BarneyChambers/Elsewhere/issues/30) · [#31](https://github.com/BarneyChambers/Elsewhere/issues/31) · [#32](https://github.com/BarneyChambers/Elsewhere/issues/32) · [#37](https://github.com/BarneyChambers/Elsewhere/issues/37) · [#38](https://github.com/BarneyChambers/Elsewhere/issues/38)
 
-[![Generated 06-coast](06-coast.webp)](06-coast.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 06-coast](06-coast.webp)](06-coast.webp) | [![Follow-up 06-coast](06-coast-after.webp)](06-coast-after.webp) |
 
-- [#30](https://github.com/BarneyChambers/Elsewhere/issues/30) Connect clipped promenades to town
-- [#31](https://github.com/BarneyChambers/Elsewhere/issues/31) Keep coastal avenues and pavements out of bays
-- [#32](https://github.com/BarneyChambers/Elsewhere/issues/32) Keep driveways on dry land
-- [#37](https://github.com/BarneyChambers/Elsewhere/issues/37) Keep benches and play areas clear of pedestrian paths
-- [#38](https://github.com/BarneyChambers/Elsewhere/issues/38) Move zebra crossings out of junctions
+- [#30](https://github.com/BarneyChambers/Elsewhere/issues/30) Connect clipped promenades to town — Removed two isolated fragments totalling 684.3 m. All six reachable promenade sections and the ferry walk survived. In 36 more coastal cities all 218 retained promenade sections reached the road network.
+- [#31](https://github.com/BarneyChambers/Elsewhere/issues/31) Keep coastal avenues and pavements out of bays — Kept 1,155.65 m of the inner avenue on land. Across 105 coastal seeds, none of 402 sampled road and pavement paths entered the sea at 2 m intervals.
+- [#32](https://github.com/BarneyChambers/Elsewhere/issues/32) Keep driveways on dry land — Checked three coastal squares, each 440 m across. All 147 retained approaches in the final build reached a road. Every corner of the 279 inspected footprints was on dry ground.
+- [#37](https://github.com/BarneyChambers/Elsewhere/issues/37) Keep benches and play areas clear of pedestrian paths — Retained 66 benches across four test areas with at least 2.2 m clearance. None of the 49 play areas intersected a path. The river town alone had 12 conflicts beforehand.
+- [#38](https://github.com/BarneyChambers/Elsewhere/issues/38) Move zebra crossings out of junctions — Moved each reported crossing 12 m along its own street. The nearest other road centreline is now 11.42 m away in the river town and 13.94 m in the shopping district. All 77 crossings in five checked views cleared junctions.
 
 ## 07 · مطار حصن السدرة
 
@@ -77,45 +92,88 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Milan Malpensa twin runways and Terminal 1](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#13.22/45.63/8.723) · 5.73 m/px · [#33](https://github.com/BarneyChambers/Elsewhere/issues/33) · [#34](https://github.com/BarneyChambers/Elsewhere/issues/34)
 
-[![Generated 07-airport](07-airport.webp)](07-airport.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 07-airport](07-airport.webp)](07-airport.webp) | [![Follow-up 07-airport](07-airport-after.webp)](07-airport-after.webp) |
 
-- [#33](https://github.com/BarneyChambers/Elsewhere/issues/33) Eliminate a duplicate taxiway
-- [#34](https://github.com/BarneyChambers/Elsewhere/issues/34) Connect buses to passenger entrances
+- [#33](https://github.com/BarneyChambers/Elsewhere/issues/33) Eliminate a duplicate taxiway — Overlapping taxiway length fell from 229.995 m to zero in the generated and exported linework. The apron still connects all nine stands and both runways.
+- [#34](https://github.com/BarneyChambers/Elsewhere/issues/34) Connect buses to passenger entrances — A main entrance now joins the bus and forecourt. All six walking routes passed across two airports, and cars could not follow either footpath. The terminal outline and door share an OSM node.
 
 ## 08 · Old quarter
 
 `#seed=Survey-10e39129&x=-620&y=-381&z=16.86`
 
-[Compare with Malmö old town and the gardens of Kungsparken](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.68/55.604/12.9905) · 0.84 m/px · [#35](https://github.com/BarneyChambers/Elsewhere/issues/35) · [#36](https://github.com/BarneyChambers/Elsewhere/issues/36) · [#37](https://github.com/BarneyChambers/Elsewhere/issues/37) · [#38](https://github.com/BarneyChambers/Elsewhere/issues/38) · [#40](https://github.com/BarneyChambers/Elsewhere/issues/40)
+[Compare with Malmö old town and the gardens of Kungsparken](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.68/55.604/12.9905) · 0.84 m/px · [#35](https://github.com/BarneyChambers/Elsewhere/issues/35) · [#36](https://github.com/BarneyChambers/Elsewhere/issues/36) · [#37](https://github.com/BarneyChambers/Elsewhere/issues/37) · [#38](https://github.com/BarneyChambers/Elsewhere/issues/38) · [#40](https://github.com/BarneyChambers/Elsewhere/issues/40) · [#42](https://github.com/BarneyChambers/Elsewhere/issues/42)
 
-[![Generated 08-ward](08-ward.webp)](08-ward.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 08-ward](08-ward.webp)](08-ward.webp) | [![Follow-up 08-ward](08-ward-after.webp)](08-ward-after.webp) |
 
-- [#35](https://github.com/BarneyChambers/Elsewhere/issues/35) Keep flowerbeds clear of the residence walks
-- [#36](https://github.com/BarneyChambers/Elsewhere/issues/36) Make customer entrances reachable on foot
-- [#37](https://github.com/BarneyChambers/Elsewhere/issues/37) Keep benches and play areas clear of pedestrian paths
-- [#38](https://github.com/BarneyChambers/Elsewhere/issues/38) Move zebra crossings out of junctions
-- [#40](https://github.com/BarneyChambers/Elsewhere/issues/40) Measure long road addresses from the local town
+- [#35](https://github.com/BarneyChambers/Elsewhere/issues/35) Keep flowerbeds clear of the residence walks — Moved two pairs of flowerbeds. In four residences, all 24 beds clear the paved walks. Approaches remain private.
+- [#36](https://github.com/BarneyChambers/Elsewhere/issues/36) Make customer entrances reachable on foot — All 382 premises in the three street views have customer approaches. All 376 checked home approaches remain private. A 289 m walk links the two sampled shop doors.
+- [#37](https://github.com/BarneyChambers/Elsewhere/issues/37) Keep benches and play areas clear of pedestrian paths — Retained 66 benches across four test areas with at least 2.2 m clearance. None of the 49 play areas intersected a path. The river town alone had 12 conflicts beforehand.
+- [#38](https://github.com/BarneyChambers/Elsewhere/issues/38) Move zebra crossings out of junctions — Moved each reported crossing 12 m along its own street. The nearest other road centreline is now 11.42 m away in the river town and 13.94 m in the shopping district. All 77 crossings in five checked views cleared junctions.
+- [#40](https://github.com/BarneyChambers/Elsewhere/issues/40) Measure long road addresses from the local town — Regional roads now count from the local end. The three examples changed from 33523, 25446 and 18823 to 86, 39 and 6. All three districts have zero addresses above 2,000 in their 1.9 km samples.
+- [#42](https://github.com/BarneyChambers/Elsewhere/issues/42) Distinguish adjacent roads with duplicate addresses — The two Åkerby streets have separate names. Repeated full addresses in the four sample districts fell from 1,558 to 22 across 22,497 addressed buildings. No remaining repeats were within 200 m of one another in those windows.
 
 ## 09 · Kedai Kopi Tanjung Harapan
 
 `#seed=Survey-a87bd493&x=-10254022&y=-16991204&z=17.49`
 
-[Compare with Jalan Malioboro commercial district, Yogyakarta](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.12/-7.7955/110.3654) · 0.54 m/px · [#36](https://github.com/BarneyChambers/Elsewhere/issues/36) · [#37](https://github.com/BarneyChambers/Elsewhere/issues/37) · [#38](https://github.com/BarneyChambers/Elsewhere/issues/38) · [#40](https://github.com/BarneyChambers/Elsewhere/issues/40)
+[Compare with Jalan Malioboro commercial district, Yogyakarta](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.12/-7.7955/110.3654) · 0.54 m/px · [#36](https://github.com/BarneyChambers/Elsewhere/issues/36) · [#37](https://github.com/BarneyChambers/Elsewhere/issues/37) · [#38](https://github.com/BarneyChambers/Elsewhere/issues/38) · [#40](https://github.com/BarneyChambers/Elsewhere/issues/40) · [#42](https://github.com/BarneyChambers/Elsewhere/issues/42)
 
-[![Generated 09-shopping](09-shopping.webp)](09-shopping.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 09-shopping](09-shopping.webp)](09-shopping.webp) | [![Follow-up 09-shopping](09-shopping-after.webp)](09-shopping-after.webp) |
 
-- [#36](https://github.com/BarneyChambers/Elsewhere/issues/36) Make customer entrances reachable on foot
-- [#37](https://github.com/BarneyChambers/Elsewhere/issues/37) Keep benches and play areas clear of pedestrian paths
-- [#38](https://github.com/BarneyChambers/Elsewhere/issues/38) Move zebra crossings out of junctions
-- [#40](https://github.com/BarneyChambers/Elsewhere/issues/40) Measure long road addresses from the local town
+- [#36](https://github.com/BarneyChambers/Elsewhere/issues/36) Make customer entrances reachable on foot — All 382 premises in the three street views have customer approaches. All 376 checked home approaches remain private. A 289 m walk links the two sampled shop doors.
+- [#37](https://github.com/BarneyChambers/Elsewhere/issues/37) Keep benches and play areas clear of pedestrian paths — Retained 66 benches across four test areas with at least 2.2 m clearance. None of the 49 play areas intersected a path. The river town alone had 12 conflicts beforehand.
+- [#38](https://github.com/BarneyChambers/Elsewhere/issues/38) Move zebra crossings out of junctions — Moved each reported crossing 12 m along its own street. The nearest other road centreline is now 11.42 m away in the river town and 13.94 m in the shopping district. All 77 crossings in five checked views cleared junctions.
+- [#40](https://github.com/BarneyChambers/Elsewhere/issues/40) Measure long road addresses from the local town — Regional roads now count from the local end. The three examples changed from 33523, 25446 and 18823 to 86, 39 and 6. All three districts have zero addresses above 2,000 in their 1.9 km samples.
+- [#42](https://github.com/BarneyChambers/Elsewhere/issues/42) Distinguish adjacent roads with duplicate addresses — The two Åkerby streets have separate names. Repeated full addresses in the four sample districts fell from 1,558 to 22 across 22,497 addressed buildings. No remaining repeats were within 200 m of one another in those windows.
 
 ## 10 · Suka Utara
 
 `#seed=Survey-8dfade37&x=-18216&y=327378&z=18.87`
 
-[Compare with Pasar Baru shopping lanes, Jakarta](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#18.51/-6.1652/106.8341) · 0.21 m/px · [#36](https://github.com/BarneyChambers/Elsewhere/issues/36) · [#39](https://github.com/BarneyChambers/Elsewhere/issues/39)
+[Compare with Pasar Baru shopping lanes, Jakarta](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#18.51/-6.1652/106.8341) · 0.21 m/px · [#36](https://github.com/BarneyChambers/Elsewhere/issues/36) · [#39](https://github.com/BarneyChambers/Elsewhere/issues/39) · [#42](https://github.com/BarneyChambers/Elsewhere/issues/42)
 
-[![Generated 10-street](10-street.webp)](10-street.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 10-street](10-street.webp)](10-street.webp) | [![Follow-up 10-street](10-street-after.webp)](10-street-after.webp) |
 
-- [#36](https://github.com/BarneyChambers/Elsewhere/issues/36) Make customer entrances reachable on foot
-- [#39](https://github.com/BarneyChambers/Elsewhere/issues/39) Give grid streets numeric addresses on both arms
+- [#36](https://github.com/BarneyChambers/Elsewhere/issues/36) Make customer entrances reachable on foot — All 382 premises in the three street views have customer approaches. All 376 checked home approaches remain private. A 289 m walk links the two sampled shop doors.
+- [#39](https://github.com/BarneyChambers/Elsewhere/issues/39) Give grid streets numeric addresses on both arms — The 185 addresses in Suka Utara are distinct and numeric. Across the 1.9 km square, numbers ending in A fell from 7,637 to 101 of 11,622. Riverbank and avenue numbering still permits suffixes.
+- [#42](https://github.com/BarneyChambers/Elsewhere/issues/42) Distinguish adjacent roads with duplicate addresses — The two Åkerby streets have separate names. Repeated full addresses in the four sample districts fell from 1,558 to 22 across 22,497 addressed buildings. No remaining repeats were within 200 m of one another in those windows.
+
+## Street-level checks
+
+These close-ups show details that are small or invisible at the original zoom. Each pair covers the same 945 × 594 pixels of map in the two builds. Select an image to enlarge it.
+
+| Check | Before · `071d4e9` | After · `c1cf530` |
+| --- | --- | --- |
+| **[Shore frontage · #32](https://github.com/BarneyChambers/Elsewhere/issues/32)**<br>Compare the plots that lead to the water.<br>View 06 · `-21448752.93, 4039858.89` · z18.56 | [![Shore frontage before](detail-shore.webp)](detail-shore.webp) | [![Shore frontage after](detail-shore-after.webp)](detail-shore-after.webp) |
+| **[Airport forecourt · #34](https://github.com/BarneyChambers/Elsewhere/issues/34)**<br>Follow the walk from the terminal door to the bus stop.<br>View 07 · `21217, 6492` · z18.37 | [![Airport forecourt before](detail-terminal.webp)](detail-terminal.webp) | [![Airport forecourt after](detail-terminal-after.webp)](detail-terminal-after.webp) |
+| **[Formal garden · #35](https://github.com/BarneyChambers/Elsewhere/issues/35)**<br>Look for paths running through flowerbeds.<br>View 08 · `-540, -480` · z18.44 | [![Formal garden before](detail-residence.webp)](detail-residence.webp) | [![Formal garden after](detail-residence-after.webp)](detail-residence-after.webp) |
+| **[Park paths · #37](https://github.com/BarneyChambers/Elsewhere/issues/37)**<br>Check where the park walks cross the play equipment.<br>View 05 · `12642465.47, 5493439.08` · z18.81 | [![Park paths before](detail-play.webp)](detail-play.webp) | [![Park paths after](detail-play-after.webp)](detail-play-after.webp) |
+| **[Zebra crossing · #38](https://github.com/BarneyChambers/Elsewhere/issues/38)**<br>Follow the crossing away from the middle of the junction.<br>View 09 · `-10253848.4, -16991250.59` · z19 | [![Zebra crossing before](detail-zebra.webp)](detail-zebra.webp) | [![Zebra crossing after](detail-zebra-after.webp)](detail-zebra-after.webp) |
+| **[Regional frontage · #40](https://github.com/BarneyChambers/Elsewhere/issues/40)**<br>Read the numbers on the houses facing the regional road.<br>View 05 · `12643349, 5495203` · z19 | [![Regional frontage before](detail-street.webp)](detail-street.webp) | [![Regional frontage after](detail-street-after.webp)](detail-street-after.webp) |
+| **[Street names · #42](https://github.com/BarneyChambers/Elsewhere/issues/42)**<br>Compare the street signs on the two nearby residential roads.<br>View 08 · `-1052, -453` · z18.71 | [![Street names before](detail-streetnames.webp)](detail-streetnames.webp) | [![Street names after](detail-streetnames-after.webp)](detail-streetnames-after.webp) |
+
+### How often did an address repeat?
+
+Run `node tools/address-audit.mjs 3` in the checkout to count addresses in 32 squares, each 1.9 km across. The study covers views 04–10 and 25 additional seeds. Each square is counted independently. A repeat is a second or subsequent building footprint with the same city, street and house number. A shop point sharing an address with its building does not count.
+
+| Measure | Before | After |
+| --- | ---: | ---: |
+| Addressed buildings | 115,200 | 113,797 |
+| Repeated addresses | 8,608 | 601 |
+| Repeats less than 200 m from an earlier match | 765 | 6 |
+| Numbers ending in A | 16,990 | 2,869 |
+| Numbers above 2,000 | 437 | 96 |
+
+The coastal fixes changed which buildings fit, so the two totals differ. Views 05, 08, 09 and 10 provide a separate comparison with 22,497 buildings in both builds. Repeats fell from 1,558 to 22, including a drop from 318 to zero for nearby matches. Repeated numbers can be legitimate. The counts flag locations worth checking.
+
+### Further coastal checks
+
+The harbour inset in [Заречинск](coast-access.webp) exposed two named roads sharing 316 m of pavement. A [small playground overhang](school-context.webp) prompted a check of 37 coastal towns. Two clearer examples show the school boundary in [برج البحر](school-close.webp) and [Colegio Buen de Mar](school-other.webp). These four insets show build `c1cf530`.
