@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { line, polygon, dist, centerBox } from '../src/math.js';
+import { line, polygon, dist, centerBox, length, along } from '../src/math.js';
 import { renderMap } from '../src/render.js';
 import { metersPerPixel, World } from '../src/world.js';
 import { displayQuery } from '../src/display.js';
@@ -238,6 +238,88 @@ test('street labels are spaced across adjacent ways but repeat on a long road', 
   assert.ok(names.length >= 2);
   for (const [i, a] of names.entries()) for (const b of names.slice(i + 1)) assert.ok(dist(a.p, b.p) >= 150);
   assert.equal(record(roads, { roads: false }).names.length, 0);
+});
+
+test('Campo Blanco shows its addressed alleys without changing the street or its numbers', () => {
+  const w = new World('Survey-87f89cf3'),
+    b = centerBox([-66, 72], 0.435 * 640, 0.435 * 377.5),
+    fs = displayQuery(w, b, 19).fs;
+  for (const [id, name, houses, repeats] of [
+    ['bab', 'Calle de Manzana de la Vega', ['5', '13', '14'], [1, 2, 3]],
+    ['babb', 'Calle de Pinar de Arriba', ['11', '16', '17', '24', '25'], [1, 1, 1]]
+  ]) {
+    const f = fs.find(g => g.id === 'p0/0/0/ward/4z~' + id + '/s'),
+      mid = along(f.p, length(f.p) / 2),
+      before = structuredClone(f);
+    assert.equal(f.tags.highway, 'service');
+    assert.equal(f.tags.service, 'alley');
+    assert.equal(f.tags.name, name);
+    const numbers = fs
+      .filter(g => g.tags.building && g.tags['addr:street'] === name)
+      .map(g => g.tags['addr:housenumber']);
+    assert.ok(houses.every(n => numbers.includes(n)));
+    for (const [i, z] of [17.81, 18.5, 19].entries()) {
+      const drawn = record([f], {}, z, mid).names;
+      assert.equal(drawn.length, repeats[i]);
+      assert.ok(drawn.every(d => d.name === name));
+      for (let j = 1; j < drawn.length; j++) assert.ok(dist(drawn[j - 1].p, drawn[j].p) >= 215);
+    }
+    assert.equal(record([f], {}, 16.99, mid).names.length, 0);
+    assert.equal(record([f], { labels: false }, 19, mid).names.length, 0);
+    assert.equal(record([f], { roads: false }, 19, mid).names.length, 0);
+    assert.deepEqual(f, before);
+  }
+});
+
+test('public alley names yield to larger streets, short segments and sharp bends', () => {
+  const path = [
+      [-40, 0],
+      [40, 0]
+    ],
+    tags = { highway: 'service', service: 'alley', name: 'خیر کوٹ روڈ' },
+    alley = line('side', path, tags),
+    main = line('main', path, { highway: 'primary', name: 'Main Street' }),
+    names = fs => record(fs, {}, 17.81).names.map(d => d.name);
+  assert.deepEqual(names([alley]), [tags.name]);
+  assert.deepEqual(names([alley, main]), [main.tags.name]);
+  assert.deepEqual(names([main, alley]), [main.tags.name]);
+  for (const attrs of [
+    { access: 'private' },
+    { access: 'customers' },
+    { access: 'no' },
+    { service: 'driveway' },
+    { service: 'parking_aisle' },
+    { name: undefined }
+  ]) {
+    assert.deepEqual(names([line('excluded', path, { ...tags, ...attrs })]), []);
+  }
+  assert.deepEqual(
+    names([
+      line(
+        'short',
+        [
+          [0, 0],
+          [5, 0]
+        ],
+        tags
+      )
+    ]),
+    []
+  );
+  assert.deepEqual(
+    names([
+      line(
+        'bend',
+        [
+          [-40, 0],
+          [0, 0],
+          [0, 40]
+        ],
+        tags
+      )
+    ]),
+    []
+  );
 });
 
 test('one-way cues follow bends, avoid junctions and honour the roads layer', () => {

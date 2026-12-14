@@ -1777,6 +1777,14 @@ function drawLabels(
       if (!name || f.tags.bridge) continue;
       const type = f.tags.highway,
         majorRoad = major.includes(type) || type === 'tertiary';
+      // Public service streets include signed alleys and named lanes with
+      // no subtype. Yard access, parking aisles and driveways are local detail.
+      if (
+        type === 'service' &&
+        ((f.tags.service && f.tags.service !== 'alley') ||
+          (f.tags.access && !['yes', 'public', 'permissive'].includes(f.tags.access)))
+      )
+        continue;
       if (!water && z < (majorRoad ? 13.85 : 15)) continue;
       const size = water ? clamp(z - 3, 10, 13) : clamp(Math.floor(z) - (majorRoad ? 4 : 6), 9, 13);
       textStyle(size, 400, water);
@@ -1879,7 +1887,7 @@ function drawLabels(
   }
   businesses(true);
   if (z >= 13 && layers.roads !== false)
-    for (const cls of roadOrder.slice(5).reverse()) pathLabels(roads['g' + cls] || []);
+    for (const cls of roadOrder.slice(z >= 17 ? 4 : 5).reverse()) pathLabels(roads['g' + cls] || []);
   if (z >= 16 && layers.roads !== false) drawDirections(ctx, roads, px, project, w, h, reserve);
   businesses(false);
   if (z >= 17 && layers.buildings !== false) {
