@@ -39,7 +39,7 @@ import { profiles, streetName, facilityName, distinctName, gridStreetName, stree
 import { footprint, anchors, townGrid } from './network.js';
 import { riverEdge } from './drainage.js';
 import { faces, segments, nodeLines } from './topology.js';
-import { finishSpines, trimTownEnds, townOutskirts, pruneVacantStreets } from './fringe.js';
+import { finishSpines, trimTownEnds, townOutskirts, pruneVacantStreets, retireEmptyEnds } from './fringe.js';
 
 // Use one width threshold when placing quays, choosing the dry side and
 // suppressing accidental bridges. Otherwise an intermediate-width river
@@ -1224,6 +1224,8 @@ export function planTown(w, town, transport, waters) {
   // shore. Keep the existing junction vertices when trimming its streets.
   const roads = shore ? coastalStreets(w, finished, approaches, shore) : { plan: finished };
   if (shore) reconnectSchools(w, roads.plan, approaches, blocks, waters);
+  // A cove can remove the last junction on a formerly continuous road.
+  if (town.t < 2) roads.plan = retireEmptyEnds(roads.plan, blocks, approaches, limit);
   if (station || (town.head && shore)) {
     const platform = passengerPlatform(w, town, roads, approaches, waters, extra, station);
     if (platform) {

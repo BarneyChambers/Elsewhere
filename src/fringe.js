@@ -7,6 +7,7 @@ import {
   normal,
   dist,
   dist2,
+  key,
   hash,
   roll,
   random,
@@ -28,7 +29,7 @@ import {
 } from './math.js';
 import { clearOfCorridors, corridorIndex } from './blocks.js';
 import { Heap } from './path.js';
-import { segments } from './topology.js';
+import { nodeLines, segments } from './topology.js';
 import { land } from './terrain.js';
 import { metroOverlap } from './growth.js';
 import { streetName } from './names.js';
@@ -354,6 +355,168 @@ export function trimTownEnds(streets, blocks, approaches, rim, limit) {
     out.push({ ...f, p, box: bounds(p) });
   }
   return out;
+}
+
+// A zoning edge can leave a turning head in the woods, or two empty streets
+// running out to an acute point and doubling back. Prune the unserved ends
+// on the real junction graph. Never trade an inhabited frontage, footpath
+// or necessary through connection for a cleaner-looking outline.
+export function retireEmptyEnds(plan, blocks, approaches, limit) {
+  const rural = new Set(),
+    front = new Set();
+  for (const b of blocks) {
+    const owners = b.kind === 'open' || b.kind === 'meadow' ? rural : front;
+    for (const f of b.roads) owners.add(f.id);
+  }
+  const candidates = plan.filter(
+    f =>
+      rural.has(f.id) &&
+      !f.bank &&
+      !f.tags.bridge &&
+      !f.tags.tunnel &&
+      !f.tags.access &&
+      (f.id.endsWith('/s') || f.id.includes('/spine/')) &&
+      ['residential', 'living_street', 'tertiary', 'secondary', 'service'].includes(f.tags.highway)
+  );
+  if (!candidates.length) return plan;
+  const spans = occupiedSpans(candidates, blocks),
+    trim = new Map();
+  for (const f of candidates) {
+    const reach = spans.get(f),
+      len = reach?.len ?? length(f.p);
+    // A coast cut can leave only part of an occupied side. When its
+    // original corners no longer identify a span, keep the dry fragment.
+    if (front.has(f.id) && (!reach || reach.hi - reach.lo < 1)) continue;
+    if (!reach || reach.lo > 1 || reach.hi < len - 1) trim.set(f, { lo: 0, hi: len, len, reach });
+  }
+  if (!trim.size) return plan;
+  // Only streets touching an unserved end can prevent its removal.
+  // Include nearby blocks for the alternative-route check. A missing
+  // long detour conservatively leaves the original corner in place.
+  const edge = new Grid(160);
+  function include(box) {
+    const reach = pad(box, 112);
+    edge.add(reach, reach);
+  }
+  for (const [f, { reach, len }] of trim) {
+    if (!reach) include(f.box);
+    else {
+      if (reach.lo > 1) include(bounds(frontagePath(f.p, 0, reach.lo)));
+      if (reach.hi < len - 1) include(bounds(frontagePath(f.p, reach.hi, len)));
+    }
+  }
+  const junctions = new Map();
+  function vertex(p) {
+    const id = key(p, 100);
+    if (!junctions.has(id)) junctions.set(id, { p, arms: new Set() });
+    return junctions.get(id);
+  }
+  const streets = [...plan, ...approaches].filter(
+    f => f.tags.highway && f.kind === 'line' && hits(f.box, limit) && edge.test(f.box, box => hits(box, f.box))
+  );
+  const { lines } = nodeLines(streets, { limit });
+  for (let k = 0; k < lines.length; k++) {
+    const f = streets[k],
+      points = lines[k].p,
+      span = trim.get(f),
+      t = f.tags;
+    const through =
+      !t.oneway &&
+      !t.access &&
+      !t.bridge &&
+      !t.tunnel &&
+      !t.motorroad &&
+      !t.vehicle &&
+      !t.motor_vehicle &&
+      !t.foot &&
+      !t.bicycle &&
+      ['residential', 'living_street', 'unclassified', 'tertiary', 'secondary', 'primary', 'service'].includes(
+        t.highway
+      );
+    let a = vertex(points[0]),
+      lo = 0;
+    for (let i = 1; i < points.length; i++) {
+      const b = vertex(points[i]),
+        hi = lo + dist(points[i - 1], points[i]);
+      if (a !== b) {
+        const empty = span && (!span.reach || hi <= span.reach.lo + 0.02 || lo >= span.reach.hi - 0.02);
+        const e = { a, b, lo, hi, span: empty ? span : null, through };
+        a.arms.add(e);
+        b.arms.add(e);
+      }
+      a = b;
+      lo = hi;
+    }
+  }
+  const opposite = (e, v) => (e.a === v ? e.b : e.a);
+  const bareEnd = (e, v) => e.span && (v === e.a ? e.lo <= e.span.lo + 0.02 : e.hi >= e.span.hi - 0.02);
+  // Preserve both directions if this is the only way around a barrier.
+  // Shortcuts to bypass a one-way or restricted road also stay in place.
+  function alternative(v, a, b, sharp) {
+    const start = opposite(a, v),
+      end = opposite(b, v);
+    const route = a.hi - a.lo + b.hi - b.lo;
+    // Keep ordinary grid corners unless there is a shorter public route
+    // between the two arms. Acute returns warrant a small detour.
+    const max = Math.min(4300, sharp ? route * 1.4 + 60 : route * 0.98);
+    const heap = new Heap(),
+      best = new Map([[start, 0]]);
+    heap.put(start, 0);
+    while (heap.items.length) {
+      const n = heap.pop();
+      if (n === end) return true;
+      for (const e of n.arms) {
+        if (!e.through || e === a || e === b) continue;
+        const next = opposite(e, n),
+          d = best.get(n) + e.hi - e.lo;
+        if (d > max || d >= (best.get(next) ?? Infinity)) continue;
+        best.set(next, d);
+        heap.put(next, d);
+      }
+    }
+    return false;
+  }
+  const ends = [];
+  const check = v => {
+    if (v.arms.size > 0 && v.arms.size <= 2 && inside(v.p, limit)) ends.push(v);
+  };
+  for (const v of junctions.values()) check(v);
+  let changed = false;
+  for (const v of ends) {
+    const [a, b] = v.arms;
+    if (!a || !bareEnd(a, v)) continue;
+    if (b) {
+      if (!bareEnd(b, v) || a.span === b.span || !a.through || !b.through) continue;
+      const u = unit(sub(opposite(a, v).p, v.p)),
+        w = unit(sub(opposite(b, v).p, v.p));
+      const bend = dot(u, w);
+      if (bend < -0.04 || !alternative(v, a, b, bend > 0.78)) continue;
+    }
+    for (const edge of v.arms) {
+      if (edge.a === v) edge.span.lo = edge.hi;
+      else edge.span.hi = edge.lo;
+      const other = opposite(edge, v);
+      other.arms.delete(edge);
+      check(other);
+    }
+    v.arms.clear();
+    changed = true;
+  }
+  if (!changed) return plan;
+  const result = [];
+  for (const f of plan) {
+    const span = trim.get(f);
+    if (!span || (span.lo <= 0.02 && span.hi >= span.len - 0.02)) {
+      result.push(f);
+      continue;
+    }
+    if (span.hi - span.lo < 0.05) continue;
+    const p = frontagePath(f.p, span.lo, span.hi);
+    const part = { ...f, p, box: bounds(p) };
+    if (part.turningHead && span.hi < span.len - 0.02) delete part.turningHead;
+    result.push(part);
+  }
+  return result;
 }
 
 // A town outline closes faces for the parcel cutter. Its intersections are
