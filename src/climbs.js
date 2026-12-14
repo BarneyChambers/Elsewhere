@@ -336,9 +336,12 @@ export function climbRoad(w, ps, seed, first, last, coast, validate) {
 // regular blocks. A hillside needs long streets across the fall line.
 export function hillside(w, town) {
   if (!town.t || town.coast || town.r < 140) return;
-  const height = p => passHeight(w, p);
+  // At a coastal escarpment the uncut regional ridge can sit more
+  // than a kilometre above the actual town. Use the same shore taper
+  // as the map, over most of the settlement instead of one short bank.
+  const height = p => passHeight(w, p, true, true);
   const { p, r } = town,
-    d = Math.min(236, r * 0.56);
+    d = Math.min(420, r * 0.8);
   function gradient(q, reach) {
     const [x, y] = q;
     return [

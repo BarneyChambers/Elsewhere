@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { World, route, roadGraph, pathfind, extract, toOSM } from '../src/index.js';
-import { transport } from '../src/network.js';
+import { site, transport } from '../src/network.js';
+import { hillside } from '../src/climbs.js';
 import { staysDry } from '../src/alignment.js';
 import { naturalTerrain } from '../src/relief.js';
 import { length, centerBox, dist, along, sub, dot, unit, intersection, segDist2 } from '../src/math.js';
@@ -98,6 +99,19 @@ test('two adjacent mountain roads share the village junction without weaving acr
   assert.deepEqual(road(v, b.p.at(-1), b.id).p, b.p);
   v.clear();
   assert.deepEqual(road(v, p, a.id).p, a.p);
+});
+
+test('a low coastal shelf keeps its streets even under a steep regional ridge', () => {
+  for (const [seed, tier, x, y] of [
+    ['Survey-27879f9c', 2, -4233, -2511],
+    ['Survey-937080c0', 1, 967, 54]
+  ]) {
+    const w = new World(seed);
+    const place = site(w, tier, x, y);
+    assert.ok(place && !place.coast);
+    assert.ok(w.terrainAt(...place.p).elevation < 250);
+    assert.equal(hillside(w, place), undefined);
+  }
 });
 
 test('the hillside village has contour streets and the itinerary visits actual bends', () => {

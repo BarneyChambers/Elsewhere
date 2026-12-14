@@ -546,15 +546,15 @@ function routePair(w, { id, x, y, s, ruralLink = false }, t, includeRail) {
   const initial = isFast
     ? through(x, y, s, false, first, last)
     : curveRoad(approachAnchor(w, x, y), approachAnchor(w, y, x), s, t === 0 ? 0.76 : 1, false);
-  // The major approaches of an established city also divide its wards.
-  // Preserve those sections while choosing a mountain pass in open country.
+  // An approach through a settlement also divides its blocks. Keep it
+  // intact while choosing a mountain pass beyond the last houses.
   const leadIn = (place, other, express, p) =>
     isFast
       ? express?.gates.has(other.id)
         ? 2300
         : 208
-      : place.t === 0 && !place.metro
-        ? place.extent + 125 - dot(sub(p, place.p), unit(sub(other.p, place.p)))
+      : (place.t === 0 || t === 2) && !place.metro
+        ? Math.max(208, place.extent + 125 - dot(sub(p, place.p), unit(sub(other.p, place.p))))
         : 208;
   const path = alignRoad(
     w,

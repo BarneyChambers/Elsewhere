@@ -36,6 +36,8 @@ The comparison uses the [earlier generator](https://github.com/BarneyChambers/El
 
 The same 31 windows include places with no roads. The lowland geometry hash matched exactly. The inter-town measurements sample natural ground at intervals up to 100 m. Street measurements use the smoother planning surface at intervals up to 72 m. The settlements have fewer cross streets, which explains part of the reduction. These are targeted comparisons. Extreme slopes remain, particularly on high passes. The chart and survey cannot establish a safe driving gradient. The game has no full roadbed simulation of cuts, fills or tunnels for these streets.
 
+A later check found that the regional ridge could be over a kilometre above a village on a low coastal shelf. The local survey now uses the shoreline adjustment and samples across 80% of the settlement radius. The open-country planner also leaves the full approach through existing blocks intact. The same 260 flat links still match. Ground above 16% now covers 8.4 km on the foothill links, 146.7 km on the alpine links and 52.0 km at the high pass. The village sample is selected by local slope, so it has changed. Existing addresses in Puncak Maju and Woodcombe are covered by separate tests.
+
 Run the [survey](../tools/hillside-audit.mjs) from the new source. The optional directory points to the earlier source tree. The [tests](../tests/hillside-roads.test.js) also drive routes in both directions, check cropped OSM exports and look for spurious connections between adjacent bends.
 
 ```sh
