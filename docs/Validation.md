@@ -128,6 +128,8 @@ After [the approach-direction change](https://github.com/BarneyChambers/Elsewher
 
 ## Remote mountain forests
 
+[Mountain water checks](Headwaters.md#how-much-water-is-mapped) compare game terrain, channel profiles, connections, basin identifiers, waterfall nodes and route samples in the same views. Run `node tools/headwater-audit.mjs 100` and `node tests/surveys.cjs` for the geographic sample and offline viewer. The browser check requires Playwright and Chrome.
+
 The [wilderness audit](Wilderness.md#survey-controls) separates the absence of a town centre from the absence of buildings and roads. It includes an occupied edge case. The independent tour check looks up every recommended summit in the engine. The offline browser test in `tests/tours.cjs` covers the list across tab changes, filtering by name, keyboard selection and the resulting camera at two screen widths.
 
 ## Regression checks

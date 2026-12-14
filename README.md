@@ -90,7 +90,7 @@ Choose **Places → Mountain roads** and follow a hairpin up the hillside. Click
 
 [![An unbroken forest between rocky ridges on Jacaranda](docs/images/remote-forest.webp)](docs/Wilderness.md)
 
-Choose **Places → Wilderness** to visit a remote summit, or type `wilderness` into Explore. A wet valley can have fertile soil and still be too isolated to farm. [Visit four regions without roads and see how they were surveyed](docs/Wilderness.md).
+Choose **Places → Wilderness** to visit a remote summit, or type `wilderness` into Explore. A wet valley can have fertile soil and still be too isolated to farm. [Visit four regions without roads and see how they were surveyed](docs/Wilderness.md). From the slopes of Jacaranda, [follow a 17 m waterfall through nine connected stream and river sections](docs/Headwaters.md).
 
 ### Follow the water downhill
 

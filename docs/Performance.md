@@ -2,6 +2,24 @@
 
 The worker generates the world. The main thread keeps a painted map under the pointer while the next area loads. The most expensive request is often a dense city just as individual buildings appear. Both a street close-up and a wider regional view can be much cheaper.
 
+## Mountain streams
+
+The catchment search starts at surveyed river vertices. It evaluates fine rock and relief only where the flood reaches. A convex boundary around each catchment skips distant valleys before constructing their mesh. A bounded index supports nearby water and bank queries. The same 42 windows went from 8.81 to 3.01 seconds of combined planning in a development comparison. All 23,547 branch records and 5,083 trace checks remained in the sample.
+
+Five alternating runs with new worlds at each 1,240 × 760 camera compared [d9c1d0b](https://github.com/BarneyChambers/Elsewhere/tree/d9c1d0b) with the [headwater model](Headwaters.md). Median query times in milliseconds exclude browser rendering. These samples deliberately include the cost of discovering streams in previously empty mountains.
+
+| Seed and centre | Zoom | Before | With tributaries |
+| :-- | --: | --: | --: |
+| Jacaranda · −6,819,903 · −949,452 | 11.88 | 51 | 125 |
+| Douglas · 13,110,626 · −764,846 | 11.88 | 71 | 122 |
+| Halcyon · 2,749,686 · −15,195,233 | 11.88 | 124 | 139 |
+| Jacaranda · −6,819,903 · −949,452 | 8.12 | 521 | 751 |
+| Halcyon · 318,015 · 70,964 | 14.20 | 513 | 504 |
+| barney · 5,922,102 · 7,531,259 | 13.60 | 598 | 593 |
+| Halcyon · 0 · 0 | 16.30 | 473 | 474 |
+
+The wide mountain view still pays for checking individual summits against the channel surface. The comparison is a local sample under test load. It does not measure interactive pan latency.
+
 ## Discovering wilderness
 
 The [forest search](Wilderness.md) runs on demand. It samples climate and land cover before paying to plan the roads around a possible summit. It reuses a wider transport query when trying a tighter valley at the same point. Later requests reuse the chosen sites. The viewer calls the search in its worker and ignores stale replies after a tab or seed change.

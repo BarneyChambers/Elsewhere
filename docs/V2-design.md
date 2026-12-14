@@ -4,6 +4,8 @@
 
 Follow a café. A well-connected street attracts shops, a catchment can support only so much retail, a plot limits the size of the room and a legal path connects its door to the street. The generator has to answer those questions in the same way when the café is on its own in a search result or one of thousands of buildings on screen.
 
+[Follow a mountain stream](Headwaters.md) to see how one catchment supplies the relief profile, water surface, exported junctions and downstream itinerary. The same permeability values determine drainage in the surrounding soil and the local contribution to channels.
+
 ## Keep the dependency graph local
 
 1. **At a point, measure ground.** Combine the existing climate, relief, vegetation, geology, catchment and shore fields. Distinguish a regional prior from a detailed bank measurement. Sample a bounded neighbourhood. A query about land must never construct a town.
