@@ -55,3 +55,23 @@ test('the painted zebra spans the road fill without touching either casing at an
         if (z === 19 && roadClass === 'tertiary') assert.ok(Math.abs(span / dpr - 23.9) < 1e-6);
       }
 });
+
+test('the narrower school zebra still leaves 0.75 CSS pixels clear of each casing', () => {
+  const w = new World('Survey-42b6922a');
+  const mark = w.query(centerBox([-15859856.842, 21367154.796], 3), 17).find(f => f.tags.highway === 'crossing');
+  assert.equal(mark.roadClass, 'residential');
+  for (const [z, count] of [
+    [17, 5],
+    [17.3, 5],
+    [18, 5],
+    [18.47, 6],
+    [19, 7]
+  ])
+    for (const dpr of [1, 1.5, 2]) {
+      const { bars, widths, angles } = paint(mark, z, dpr);
+      assert.deepEqual(angles, [mark.angle]);
+      assert.equal(bars.length, count);
+      assert.ok(Math.abs((widths[1] * 0.5 + bars[0][0]) / dpr - 0.75) < 1e-6);
+      assert.ok(Math.abs((widths[1] * 0.5 - bars.at(-1)[1]) / dpr - 0.75) < 1e-6);
+    }
+});

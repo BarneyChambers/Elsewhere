@@ -481,8 +481,13 @@ export class World {
       ferries = [];
     // A fixture may shift along the verge to clear a gate or path just
     // outside this crop. Keep those approaches until placement is complete.
-    const fixtures = z >= 18 && !opts.roadsOnly && !opts.poisOnly ? { box: pad(b, 24), paths: [] } : null;
+    const fixtures =
+      z >= 17 && !opts.roadsOnly && !opts.poisOnly
+        ? { box: pad(b, 24), paths: [], schools: [], buildings: [] }
+        : null;
     function append(f, detail = z) {
+      if (fixtures && f?.tags.building && f.kind === 'area' && hits(f.box, fixtures.box))
+        fixtures.buildings.push(f);
       if (
         fixtures &&
         f?.kind === 'point' &&
@@ -855,8 +860,10 @@ export class World {
                       f.court)
                   )
                     append(f, 17);
-                  if (fixtures && f.kind === 'line' && f.tags.highway && hits(f.box, fixtures.box))
+                  if (fixtures && f.kind === 'line' && f.tags.highway && hits(f.box, fixtures.box)) {
                     fixtures.paths.push(f);
+                    if (block.kind === 'school' && f.tags.highway === 'footway') fixtures.schools.push(f);
+                  }
                 }
               }
             }

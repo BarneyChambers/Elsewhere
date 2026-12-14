@@ -5,6 +5,7 @@ import {
   sub,
   dist,
   dist2,
+  dot,
   lerp,
   normal,
   unit,
@@ -185,15 +186,17 @@ export function subwayEntrance(w, station, roads, corridors, plans) {
 }
 // Crossings need the full neighbouring network even when a tile ends at the
 // stripes. Try either side of the midpoint, keeping both kerbs clear.
-function crossingPoint(f, a, q, length, corridors) {
+const schoolClearance = 18;
+function crossingPoint(f, a, q, length, corridors, gate) {
   const source = f.source || f.parent || f.id,
     side = normal(unit(sub(q, a))),
-    reach = rightOfWay(f) - 1.45;
-  for (const delta of [0, -12, 12, -24, 24]) {
-    const p = lerp(a, q, 0.5 + delta / length),
+    reach = rightOfWay(f) - 1.45,
+    clearance = gate ? schoolClearance : 8;
+  for (const delta of gate ? [0] : [0, -12, 12, -24, 24]) {
+    const p = gate || lerp(a, q, 0.5 + delta / length),
       stripe = [add(p, side, -reach), add(p, side, reach)];
     if (corridors.onLand && (!corridors.onLand(p) || !stripe.every(corridors.onLand))) continue;
-    const blocked = corridors.test(pad(bounds(stripe), 8), g => {
+    const blocked = corridors.test(pad(bounds(stripe), clearance), g => {
       if (g.area) return ringsIntersect(g.area, stripe) && !g.holes?.some(h => stripe.every(x => contains(x, h)));
       const tags = g.f?.tags;
       if (tags?.bridge || tags?.tunnel || ['footway', 'cycleway', 'path'].includes(tags?.highway)) return false;
@@ -207,11 +210,77 @@ function crossingPoint(f, a, q, length, corridors) {
       )
         return false;
       return (
-        segDist2(p, g.a, g.b) < Math.max(8, g.w + 2.5) ** 2 ||
+        segDist2(p, g.a, g.b) < Math.max(clearance, g.w + 2.5) ** 2 ||
         stripe.some(x => segDist2(x, g.a, g.b) < (g.w + 1.8) ** 2)
       );
     });
     if (!blocked) return { p, stripe };
+  }
+}
+function zebra(p, f, a, q) {
+  return point(
+    'walk/' + key(p),
+    p,
+    {
+      highway: 'crossing',
+      crossing: 'uncontrolled',
+      'crossing:markings': 'zebra',
+      tactile_paving: 'yes'
+    },
+    { angle: Math.atan2(q[1] - a[1], q[0] - a[0]), roadClass: f.tags.highway, detail: 17 }
+  );
+}
+// Local streets have implicit pavements. Put the marking at the actual
+// end of a school walk so the walking graph and the road share one node.
+// An obstructed gate cannot borrow a clear spot farther along the street.
+function schoolCrossings(fixtures, grid, box, out) {
+  const { schools, paths, buildings, corridors } = fixtures;
+  for (const walk of schools) {
+    const p = walk.p[0];
+    if (!inside(p, box) || schools.some(g => g.id < walk.id && dist2(g.p[0], p) < 24 ** 2)) continue;
+    for (const { f, a, q } of grid.query(centerBox(p, 0.01))) {
+      const t = f.tags;
+      if (
+        t.highway !== 'residential' ||
+        !(+t.maxspeed >= 25 && +t.maxspeed <= 40) ||
+        t.tunnel ||
+        t.bridge ||
+        Number(t.layer || 0) !== 0 ||
+        t.foot === 'no' ||
+        (t.access && !['yes', 'public', 'permissive'].includes(t.access)) ||
+        segDist2(p, a, q) > 1e-6
+      )
+        continue;
+      // Leave a straight, junction-free approach in both directions.
+      // The same buffer excludes nearby signals and main-road zebras,
+      // including those just outside the viewport.
+      if (
+        Math.min(dist2(p, a), dist2(p, q)) < schoolClearance ** 2 ||
+        Math.abs(dot(unit(sub(walk.p[1], p)), unit(sub(q, a)))) > 0.9 ||
+        !crossingPoint(f, a, q, dist(a, q), corridors, p)
+      )
+        continue;
+      const zone = centerBox(p, 10);
+      if (
+        paths.some(
+          g =>
+            hits(g.box, zone) &&
+            ['service', 'track'].includes(g.tags.highway) &&
+            g.p.some((v, i) => i && segDist2(p, g.p[i - 1], v) < 100)
+        )
+      )
+        continue;
+      if (
+        buildings.some(
+          g =>
+            hits(g.box, zone) &&
+            (contains(p, g.p) || g.p.some((v, i) => segDist2(p, g.p.at(i - 1), v) < rightOfWay(f) ** 2))
+        )
+      )
+        continue;
+      out.push(zebra(p, f, a, q));
+      break;
+    }
   }
 }
 // A riverside walk is possible between streets that actually end on a
@@ -599,20 +668,8 @@ export function streetDetails(w, roads, towns, box, z, fixtures, corridors = fix
         const crossing = crossingPoint(f, a, q, l, corridors);
         if (crossing) {
           const { p, stripe } = crossing,
-            id = 'walk/' + key(p);
-          out.push(
-            point(
-              id,
-              p,
-              {
-                highway: 'crossing',
-                crossing: 'uncontrolled',
-                'crossing:markings': 'zebra',
-                tactile_paving: 'yes'
-              },
-              { angle: Math.atan2(q[1] - a[1], q[0] - a[0]), roadClass: h, detail: 17 }
-            )
-          );
+            mark = zebra(p, f, a, q);
+          out.push(mark);
           // Use the checked kerb-to-kerb line only when both sides are
           // actual walkable segments of this road. The middle vertex is
           // also the tagged crossing on the vehicle way.
@@ -620,7 +677,7 @@ export function streetDetails(w, roads, towns, box, z, fixtures, corridors = fix
           if (pair?.length === 2 && pair.every(([a, b], j) => segDist2(stripe[j], a, b) < 1e-6))
             out.push(
               line(
-                id + '/link',
+                mark.id + '/link',
                 [stripe[0], p, stripe[1]],
                 { highway: 'footway', footway: 'crossing', crossing: 'uncontrolled' },
                 { detail: 17 }
@@ -628,9 +685,10 @@ export function streetDetails(w, roads, towns, box, z, fixtures, corridors = fix
             );
         }
       }
-      if (fixtures && l >= 38) verges.push({ f, a, q, i, major, n: Math.floor(l / 38) });
+      if (fixtures && z >= 18 && l >= 38) verges.push({ f, a, q, i, major, n: Math.floor(l / 38) });
     }
   }
+  if (fixtures?.schools?.length) schoolCrossings(fixtures, grid, box, out);
   for (const tips of corners.values()) {
     if (tips.length < 2) continue;
     tips.sort((a, b) => (a.path.id < b.path.id ? -1 : a.path.id > b.path.id ? 1 : 0));
