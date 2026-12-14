@@ -426,6 +426,37 @@ function coastalFrontage(corridors, gate, front, onLand) {
   );
 }
 
+// Some plot edges survive after clipping a street or shifting a railway.
+// Require the actual street at the gate and a clear walk to the front wall.
+function homeFrontage(corridors, gate, front) {
+  const path = [gate, front],
+    box = bounds(path);
+  let street = false;
+  const blocked = corridors.test(box, g => {
+    if (!hits(box, g.buffer)) return false;
+    if (g.area) return !g.holes?.some(h => contained(path, h)) && ringsIntersect(g.area, path);
+    const t = g.f?.tags;
+    if (!t || t.bridge || t.tunnel) return false;
+    if (
+      t.highway &&
+      t.access !== 'private' &&
+      !t.highway.startsWith('motorway') &&
+      segDist2(gate, g.a, g.b) < 1e-6
+    )
+      street = true;
+    if (!t.railway && !t.waterway && !t.barrier) return false;
+    const r = g.w ** 2;
+    return (
+      intersection(gate, front, g.a, g.b) ||
+      segDist2(gate, g.a, g.b) < r ||
+      segDist2(front, g.a, g.b) < r ||
+      segDist2(g.a, gate, front) < r ||
+      segDist2(g.b, gate, front) < r
+    );
+  });
+  return street && !blocked;
+}
+
 // Look for real gaps in the completed frontage. A shared courtyard may
 // move toward its entrance on a deep plot, without removing a home or
 // changing street numbers to make room.
@@ -741,13 +772,14 @@ export function develop(b, town, corridors, detail = 19) {
       if (detail < 16) break;
       // The front-wall midpoint is shared by the entrance and its approach.
       // Keep the lot's existing random draws for gardens and private drives.
-      if (lr() < 0.51 || customer) {
+      const hasDoor = lr() < 0.51 || customer;
+      if (hasDoor) {
         const door = customer ? { entrance: 'main', access: 'customers' } : { entrance: 'main' };
         out.push(point(fid + '/door', origin, door, { detail: customer ? 17 : 18 }));
       }
       const approach = setback > 4.5 && lr() < (terraced ? 0.38 : 0.74);
       const isDrive = approach && !terraced && !flats && setback > 6 && lr() < 0.76 && !customer;
-      if (approach || customer) {
+      if (approach || customer || (hasDoor && kind === 'residential' && homeFrontage(corridors, roadPt, origin))) {
         out.push(
           line(
             fid + '/access',
