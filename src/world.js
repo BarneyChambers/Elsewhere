@@ -38,15 +38,22 @@ import { profiles, placeName } from './names.js';
 // Split long corridors on fixed world vertices before detecting spans. A bridge
 // anywhere on a section is then visible to every query touching that section.
 function sections(f) {
-  if (f.box[2] - f.box[0] < 5350 && f.box[3] - f.box[1] < 5350) return [f];
+  if (!f.works && f.box[2] - f.box[0] < 5350 && f.box[3] - f.box[1] < 5350) return [f];
   const out = [];
+  // Vertical profiles belong to the original chain. Export the structures
+  // as regular connected ways before bridge clipping inserts more vertices.
+  const base = f.works ? { tier: f.tier, from: f.from, to: f.to, kind: f.kind } : f;
   let start = 0,
     d = 0;
   for (let i = 1; i < f.p.length; i++) {
     d += dist(f.p[i - 1], f.p[i]);
-    if (d >= 4050 || i === f.p.length - 1) {
+    const work = f.works?.[i];
+    if (d >= 4050 || i === f.p.length - 1 || (f.works && work !== f.works[i + 1])) {
       const ps = f.p.slice(start, i + 1);
-      out.push({ ...f, id: f.id + ':' + start, p: ps, box: bounds(ps), parent: f.id });
+      const tags = work ? { ...f.tags, [work]: 'yes' } : f.tags;
+      if (work === 'tunnel') tags.layer = '-1';
+      if (work === 'bridge') tags.layer = '1';
+      out.push({ ...base, tags, id: f.id + ':' + start, p: ps, box: bounds(ps), parent: f.id });
       start = i;
       d = 0;
     }

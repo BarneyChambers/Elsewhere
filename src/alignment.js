@@ -136,16 +136,18 @@ function lead(points, direction, reserve) {
 // distance along that axis prevents a pass from folding back over itself.
 // A coarse path chooses a valley. A second, narrower strip resolves individual
 // spurs on either side of it before rounding curves back onto the approach.
-function passOffsets(w, start, end, v, n, guide, initial, final, coast, arterial) {
+function passOffsets(w, start, end, v, n, guide, initial, final, coast, arterial, rail) {
   const step = dist(start, end) / n,
     inc = step * (guide ? (arterial ? 0.41 : 0.367) : 0.38);
   const slots = guide ? (arterial ? 4 : 5) : Math.min(arterial ? 8 : 12, Math.floor(n * 0.44));
   // Regional roads can follow tighter bends than motorway approaches.
-  const maxTurn = arterial ? 1.26 : 0.98,
-    gradeCost = arterial ? 160 : 128,
-    bendCost = arterial ? 0.8 : 1.5;
+  const maxTurn = rail ? 0.86 : arterial ? 1.26 : 0.98,
+    gradeCost = rail ? 265 : arterial ? 160 : 128,
+    bendCost = rail ? 3.4 : arterial ? 0.8 : 1.5;
   const firstHeight = climatePoint(w, start[0], start[1], null),
     checkBroad = arterial && !!guide;
+  const entryHeight = rail ? passHeight(w, start, true, coast, firstHeight) : 0;
+  const exitHeight = rail ? passHeight(w, end, true, coast) : 0;
   let prev = [
     {
       cost: 0,
@@ -159,6 +161,8 @@ function passOffsets(w, start, end, v, n, guide, initial, final, coast, arterial
   ];
   for (let i = 1; i <= n; i++) {
     const mid = lerp(start, end, i / n);
+    const floor = rail ? Math.max(entryHeight - step * i * 0.038, exitHeight - step * (n - i) * 0.038) : 0;
+    const ceiling = rail ? Math.min(entryHeight + step * i * 0.038, exitHeight + step * (n - i) * 0.038) : 0;
     const base = guide ? guide[i] : 0,
       spread = Math.min(slots, 2 * i, 2 * (n - i)),
       row = [];
@@ -195,7 +199,7 @@ function passOffsets(w, start, end, v, n, guide, initial, final, coast, arterial
         if (Math.abs(turn) > maxTurn) continue;
         const d = step * Math.sqrt(1 + turn * turn);
         const dh = Math.abs(q.h - h);
-        const excess = Math.max(0, dh / d - 0.046);
+        const excess = Math.max(0, dh / d - (rail ? 0.028 : 0.046));
         // A nearby gully can hide a sustained climb up the hillside.
         const hillside = checkBroad ? Math.max(0, Math.abs(q.raw - raw) / d - 0.062) : 0;
         const cost =
@@ -209,7 +213,8 @@ function passOffsets(w, start, end, v, n, guide, initial, final, coast, arterial
         bend = turn;
       }
       if (!parent) continue;
-      const penalty = step * (Math.max(0, h - 500) * 0.00024 + Math.abs(k) * 0.002);
+      const profile = rail ? (Math.max(0, floor - h) / 90) ** 2 + (Math.max(0, h - ceiling) / 210) ** 2 : 0;
+      const penalty = step * (Math.max(0, h - 500) * 0.00024 + Math.abs(k) * 0.002 + profile);
       row.push({ cost: best + penalty, h, raw, off, k, bend, parent });
     }
     if (!row.length) return;
@@ -249,19 +254,17 @@ function surfaceCost(w, ps, coast) {
   return { cost: cost + peak ** 2 * 31000, peak };
 }
 
-function alignPass(w, points, first, last, margin, arterial = false) {
+function alpineLink(w, points) {
+  for (let i = 1; i < points.length; i += 5) if (climatePoint(w, ...points[i], null) > 881) return true;
+  return false;
+}
+function alignPass(w, points, first, last, margin, arterial = false, rail = false) {
   const begin = points[0],
     finish = points.at(-1),
     direction = unit(sub(finish, begin));
   const minimum = arterial ? 3900 : 6500;
   if (dist(begin, finish) < minimum) return points;
-  let alpine = false;
-  for (let i = 1; i < points.length; i += 5)
-    if (climatePoint(w, ...points[i], null) > 881) {
-      alpine = true;
-      break;
-    }
-  if (!alpine) return points;
+  if (!rail && !alpineLink(w, points)) return points;
   const a = lead(points, direction, first);
   const b = lead(
     [...points].reverse(),
@@ -277,12 +280,12 @@ function alignPass(w, points, first, last, margin, arterial = false) {
   if (d < minimum - 500 || dot(a.t, u) < 0.55 || dot(b.t, u) > -0.55) return points;
   const initial = dot(a.t, v) / dot(a.t, u),
     final = dot(b.t, v) / dot(b.t, u);
-  const coast = margin < 0.085;
+  const coast = rail || margin < 0.085;
   const baseline = surfaceCost(w, points, coast);
   if (baseline.cost < d * 1.29) return points;
   function candidate(scale) {
     const n = Math.ceil(d / scale);
-    const broad = passOffsets(w, start, end, v, n, null, initial, final, coast, arterial);
+    const broad = passOffsets(w, start, end, v, n, null, initial, final, coast, arterial, rail);
     if (!broad) return;
     const guide = [0];
     for (let i = 1; i < n * 3; i++) {
@@ -293,7 +296,7 @@ function alignPass(w, points, first, last, margin, arterial = false) {
       guide.push(i % 3 ? base : 0.25 * (broad[k - 1] + 2 * base + broad[k + 1]));
     }
     guide.push(0);
-    const fine = passOffsets(w, start, end, v, n * 3, guide, initial, final, coast, arterial);
+    const fine = passOffsets(w, start, end, v, n * 3, guide, initial, final, coast, arterial, rail);
     if (!fine) return;
     const step = d / (fine.length - 1),
       path = [start, add(start, a.t, step * 0.8)];
@@ -305,7 +308,11 @@ function alignPass(w, points, first, last, margin, arterial = false) {
       path.push(add(lerp(start, end, i / (fine.length - 1)), v, offset));
     }
     path.push(add(end, b.t, step * 0.8), end);
-    const alternative = [...a.prefix, ...simplify(smooth(path, 3), 3.1), ...[...b.prefix].reverse()];
+    const alternative = [
+      ...a.prefix,
+      ...simplify(smooth(path, rail ? 4 : 3), rail ? 1.6 : 3.1),
+      ...[...b.prefix].reverse()
+    ];
     if (length(alternative) > 1.22 * length(points)) return;
     const report = assessLine(w, alternative, false);
     if (!report) return;
@@ -315,12 +322,100 @@ function alignPass(w, points, first, last, margin, arterial = false) {
   // A fixed city approach leaves less room to negotiate the hillside.
   // Use finer stations there to fit curves between the urban edge and ridge.
   const spacing = first > 208 || last > 208 ? 460 : 640;
-  let best = candidate(arterial ? spacing : 690);
+  let best = candidate(rail ? 750 : arterial ? spacing : 690);
   if (!arterial && baseline.peak > 0.46 && (!best || best.peak > 0.44 || best.cost > baseline.cost * 0.85)) {
     const option = candidate(855);
     if (option && (!best || option.cost < best.cost)) best = option;
   }
   return best && best.cost < baseline.cost * 0.975 ? best.points : points;
+}
+
+// Leave the station leads in place while looking for sweeping passes.
+// Keep a separate height profile for the track. Tunnels and viaducts follow
+// the difference between that profile and the ground, not a random roll.
+export function alignRail(w, points) {
+  const report = assessLine(w, points, false);
+  if (!report) return null;
+  if (!alpineLink(w, points)) return { p: points };
+  const path = alignPass(w, points, 620, 620, report.shoreMargin, false, true);
+  const p = [path[0]],
+    at = [0];
+  for (let i = 1; i < path.length; i++) {
+    const a = path[i - 1],
+      b = path[i],
+      d = dist(a, b),
+      n = Math.ceil(d / 220);
+    for (let j = 1; j <= n; j++) {
+      p.push(j === n ? b : lerp(a, b, j / n));
+      at.push(at.at(-1) + d / n);
+    }
+  }
+  // Use actual valley and lake levels for the engineering pass. Short
+  // variations in the ground should not cause a new portal every few metres.
+  const ground = p.map(q => w.terrainAt(...q).elevation);
+  const total = at.at(-1),
+    end = p.length - 1;
+  const surface = ground.map((h, i) => {
+    if (i === 0 || i === end) return h;
+    let sum = h,
+      weight = 1;
+    for (const step of [-1, 1]) {
+      for (let j = i + step; j >= 0 && j <= end; j += step) {
+        const factor = 1 - Math.abs(at[j] - at[i]) / 310;
+        if (factor <= 0) break;
+        sum += ground[j] * factor;
+        weight += factor;
+      }
+    }
+    return sum / weight;
+  });
+  // End stations constrain both directions. Average the two feasible
+  // profiles so that reversing the journey does not change a summit.
+  let grade = Math.max(0.035, Math.abs(ground[end] - ground[0]) / total);
+  function trace(from, to, step) {
+    const h = [];
+    h[from] = ground[from];
+    for (let i = from + step; i !== to + step; i += step) {
+      const slope = Math.abs(at[i] - at[i - step]) * grade,
+        reach = Math.abs(at[to] - at[i]) * grade;
+      h[i] = clamp(
+        surface[i],
+        Math.max(h[i - step] - slope, ground[to] - reach),
+        Math.min(h[i - step] + slope, ground[to] + reach)
+      );
+    }
+    return h;
+  }
+  function profile() {
+    const forward = trace(0, end, 1),
+      backward = trace(end, 0, -1);
+    return forward.map((h, i) => (h + backward[i]) * 0.5);
+  }
+  let bed = profile();
+  // Allow a steeper mountain alignment when a gentle slope would force
+  // prolonged elevated crossings high above the valley.
+  if (grade < 0.052 && bed.some((v, i) => v - ground[i] > 85)) {
+    grade = 0.052;
+    bed = profile();
+  }
+  const works = [null];
+  for (let i = 1; i <= end; i++) {
+    const fill = (bed[i - 1] + bed[i] - surface[i - 1] - surface[i]) * 0.5;
+    works.push(
+      i === 1 || i === end
+        ? null
+        : fill > 26
+          ? 'bridge'
+          : fill < -26
+            ? 'tunnel'
+            : fill > 7
+              ? 'embankment'
+              : fill < -7
+                ? 'cutting'
+                : null
+    );
+  }
+  return { p, railBed: bed, works, detour: path !== points };
 }
 
 export function alignRoad(w, points, seed, t, fast, first = 208, last = 208) {

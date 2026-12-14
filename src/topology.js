@@ -279,7 +279,13 @@ export function lakesideStreets(streets, basins) {
     function emit(end) {
       if (end - previous < 9) return;
       const p = subpath(f.p, cum, previous, end);
-      out.push({ ...f, id: f.id + '/lake/' + Math.round(previous * 1000), p, box: bounds(p) });
+      const part = { ...f, id: f.id + '/lake/' + Math.round(previous * 1000), p, box: bounds(p) };
+      if (f.works) {
+        const k = cum.findIndex(s => s > previous + 0.0001);
+        part.works = [null, ...f.works.slice(k, k + p.length - 1)];
+        delete part.railBed;
+      }
+      out.push(part);
     }
     // A through-road can cross a lake. A cul-de-sac that would end over
     // open water must finish on the dry side of the shoreline instead.
@@ -304,7 +310,7 @@ function spanRanges(roads, rivers, limit, motorways) {
   const spans = new Map(),
     hydro = segments(barriers, 195, limit);
   for (const f of roads) {
-    if (f.tags.tunnel === 'yes') continue;
+    if (f.tags.tunnel === 'yes' || f.tags.bridge === 'yes') continue;
     let d = 0;
     const ranges = basins.length ? lakeSpans(f, basins) : [];
     for (let i = 1; i < f.p.length; i++) {
@@ -360,7 +366,12 @@ export function splitBridges(roads, rivers, limit = null, motorways = null) {
       if (b - a < 0.003) return;
       const extra = deck ? { bridge: 'yes', layer: '1' } : {};
       const id = f.id + (deck ? '/bridge/' : '/part/') + Math.round(a * 1000);
-      out.push(line(id, subpath(f.p, cum, a, b), { ...f.tags, ...extra }, { source: f.id, tier: f.tier }));
+      const tags = { ...f.tags, ...extra };
+      if (deck && tags.railway) {
+        delete tags.cutting;
+        delete tags.embankment;
+      }
+      out.push(line(id, subpath(f.p, cum, a, b), tags, { source: f.id, tier: f.tier }));
     };
     for (const [a, b] of parts) {
       emit(prev, a, false);

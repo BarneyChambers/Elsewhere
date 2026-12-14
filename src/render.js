@@ -775,8 +775,14 @@ export function renderMap(ctx, features, camera, opts = {}) {
     }
     const n = z >= 17 ? 3.2 : z >= 15 ? 2.8 : z >= 13 ? 2 : 1.2;
     ctx.lineCap = 'butt';
-    stroke(fs, '#737373', n);
-    stroke(fs, 'white', n * 0.53, [8, 8]);
+    const tunnels = fs.filter(f => f.tags.tunnel),
+      surface = tunnels.length ? fs.filter(f => !f.tags.tunnel) : fs;
+    const decks = surface.filter(f => f.tags.bridge);
+    stroke(tunnels, '#888388', n * 0.78, [4, 4]);
+    stroke(decks, '#5b5757', n + 3.1);
+    stroke(decks, '#f9f6ef', n + 1.8);
+    stroke(surface, '#737373', n);
+    stroke(surface, 'white', n * 0.53, [8, 8]);
     ctx.lineCap = 'round';
   }
   if (layers.roads !== false && z >= 11) stroke(subways, '#70707080', z >= 14 ? 1.3 : 0.82, [5, 4]);

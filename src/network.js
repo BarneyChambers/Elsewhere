@@ -1,5 +1,5 @@
 import { motorwayLayout } from './express.js';
-import { alignRoad, staysDry } from './alignment.js';
+import { alignRoad, alignRail } from './alignment.js';
 import { settlementSuitability } from './habitat.js';
 import { metroOverlap } from './growth.js';
 import { namingStyle, languages, languageRoads } from './languages.js';
@@ -485,11 +485,12 @@ function routePair(w, { id, x, y, s, ruralLink = false }, t, includeRail) {
   result.push(line(id, path, tags, { tier: t, from: x.id, to: y.id, ruralLink, detour: initial !== path }));
   if (rail && includeRail) {
     const p = through(x, y, s + 3854, true);
-    if (p.every(a => land(w, ...a) > 0.014) && staysDry(w, p))
+    const track = p.every(a => land(w, ...a) > 0.014) && alignRail(w, p);
+    if (track)
       result.push(
         line(
           id + '/rail',
-          p,
+          track.p,
           {
             railway: 'rail',
             usage: 'main',
@@ -497,7 +498,7 @@ function routePair(w, { id, x, y, s, ruralLink = false }, t, includeRail) {
             electrified: 'contact_line',
             name: x.name + ' – ' + y.name
           },
-          { tier: 0, from: x.id, to: y.id }
+          { tier: 0, from: x.id, to: y.id, ...track }
         )
       );
   }
