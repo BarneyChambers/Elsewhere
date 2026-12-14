@@ -1,6 +1,6 @@
 import { booleanRings, ringExterior } from './geometry.js';
-import { boxMid, hits, lerp, dist2, area, segDist2, polygon, line, Grid } from './math.js';
-import { nodeLines } from './topology.js';
+import { boxMid, hits, lerp, dist2, area, segDist2, polygon, line, Grid, key } from './math.js';
+import { nodeLines, subwayService } from './topology.js';
 import { VERSION } from './world.js';
 
 export const ANCHOR = { lat: 50.63, lon: -30 };
@@ -206,12 +206,14 @@ export function extract(world, b, { zoom = 19, anchor = ANCHOR, origin = boxMid(
       network.push(f);
     else other.push(f);
   }
-  const stations = other
-    .filter(
-      f => f.tags.railway === 'station' || f.tags.highway === 'crossing' || f.tags.highway === 'traffic_signals'
-    )
-    .map(f => f.p[0]);
-  const { lines, crossings } = nodeLines(network, { spacers: stations });
+  const spacers = other.filter(
+    f =>
+      f.tags.railway === 'station' ||
+      f.tags.railway === 'switch' ||
+      f.tags.highway === 'crossing' ||
+      f.tags.highway === 'traffic_signals'
+  );
+  const { lines, crossings } = nodeLines(network, { spacers });
   const byId = new Map(attachEntrances(other).map(f => [f.id, f]));
   for (const f of lines.concat(crossings)) byId.set(f.id, f);
   const features = Array.from(byId.values()).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
@@ -348,11 +350,20 @@ export function toOSM(bundle) {
     ways = [],
     relations = [],
     lookup = new Map();
-  function node(p, tags, projected = false) {
+  // Different tunnels can have the same projected point, especially at a
+  // crop edge. Share a node only within a service or at an explicit switch.
+  const switches = new Set(
+    bundle.features
+      .filter(f => f.tags.railway === 'switch' && Number(f.tags.layer) < 0)
+      .map(f => f.tags.layer + '/' + key(f.p[0]))
+  );
+  function node(p, tags, projected = false, service = '', layer) {
+    if (switches.size && (service || tags?.railway === 'switch') && switches.has(layer + '/' + key(p)))
+      service = 'switch/' + layer;
     const coord = projected ? p : roundedCoord(project, p),
       x = coord[0].toFixed(7),
       y = coord[1].toFixed(7),
-      k = x + ',' + y;
+      k = (service ? service + '/' : '') + x + ',' + y;
     if (lookup.has(k)) {
       const id = lookup.get(k);
       if (tags) nodes[id - 1].tags = { ...nodes[id - 1].tags, ...tags };
@@ -380,10 +391,11 @@ export function toOSM(bundle) {
     for (let i = 0; i < refs.length - 1; i += 1999) members.push(way(refs.slice(i, i + 2000), tags));
     return members;
   }
-  function refs(ps, closed) {
+  function refs(ps, closed, f) {
     const a = [];
+    const service = f ? subwayService(f) : '';
     for (const p of ps) {
-      const id = node(p, undefined, closed);
+      const id = node(p, undefined, closed, service, f?.tags.layer);
       if (id !== a.at(-1)) a.push(id);
     }
     if (closed) {
@@ -396,11 +408,11 @@ export function toOSM(bundle) {
   const routeMembers = new Map();
   for (const f of bundle.features) {
     if (f.kind === 'point') {
-      node(f.p[0], f.tags);
+      node(f.p[0], f.tags, false, subwayService(f), f.tags.layer);
       continue;
     }
     if (f.kind === 'line') {
-      const ids = refs(f.p, false);
+      const ids = refs(f.p, false, f);
       if (ids.length < 2) continue;
       const members = chain(ids, f.tags);
       if (f.tags.highway && f.tags.ref) {

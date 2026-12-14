@@ -42,6 +42,14 @@ export function segments(fs, step = 130, limit = null) {
   }
   return { grid, all };
 }
+// The generated subway references identify independent tunnel services.
+// Clipped sections and station nodes retain the same service reference.
+export function subwayService(f) {
+  const t = f.tags;
+  if (!((t.railway === 'subway' && t.tunnel === 'yes') || (t.railway === 'station' && t.station === 'subway')))
+    return '';
+  return 'subway/' + (t.layer || '-2') + '/' + (t.ref || f.parent || f.id.split(/[:#]|\/stop/)[0]);
+}
 function crosses(f, g) {
   if ((f.tags.tunnel === 'yes' || g.tags.tunnel === 'yes') && (f.tags.layer || '0') !== (g.tags.layer || '0'))
     return false;
@@ -81,6 +89,11 @@ export function nodeLines(lines, { planar = false, limit = null, spacers = [] } 
         if (!hit) continue;
         const { t, u, p } = hit;
         if (!planar) {
+          if (
+            (f.tags.railway === 'subway' || g.f.tags.railway === 'subway') &&
+            subwayService(f) !== subwayService(g.f)
+          )
+            continue;
           // A slip road can end on an existing avenue between two vertices.
           // Interior crossings along it never create extra turns.
           const terminal = (s, v) =>
@@ -99,9 +112,13 @@ export function nodeLines(lines, { planar = false, limit = null, spacers = [] } 
       grid.add(box, s);
     }
   }
-  for (const p of spacers) {
+  for (const marker of spacers) {
+    const p = marker.p ? marker.p[0] : marker;
     for (const s of grid.query(pad(bounds([p]), 0.02)))
       if (segDist2(p, s.a, s.b) < 0.0001) {
+        if (marker.tags?.railway === 'switch') {
+          if (!s.f.tags.railway || (marker.tags.layer || '0') !== (s.f.tags.layer || '0')) continue;
+        } else if (marker.tags && subwayService(marker) !== subwayService(s.f)) continue;
         const t = dist(s.a, p) / dist(s.a, s.b);
         push(s, t, p);
       }
