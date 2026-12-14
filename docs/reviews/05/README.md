@@ -31,7 +31,7 @@ The follow-up uses commit `e743714e` and viewer checksum `417377788226`. Each pa
 | [![Reviewed 02-biome](02-biome.webp)](02-biome.webp) | [![Follow-up 02-biome](02-biome-after.webp)](02-biome-after.webp) |
 
 - [#70](https://github.com/BarneyChambers/Elsewhere/issues/70) Fit mountain railways to passes and valleys
-- [#79](https://github.com/BarneyChambers/Elsewhere/issues/79) Smooth abrupt height changes on coastal roads
+- [#79](https://github.com/BarneyChambers/Elsewhere/issues/79) Smooth abrupt height changes on coastal roads — All 234 previously flagged coastal road intervals now change by at most 93 m in 500 m. The two original profiles change by 41 m and 38 m, down from 440 m and 643 m. Endpoints and shorelines stay fixed. These are terrain samples, not a guarantee of road engineering standards.
 
 ## 03 · مراد بستی
 
@@ -79,7 +79,7 @@ The follow-up uses commit `e743714e` and viewer checksum `417377788226`. Each pa
 | [![Reviewed 06-coast](06-coast.webp)](06-coast.webp) | [![Follow-up 06-coast](06-coast-after.webp)](06-coast-after.webp) |
 
 - [#66](https://github.com/BarneyChambers/Elsewhere/issues/66) Remove the isolated 48 m road on the islet at 西峰
-- [#79](https://github.com/BarneyChambers/Elsewhere/issues/79) Smooth abrupt height changes on coastal roads
+- [#79](https://github.com/BarneyChambers/Elsewhere/issues/79) Smooth abrupt height changes on coastal roads — All 234 previously flagged coastal road intervals now change by at most 93 m in 500 m. The two original profiles change by 41 m and 38 m, down from 440 m and 643 m. Endpoints and shorelines stay fixed. These are terrain samples, not a guarantee of road engineering standards.
 
 ## 07 · Monkcastle Airport
 
@@ -136,9 +136,15 @@ The follow-up uses commit `e743714e` and viewer checksum `417377788226`. Each pa
 
 ### Where the mountains meet the shore
 
-Two roads exposed a height problem during the follow-up to [#61](https://github.com/BarneyChambers/Elsewhere/issues/61). The plan view shows where to look. The heights below come from the game terrain in build `e743714e`. The OpenMapTiles links show comparable coastal landscapes. See [#79](https://github.com/BarneyChambers/Elsewhere/issues/79) for a reproducible profile at 50 m intervals.
+The follow-up to [#61](https://github.com/BarneyChambers/Elsewhere/issues/61) revealed a separate source of steep climbs. The small bends that shape the coastline could raise the terrain hundreds of metres in a few blocks. [#79](https://github.com/BarneyChambers/Elsewhere/issues/79) now limits the rise contributed by each scale of coastline detail.
 
-| Road | Close-up | Elevation along 500 m of road | Comparable setting |
-| --- | --- | --- | --- |
-| 159 | [![Highland farms beside the shore](coastal-rise.webp)](coastal-rise.webp) | 95 m to 535 m | [Farms near Lofthus](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#12.04/60.325/6.648) |
-| G209 | [![Approach below steep hills](coastal-slope.webp)](coastal-slope.webp) | 784 m to 141 m | [Qingshui coast](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#12.86/24.204/121.684) |
+![Two plots of elevation along the original road. The rise along 159 falls from 440 m to 41 m. G209 descends 38 m, down from 643 m.](coast-profiles.svg)
+
+Each dot comes from `terrainAt` at exactly the same position in builds `7873a23b` and `69eb01cb`. The updated road planner also shifted part of 159 inland. Holding the measurement points fixed isolates the effect of the terrain change. The OpenMapTiles comparisons show the coastal settings.
+
+| Road | Earlier map | Revised map | Elevation at the two ends | Comparable setting |
+| --- | --- | --- | --- | --- |
+| 159 | [![Farms along road 159](coastal-rise.webp)](coastal-rise.webp) | [![Road 159 follows a gentler line inland](coastal-rise-after.webp)](coastal-rise-after.webp) | 95–535 m became 14–55 m | [Farms near Lofthus](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#12.04/60.325/6.648) |
+| G209 | [![Original slope above the coast](coastal-slope.webp)](coastal-slope.webp) | [![A gradual slope toward the bay](coastal-slope-after.webp)](coastal-slope-after.webp) | 784–141 m became 57–19 m | [Qingshui coast](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#12.86/24.204/121.684) |
+
+Of 20,764 half-kilometre intervals across the first five reviews, 234 dry stretches on 71 roads had large elevation changes despite a relatively level underlying hillside. At those fixed locations the largest change fell from 643 m to 93 m. Steep natural slopes remain elsewhere. The test covers simulated ground height and does not establish a road engineering standard.
