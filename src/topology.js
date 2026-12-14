@@ -65,7 +65,7 @@ function crosses(f, g) {
 // Node a set of lines without changing their direction, identities or input arrays.
 export function nodeLines(lines, { planar = false, limit = null, spacers = [] } = {}) {
   const splits = new Map(),
-    crossings = [],
+    crossings = new Map(),
     grid = new Grid(planar ? 230 : 83);
   function push(s, t, p) {
     if (t < 1e-8 || t > 1 - 1e-8) return;
@@ -103,8 +103,25 @@ export function nodeLines(lines, { planar = false, limit = null, spacers = [] } 
           if (!ramp && !crosses(f, g.f)) continue;
           const endpoint = t < 1e-7 || t > 1 - 1e-7 || u < 1e-7 || u > 1 - 1e-7;
           if (!endpoint && (f.tags.layer || '0') !== (g.f.tags.layer || '0')) continue;
-          if ((f.tags.highway && g.f.tags.railway) || (g.f.tags.highway && f.tags.railway))
-            crossings.push(point('crossing/' + key(p), p, { railway: 'level_crossing' }));
+          if ((f.tags.highway && g.f.tags.railway) || (g.f.tags.highway && f.tags.railway)) {
+            // A bridge endpoint may meet the next stretch of road at grade,
+            // but it must not create a crossing with a track underneath.
+            if (
+              (f.tags.layer || '0') !== (g.f.tags.layer || '0') ||
+              [f, g.f].some(h => h.tags.bridge === 'yes' || h.tags.tunnel === 'yes')
+            )
+              continue;
+            const road = f.tags.highway ? f.tags : g.f.tags;
+            const nonMotor =
+              ['path', 'footway', 'cycleway', 'pedestrian', 'steps'].includes(road.highway) ||
+              road.motor_vehicle === 'no' ||
+              road.vehicle === 'no';
+            const id = 'crossing/' + key(p);
+            // Adjoining ways and rail vertices can meet more than once.
+            // A shared carriageway takes precedence over a joining path.
+            if (!crossings.has(id) || !nonMotor)
+              crossings.set(id, point(id, p, { railway: nonMotor ? 'crossing' : 'level_crossing' }));
+          }
         }
         push(s, t, p);
         push(g, u, p);
@@ -133,7 +150,7 @@ export function nodeLines(lines, { planar = false, limit = null, spacers = [] } 
     }
     return { ...f, p: ps };
   });
-  return { lines: noded, crossings };
+  return { lines: noded, crossings: [...crossings.values()] };
 }
 // Half-edge walk. A bounded face has positive area in screen coordinates.
 export function faces(lines, limit) {
