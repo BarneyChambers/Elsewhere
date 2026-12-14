@@ -30,7 +30,7 @@ import {
   smooth
 } from './math.js';
 import { reserveLandmarks, landmarkProgramme } from './landmarks.js';
-import { dryCorridors, coastalStreets } from './coast.js';
+import { dryCorridors, coastalStreets, waterfront } from './coast.js';
 import { profiles, streetName, facilityName, distinctName } from './names.js';
 import { footprint, anchors } from './network.js';
 import { riverEdge } from './drainage.js';
@@ -665,6 +665,8 @@ export function planTown(w, town, transport, waters) {
   const shape = footprint(w, town),
     limit = pad(shape.box, 125);
   const regional = transport.filter(f => hits(f.box, limit));
+  const shore = town.coast ? waterfront(w, town) : null;
+  if (shore) for (const f of shore) if (f.tags.highway && f.tags.highway !== 'footway') regional.push(f);
   const hydro = waters.filter(f => f.tags.waterway && hits(f.box, limit));
   const ring = anchors(w, town).filter(f => f.kind === 'line');
   let plan = skeleton(town, shape.p, regional, hydro);
@@ -849,5 +851,6 @@ export function planTown(w, town, transport, waters) {
   }
   // A simplified town boundary can extend a little past the analytic
   // shore. Keep the existing junction vertices when trimming its streets.
-  return { plan: town.coast ? coastalStreets(w, finished, approaches) : finished, blocks, extra, landmarks };
+  const roads = shore ? coastalStreets(w, finished, approaches, shore) : { plan: finished };
+  return { ...roads, blocks, extra, landmarks };
 }

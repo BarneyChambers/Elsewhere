@@ -227,6 +227,9 @@ export class World {
         const full = pad(footprint(this, t).box, townMargin);
         return planTown(this, t, transport(this, full, 2), rivers(this, full, 14));
       }
+      // A z11 shoreline preview can create the cached street plan. Use
+      // detailed river banks for it regardless of which zoom arrives first.
+      if (t.coast) water = rivers(this, pad(footprint(this, t).box, townMargin), 14);
       return planTown(this, t, roads, water);
     });
   }
@@ -533,21 +536,21 @@ export class World {
         continue;
       }
       if (!inside(t.p, pad(b, 1.6 * t.r + townMargin))) continue;
-      if (t.coast && z >= 11)
-        for (const f of waterfront(this, t)) {
-          if (f.tags.highway) {
-            if (f.tags.highway !== 'footway') trunks.push(f);
-            streets.push(f);
-          } else append(f);
-        }
       const fp = footprint(this, t, z < 12);
+      const detailed = z >= 12 && hits(pad(fp.box, t.t < 2 ? townMargin : 250), b);
+      const shore = t.coast && z >= 11 && (detailed || waterfront(this, t).some(f => hits(f.box, b)));
+      const town = detailed || shore ? this.townPlan(t, trunks, waters) : null;
+      if (shore)
+        for (const f of town.shore) {
+          if (f.tags.highway) streets.push(f);
+          else append(f);
+        }
       if (z < 12) append(fp);
       for (const f of anchors(this, t)) {
         if (f.kind === 'line') streets.push(f);
         else append(f);
       }
-      if (z >= 12 && hits(pad(fp.box, t.t < 2 ? townMargin : 250), b)) {
-        const town = this.townPlan(t, trunks, waters);
+      if (detailed) {
         for (const f of town.plan) streets.push(f);
         for (const f of town.extra) append(f);
         plans.push([t, town]);

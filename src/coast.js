@@ -90,15 +90,16 @@ export function dryCorridors(w, fs, step = 86, preserve = false) {
   }
   return out;
 }
-export function coastalStreets(w, streets, approaches) {
+export function coastalStreets(w, streets, approaches, shore) {
   const dry = dryCorridors(w, streets, 38, true);
-  // A cove can divide a street into two dry pieces. Retain both if
-  // reachable, and drop any fragments stranded between the two shores.
-  if (!dry.some(f => f.id.includes('_shore'))) return dry;
+  // A cove can split a promenade into several dry streets. Only the
+  // established approaches and inner roads can seed the connected network.
+  const promenades = new Set(shore.filter(f => f.id.includes('/promenade')).map(f => f.id));
+  if (!promenades.size && !dry.some(f => f.id.includes('_shore'))) return { plan: dry, shore };
   const graph = roadGraph([...dry, ...approaches], { mode: 'walk' });
-  const linked = new Set(approaches.map(f => f.id));
+  const linked = new Set(approaches.map(f => f.id).filter(id => !promenades.has(id)));
   const stack = graph.edges.filter(e => linked.has(e.way)).map(e => e.a);
-  if (!stack.length) return dry;
+  if (!stack.length) return { plan: dry, shore };
   const seen = new Set();
   while (stack.length) {
     const i = stack.pop();
@@ -109,7 +110,22 @@ export function coastalStreets(w, streets, approaches) {
       if (!seen.has(j)) stack.push(j);
     }
   }
-  return dry.filter(f => linked.has(f.id) || f.tags.access === 'private');
+  const plan = dry.filter(f => linked.has(f.id) || f.tags.access === 'private');
+  const retained = shore.filter(f => !promenades.has(f.id) || linked.has(f.id));
+  if (retained.length !== shore.length) {
+    // A pier walk may have landed on a discarded fragment. Join the
+    // remaining network before the plot pass reserves the walkway.
+    const lost = shore.filter(f => promenades.has(f.id) && !linked.has(f.id));
+    const paths = [...plan, ...approaches.filter(f => linked.has(f.id))];
+    for (const [i, f] of retained.entries()) {
+      if (!f.id.includes('/landing')) continue;
+      if (!lost.some(g => g.p.some((p, k) => k && dist(nearest(f.p[0], g.p[k - 1], p), f.p[0]) < 0.01))) continue;
+      const root = f.p.at(-1),
+        target = landingTarget(w, root, paths);
+      if (target) retained[i] = line(f.id, [target, root], f.tags);
+    }
+  }
+  return { plan, shore: retained };
 }
 function coastalPlace(w, id, hit, r, t, k, s, port, cityName) {
   const p = add(hit.shore, hit.u, -Math.min(420, r * 0.218)),
@@ -234,6 +250,26 @@ export function coastBelt(w) {
   w._belt = dryCorridors(w, out, 45);
   return w._belt;
 }
+function landingTarget(w, root, roads) {
+  let end,
+    best = Infinity;
+  for (const road of roads) {
+    if (
+      !road.tags.highway ||
+      road.tags.access === 'private' ||
+      ['motorway', 'motorway_link'].includes(road.tags.highway)
+    )
+      continue;
+    for (let i = 1; i < road.p.length; i++) {
+      const q = nearest(root, road.p[i - 1], road.p[i]);
+      const d = dist(q, root);
+      if (d >= best || [0.25, 0.5, 0.75].some(t => land(w, ...lerp(q, root, t)) < 0)) continue;
+      best = d;
+      end = q;
+    }
+  }
+  return end;
+}
 export function waterfront(w, t) {
   if (!t.coast) return [];
   return w.shorelines.get(t.id, () => {
@@ -310,17 +346,8 @@ export function waterfront(w, t) {
     // promenade and a separate over-water section. These walks reserve
     // building setbacks without creating new city blocks in the sea.
     function pier(suffix, root, deck, tags) {
-      let end,
-        best = Infinity;
-      for (const road of approaches)
-        for (let i = 1; i < road.p.length; i++) {
-          const q = nearest(root, road.p[i - 1], road.p[i]);
-          const d = dist(q, root);
-          if (d >= best || [0.25, 0.5, 0.75].some(t => land(w, ...lerp(q, root, t)) < 0)) continue;
-          best = d;
-          end = q;
-        }
-      if (end && best > 0.1)
+      const end = landingTarget(w, root, approaches);
+      if (end && dist(end, root) > 0.1)
         out.push(line(id + '/landing' + suffix, [end, root], { highway: 'footway', surface: 'paved' }));
       out.push(line(id + '/pier' + suffix, [root, ...deck], { man_made: 'pier', highway: 'footway', ...tags }));
     }
