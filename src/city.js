@@ -640,6 +640,10 @@ function recordStreet({ cut, sideA, sideB }, size, history) {
   record(sideA, cut[0], cut[1]);
   record(sideB, cut.at(-1), cut.at(-2));
 }
+function industrialSite(town, c, density, near) {
+  return density >= 0.302 && (noise(town.s + 77, c[0] / 820, c[1] / 820) > 0.56 || (near && density > 0.44));
+}
+
 // Keep the subdivision path separate from the base-36 ward identifier. For
 // instance, branch a of ward e and the root of ward ea must never share a key.
 export function parcelate(
@@ -665,8 +669,19 @@ export function parcelate(
     return;
   }
   if (town.minimumCutArea && A < town.minimumCutArea) {
-    if (town.visitPlot) town.visitPlot(face, base, A);
-    return;
+    if (!town.previewIndustry || A <= 3200) {
+      if (town.visitPlot) town.visitPlot(face, base, A);
+      return;
+    }
+    // Continue only the likely employment branches below the park cut.
+    // The terminal plot still has to pass the exact school, park and
+    // industry decisions below. No homes or local streets are allocated.
+    const p = centroid(ps);
+    if (
+      !industrialSite(town, p, town.intensity(p), dist(p, town.stop) < town.r * 0.205) &&
+      !town.previewIndustry(p, A)
+    )
+      return;
   }
   // A park may be smaller than the district roads shown around it. Continue
   // the same cuts to find its real outline, discarding the finer streets.
@@ -815,14 +830,14 @@ export function parcelate(
     return;
   }
   const chance = rnd();
-  if (town.avenueCutArea && chance >= 0.041) return;
+  if (town.avenueCutArea && chance >= 0.041 && !town.previewIndustry) return;
   const actual = roads.some(
     f => f.tags.highway && !['motorway', 'motorway_link', 'path', 'footway', 'cycleway'].includes(f.tags.highway)
   );
   if (!actual || A < 315) return;
   const near = dist(town.stop, c) < town.r * 0.205,
     centre = density < 0.302;
-  const industrial = !centre && (noise(town.s + 77, c[0] / 820, c[1] / 820) > 0.56 || (near && density > 0.44));
+  const industrial = industrialSite(town, c, density, near);
   let kind = 'residential';
   if (A > 2600 && chance < 0.041) kind = 'park';
   else if (A > 6200 && chance < 0.063) kind = 'school';
@@ -833,6 +848,9 @@ export function parcelate(
   else if ((centre && chance < 0.45) || (near && chance < 0.37)) kind = rnd() < 0.53 ? 'retail' : 'commercial';
   else if (density > 0.71 && chance < 0.32) kind = 'meadow';
   else if (A < 1600 && chance < 0.64) kind = rnd() < 0.48 ? 'grass' : 'parking';
+  if (town.previewIndustry && !(kind === 'park' && A >= neighbourhoodParkArea)) {
+    if (kind !== 'industrial' && !(kind === 'residential' && town.previewIndustry(c, A))) return;
+  }
   const block = { ps, roads, c, box: bounds(ps), id: base, s, A, density, kind, axis, layout: style };
   blocks.push(block);
 }

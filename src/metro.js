@@ -44,7 +44,7 @@ import {
   segDist2
 } from './math.js';
 import { profiles, placeName, streetName, facilityName, distinctName, streetRegister } from './names.js';
-import { land } from './terrain.js';
+import { land, sheets } from './terrain.js';
 import { rivers, riverEdge } from './drainage.js';
 import { bankStreetExtent } from './detail.js';
 import {
@@ -1256,6 +1256,44 @@ function refineFringe(t, b, hub, model, subdivision) {
   if (fringe > 0.48 && b.kind === 'industrial' && !access) b.kind = 'residential';
   return true;
 }
+function neighbourhoodIndustry(w, t, district, blocks, hub, model, subdivision) {
+  const sites = [],
+    centres = new Grid(280);
+  let shores;
+  for (const b of blocks) {
+    const waterfront = b.kind === 'residential';
+    if (b.kind === 'park' || !refineFringe(t, b, hub, model, subdivision)) continue;
+    if (b.kind !== 'industrial' && !waterfront) continue;
+    if (t.form === 'bay' && land(w, ...b.c) < 0.045) {
+      // A detailed quay can protrude past the generalised shoreline at
+      // either city zoom. Show only whole dry plots on the shared preview.
+      shores ??= [...sheets(w, district.box, 11, 'sea'), ...sheets(w, district.box, 12, 'sea')];
+      if (
+        shores.some(
+          f => hits(b.box, f.box) && overlaps(b.ps, f.p) && !f.holes?.some(h => b.ps.every(p => contains(p, h)))
+        )
+      )
+        continue;
+    }
+    if (subdivision.basins.some(f => hits(f.box, b.box) && overlaps(b.ps, f.p))) continue;
+    b.kind = 'industrial';
+    centres.add(centerBox(b.c, 0), b);
+    sites.push(b);
+  }
+  // Suppress isolated workshops. The shortlist is computed for each
+  // complete ward to keep land use independent of the visible crop.
+  return sites.filter(b => {
+    let count = 0,
+      area = 0;
+    for (const other of centres.query(centerBox(b.c, 280))) {
+      if (dist2(b.c, other.c) > 280 ** 2) continue;
+      count++;
+      area += other.A;
+      if (count >= 3 && area >= 60000) return true;
+    }
+    return false;
+  });
+}
 function neighbourhoodParks(t, blocks, hub, model, subdivision) {
   // Give large parks priority over pocket parks when enforcing separation.
   // Only larger plots affect the shortlist, even on the full-detail map.
@@ -1397,7 +1435,10 @@ function ward(w, t, district, model, subdivision, overview = false, parks = true
       // This retains the real collectors, parks and commercial centres in the
       // regional drawing without allocating every individual house parcel.
       zone.minimumCutArea = parks ? neighbourhoodParkArea : collectorCutArea;
-      if (parks) zone.avenueCutArea = collectorCutArea;
+      if (parks) {
+        zone.avenueCutArea = collectorCutArea;
+        zone.previewIndustry = (p, size) => bay && size > 7400 && land(w, ...p) < 0.026;
+      }
       if ((parks || strength < 0.973) && A >= zone.minimumCutArea)
         parcelate(zone, face, strength < 0.973 ? plan : null, blocks, id);
       for (const f of plan) {
@@ -1416,12 +1457,15 @@ function ward(w, t, district, model, subdivision, overview = false, parks = true
         const style =
           relative < 1340 || near
             ? 'commercial'
-            : noise(s + 77, c[0] / 820, c[1] / 820) > 0.56
+            : !parks && noise(s + 77, c[0] / 820, c[1] / 820) > 0.56
               ? 'industrial'
               : null;
         if (style) extra.push(polygon(id + '/district-use', face.ps, { landuse: style }, { surface: 'ward' }));
       }
-      return { ...collectors, blocks: neighbourhoodParks(t, blocks, hub, model, subdivision), extra };
+      const industry = neighbourhoodIndustry(w, t, district, blocks, hub, model, subdivision);
+      const overviewBlocks = neighbourhoodParks(t, blocks, hub, model, subdivision);
+      overviewBlocks.push(...industry);
+      return { ...collectors, blocks: overviewBlocks, extra };
     }
     parcelate(zone, face, plan, blocks, id);
     fitRiverStreets(plan, blocks, zone.parents, subdivision.wet, district.box);
