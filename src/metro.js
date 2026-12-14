@@ -67,6 +67,14 @@ function metroCurve(a, b, s, factor = 0.114) {
   out.push(b);
   return simplify(smooth(out, 2), 4.5);
 }
+// Retain each terminal station as a vertex. A short overrun follows the
+// original alignment and cannot overshoot a clipped coastline.
+function subwayExtent(ps, indices, seed) {
+  const first = indices[0],
+    last = indices.at(-1);
+  const overrun = (i, j) => lerp(ps[i], ps[j], Math.min(1, (65 + roll(seed, i) * 50) / dist(ps[i], ps[j])));
+  return [overrun(first, first - 1), ...ps.slice(first, last + 1), overrun(last, last + 1)];
+}
 export function metroLayout(w, t) {
   return w.conurbations.get(t.id, () => {
     const ground = metroGround(w, t),
@@ -76,6 +84,7 @@ export function metroLayout(w, t) {
     const { loc, score, lobes } = ground;
     const hubs = [],
       stops = [],
+      stopSites = [],
       roads = [],
       rails = [],
       districts = [],
@@ -125,14 +134,27 @@ export function metroLayout(w, t) {
           tags.layer = '-2';
           tags.tunnel = 'yes';
         }
-        rails.push(line(stem, ps, tags, { tier: 1 }));
+        const indices = [];
         for (let i = 2; i < ps.length - 1; i += 4) {
           const p = ps[i];
-          if (score(p) > 1.05 || land(w, ...p) < 0.005 || stops.some(f => dist2(f.p[0], p) < 460 ** 2)) continue;
-          const seed = hash(key(p), t.s);
-          if (!bay && roll(seed, 174) < 0.155) continue;
-          const ph = hub(p, 2, 2020),
+          if (score(p) > 1.05 || land(w, ...p) < 0.005 || stopSites.some(q => dist2(q, p) < 460 ** 2)) continue;
+          if (!bay && roll(hash(key(p), t.s), 174) < 0.155) continue;
+          stopSites.push(p);
+          indices.push(i);
+        }
+        const served = kind === 'rail' || indices.length >= 2;
+        if (served)
+          rails.push(
+            line(stem, kind === 'rail' ? ps : subwayExtent(ps, indices, hash(stem, t.s)), tags, { tier: 1 })
+          );
+        // A lone centre can still become a district. Keep its spacing and
+        // name allocation so later services retain their stations and IDs.
+        for (const i of indices) {
+          const p = ps[i],
+            seed = hash(key(p), t.s);
+          const ph = hub(p, served ? 2 : 3, 2020),
             name = ph ? ph.name : distinctName(t.l, seed, names);
+          if (!served) continue;
           const st = {
             name,
             ['name:' + languages[t.l].code]: name,
