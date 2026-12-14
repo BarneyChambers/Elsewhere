@@ -531,7 +531,9 @@ function drawEstate(t, plot, kind) {
         ],
         3
       );
-      for (const y of [36, 54, 72]) lawn(ellipse(s * 58, y, 4, 5), true);
+      // The diagonal walk passes x = ±58 at y = 49. Leave room for the
+      // five-unit bed radius and the full paving width after rotation.
+      for (const y of [36, 58, 80]) lawn(ellipse(s * 58, y, 4, 5), true);
       for (let i = 0; i < 16; i++) tree(s * r(85, 97), -91 + i * 12);
       for (let x = 15; x < 91; x += 13) {
         tree(s * x, -86);
