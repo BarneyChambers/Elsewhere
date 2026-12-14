@@ -1,3 +1,4 @@
+import {metroOverlap} from './growth.js';
 import {namingStyle} from './languages.js';
 import {lerp,add,sub,dir,normal,unit,dist,dist2,clamp,noise,random,roll,hash,gridHash,TAU,area,centroid,bounds,pad,hits,rectangle,eachCell,smooth,polygon,point,line} from './math.js';
 import {regionAt,wood,land} from './terrain.js';
@@ -42,7 +43,7 @@ function fields(w,i,j){
 }
 export function countryside(w,b,z,towns,roads,corridors){
   const out=[];
-  const inTown=p=>towns.some(t=>dist2(p,t.p)<(t.metro?24700:t.r*1.47+90)**2);
+  const inTown=(p,margin=170)=>towns.some(t=>t.metro?metroOverlap(w,t,p,margin):dist2(p,t.p)<(t.r*1.47+90)**2);
   if(z>=12)eachCell(pad(b,1040),899,(i,j)=>{
     const items=w.fields.get(i+'/'+j,()=>fields(w,i,j));
     for(const f of items)if((!f.detail||f.detail<=z)&&hits(f.box,b)){
@@ -81,7 +82,7 @@ export function countryside(w,b,z,towns,roads,corridors){
       d+=l;
       if(r()>l/522||!hits(pad(bounds([a,q]),146),b))continue;
       const p=lerp(a,q,r(.17,.83)),u=unit(sub(q,a)),n=normal(u),sign=r()<.5?1:-1,c=add(p,n,r(39,70)*sign);
-      if(inTown(c)||land(w,...c)<.011)continue;
+      if(inTown(c)||land(w,...c)<.011||inTown(p,100))continue;
       const id=rd.id+'/farm'+i,yard=rectangle(c,u,67,48),box=bounds(yard);
       if(!clearOfCorridors(yard,box,corridors))continue;
       out.push(polygon(id,yard,{landuse:'farmyard'}));
