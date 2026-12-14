@@ -7,9 +7,9 @@
   ],
   "initialBundleSHA256": "94caa7cc39d1b09b5a55627944eae59ec8a009d36ae55809d93adec963cd76cf",
   "followUp": {
-    "captured": "2026-12-14T13:31:29.335Z",
-    "commit": "c94932062dc7c825d1bdb50e7b911f8e5317dcbe",
-    "bundleSHA256": "495fb2ebbf115ee6ac664fa38f99b06dfd166441c05979c4f38a25f504203c0a"
+    "captured": "2026-12-14T14:28:03.556Z",
+    "commit": "1e7be80cbc8959e4fa1f0fde5e6438b9d0400fcb",
+    "bundleSHA256": "d5d195218073388f3636248f5fd0af568b0e8b6e45b3bde4111ecabfec4cbe67"
   },
   "picks": [
     {

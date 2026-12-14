@@ -8,7 +8,7 @@ Use the camera fragment after the filename in the address bar of the offline vie
 
 All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://openmaptiles.org/) references use data by [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and are hosted by the project.
 
-The follow-up uses commit `c9493206` and viewer checksum `495fb2ebbf11`. Each pair uses the same seed, zoom and camera.
+The follow-up uses commit `1e7be80c` and viewer checksum `d5d195218073`. Each pair uses the same seed, zoom and camera.
 
 ## 01 · Calderia
 
@@ -20,7 +20,7 @@ The follow-up uses commit `c9493206` and viewer checksum `495fb2ebbf11`. Each pa
 | --- | --- |
 | [![Reviewed 01-world](01-world.webp)](01-world.webp) | [![Follow-up 01-world](01-world-after.webp)](01-world-after.webp) |
 
-- [#120](https://github.com/BarneyChambers/Elsewhere/issues/120) Vary neighbouring country names without repeating a fixed sequence
+- [#120](https://github.com/BarneyChambers/Elsewhere/issues/120) Vary neighbouring country names without repeating a fixed sequence — Names with repeated stems fell from 55 pairs to 13 across 33 views. None of 833 neighbouring pairs now share a stem. The original samples had 36.
 
 ## 02 · Desert
 
@@ -32,7 +32,7 @@ The follow-up uses commit `c9493206` and viewer checksum `495fb2ebbf11`. Each pa
 | --- | --- |
 | [![Reviewed 02-biome](02-biome.webp)](02-biome.webp) | [![Follow-up 02-biome](02-biome-after.webp)](02-biome-after.webp) |
 
-- [#121](https://github.com/BarneyChambers/Elsewhere/issues/121) Use soil and available water when a dry city gives way to open land
+- [#121](https://github.com/BarneyChambers/Elsewhere/issues/121) Use soil and available water when a dry city gives way to open land — All 19 unsupported dry meadows lost their false grass cover. Five irrigable desert meadows and 1,238 surrounding streets, paths, buildings and park features remained.
 
 ## 03 · علی گاؤں
 
@@ -44,7 +44,7 @@ The follow-up uses commit `c9493206` and viewer checksum `495fb2ebbf11`. Each pa
 | --- | --- |
 | [![Reviewed 03-metro](03-metro.webp)](03-metro.webp) | [![Follow-up 03-metro](03-metro-after.webp)](03-metro-after.webp) |
 
-- [#122](https://github.com/BarneyChambers/Elsewhere/issues/122) Resolve overlapping agricultural and built land in the game query
+- [#122](https://github.com/BarneyChambers/Elsewhere/issues/122) Resolve overlapping agricultural and built land in the game query — Buildings with centres inside cultivated fields fell from 1,682 to zero on the bay, from 2,917 to zero in the inland city and from 199 to zero in the village. Both farmyards and all 226 remote fields remained.
 
 ## 04 · Várzea da Cruz
 
@@ -56,7 +56,7 @@ The follow-up uses commit `c9493206` and viewer checksum `495fb2ebbf11`. Each pa
 | --- | --- |
 | [![Reviewed 04-village](04-village.webp)](04-village.webp) | [![Follow-up 04-village](04-village-after.webp)](04-village-after.webp) |
 
-- [#123](https://github.com/BarneyChambers/Elsewhere/issues/123) Connect warehouse loading areas to the road in Várzea da Cruz
+- [#123](https://github.com/BarneyChambers/Elsewhere/issues/123) Connect warehouse loading areas to the road in Várzea da Cruz — All 14 warehouses in Várzea da Cruz and 268 in the bay have loading drives. The survey of 25 additional settlements found 656 clear approaches with no changes to the building outlines.
 
 ## 05 · Краснополь
 
@@ -68,7 +68,7 @@ The follow-up uses commit `c9493206` and viewer checksum `495fb2ebbf11`. Each pa
 | --- | --- |
 | [![Reviewed 05-town](05-town.webp)](05-town.webp) | [![Follow-up 05-town](05-town-after.webp)](05-town-after.webp) |
 
-- [#124](https://github.com/BarneyChambers/Elsewhere/issues/124) Slow regional roads through built-up town centres
+- [#124](https://github.com/BarneyChambers/Elsewhere/issues/124) Slow regional roads through built-up town centres — The 695 m and 574 m town approaches now have 50 km/h limits across five signals and two stops. Both rural parts stay at 80. The game and viewer include time for partial starts and ends.
 
 ## 06 · Çayçeşme
 
@@ -80,7 +80,7 @@ The follow-up uses commit `c9493206` and viewer checksum `495fb2ebbf11`. Each pa
 | --- | --- |
 | [![Reviewed 06-coast](06-coast.webp)](06-coast.webp) | [![Follow-up 06-coast](06-coast-after.webp)](06-coast-after.webp) |
 
-- [#125](https://github.com/BarneyChambers/Elsewhere/issues/125) Distinguish passenger ferry services from unserved harbour piers
+- [#125](https://github.com/BarneyChambers/Elsewhere/issues/125) Distinguish passenger ferry services from unserved harbour piers — Çayçeşme retains its 881 m walk and appears as a landing stage with no passenger crossing. A 26.93 km passenger route serves the Port-7 headland. Three positive controls stay over water.
 
 ## 07 · Lauterkirchen
 
@@ -92,7 +92,7 @@ The follow-up uses commit `c9493206` and viewer checksum `495fb2ebbf11`. Each pa
 | --- | --- |
 | [![Reviewed 07-station](07-station.webp)](07-station.webp) | [![Follow-up 07-station](07-station-after.webp)](07-station-after.webp) |
 
-- [#126](https://github.com/BarneyChambers/Elsewhere/issues/126) Give apartment wings behind shared courtyards a street address
+- [#126](https://github.com/BarneyChambers/Elsewhere/issues/126) Give apartment wings behind shared courtyards a street address — All 218 apartments now have complete addresses. The 215 previous addresses and the three measured approaches stayed unchanged.
 
 ## 08 · Old quarter
 
@@ -104,7 +104,7 @@ The follow-up uses commit `c9493206` and viewer checksum `495fb2ebbf11`. Each pa
 | --- | --- |
 | [![Reviewed 08-ward](08-ward.webp)](08-ward.webp) | [![Follow-up 08-ward](08-ward-after.webp)](08-ward-after.webp) |
 
-- [#127](https://github.com/BarneyChambers/Elsewhere/issues/127) Keep local street junctions on the banks of the river in शांतिपुरी
+- [#127](https://github.com/BarneyChambers/Elsewhere/issues/127) Keep local street junctions on the banks of the river in शांतिपुरी — Neither street runs under the river at 1 m sampling. Both modes traverse the same 133.61 m route including a 32.83 m transverse bridge. The junction shares an XML node and a second turning circle still connects its path.
 
 ## 09 · श्यामघाट मीनार
 
@@ -116,7 +116,7 @@ The follow-up uses commit `c9493206` and viewer checksum `495fb2ebbf11`. Each pa
 | --- | --- |
 | [![Reviewed 09-landmark](09-landmark.webp)](09-landmark.webp) | [![Follow-up 09-landmark](09-landmark-after.webp)](09-landmark-after.webp) |
 
-- [#128](https://github.com/BarneyChambers/Elsewhere/issues/128) Join places of worship to the final point of their public walk
+- [#128](https://github.com/BarneyChambers/Elsewhere/issues/128) Join places of worship to the final point of their public walk — Five temples and a church share one main door with the wall and approach, including 0.5 m extracts. Walks of 21.49–41.47 m route within 5 cm. All six school controls retained their original geometry.
 
 ## 10 · 北源
 
@@ -128,4 +128,4 @@ The follow-up uses commit `c9493206` and viewer checksum `495fb2ebbf11`. Each pa
 | --- | --- |
 | [![Reviewed 10-street](10-street.webp)](10-street.webp) | [![Follow-up 10-street](10-street-after.webp)](10-street-after.webp) |
 
-- [#129](https://github.com/BarneyChambers/Elsewhere/issues/129) Consider school entrances when siting pedestrian crossings on local shopping streets
+- [#129](https://github.com/BarneyChambers/Elsewhere/issues/129) Consider school entrances when siting pedestrian crossings on local shopping streets — Two school approaches now share the zebra node with the street and the public walk, including a half-metre crop. Both measured conflicts remain clear. Markings were checked at five zooms and three pixel ratios.

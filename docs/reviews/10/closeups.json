@@ -10,7 +10,8 @@
       "y": -305000,
       "z": 5.95,
       "match": "Austria and the western Balkans",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#5.06/46.39/16.42"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#5.06/46.39/16.42",
+      "revision": "1e7be80c"
     },
     {
       "issue": 121,
@@ -21,7 +22,8 @@
       "y": 684849,
       "z": 15.11,
       "match": "Dry margin of Wuwei",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.41/37.966/102.642"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.41/37.966/102.642",
+      "revision": "1e7be80c"
     },
     {
       "issue": 122,
@@ -32,7 +34,8 @@
       "y": 273206,
       "z": 16.52,
       "match": "Mixed-use blocks in Lahore",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.94/31.521/74.338"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.94/31.521/74.338",
+      "revision": "1e7be80c"
     },
     {
       "issue": 123,
@@ -43,7 +46,8 @@
       "y": -14271071,
       "z": 16.96,
       "match": "Outlying barns near Monte do Trigo",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.26/38.385/-7.7373"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.26/38.385/-7.7373",
+      "revision": "1e7be80c"
     },
     {
       "issue": 124,
@@ -54,7 +58,8 @@
       "y": -21899198,
       "z": 15.86,
       "match": "Main street and homes in Apatity",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.12/67.569/33.408"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.12/67.569/33.408",
+      "revision": "1e7be80c"
     },
     {
       "issue": 125,
@@ -65,7 +70,8 @@
       "y": -111564,
       "z": 15.38,
       "match": "Port and waterfront in Sinop",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.6/42.024/35.148"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.6/42.024/35.148",
+      "revision": "1e7be80c"
     },
     {
       "issue": 126,
@@ -76,7 +82,8 @@
       "y": 1464,
       "z": 18.4,
       "match": "Rear courtyard buildings on Osterstraße in Hamburg",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.29/53.57622/9.94967"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.29/53.57622/9.94967",
+      "revision": "1e7be80c"
     },
     {
       "issue": 127,
@@ -87,7 +94,8 @@
       "y": 278014,
       "z": 18.45,
       "match": "Narrow canal crossings at the Oudezijds Achterburgwal in Amsterdam",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.38/52.3713/4.8976"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.38/52.3713/4.8976",
+      "revision": "1e7be80c"
     },
     {
       "issue": 128,
@@ -98,7 +106,8 @@
       "y": 289192,
       "z": 19,
       "match": "Brihadishvara temple entrance in Thanjavur",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#18.62/10.78273/79.13274"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#18.62/10.78273/79.13274",
+      "revision": "1e7be80c"
     },
     {
       "issue": 129,
@@ -109,7 +118,8 @@
       "y": 21367155,
       "z": 18.41,
       "match": "Playgrounds and pedestrian crossings by Osterstraße in Hamburg",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.3/53.5761/9.9529"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.3/53.5761/9.9529",
+      "revision": "1e7be80c"
     }
   ]
 }

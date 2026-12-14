@@ -1,0 +1,186 @@
+{
+  "revision": "1e7be80cbc8959e4fa1f0fde5e6438b9d0400fcb",
+  "round": 11,
+  "continuity": {
+    "review": {
+      "views": 10,
+      "seeds": 10,
+      "pan": {
+        "checked": 10868,
+        "active": 10,
+        "flagged": 0,
+        "conflicts": 0
+      },
+      "zoom": {
+        "checked": 2164,
+        "active": 9,
+        "flagged": 0,
+        "conflicts": 0
+      }
+    },
+    "replay": {
+      "views": 102,
+      "seeds": 80,
+      "pan": {
+        "checked": 84961,
+        "active": 102,
+        "flagged": 0,
+        "conflicts": 0
+      },
+      "zoom": {
+        "checked": 37675,
+        "active": 97,
+        "flagged": 0,
+        "conflicts": 0
+      }
+    },
+    "fresh": {
+      "views": 30,
+      "seeds": 30,
+      "pan": {
+        "checked": 39191,
+        "active": 30,
+        "flagged": 0,
+        "conflicts": 0
+      },
+      "zoom": {
+        "checked": 6411,
+        "active": 30,
+        "flagged": 0,
+        "conflicts": 0
+      }
+    }
+  },
+  "conflicts": [],
+  "fixed": {
+    "seeds": 24,
+    "sites": 119,
+    "metrics": {
+      "residentialDoor": {
+        "sites": 114,
+        "affected": 0,
+        "total": 77631,
+        "flagged": 0,
+        "examples": []
+      },
+      "schoolDoor": {
+        "sites": 66,
+        "affected": 0,
+        "total": 77,
+        "flagged": 0,
+        "examples": []
+      },
+      "tree": {
+        "sites": 114,
+        "affected": 0,
+        "total": 4546,
+        "flagged": 0,
+        "examples": []
+      },
+      "marina": {
+        "sites": 47,
+        "affected": 0,
+        "total": 47,
+        "flagged": 0,
+        "examples": []
+      },
+      "tallVillage": {
+        "sites": 21,
+        "affected": 0,
+        "total": 21,
+        "flagged": 0,
+        "examples": []
+      },
+      "station": {
+        "sites": 23,
+        "affected": 0,
+        "total": 23,
+        "flagged": 0,
+        "examples": []
+      },
+      "sharedTrack": {
+        "sites": 27,
+        "affected": 0,
+        "total": 190,
+        "flagged": 0,
+        "examples": []
+      }
+    }
+  },
+  "rotating": {
+    "seeds": 20,
+    "sites": 99,
+    "metrics": {
+      "residentialDoor": {
+        "sites": 97,
+        "affected": 0,
+        "total": 62464,
+        "flagged": 0,
+        "examples": []
+      },
+      "tree": {
+        "sites": 93,
+        "affected": 0,
+        "total": 3488,
+        "flagged": 0,
+        "examples": []
+      },
+      "marina": {
+        "sites": 37,
+        "affected": 0,
+        "total": 37,
+        "flagged": 0,
+        "examples": []
+      },
+      "schoolDoor": {
+        "sites": 59,
+        "affected": 0,
+        "total": 70,
+        "flagged": 0,
+        "examples": []
+      },
+      "tallVillage": {
+        "sites": 20,
+        "affected": 0,
+        "total": 20,
+        "flagged": 0,
+        "examples": []
+      },
+      "station": {
+        "sites": 21,
+        "affected": 2,
+        "total": 21,
+        "flagged": 2,
+        "examples": [
+          {
+            "seed": "Audit-2a3468be",
+            "category": "urban",
+            "id": "p0/0/0/metro/transit4.0/stop58",
+            "p": [
+              -1276.7,
+              -3648.26
+            ],
+            "detail": "No rail platform vertex within 100 m"
+          },
+          {
+            "seed": "Audit-7349854c",
+            "category": "urban",
+            "id": "p0/0/0/metro/transit4.0/stop58",
+            "p": [
+              1488.45,
+              -223.98
+            ],
+            "detail": "No rail platform vertex within 100 m"
+          }
+        ]
+      },
+      "sharedTrack": {
+        "sites": 25,
+        "affected": 0,
+        "total": 143,
+        "flagged": 0,
+        "examples": []
+      }
+    }
+  }
+}
