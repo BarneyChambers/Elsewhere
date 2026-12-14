@@ -74,8 +74,40 @@ test('mountain mainlines take gentler passes and keep the same station junctions
   assert.ok(steps >= 325 && rough < 60 && severe < 6 && worked > 0);
   const near = w.query(centerBox(station, 50), 14);
   assert.ok(near.some(f => f.tags.railway === 'station' && dist(station, f.p[0]) < 0.001));
-  for (const f of fs.slice(0, 3))
-    assert.ok(near.some(g => g.id.startsWith(f.id) && g.p.some(p => dist(station, p) < 0.001)));
+  for (const f of fs.slice(0, 3)) {
+    const track = near.find(
+      g =>
+        (g.id.startsWith(f.id) || g.railwayLines?.some(line => line.id === f.id)) &&
+        g.p.some(p => dist(station, p) < 0.001)
+    );
+    assert.ok(track, f.id);
+    if (!track.railwayLines) continue;
+    assert.ok(track.railwayLines.some(line => line.id === f.id && line.name === f.tags.name));
+    const fresh = new World(seed);
+    let q = station,
+      section = track;
+    const seen = new Set();
+    while (section.railwayLines) {
+      assert.ok(!seen.has(section.id));
+      seen.add(section.id);
+      q = dist(q, section.p[0]) < 0.001 ? section.p.at(-1) : section.p[0];
+      const crop = fresh.query(centerBox(q, 0.5), 17);
+      assert.deepEqual(
+        crop.find(g => g.id === section.id),
+        section
+      );
+      section = crop.find(
+        g =>
+          !seen.has(g.id) &&
+          g.tags.railway === 'rail' &&
+          (g.railwayLines?.some(r => r.id === f.id) || g.id.startsWith(f.id)) &&
+          g.p.some(p => dist(q, p) < 0.001)
+      );
+      assert.ok(section, f.id);
+    }
+    assert.equal(section.tags.name, f.tags.name);
+    assert.ok(dist(q, station) > 250);
+  }
 });
 test('portal and viaduct ends are fixed shared nodes through zoom, clipping and OSM output', () => {
   const w = new World(seed),

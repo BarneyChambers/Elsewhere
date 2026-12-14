@@ -31,7 +31,7 @@ import { townMargin } from './fringe.js';
 import { planTown } from './city.js';
 import { corridorIndex, reserveCorridors, develop, zone } from './blocks.js';
 import { countryside, mayReachFarm } from './country.js';
-import { splitBridges, lakesideStreets } from './topology.js';
+import { splitBridges, lakesideStreets, physicalMainlines } from './topology.js';
 import {
   streetDetails,
   busPlatforms,
@@ -739,10 +739,9 @@ export class World {
     if (opts.poisOnly) return out;
     if (z >= 12) {
       const visible = pad(streetBox, 230);
-      const ways = local
-        .filter(f => hits(f.box, visible))
-        .flatMap(sections)
-        .filter(f => hits(f.box, visible));
+      const ways = physicalMainlines(
+        local.filter(f => hits(f.box, visible) || f.tags.usage === 'main').flatMap(sections)
+      ).filter(f => hits(f.box, visible));
       const motorways = trunks.filter(f => f.tags.highway === 'motorway').flatMap(sections);
       const cut = splitBridges(ways, ponds.length ? waters.concat(ponds) : waters, pad(b, 9200), motorways);
       for (const station of subways) append(subwayEntrance(this, station, cut, corridors, plans));
@@ -770,7 +769,7 @@ export class World {
         append(f, walkAccess && f.site ? Math.max(z, 14) : z);
         if (z >= 15 && !opts.roadsOnly) busPlatforms(this, f, towns, b, corridors, append);
       }
-    } else for (const f of streets) append(f);
+    } else for (const f of physicalMainlines(streets)) append(f);
     return out;
   }
 }

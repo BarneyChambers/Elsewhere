@@ -93,9 +93,11 @@ export function clipFeatures(features, b) {
         out.push(f);
         continue;
       }
-      clipLine(f.p, b).forEach((ps, i) =>
-        out.push(line(f.id + (i ? '#' + i : ''), ps, f.tags, f.site ? { site: f.site } : undefined))
-      );
+      clipLine(f.p, b).forEach((ps, i) => {
+        const piece = line(f.id + (i ? '#' + i : ''), ps, f.tags, f.site ? { site: f.site } : undefined);
+        if (f.railwayLines) piece.railwayLines = f.railwayLines;
+        out.push(piece);
+      });
     } else if (contained && !f.surface && f.p.length < 26) out.push(f);
     else {
       const clipped = booleanRings(ringExterior(f), [rect], 'intersect');
@@ -352,9 +354,13 @@ export function toOSM(bundle) {
     lookup = new Map();
   // Different tunnels can have the same projected point, especially at a
   // crop edge. Share a node only within a service or at an explicit switch.
-  const switches = new Set(),
+  const railRoutes = new Map(),
+    switches = new Set(),
     slipTips = new Set();
   for (const f of bundle.features) {
+    for (const route of f.railwayLines || []) {
+      if (!railRoutes.has(route.id)) railRoutes.set(route.id, { name: route.name, parts: [] });
+    }
     if (f.tags.railway === 'switch' && Number(f.tags.layer) < 0) switches.add(f.tags.layer + '/' + key(f.p[0]));
     if (f.kind === 'line' && f.tags.highway === 'motorway_link') {
       slipTips.add(key(f.p[0]));
@@ -457,6 +463,27 @@ export function toOSM(bundle) {
           ? motorwayWays(f)
           : chain(refs(f.p, false, f), f.tags);
       if (!members.length) continue;
+      if (railRoutes.size && f.tags.railway === 'rail' && f.tags.usage === 'main') {
+        // Preserve named infrastructure lines even in crops which only
+        // include their shared track. Order bridge and crop fragments along
+        // the original alignment and include the same physical way once.
+        const [base, crop = 0] = f.id.split('#'),
+          [stem, offset = 0] = base.split(/\/(?:part|bridge)\//),
+          [id, section = 0] = stem.split(':');
+        for (const r of f.railwayLines || [{ id }]) {
+          const track = railRoutes.get(r.id);
+          if (!track) continue;
+          const dir = r.reverse ? -1 : 1;
+          track.parts.push({
+            // Each grade section may have a shared start, its own
+            // track and a shared end. A bridge can sit on any of them.
+            index: f.railwayLines ? r.section * 3 + (r.start ? 0 : 2) : Number(section) * 3 + 1,
+            offset: Number(offset) * dir,
+            crop: Number(crop) * dir,
+            members: r.reverse ? members.slice().reverse() : members
+          });
+        }
+      }
       if (f.tags.highway && f.tags.ref) {
         const k = f.id.split('/part/')[0].split('/bridge/')[0].split('#')[0].split(':')[0];
         if (!routeMembers.has(k)) routeMembers.set(k, { ref: f.tags.ref, members: [] });
@@ -493,6 +520,14 @@ export function toOSM(bundle) {
           ]
         });
       }
+  }
+  for (const { name, parts } of railRoutes.values()) {
+    parts.sort((a, b) => a.index - b.index || a.offset - b.offset || a.crop - b.crop);
+    if (parts.length)
+      relations.push({
+        tags: { type: 'route', route: 'railway', name },
+        members: parts.flatMap(p => p.members.map(id => [id, '']))
+      });
   }
   for (const r of routeMembers.values())
     if (r.members.length > 1)

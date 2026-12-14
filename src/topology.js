@@ -42,6 +42,104 @@ export function segments(fs, step = 130, limit = null) {
   }
   return { grid, all };
 }
+// Mainline alignments retain a complete height profile between stations.
+// Several may use the exact same approach before they diverge. Represent
+// that span once in the map and keep each railway line as a member.
+export function physicalMainlines(lines) {
+  const groups = new Map();
+  for (const f of lines) {
+    const t = f.tags;
+    if (t.railway !== 'rail' || t.usage !== 'main') continue;
+    const last = f.p.length - 1;
+    for (const i of last === 1 ? [1] : [1, last]) {
+      const a = key(f.p[i - 1]),
+        b = key(f.p[i]);
+      const signature = [
+        a < b ? a : b,
+        a < b ? b : a,
+        t.gauge,
+        t.layer || 0,
+        t.bridge,
+        t.tunnel,
+        t.cutting,
+        t.embankment,
+        f.works?.[i]
+      ].join('/');
+      if (!groups.has(signature)) groups.set(signature, []);
+      groups.get(signature).push({ f, i });
+    }
+  }
+  const cut = new Map(),
+    shared = [];
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    // A pair of entirely coincident short sections has both ends in
+    // common. The first endpoint may already have consumed this section.
+    const matches = group.filter(({ f, i }) => !cut.has(f) || (cut.get(f)[0] < i && i <= cut.get(f)[1]));
+    if (matches.length < 2) continue;
+    matches.sort((a, b) => (a.f.id === b.f.id ? 0 : a.f.id < b.f.id ? -1 : 1));
+    const { f, i } = matches[0],
+      tags = { ...f.tags };
+    delete tags.name;
+    // On high ground the height profile samples one approach several
+    // times. Keep all coincident samples up to the actual divergence.
+    let count = 1;
+    const step = ({ i, f }, n) => (i === 1 ? n : f.p.length - 1 - n);
+    while (
+      matches.every(m => {
+        const j = step(m, count + 1),
+          k = step(matches[0], count + 1);
+        return (
+          m.f.p[j] &&
+          f.p[k] &&
+          key(m.f.p[j]) === key(f.p[k]) &&
+          (m.f.works?.[Math.max(j, step(m, count))] || null) ===
+            (f.works?.[Math.max(k, step(matches[0], count))] || null)
+        );
+      })
+    )
+      count++;
+    const railwayLines = matches.map(({ f, i }) => {
+      const range = cut.get(f) || [0, f.p.length - 1];
+      if (i === 1) range[0] = count;
+      else range[1] = i - count;
+      cut.set(f, range);
+      return {
+        id: f.parent || f.id,
+        name: f.tags.name,
+        // sections() numbers each grade section by its first vertex.
+        section: f.parent ? Number(f.id.slice(f.parent.length + 1)) : 0,
+        start: i === 1,
+        reverse: key(f.p[i - 1]) !== key(matches[0].f.p[matches[0].i - 1])
+      };
+    });
+    const start = i === 1 ? 0 : i - count;
+    const lead = line(f.id + '/shared/' + i, f.p.slice(start, start + count + 1), tags, {
+      tier: f.tier,
+      railwayLines
+    });
+    if (f.railBed) lead.railBed = f.railBed.slice(start, start + count + 1);
+    if (f.works) lead.works = [null, ...f.works.slice(start + 1, start + count + 1)];
+    shared.push(lead);
+  }
+  if (!shared.length) return lines;
+  const out = [];
+  for (const f of lines) {
+    if (!cut.has(f)) {
+      out.push(f);
+      continue;
+    }
+    const [a, b] = cut.get(f);
+    if (a >= b) continue;
+    const p = f.p.slice(a, b + 1),
+      branch = { ...f, p, box: bounds(p) };
+    if (f.railBed) branch.railBed = f.railBed.slice(a, b + 1);
+    if (f.works) branch.works = [null, ...f.works.slice(a + 1, b + 1)];
+    out.push(branch);
+  }
+  return out.concat(shared);
+}
+
 // The generated subway references identify independent tunnel services.
 // Clipped sections and station nodes retain the same service reference.
 export function subwayService(f) {
@@ -378,7 +476,9 @@ export function splitBridges(roads, rivers, limit = null, motorways = null) {
         delete tags.cutting;
         delete tags.embankment;
       }
-      out.push(line(id, subpath(f.p, cum, a, b), tags, { source: f.id, tier: f.tier }));
+      const piece = line(id, subpath(f.p, cum, a, b), tags, { source: f.id, tier: f.tier });
+      if (f.railwayLines) piece.railwayLines = f.railwayLines;
+      out.push(piece);
     };
     for (const [a, b] of parts) {
       emit(prev, a, false);
