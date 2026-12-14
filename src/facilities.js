@@ -403,16 +403,15 @@ function buildCampus(t, plan, biome) {
     }
   }
   if (dual)
-    for (const [j, x] of crossways.entries())
-      tw(
-        'cross' + j,
-        local([
-          [x, -0.41],
-          [x, -0.074],
-          [x, taxiLevel]
-        ]),
-        'C' + (j + 1)
-      );
+    for (const [j, x] of crossways.entries()) {
+      const path = [
+        [x, -0.41],
+        [x, levels[1]]
+      ];
+      // At the central junction, B3 already owns the strip past the second runway.
+      if (!exits.some(k => stations[k] === x)) path.push([x, taxiLevel]);
+      tw('cross' + j, local(path), 'C' + (j + 1));
+    }
   const apron = local([
     [-0.66, 0.258],
     [0.64, 0.258],
@@ -533,10 +532,21 @@ function buildCampus(t, plan, biome) {
       { service: 'parking_aisle' }
     );
   }
+  // A fixed kerb offset also fits the shorter regional forecourt.
+  const door = relative(0, 0.714),
+    kerb = 0.751 - 4.6 / h,
+    junction = relative(0, kerb),
+    bus = relative(0.037, kerb);
+  const footway = { highway: 'footway', surface: 'paving_stones' };
+  roads.push(
+    line(id + '/walk', [door, junction, drop], { ...footway }, { detail: 13 }),
+    line(id + '/platform-walk', [junction, bus], { ...footway, footway: 'sidewalk' }, { detail: 13 })
+  );
   features.push(
+    point(id + '/terminal/door', door, { entrance: 'main' }, { detail: 16 }),
     point(
       id + '/bus',
-      relative(0.037, 0.734),
+      bus,
       { highway: 'bus_stop', public_transport: 'platform', bus: 'yes', name },
       { detail: 15 }
     )
