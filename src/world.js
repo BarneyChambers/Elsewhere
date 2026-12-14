@@ -1,3 +1,4 @@
+import {facilitiesIn,facilitiesFor,facilityReservations} from './facilities.js';
 import {languageAt,languageCell,languages,languageList,languageRegions} from './languages.js';
 import {hash,roll,LRU,dist,dist2,bounds,lerp,inside,hits,pad,centerBox,point,clamp,add,sub,normal,unit,key} from './math.js';
 import {terrainAt,terrainRaster,biomeDestinations} from './relief.js';
@@ -39,7 +40,7 @@ export class World {
     this.earth=makeGeography(this.s);
     this.oceanName=placeName(1,this.s+52)+' Ocean';this.straitName=placeName(2,this.s+174)+' Sea';this.basin=makeBasin(this);this.version=VERSION;
     const cache=clamp(options.cacheScale??1,.04,5);
-    for(const [id,n] of Object.entries({relief:342,formations:26,places:19800,conurbations:9,shorelines:40,subdivisions:3,wards:280,shapes:1400,routes:5800,hydro:950,sheets:620,towns:83,blocks:2800,fields:1350}))
+    for(const [id,n] of Object.entries({campuses:84,relief:342,formations:26,places:19800,conurbations:9,shorelines:40,subdivisions:3,wards:280,shapes:1400,routes:5800,hydro:950,sheets:620,towns:83,blocks:2800,fields:1350}))
       this[id]=new LRU(Math.ceil(n*cache));
   }
   clear(){for(const v of Object.values(this))if(v instanceof LRU)v.map.clear()}
@@ -86,6 +87,8 @@ export class World {
   biomeDestinations(){return this._biomeDestinations??=biomeDestinations(this)}
   terrainRaster(b,z){return terrainRaster(this,b,z)}
   nearby(origin,query,options){return nearby(this,origin,query,options)}
+  facilitiesIn(b){return facilitiesIn(this,b)}
+  startingFacilities(){return facilitiesFor(this,this.home)}
   placesIn(b,t=2){return findSites(this,b,t)}
   // Non-iterative jumps. Each destination is a real site in this seed.
   destinations(){
@@ -127,7 +130,8 @@ export class World {
     function append(f){
       if(!f||f.detail>z||!hits(f.box,b))return;
       const t=f.tags;
-      if(opts.poisOnly&&!(t.amenity||t.shop||t.tourism||t.railway==='station'||t.leisure==='park'))return;
+      if(opts.roadsOnly&&!t.highway)return;
+      if(opts.poisOnly&&!(t.amenity||t.shop||t.tourism||t.railway==='station'||t.leisure==='park'||t.aeroway==='aerodrome'||t.landuse==='military'))return;
       if(opts.display){
         if(z<15&&f.kind==='point'&&!t.place&&!t.railway&&!t.man_made)return;
         if(z<16&&t.shop)return;
@@ -157,9 +161,14 @@ export class World {
     if(z>=8)for(const t of towns)if(t.metro){
       for(const f of metroLayout(this,t).network)if(hits(surroundings,f.box))trunks.push(f);
     }
+    const sites=z>=9?facilitiesIn(this,pad(b,1850)):[];
+    for(const campus of sites){
+      for(const f of campus.features)append(f);
+      trunks.push(...campus.roads);
+    }
     const streets=trunks.slice(),plans=[];
-    if(!opts.poisOnly)for(const f of sheets(this,b,z,opts.display&&z<9?'sea':null))append(f);
-    if(z<=13)for(const f of borders(this,b,z))append(f);
+    if(!opts.poisOnly&&!opts.roadsOnly)for(const f of sheets(this,b,z,opts.display&&z<9?'sea':null))append(f);
+    if(!opts.roadsOnly&&z<=13)for(const f of borders(this,b,z))append(f);
     for(const f of waters)append(f);
     for(const t of towns){
       if(t.metro){
@@ -183,10 +192,10 @@ export class World {
       }
     }
     const corridorBox=pad(b,2100),local=z>=10?streets.filter(f=>hits(f.box,corridorBox)):[];
-    if(z>=10){
+    if(z>=10&&!opts.roadsOnly){
       const constraints=local.filter(f=>f.tags.tunnel!=='yes').concat(waters.filter(f=>f.tags.waterway&&hits(f.box,corridorBox)));
       const corridors=corridorIndex(constraints,corridorBox,z<12?590:92);
-      if(!opts.poisOnly)for(const f of countryside(this,b,z,towns,local,corridors))append(f);
+      if(!opts.poisOnly)for(const f of countryside(this,b,z,towns,local,corridors,facilityReservations(sites)))append(f);
       for(const [t,town] of plans){
         for(const block of town.blocks)if(hits(block.box,b)){
           append(zone(block,t));

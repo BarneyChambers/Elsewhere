@@ -112,7 +112,7 @@ function paintOverlay(){
     if(f.kind==='point'){ctx.beginPath();ctx.arc(...screen(f.p[0]),10,0,Math.PI*2)}
     else trace(f.p);
     if(f.kind==='area')ctx.closePath();
-    if(f.kind!=='line'){ctx.fillStyle='#0e987c36';ctx.fill()}
+    if(f.kind!=='line'){ctx.fillStyle=f.surface==='campus'?'#0e987c08':'#0e987c36';ctx.fill()}
     ctx.strokeStyle='#0d6b5b';ctx.lineWidth=3;ctx.stroke();
   }
   if(journey){
@@ -272,7 +272,7 @@ function el(tag,cls,text){
 function word(s){return String(s).replaceAll('_',' ').replace(/^./,c=>c.toUpperCase())}
 function nameOf(f){
   const t=f.tags;
-  return t.name||(t['addr:housenumber']?t['addr:housenumber']+' '+t['addr:street']:t.ref)||word(t.building||t.shop||t.leisure||t.amenity||t.highway||t.natural||t.landuse||t.waterway||t.railway||'Feature');
+  return t.name||(t['addr:housenumber']?t['addr:housenumber']+' '+t['addr:street']:t.ref)||word(t.building||t.shop||t.leisure||t.amenity||t.highway||t.natural||t.landuse||t.aeroway||t.waterway||t.railway||'Feature');
 }
 function refreshPlaces(){
   const q=searchText($('search').value),list=$('place-list');
@@ -396,7 +396,7 @@ function buildToggles(){
     label.innerHTML=iconSVG(icon,17);label.append(title,box);panel.append(label);
     box.onchange=()=>{layers[id]=box.checked;refreshLayers()};
   }
-  for(const [label,col] of [['Motorway','#e892a2'],['Woodland','#add19e'],['Primary road','#fcd6a4'],['Water','#aad3df'],['Residential','#e0dfdf'],['Park','#c8facc'],['Industry','#ebdbe8'],['Buildings','#d9d0c9'],['Desert','#f5e8d4'],['Boreal forest','#a4d7c8'],['Highland','#c7d9ba'],['Ice','#fcfdff']]){
+  for(const [label,col] of [['Motorway','#e892a2'],['Woodland','#add19e'],['Primary road','#fcd6a4'],['Water','#aad3df'],['Residential','#e0dfdf'],['Park','#c8facc'],['Industry','#ebdbe8'],['Airport','#bbc'],['Military area','#efb4ac'],['Buildings','#d9d0c9'],['Desert','#f5e8d4'],['Boreal forest','#a4d7c8'],['Highland','#c7d9ba'],['Ice','#fcfdff']]){
     const e=el('span'),swatch=el('b');swatch.style.background=col;e.append(swatch,label);$('legend').append(e);
   }
   for(const [key,text] of [['P','Places'],['L','Layers'],['E','Export'],['R','Random seed'],['D','Route'],['M','Map only'],['Home','Start'],['Esc','Close']]){
@@ -559,7 +559,7 @@ for(const button of all('[data-mode]'))button.onclick=()=>{
   placeMode=button.dataset.mode;$('search').value='';refreshPlaces();$('places').scrollTop=0;
   if(map.clientWidth>650)$('search').focus();
 };
-for(const [type,label] of [['cafe','Cafés'],['restaurant','Restaurants'],['shop','Shops'],['pharmacy','Pharmacies'],['supermarket','Groceries'],['weapons','Gun shops']]){
+for(const [type,label] of [['cafe','Cafés'],['restaurant','Restaurants'],['shop','Shops'],['pharmacy','Pharmacies'],['supermarket','Groceries'],['weapons','Gun shops'],['aerodrome','Airports'],['military','Military areas']]){
   const button=el('button',null,label);button.dataset.category=type;
   button.onclick=()=>{placeMode='nearby';$('search').value=button.classList.contains('on')?'':label;refreshPlaces()};
   $('categories').append(button);
@@ -599,8 +599,16 @@ Promise.all([document.fonts.load('14px "Noto Sans"','Mā港町春节नमस्
 function clearNearby(){
   clearTimeout(nearbyTimer);nearbyId=0;nearbyRows=[];nearbyFocus=-1;nearbyKey='';nearbyOrigin=null;requestPaint();
 }
+const savedRadii={local:2500,regional:80000};
 function requestNearby(q){
-  const radius=Number($('radius').value);
+  const field=$('radius'),region=regionalCategory(categoryOf(q)),scope=region?'regional':'local';
+  if(field.dataset.scope!==scope){
+    field.dataset.scope=scope;
+    const range=region?[25000,50000,80000,150000,250000]:[500,1000,2500,5000];
+    field.replaceChildren(...range.map(d=>new Option(measure(d),String(d))));
+    field.value=String(savedRadii[scope]);
+  }
+  const radius=savedRadii[scope]=Number(field.value);
   const key=JSON.stringify([state.seed,state.x,state.y,q,radius]);
   if(nearbyKey===key)return;
   clearNearby();nearbyKey=key;nearbyId=++id;nearbyOrigin=[state.x,state.y];
@@ -631,7 +639,12 @@ function showNearby(rows,error){
 }
 function openNearby(a){
   const origin=nearbyOrigin.slice(),z=state.z,q=$('search').value;
-  jumpTo(...a.p,a.feature.kind==='point'?18:16.7);
+  const [left,top,right,bottom]=a.feature.box;
+  const width=Math.max(map.clientWidth-(map.clientWidth>760?422:72),240);
+  const height=Math.max(map.clientHeight-(map.clientWidth>760?120:342),200);
+  const scale=Math.max((right-left)/width,(bottom-top)/height);
+  const regional=regionalCategory(a.type);
+  jumpTo(...a.p,regional?clamp(Math.log2(100000/scale)-.42,10,15.45):a.feature.kind==='point'?18:16.7);
   inspectFeature(a.feature,()=>{
     jumpTo(...origin,z);panel('places');placeMode='nearby';$('search').value=q;refreshPlaces();
   });

@@ -41,7 +41,7 @@ function fields(w,i,j){
     out.push(line(id+'/track',ps.slice(0,3),{highway:'track',tracktype:'grade3',surface:'ground'},{detail:13}));
   return out;
 }
-export function countryside(w,b,z,towns,roads,corridors){
+export function countryside(w,b,z,towns,roads,corridors,reserved){
   const out=[];
   const inTown=(p,margin=170)=>towns.some(t=>t.metro?metroOverlap(w,t,p,margin):dist2(p,t.p)<(t.r*1.47+90)**2);
   if(z>=12)eachCell(pad(b,1040),899,(i,j)=>{
@@ -49,7 +49,7 @@ export function countryside(w,b,z,towns,roads,corridors){
     for(const f of items)if((!f.detail||f.detail<=z)&&hits(f.box,b)){
       const c=centroid(f.p);
       if(towns.some(t=>t.t<2&&dist2(c,t.p)<(t.metro?9580:t.r*.47)**2))continue;
-      if(f.kind==='line'&&(inTown(c)||!clearOfCorridors(f.p,f.box,corridors)))continue;
+      if(f.kind==='line'&&(reserved?.(f.p,f.box)||inTown(c)||!clearOfCorridors(f.p,f.box,corridors)))continue;
       out.push(f);
     }
   });
@@ -66,7 +66,7 @@ export function countryside(w,b,z,towns,roads,corridors){
       return add(add(c,u,Math.cos(a)*size*t),v,size*aspect*t*Math.sin(a));
     }),1,true);
     const box=bounds(ps);
-    if(!hits(box,b)||!clearOfCorridors(ps,box,corridors))return;
+    if(!hits(box,b)||reserved?.(ps,box)||!clearOfCorridors(ps,box,corridors))return;
     const tags={natural:'water',water:size<145?'pond':'lake'};
     if(size>235)tags.name=placeName(namingStyle(w,c,k),s);
     const extra=size>320&&r()<.42?{holes:[smooth(rectangle(add(c,u,size*.34),u,size*.23,size*aspect*.29),2,true)]}:null;
@@ -84,7 +84,7 @@ export function countryside(w,b,z,towns,roads,corridors){
       const p=lerp(a,q,r(.17,.83)),u=unit(sub(q,a)),n=normal(u),sign=r()<.5?1:-1,c=add(p,n,r(39,70)*sign);
       if(inTown(c)||land(w,...c)<.011||inTown(p,100))continue;
       const id=rd.id+'/farm'+i,yard=rectangle(c,u,67,48),box=bounds(yard);
-      if(!clearOfCorridors(yard,box,corridors))continue;
+      if(reserved?.(yard,box)||reserved?.([p,c],bounds([p,c]))||!clearOfCorridors(yard,box,corridors))continue;
       out.push(polygon(id,yard,{landuse:'farmyard'}));
       out.push(polygon(id+'/house',rectangle(add(c,u,-17),u,17,12),{building:'farm','building:levels':'2','addr:street':rd.tags.name,'addr:housenumber':String(Math.round(d/16)+1)}));
       out.push(polygon(id+'/barn',rectangle(add(c,u,16),u,21,33),{building:'barn'}));

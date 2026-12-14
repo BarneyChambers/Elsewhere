@@ -21,6 +21,7 @@ export function segments(fs,step=130,limit=null){
 }
 function crosses(f,g){
   if((f.tags.tunnel==='yes'||g.tags.tunnel==='yes')&&(f.tags.layer||'0')!==(g.tags.layer||'0'))return false;
+  if(f.tags.aeroway||g.tags.aeroway)return !!(f.tags.aeroway&&g.tags.aeroway);
   if(f.tags.waterway||g.tags.waterway)return !!(f.tags.waterway&&g.tags.waterway);
   if(f.tags.railway||g.tags.railway)return true;
   if(f.tags.highway==='motorway'||g.tags.highway==='motorway'){

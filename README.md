@@ -46,11 +46,17 @@ Open **Elsewhere.html** in a browser. The file contains the engine, viewer, web 
 <td width="50%"><img src="docs/images/language.png" alt="Language overlay with Bengali, Hindi, Urdu and Arabic areas"><br><b>Regional names</b><br>Neighbouring settlements share naming traditions across broad areas.</td>
 <td width="50%"><img src="docs/images/route.png" alt="A blue driving route crossing the river between two districts"><br><b>Street network</b><br>Junctions and connected roads become a graph for local pathfinding.</td>
 </tr>
+<tr>
+<td width="50%"><img src="docs/images/air.png" alt="Northwick Airport and its terminal"><br><b>Civil aviation</b><br>Airports have runways, taxiways, terminals and road access.</td>
+<td width="50%"><img src="docs/images/military.png" alt="The boundary of a fictional restricted area"><br><b>Restricted land</b><br>Hatched land-use boundaries reserve ground in the countryside.</td>
+</tr>
 </table>
 
 ### From a search result to a game object
 
 ![Cafés in central Northwick with numbered pins, names and distances](docs/images/shops.png)
+
+Find airports and military areas with a regional search of up to 250 km. Local businesses use a smaller radius of up to 5 km.
 
 The search runs against the generated world, including streets beyond the screen. Each result includes its feature ID, tags, coordinates and straight-line distance. Your game can reuse the same café as a meeting point, a delivery address or a saved destination.
 

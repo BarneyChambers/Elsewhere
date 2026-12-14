@@ -1,6 +1,5 @@
 """Optional. Rebuild the canvas style data & layer inventory from the adjacent Carto checkout."""
 import yaml,re,json,pathlib,csv,shutil
-from xml.etree import ElementTree
 base=pathlib.Path(__file__).resolve().parents[1]
 carto=base.parent/'Upstream/openstreetmap-carto'
 def read(p):return yaml.safe_load((carto/p).read_text(encoding='utf8'))
@@ -11,7 +10,7 @@ def widths(v):
 sizes={k[8:]:widths(v) for k,v in width['classes'].items() if k.startswith('highway_')}
 icons={}
 for folder,names in {
- 'amenity':'atm bar bank bench cafe cinema dentist doctors drinking_water fast_food hospital ice_cream library parking pharmacy post_box post_office pub restaurant school theatre bicycle_parking fuel',
+ 'amenity':'aerodrome atm bar bank bench cafe cinema dentist doctors drinking_water fast_food hospital ice_cream library parking pharmacy post_box post_office pub restaurant school theatre bicycle_parking fuel',
  'tourism':'hotel museum',
  'shop':'bakery florist beauty clothes optician bicycle convenience books butcher shoes hairdresser jewelry deli gift supermarket laundry greengrocer electronics',
  'highway':'bus_stop traffic_light',

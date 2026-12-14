@@ -2,6 +2,8 @@
 import {centerBox,dist2,centroid} from './math.js';
 
 const searchAliases={
+  aerodrome:'airports|airport|airfield|airfields|aerodromes|aeropuerto|flughafen|aeroport|aeroporto|runway|runways',
+  military:'military areas|military area|military zone|military zones|restricted area|restricted areas|military base|military bases',
   cafe:'café|cafes|cafés|coffee|coffee shop|coffee shops|coffeehouse|espresso|kaffee|kaffeehaus|caffè|kafe|kahve|кофейня|кафе|咖啡店|カフェ|مقهى|कैफ़े|ক্যাফে|کیفے',
   restaurant:'restaurants|dining|eatery|restaurante|restaurantes|ristorante|restoran|ресторан|餐厅|饭店|レストラン|مطعم|रेस्तरां|রেস্তোরাঁ|ریستوران',
   weapons:'gun shop|gun shops|gun store|gun stores|guns|gunsmith|firearms|weapons shop',
@@ -32,26 +34,38 @@ for(const [key,aliases] of Object.entries(searchAliases)){
   for(const term of [key,...aliases.split('|')])categoryIndex.set(searchText(term),key);
 }
 export function categoryOf(query){
-  const value=searchText(query).replace(/^(shop|amenity|tourism|leisure|railway)\s*=\s*/,'').replace(/\s+(near me|nearby)$/,'');
+  const value=searchText(query).replace(/^(shop|amenity|tourism|leisure|railway|aeroway|landuse)\s*=\s*/,'').replace(/\s+(near me|nearby)$/,'');
   return categoryIndex.get(value)||categoryIndex.get(value.replace(/s$/,''))||null;
 }
-const friendlyTypes={weapons:'Gun shop',cafe:'Café',convenience:'Convenience store',clothes:'Clothes shop',books:'Bookshop',bicycle:'Bicycle shop',gift:'Gift shop',doctors:'Doctor’s office',shoes:'Shoe shop',station:'Station',all:'All places',shop:'Shops'};
+const friendlyTypes={aerodrome:'Airport',military:'Military area',weapons:'Gun shop',cafe:'Café',convenience:'Convenience store',clothes:'Clothes shop',books:'Bookshop',bicycle:'Bicycle shop',gift:'Gift shop',doctors:'Doctor’s office',shoes:'Shoe shop',station:'Station',all:'All places',shop:'Shops'};
 export function categoryLabel(type){
   return friendlyTypes[type]||String(type||'place').replaceAll('_',' ').replace(/^./,c=>c.toUpperCase());
 }
+export const regionalCategory=type=>type==='aerodrome'||type==='military';
 const foodKinds=new Set(['restaurant','fast_food','cafe','pub','bar','bakery','deli','ice_cream']);
 // Expand only until the requested number of neighbours is present in a full
 // circle. A lower-detail map can therefore find businesses in unloaded blocks.
 export function nearby(world,origin,query='',options={}){
-  const radius=options.radius??2500,limit=options.limit??12;
+  const term=searchText(query),category=categoryOf(term),regional=regionalCategory(category);
+  const radius=options.radius??(regional?80000:2500),limit=options.limit??12;
   if(!Array.isArray(origin)||origin.length!==2||!origin.every(Number.isFinite))throw new TypeError('Expected [x,y] in game metres');
-  if(!Number.isFinite(radius)||radius<=0||radius>5000||!Number.isInteger(limit)||limit<1||limit>250)throw new RangeError('Radius must be in (0,5000] metres and limit in [1,250]');
-  const term=searchText(query),category=categoryOf(term),matches=[];
+  const maxRadius=regional?250000:5000;
+  if(!Number.isFinite(radius)||radius<=0||radius>maxRadius||!Number.isInteger(limit)||limit<1||limit>250)
+    throw new RangeError('Radius must be in (0,'+maxRadius+'] metres and limit in [1,250]');
+  const matches=[];
+  if(regional){
+    for(const site of world.facilitiesIn(centerBox(origin,radius))){
+      if(site.kind!==category)continue;
+      const distance=Math.sqrt(dist2(site.p,origin));
+      if(distance<=radius)matches.push({id:site.id,type:site.kind,name:site.name,p:site.p,distance,feature:site.zone});
+    }
+    return matches.sort((a,b)=>a.distance-b.distance||a.id.localeCompare(b.id,'en')).slice(0,limit);
+  }
   const seen=new Set();
   for(let r=Math.min(radius,360);;r=Math.min(radius,r*2.6)){
     for(const f of world.query(centerBox(origin,r+4),14,{poisOnly:true})){
       const t=f.tags;
-      const type=t.shop||t.amenity||t.tourism||(t.railway==='station'?'station':t.leisure==='park'?'park':null);
+      const type=t.shop||t.amenity||t.tourism||(t.aeroway==='aerodrome'?'aerodrome':t.landuse==='military'?'military':null)||(t.railway==='station'?'station':t.leisure==='park'?'park':null);
       if(!type||f.kind==='line'||seen.has(f.id))continue;
       if(category==='shop'?!t.shop:category==='food'?!foodKinds.has(type):
         category&&category!=='all'?type!==category:category!=='all'&&term&&!searchText(t.name).includes(term)&&!searchText(t.cuisine).split(';').includes(term))continue;

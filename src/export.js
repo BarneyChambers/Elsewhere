@@ -66,7 +66,7 @@ export function clipFeatures(features,b){
 // and fields so they cannot redraw through built-up land or waterways.
 function eraseUnderlays(fs) {
   const mask=new Grid(400);
-  for(const f of fs)if(f.kind==='area'&&(f.tags.landuse==='residential'||f.tags.natural==='water'||f.tags.landuse==='industrial'||f.tags.landuse==='commercial'||f.tags.landuse==='retail'||f.tags.amenity||f.tags.leisure==='park'))mask.add(f.box,f);
+  for(const f of fs)if(f.kind==='area'&&(f.tags.aeroway==='aerodrome'||f.tags.landuse==='military'||f.tags.landuse==='residential'||f.tags.natural==='water'||f.tags.landuse==='industrial'||f.tags.landuse==='commercial'||f.tags.landuse==='retail'||f.tags.amenity||f.tags.leisure==='park'))mask.add(f.box,f);
   const result=[];
   for(const f of fs){
     if(f.surface!=='wood'&&f.surface!=='field'){result.push(f);continue}
@@ -82,16 +82,21 @@ function eraseUnderlays(fs) {
 }
 function attachEntrances(fs){
   const doors=new Map();
-  for(const f of fs)if(f.tags.entrance)doors.set(f.id.slice(0,-5),f.p[0]);
+  for(const f of fs){
+    const id=f.tags.entrance?f.id.slice(0,-5):f.tags.aeroway==='gate'?f.id.split('/gate')[0]+'/terminal':null;
+    if(!id)continue;
+    if(!doors.has(id))doors.set(id,[]);
+    doors.get(id).push(f.p[0]);
+  }
   return fs.map(f=>{
-    if(!f.tags.building||!doors.has(f.id))return f;
-    const q=doors.get(f.id);
+    const points=f.tags.building&&doors.get(f.id);
+    if(!points)return f;
+    const p=[];
     for(let i=0;i<f.p.length;i++){
-      if(segDist2(q,f.p[i],f.p[(i+1)%f.p.length])<1e-5){
-        const p=f.p.slice();p.splice(i+1,0,q);return {...f,p};
-      }
+      const a=f.p[i],b=f.p[(i+1)%f.p.length];
+      p.push(a,...points.filter(q=>segDist2(q,a,b)<1e-5).sort((u,v)=>dist2(a,u)-dist2(a,v)));
     }
-    return f;
+    return {...f,p};
   });
 }
 export function extract(world,b,{zoom=19,anchor=ANCHOR,origin=boxMid(b)}={}){
@@ -99,7 +104,7 @@ export function extract(world,b,{zoom=19,anchor=ANCHOR,origin=boxMid(b)}={}){
   const clipped=eraseUnderlays(clipFeatures(world.query(b,zoom),b));
   const network=[],other=[];
   for(const f of clipped){
-    if(f.kind==='line'&&(f.tags.highway||f.tags.railway||f.tags.waterway))network.push(f);
+    if(f.kind==='line'&&(f.tags.highway||f.tags.railway||f.tags.waterway||f.tags.aeroway))network.push(f);
     else other.push(f);
   }
   const stations=other.filter(f=>f.tags.railway==='station'||f.tags.highway==='crossing'||f.tags.highway==='traffic_signals').map(f=>f.p[0]);

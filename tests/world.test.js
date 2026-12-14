@@ -56,3 +56,66 @@ test('language overlay and settlements agree, with no internal borders',()=>{
   for(const pair of ['ar/es','es/hi','ar/hi','fr/ja','bn/de'])assert.ok(!borders.has(pair),pair);
   for(const pair of ['es/pt','de/fr','hi/ur','bn/hi','ar/tr','ja/zh'])assert.ok(borders.has(pair),pair);
 });
+import { roadGraph, pathfind, route, categoryOf, extract, toOSM } from '../src/index.js';
+import { line, dist, overlaps } from '../src/math.js';
+
+test('snap to a segment without mutating a cached graph or reversing one-way streets',()=>{
+  const rd=line('test',[[0,0],[250,0]],{highway:'secondary',oneway:'yes'});
+  const graph=roadGraph([rd]),before=JSON.stringify(graph);
+  const res=pathfind(graph,[15,3],[51,-2]);
+  assert.deepEqual(res.p,[[15,0],[51,0]]);
+  assert.equal(res.metres,36);
+  assert.deepEqual(res.snap,[3,2]);
+  assert.equal(pathfind(graph,[51,0],[15,0]),null);
+  assert.equal(pathfind(graph,[15,0],[40,25],{maxSnap:20}),null);
+  assert.equal(JSON.stringify(graph),before);
+  const foot=pathfind(roadGraph([rd],{mode:'walk'}),[51,0],[15,0]);
+  assert.equal(foot.metres,36);
+});
+test('an in-world search finds businesses outside the current camera',()=>{
+  const w=new World(),origin=[0,0];
+  for(const q of ['cafés','restaurants','gun shops','shop=books','pharmacy']){
+    const results=w.nearby(origin,q,{radius:2500});
+    assert.ok(results.length&&results.length<=12,q);
+    for(const [i,a] of results.entries()){
+      assert.equal(a.type,categoryOf(q));
+      assert.equal(a.distance,dist(a.p,origin));
+      assert.ok(a.distance<=2500);
+      assert.ok(i===0||a.distance>=results[i-1].distance);
+    }
+  }
+  const first=w.nearby(origin,'coffee',{limit:1,radius:1200})[0];
+  assert.ok(route(w,origin,first.p).metres>0);
+  assert.throws(()=>w.nearby(origin,'coffee',{radius:5001}));
+});
+test('airports and military areas have stable footprints, names and regional searches',()=>{
+  const w=new World('Halcyon'),origin=[0,0];
+  const [a,m]=w.startingFacilities();
+  assert.equal(a.zone.tags.aeroway,'aerodrome');
+  assert.equal(m.zone.tags.landuse,'military');
+  assert.equal(m.zone.tags.access,'private');
+  assert.equal(overlaps(a.zone.p,m.zone.p),false);
+  for(const item of a.features)if(item!==a.zone)assert.ok(item.p.every(p=>contains(p,a.zone.p)),item.id);
+  for(const type of ['runway','taxiway','apron','terminal','hangar','gate'])assert.ok(a.features.some(f=>f.tags.aeroway===type),type);
+  for(const [q,c] of [['airport',a],['military zones',m],['aeroway=aerodrome',a],['landuse=military',m]]){
+    assert.ok(w.nearby(origin,q).some(r=>r.id===c.id));
+    assert.ok(!w.nearby(origin,q,{radius:5000}).some(r=>r.id===c.id));
+    assert.equal(w.nearby(c.p,q,{radius:30})[0].distance,0);
+    for(const z of [9,12,14,19]){
+      const zone=w.query(centerBox(c.p,82),z).find(f=>f.id===c.id);
+      assert.deepEqual(zone,c.zone);
+    }
+  }
+  assert.ok(route(w,a.gate,a.terminal)?.metres>0);
+  assert.ok(route(w,a.terminal,a.gate)?.metres>0);
+  const extractA=extract(w,centerBox(a.p,2500));
+  const access=extractA.features.find(f=>f.id.startsWith(a.id+'/entrance'));
+  assert.ok(extractA.features.some(f=>f.tags.highway&&!f.id.startsWith(a.id)&&f.p.some(p=>dist(p,access.p[0])<.03)));
+  const raw=toOSM(extractA);
+  assert.match(raw,/k="aeroway" v="runway"/);
+  assert.match(raw,/k="aeroway" v="terminal"/);
+  assert.ok(!extractA.features.some(f=>f.tags.highway==='track'&&overlaps(a.zone.p,f.p)));
+  w.clear();
+  assert.deepEqual(w.startingFacilities()[0].zone,a.zone);
+});
+

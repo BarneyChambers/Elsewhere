@@ -1,4 +1,4 @@
-import {key,dist,dist2,pad,bounds} from './math.js';
+import {key,dist,dist2,pad,bounds,nearest} from './math.js';
 import {nodeLines} from './topology.js';
 
 class Heap {
@@ -50,35 +50,79 @@ export function roadGraph(features,{mode='drive',noded=false}={}){
   }
   return {nodes,edges};
 }
-// A* on a finite window. The result also records where the requests snapped.
-export function pathfind(graph,start,end){
-  const nodes=graph.nodes;
-  if(!nodes.length)return null;
-  const nearest=p=>nodes.reduce((a,b)=>dist2(p,a.p)<dist2(p,b.p)?a:b);
-  const source=nearest(start),target=nearest(end);
-  const best=new Float64Array(nodes.length).fill(Infinity),parent=new Int32Array(nodes.length).fill(-1);
-  const closed=new Uint8Array(nodes.length),open=new Heap(),way=[];
-  best[source.id]=0;open.put(source.id,dist(source.p,target.p));
+// Split only the chosen graph segments in a local overlay. The cached graph
+// is left intact for other queries and two points on one road stay distinct.
+function snapCandidates(graph,p,limit){
+  const candidates=[];
+  for(const e of graph.edges){
+    const a=graph.nodes[e.a].p,b=graph.nodes[e.b].p;
+    if(Math.max(a[0],b[0])<p[0]-limit||Math.min(a[0],b[0])>p[0]+limit||
+       Math.max(a[1],b[1])<p[1]-limit||Math.min(a[1],b[1])>p[1]+limit)continue;
+    const q=nearest(p,a,b),d=dist2(p,q);
+    if(d>limit*limit)continue;
+    candidates.push({e,p:q,d:Math.sqrt(d),at:dist(a,q)});
+    limit=Math.min(limit,Math.sqrt(d)+28);
+  }
+  return candidates.sort((a,b)=>a.d-b.d).filter(c=>c.d<=limit).slice(0,5);
+}
+function routeBetween(graph,start,end){
+  const {nodes}=graph,n=nodes.length,source=n,target=n+1;
+  const first=start.e,last=end.e;
+  const arcs=[],incoming=new Map();
+  const cost=(e,d)=>Math.max(0,e.metres-d);
+  arcs.push([first.b,cost(first,start.at),first.way]);
+  if(!first.oneway||start.at<.0001)arcs.push([first.a,start.at,first.way]);
+  incoming.set(last.a,[target,end.at,last.way]);
+  if(!last.oneway||cost(last,end.at)<.0001)incoming.set(last.b,[target,cost(last,end.at),last.way]);
+  if(first===last&&(!first.oneway||start.at<=end.at))
+    arcs.push([target,Math.abs(end.at-start.at),first.way]);
+  const at=i=>i===source?start.p:i===target?end.p:nodes[i].p;
+  const best=new Float64Array(n+2).fill(Infinity),parent=new Int32Array(n+2).fill(-1);
+  const closed=new Uint8Array(n+2),open=new Heap(),way=[];
+  function visit(a,[b,len,id]){
+    const next=best[a]+len;
+    if(closed[b]||best[b]<=next)return;
+    parent[b]=a;if(len>.0001)way[b]=id;else way[b]=null;best[b]=next;
+    open.put(b,next+dist(at(b),end.p));
+  }
+  best[source]=0;open.put(source,dist(start.p,end.p));
   while(open.items.length){
     const a=open.pop();if(closed[a])continue;closed[a]=1;
-    if(a===target.id){
+    if(a===target){
       const path=[],ways=[];
       for(let i=a;i!==-1;i=parent[i]){
-        path.push(nodes[i].p);
+        const q=at(i);
+        if(!path.length||dist2(q,path.at(-1))>1e-10)path.push(q);
         if(way[i]&&way[i]!==ways.at(-1))ways.push(way[i]);
       }
-      return {p:path.reverse(),ways:ways.reverse(),metres:best[a],snap:[dist(start,source.p),dist(end,target.p)]};
+      return {p:path.reverse(),ways:ways.reverse(),metres:best[a],snap:[start.d,end.d]};
     }
-    for(const [b,cost,id] of nodes[a].next){
-      const next=best[a]+cost;
-      if(closed[b]||best[b]<=next)continue;
-      parent[b]=a;way[b]=id;best[b]=next;
-      open.put(b,next+dist(nodes[b].p,target.p));
-    }
+    if(incoming.has(a))visit(a,incoming.get(a));
+    for(const edge of a===source?arcs:nodes[a].next)visit(a,edge);
   }
   return null;
 }
-export function route(world,start,end,{mode='drive',buffer=1300}={}){
-  const b=pad(bounds([start,end]),buffer);
-  return pathfind(roadGraph(world.query(b,13),{mode}),start,end);
+export function pathfind(graph,start,end,{maxSnap=650}={}){
+  if(![start,end].every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)))throw new TypeError('Two finite points are required');
+  if(!Number.isFinite(maxSnap)||maxSnap<0)throw new RangeError('Expected a finite snap distance in metres');
+  const a=snapCandidates(graph,start,maxSnap),b=snapCandidates(graph,end,maxSnap);
+  const options=[];
+  for(const x of a)for(const y of b)options.push([x,y,x.d+y.d]);
+  // Try a secondary street only if the nearest one is disconnected.
+  for(const [x,y] of options.sort((l,r)=>l[2]-r[2]).slice(0,8)){
+    const found=routeBetween(graph,x,y);
+    if(found)return found;
+  }
+  return null;
+}
+export function route(world,start,end,{mode='drive',buffer=1300,maxSnap=650}={}){
+  if(!Number.isFinite(buffer)||buffer<=0)throw new RangeError('Expected a positive search buffer');
+  for(const margin of [buffer,Math.min(4200,buffer*2.35)]){
+    const b=pad(bounds([start,end]),margin);
+    const graph=roadGraph(world.query(b,13,{roadsOnly:true}),{mode});
+    const result=pathfind(graph,start,end,{maxSnap});
+    if(result)return result;
+    if(margin>=4200)break;
+  }
+  return null;
 }

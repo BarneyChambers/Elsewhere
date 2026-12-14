@@ -3,6 +3,6 @@ export { extract, clipFeatures, toOSM, toGeoJSON, projection, ANCHOR } from './e
 export { roadGraph, pathfind, route } from './path.js';
 export { renderMap, loadSymbols } from './render.js';
 export { profiles } from './names.js';
-export { nearby, categoryOf, categoryLabel, searchText } from './search.js';
+export { nearby, categoryOf, regionalCategory, categoryLabel, searchText } from './search.js';
 export { terrainAt, terrainRaster, biomePalette } from './relief.js';
 export { languages, languageList, languageRegions, LANGUAGE_SCALE } from './languages.js';
