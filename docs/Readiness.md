@@ -1,6 +1,6 @@
 # What it takes to ship a world
 
-**Reviewed estimate • 72 / 100** &nbsp; **Target • 95 / 100** &nbsp; **Scope • offline JavaScript game maps**
+**Reviewed estimate • 73 / 100** &nbsp; **Target • 95 / 100** &nbsp; **Scope • offline JavaScript game maps**
 
 A player should be able to pick an unfamiliar seed, plan a journey, visit a real entrance, save the game and return to the same street after an update. A developer should be able to export that district and use it without the viewer.
 
@@ -41,7 +41,7 @@ Run `node tools/readiness.mjs` to total the reviewed evidence. `--release` also 
 | Check | Points | Evidence | What must work |
 | :-- | --: | :-- | :-- |
 | coast | 2 | [Reviewed](Release-evidence.md#coast) | Trace both the rendered coast and game terrain in 100 or more marinas, including at least 40 fresh sites. All sampled basins and ferry exits must be wet. Verify dry walks and preserve working berths. |
-| seams | 1 | Open | Compare at least 100 views, including 30 fresh ones. Record at least 10,000 overlapping features across pans and zooms with no unexplained changes. Show skipped views. |
+| seams | 1 | [Reviewed](Release-evidence.md#seams) | Compare at least 100 views, including 30 fresh ones. Record at least 10,000 overlapping features across pans and zooms with no unexplained changes. Show skipped views. |
 | crossings | 1 | Open | Test river crossings, grades and dry approaches at 20 or more sites. Reject unmarked walks across open water and bridges that return to the same bank without a valid viaduct. |
 
 ### Journeys and access

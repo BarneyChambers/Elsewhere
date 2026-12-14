@@ -20,7 +20,7 @@ The follow-up uses commit `f15b80fd` and viewer checksum `67856e684d95`. Each pa
 | --- | --- |
 | [![Reviewed 01-world](01-world.webp)](01-world.webp) | [![Follow-up 01-world](01-world-after.webp)](01-world-after.webp) |
 
-- [#100](https://github.com/BarneyChambers/Elsewhere/issues/100) Show coastal boundaries around island groups
+- [#100](https://github.com/BarneyChambers/Elsewhere/issues/100) Show coastal boundaries around island groups — The island overview now has 249 maritime boundary sections and the closer sea view has 139. All 178,241 water probes across five views stayed offshore. The marks respect both the border switch and the language overlay.
 
 ## 02 · Highland
 
@@ -32,7 +32,7 @@ The follow-up uses commit `f15b80fd` and viewer checksum `67856e684d95`. Each pa
 | --- | --- |
 | [![Reviewed 02-biome](02-biome.webp)](02-biome.webp) | [![Follow-up 02-biome](02-biome-after.webp)](02-biome-after.webp) |
 
-- [#101](https://github.com/BarneyChambers/Elsewhere/issues/101) Name the largest protected areas at regional scale
+- [#101](https://github.com/BarneyChambers/Elsewhere/issues/101) Name the largest protected areas at regional scale — The largest protected area in each of two regions now gets a complete, selectable name at zooms 8.57 and 8.89. Long names can take two lines. Towns retain priority and smaller parks wait until closer views.
 
 ## 03 · Clairelle
 
@@ -44,7 +44,7 @@ The follow-up uses commit `f15b80fd` and viewer checksum `67856e684d95`. Each pa
 | --- | --- |
 | [![Reviewed 03-metro](03-metro.webp)](03-metro.webp) | [![Follow-up 03-metro](03-metro-after.webp)](03-metro-after.webp) |
 
-- [#102](https://github.com/BarneyChambers/Elsewhere/issues/102) Carry local streets across appropriate junctions in older centres
+- [#102](https://github.com/BarneyChambers/Elsewhere/issues/102) Carry local streets across appropriate junctions in older centres — In central Clairelle 28 of 289 junctions now have four arms, up from 8 of 311. Dead ends remain at 32. Across 11 historic centres the median four-arm share rose from 2.57% to 10.34%, while Wintersea’s planned grid kept all 61 of its crossroads.
 
 ## 04 · Северин
 
@@ -56,7 +56,7 @@ The follow-up uses commit `f15b80fd` and viewer checksum `67856e684d95`. Each pa
 | --- | --- |
 | [![Reviewed 04-village](04-village.webp)](04-village.webp) | [![Follow-up 04-village](04-village-after.webp)](04-village-after.webp) |
 
-- [#103](https://github.com/BarneyChambers/Elsewhere/issues/103) Give courts and pitches their own proportions
+- [#103](https://github.com/BarneyChambers/Elsewhere/issues/103) Give courts and pitches their own proportions — The village now has a 100 × 60 m football pitch. Two basketball courts have 28 × 15 m playing surfaces. A narrower recreation ground in Woodfield fits a 23.77 × 10.97 m tennis court with clear space and a path to its edge.
 
 ## 05 · Pasir Permai
 
@@ -68,8 +68,8 @@ The follow-up uses commit `f15b80fd` and viewer checksum `67856e684d95`. Each pa
 | --- | --- |
 | [![Reviewed 05-town](05-town.webp)](05-town.webp) | [![Follow-up 05-town](05-town-after.webp)](05-town-after.webp) |
 
-- [#103](https://github.com/BarneyChambers/Elsewhere/issues/103) Give courts and pitches their own proportions
-- [#104](https://github.com/BarneyChambers/Elsewhere/issues/104) Include public park paths in walking routes
+- [#103](https://github.com/BarneyChambers/Elsewhere/issues/103) Give courts and pitches their own proportions — The village now has a 100 × 60 m football pitch. Two basketball courts have 28 × 15 m playing surfaces. A narrower recreation ground in Woodfield fits a 23.77 × 10.97 m tennis court with clear space and a path to its edge.
+- [#104](https://github.com/BarneyChambers/Elsewhere/issues/104) Include public park paths in walking routes — Two walks through Pasir Permai now take 70.98 m and 71.35 m instead of detours of 247.53 m and 197.07 m. A third route cuts through the park with both endpoints outside it. Private entrances remain off limits.
 
 ## 06 · Woodfield
 
@@ -81,8 +81,8 @@ The follow-up uses commit `f15b80fd` and viewer checksum `67856e684d95`. Each pa
 | --- | --- |
 | [![Reviewed 06-coast](06-coast.webp)](06-coast.webp) | [![Follow-up 06-coast](06-coast-after.webp)](06-coast-after.webp) |
 
-- [#103](https://github.com/BarneyChambers/Elsewhere/issues/103) Give courts and pitches their own proportions
-- [#105](https://github.com/BarneyChambers/Elsewhere/issues/105) Separate coastal streets from the active railway in Woodfield
+- [#103](https://github.com/BarneyChambers/Elsewhere/issues/103) Give courts and pitches their own proportions — The village now has a 100 × 60 m football pitch. Two basketball courts have 28 × 15 m playing surfaces. A narrower recreation ground in Woodfield fits a 23.77 × 10.97 m tennis court with clear space and a path to its edge.
+- [#105](https://github.com/BarneyChambers/Elsewhere/issues/105) Separate coastal streets from the active railway in Woodfield — At Woodfield three overlapping motor crossings now resolve to one station crossing. Grove Road clears the rail by 17.33 m. The sample retains 132 different addresses and a public walk of 840 m to the harbour. Station and crossing have separate OSM nodes.
 
 ## 07 · حسن درہ
 
@@ -94,7 +94,7 @@ The follow-up uses commit `f15b80fd` and viewer checksum `67856e684d95`. Each pa
 | --- | --- |
 | [![Reviewed 07-river](07-river.webp)](07-river.webp) | [![Follow-up 07-river](07-river-after.webp)](07-river-after.webp) |
 
-- [#106](https://github.com/BarneyChambers/Elsewhere/issues/106) Vary the layout and dimensions of neighbouring farmyards
+- [#106](https://github.com/BarneyChambers/Elsewhere/issues/106) Vary the layout and dimensions of neighbouring farmyards — All twelve farm IDs remain in the valley. The yards range from 1,799 to 4,951 m², with three outline types and two to four buildings. Six serve field tracks and six have private drives. Two neighbours now leave space for each other beside the river. Across 55 holdings all entrances reach a public road. One residential plot was split to keep a 65 m farm entrance and two neighbouring houses.
 
 ## 08 · Planned avenues
 
@@ -106,7 +106,7 @@ The follow-up uses commit `f15b80fd` and viewer checksum `67856e684d95`. Each pa
 | --- | --- |
 | [![Reviewed 08-ward](08-ward.webp)](08-ward.webp) | [![Follow-up 08-ward](08-ward-after.webp)](08-ward-after.webp) |
 
-- [#107](https://github.com/BarneyChambers/Elsewhere/issues/107) Keep the arterial bridge from following the river back to the same bank
+- [#107](https://github.com/BarneyChambers/Elsewhere/issues/107) Keep the arterial bridge from following the river back to the same bank — The 1.09 km deck that ran down a river now follows a dry bank, at least 37.84 m from the sampled water. A neighbouring 130.18 m bridge remains. Another channel-following deck moved onto land and a three-crossing approach now crosses once on a 146.69 m bridge.
 
 ## 09 · Monumento de Bella del Valle
 
@@ -118,7 +118,7 @@ The follow-up uses commit `f15b80fd` and viewer checksum `67856e684d95`. Each pa
 | --- | --- |
 | [![Reviewed 09-landmark](09-landmark.webp)](09-landmark.webp) | [![Follow-up 09-landmark](09-landmark-after.webp)](09-landmark-after.webp) |
 
-- [#108](https://github.com/BarneyChambers/Elsewhere/issues/108) Give riverside park paths a dry route or a real footbridge
+- [#108](https://github.com/BarneyChambers/Elsewhere/issues/108) Give riverside park paths a dry route or a real footbridge — Molina Alta has two footbridges spanning 10.48 m and 22.31 m, each with a dry landing on both banks. The same 106.35 m walk now crosses both decks on the detailed and lightweight networks. Overwide and submerged crossings are rejected.
 
 ## 10 · चंद्रपथ
 
@@ -130,4 +130,4 @@ The follow-up uses commit `f15b80fd` and viewer checksum `67856e684d95`. Each pa
 | --- | --- |
 | [![Reviewed 10-street](10-street.webp)](10-street.webp) | [![Follow-up 10-street](10-street-after.webp)](10-street-after.webp) |
 
-- [#109](https://github.com/BarneyChambers/Elsewhere/issues/109) Give local businesses useful opening hours
+- [#109](https://github.com/BarneyChambers/Elsewhere/issues/109) Give local businesses useful opening hours — The 54 businesses in this district have 32 schedules. The sampled hairdresser opens Tuesday to Saturday and part of Sunday. Among salons within 500 m, nine were open Wednesday at noon and none at 02:00. Unknown schedules remain visible when the filter is off.

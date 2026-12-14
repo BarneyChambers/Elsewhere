@@ -8,13 +8,17 @@ Use the camera fragment after the filename in the address bar of the offline vie
 
 All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://openmaptiles.org/) references use data by [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and are hosted by the project.
 
+The follow-up uses commit `aedbf356` and viewer checksum `94caa7cc39d1`. Each pair uses the same seed, zoom and camera.
+
 ## 01 · Rivania
 
 `#seed=Survey-518a4411&x=-21909426&y=-22208387&z=4.22`
 
 [Compare with Fennoscandia and the Barents Sea](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#2.59/65.6/25.8) · 5366.03 m/px · [#110](https://github.com/BarneyChambers/Elsewhere/issues/110)
 
-[![Generated 01-world](01-world.webp)](01-world.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 01-world](01-world.webp)](01-world.webp) | [![Follow-up 01-world](01-world-after.webp)](01-world-after.webp) |
 
 - [#110](https://github.com/BarneyChambers/Elsewhere/issues/110) Give distant open waters stable regional names
 
@@ -24,7 +28,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Kuwait City and the Persian Gulf](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#6.39/29.37/47.98) · 814.43 m/px · [#111](https://github.com/BarneyChambers/Elsewhere/issues/111)
 
-[![Generated 02-capital](02-capital.webp)](02-capital.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 02-capital](02-capital.webp)](02-capital.webp) | [![Follow-up 02-capital](02-capital-after.webp)](02-capital-after.webp) |
 
 - [#111](https://github.com/BarneyChambers/Elsewhere/issues/111) Keep major through routes legible below zoom seven
 
@@ -34,7 +40,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Tokyo Bay and Yokohama](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#10.16/35.551/139.751) · 55.70 m/px · [#112](https://github.com/BarneyChambers/Elsewhere/issues/112)
 
-[![Generated 03-metro](03-metro.webp)](03-metro.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 03-metro](03-metro.webp)](03-metro.webp) | [![Follow-up 03-metro](03-metro-after.webp)](03-metro-after.webp) |
 
 - [#112](https://github.com/BarneyChambers/Elsewhere/issues/112) Show selected secondary city centres at metropolitan scale
 
@@ -44,7 +52,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Saint-Bresson and the Vosges foothills, France](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#12.62/47.875/6.499) · 8.34 m/px · [#113](https://github.com/BarneyChambers/Elsewhere/issues/113)
 
-[![Generated 04-village](04-village.webp)](04-village.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 04-village](04-village.webp)](04-village.webp) | [![Follow-up 04-village](04-village-after.webp)](04-village-after.webp) |
 
 - [#113](https://github.com/BarneyChambers/Elsewhere/issues/113) Connect isolated farmland clusters to rural tracks
 
@@ -54,7 +64,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Albertville and the Isere valley, France](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#13.1/45.675/6.39) · 6.23 m/px · [#114](https://github.com/BarneyChambers/Elsewhere/issues/114)
 
-[![Generated 05-town](05-town.webp)](05-town.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 05-town](05-town.webp)](05-town.webp) | [![Follow-up 05-town](05-town-after.webp)](05-town-after.webp) |
 
 - [#114](https://github.com/BarneyChambers/Elsewhere/issues/114) Keep valley town streets off severe cross-slopes around Chamont
 
@@ -64,7 +76,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Eutin and the Holstein lakes, Germany](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#11.63/54.139/10.619) · 14.52 m/px · [#115](https://github.com/BarneyChambers/Elsewhere/issues/115)
 
-[![Generated 06-coast](06-coast.webp)](06-coast.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 06-coast](06-coast.webp)](06-coast.webp) | [![Follow-up 06-coast](06-coast-after.webp)](06-coast-after.webp) |
 
 - [#115](https://github.com/BarneyChambers/Elsewhere/issues/115) Keep the lake at 丰水 classified consistently across zooms
 
@@ -74,7 +88,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Munich Airport, Germany](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.35/48.3531/11.785) · 2.50 m/px · [#116](https://github.com/BarneyChambers/Elsewhere/issues/116)
 
-[![Generated 07-airport](07-airport.webp)](07-airport.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 07-airport](07-airport.webp)](07-airport.webp) | [![Follow-up 07-airport](07-airport-after.webp)](07-airport-after.webp) |
 
 - [#116](https://github.com/BarneyChambers/Elsewhere/issues/116) Give airport hangars a connected approach from the apron
 
@@ -84,7 +100,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Beitou district, Taipei](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.55/25.135/121.505) · 0.74 m/px · [#117](https://github.com/BarneyChambers/Elsewhere/issues/117)
 
-[![Generated 08-ward](08-ward.webp)](08-ward.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 08-ward](08-ward.webp)](08-ward.webp) | [![Follow-up 08-ward](08-ward-after.webp)](08-ward-after.webp) |
 
 - [#117](https://github.com/BarneyChambers/Elsewhere/issues/117) Fit private gardens to the available residential plots
 
@@ -94,7 +112,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Zhongxi District, Tainan](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.51/22.9922/120.2019) · 0.39 m/px · [#118](https://github.com/BarneyChambers/Elsewhere/issues/118)
 
-[![Generated 09-shopping](09-shopping.webp)](09-shopping.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 09-shopping](09-shopping.webp)](09-shopping.webp) | [![Follow-up 09-shopping](09-shopping-after.webp)](09-shopping-after.webp) |
 
 - [#118](https://github.com/BarneyChambers/Elsewhere/issues/118) Give Chinese specialist shops names that identify the trade
 
@@ -104,6 +124,8 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Alsancak, Izmir](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.93/38.433/27.143) · 0.24 m/px · [#119](https://github.com/BarneyChambers/Elsewhere/issues/119)
 
-[![Generated 10-street](10-street.webp)](10-street.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 10-street](10-street.webp)](10-street.webp) | [![Follow-up 10-street](10-street-after.webp)](10-street-after.webp) |
 
 - [#119](https://github.com/BarneyChambers/Elsewhere/issues/119) Separate bay metro connectors from the central avenue at Aşağıdere

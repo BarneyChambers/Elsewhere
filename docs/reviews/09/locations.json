@@ -6,6 +6,11 @@
     820
   ],
   "initialBundleSHA256": "6a63acbca38ed3b0693cf4998c37a587a3f12cfd23c7f2349f7d55fb39c60772",
+  "followUp": {
+    "captured": "2026-12-14T12:41:29.673Z",
+    "commit": "aedbf356448a8c6b499c5008eaa48563f48ee4e8",
+    "bundleSHA256": "94caa7cc39d1b09b5a55627944eae59ec8a009d36ae55809d93adec963cd76cf"
+  },
   "picks": [
     {
       "slug": "01-world",

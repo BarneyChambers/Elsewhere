@@ -10,7 +10,8 @@
       "y": -15723701,
       "z": 6.08,
       "match": "The Baltic Sea off Gotland",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#4.84/57.216/19.86"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#4.84/57.216/19.86",
+      "revision": "aedbf356"
     },
     {
       "issue": 101,
@@ -21,7 +22,8 @@
       "y": 4458400,
       "z": 8.89,
       "match": "Protected landscapes in Trás-os-Montes",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#8.11/41.76/-6.93"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#8.11/41.76/-6.93",
+      "revision": "aedbf356"
     },
     {
       "issue": 102,
@@ -32,7 +34,8 @@
       "y": -165,
       "z": 15.84,
       "match": "The Marais and the Bastille district of Paris",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.88/48.8554/2.36"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.88/48.8554/2.36",
+      "revision": "aedbf356"
     },
     {
       "issue": 103,
@@ -43,7 +46,8 @@
       "y": 12397619,
       "z": 17.83,
       "match": "Töölö sports grounds in Helsinki",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.47/60.1864/24.9229"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.47/60.1864/24.9229",
+      "revision": "aedbf356"
     },
     {
       "issue": 104,
@@ -54,7 +58,8 @@
       "y": 18197784,
       "z": 18.7,
       "match": "Walking paths in Jakarta’s Taman Menteng",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#18.34/-6.1964/106.829"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#18.34/-6.1964/106.829",
+      "revision": "aedbf356"
     },
     {
       "issue": 105,
@@ -65,7 +70,8 @@
       "y": -168363,
       "z": 18.27,
       "match": "Whitstable station and surrounding streets",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.24/51.3574/1.0333"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.24/51.3574/1.0333",
+      "revision": "aedbf356"
     },
     {
       "issue": 106,
@@ -76,7 +82,8 @@
       "y": -25599,
       "z": 16.68,
       "match": "Agricultural holdings west of Münster",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.63/51.9721/7.4925"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.63/51.9721/7.4925",
+      "revision": "aedbf356"
     },
     {
       "issue": 107,
@@ -87,7 +94,8 @@
       "y": -1085,
       "z": 15.77,
       "match": "Baghdad bridges over the Tigris",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.16/33.3321/44.3952"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.16/33.3321/44.3952",
+      "revision": "aedbf356"
     },
     {
       "issue": 108,
@@ -98,7 +106,8 @@
       "y": 289047,
       "z": 18.84,
       "match": "Footbridge in the Parc des Buttes-Chaumont, Paris",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.88/48.8809/2.3829"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.88/48.8809/2.3829",
+      "revision": "aedbf356"
     },
     {
       "issue": 109,
@@ -109,7 +118,8 @@
       "y": -10099884,
       "z": 18.79,
       "match": "Connaught Place, New Delhi",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#18.25/28.6347/77.2162"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#18.25/28.6347/77.2162",
+      "revision": "aedbf356"
     }
   ]
 }

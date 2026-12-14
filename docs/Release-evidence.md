@@ -27,6 +27,12 @@ node tools/harbour-audit.mjs 72 3
 node --test tests/harbour-audit.test.js tests/marina-shore.test.js tests/pier-shore.test.js tests/passenger-ferries.test.js
 ```
 
+## seams
+
+At [aedbf35](https://github.com/BarneyChambers/Elsewhere/tree/aedbf356448a8c6b499c5008eaa48563f48ee4e8) on 14 December the [ninth survey](reviews/09/checks.json) checked **132 views**. All 10 original views, 92 previous problem views and 30 independent cameras contributed to the 120,119 feature comparisons between four adjoining chunks and a continuous query. There were 40,528 comparisons at a closer zoom in 128 views. Neither check produced any duplicate, extra, missing or changed records within the tested overlap.
+
+Four earlier views had no persistent features eligible at the closer zoom. They were 03/04-village, #61, #62 and #79. Pan checks still ran for each. A zoom comparison covers persistent places, stations and landmarks, plus detailed roads, rail and buildings from zoom 14. The pan check compares full tags and clipped geometry. Run `node tools/continuity-audit.mjs 9 30 --archive --strict` with the archived cameras from review 09. Further reviews can add replay locations.
+
 ## turns
 
 Across 70 seeds the [motorway audit](../tools/interchange-audit.mjs) found 85 corridors and 194 exits. All 776 ramps carried the intended journey. At the merges and diverges the router took 776 legal manoeuvres and refused 776 prohibited ones starting part-way along the road. It took no wrong exits or merges.
