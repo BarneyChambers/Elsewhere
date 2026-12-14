@@ -1,4 +1,5 @@
 import { hillGrade, hillside, hillStreets } from './climbs.js';
+import { staysDry } from './alignment.js';
 import {
   add,
   sub,
@@ -998,6 +999,50 @@ export function sharedAvenue(f, inner) {
     .map((p, i) => ({ ...f, id: f.id + (i ? '/continuation' : ''), p, box: bounds(p), numbering }))
     .filter(g => dist2(...g.p) > 1);
 }
+// A regional lane which ends at the village point is a dangling edge. The
+// face tracer cannot assign either side of it to plots. Continue out across
+// the settlement on dry land to give both sides real, connected frontage.
+function villageLane(w, town, shape, roads) {
+  const arms = roads.filter(f => f.tags.highway && (f.from === town.id || f.to === town.id));
+  if (arms.length !== 1) return;
+  const waters = w.riversIn(pad(bounds(shape), 200), 14);
+  const road = arms[0],
+    forward = road.from === town.id;
+  const p = forward ? road.p[0] : road.p.at(-1),
+    a = forward ? road.p[1] : road.p.at(-2);
+  const angle = Math.atan2(p[1] - a[1], p[0] - a[0]);
+  for (const off of [(roll(town.s, 451) - 0.5) * 0.55, 0.52, -0.52, 1.02, -1.02]) {
+    const away = add(p, dir(angle + off), town.r * 2.8);
+    let end;
+    for (let i = 0; i < shape.length; i++) {
+      const hit = intersection(p, away, shape.at(i - 1), shape[i]);
+      if (hit && (!end || hit.t < end.t)) end = hit;
+    }
+    if (!end || dist(p, end.p) < 58) continue;
+    const ps = [p, end.p],
+      box = pad(bounds(ps), 12);
+    if (!staysDry(w, ps) || (town.hill && hillGrade(ps, town.hill) > 0.18)) continue;
+    const occupied = f => f.p.some((q, j) => j && intersection(p, end.p, f.p[j - 1], q));
+    if (roads.some(g => g !== road && hits(g.box, box) && occupied(g))) continue;
+    if (
+      waters.some(g => {
+        if (!hits(g.box, pad(box, 90))) return false;
+        if (g.kind === 'area' && (contains(end.p, g.p) || intersection(p, end.p, g.p.at(-1), g.p[0]))) return true;
+        if (occupied(g)) return true;
+        const gap = ((g.width || 0) / 2 + 14) ** 2;
+        return g.p.some(
+          (q, j) =>
+            segDist2(q, p, end.p) < gap ||
+            (j && Math.min(segDist2(end.p, g.p[j - 1], q), segDist2(p, g.p[j - 1], q)) < gap)
+        );
+      })
+    )
+      continue;
+    const lane = localRoad(town, town.id + '/lane', ps);
+    delete lane.tags.oneway;
+    return lane;
+  }
+}
 // The planning unit is the whole settlement. A viewport never chooses the road
 // orientation or the recursion depth, so adjacent requests see identical blocks.
 export function planTown(w, town, transport, waters) {
@@ -1015,6 +1060,10 @@ export function planTown(w, town, transport, waters) {
   const surfaceRail = regional.filter(f => f.tags.railway === 'rail' && !f.tags.bridge && !f.tags.tunnel);
   const tracks = surfaceRail.length ? segments(surfaceRail, 160, limit).all : null;
   let plan = skeleton(town, shape.p, regional, hydro, tracks);
+  if (town.t === 2 && !plan.length) {
+    const lane = villageLane(w, town, shape.p, regional);
+    if (lane) plan.push(lane);
+  }
   const blocks = [],
     extra = [];
   if (town.coast) plan = dryCorridors(w, plan, 42);
@@ -1158,6 +1207,14 @@ export function planTown(w, town, transport, waters) {
     const list = (locations[kind] ??= []);
     if (list.some(p => dist(p, b.c) < limits[kind])) b.kind = 'residential';
     else list.push(b.c);
+  }
+  // Industrial noise spans several village blocks. Preserve occupied
+  // street frontage in a small settlement surrounded by workshops.
+  if (town.t === 2 && !blocks.some(b => b.kind === 'residential')) {
+    const sites = blocks
+      .filter(b => ['industrial', 'retail', 'commercial'].includes(b.kind))
+      .sort((a, b) => a.density - b.density);
+    for (const b of sites.slice(0, Math.ceil(sites.length * 0.72))) b.kind = 'residential';
   }
   const districtCenters = [],
     districtNames = new Set([town.name]);
