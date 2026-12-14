@@ -167,3 +167,33 @@ test('retain a developed side if the coast clipped one or both original corners'
     [0, 75]
   ]);
 });
+
+test('sub-centimetre overshoots and nearly straight shared ends produce one through junction', () => {
+  for (const [seed, p, streets] of [
+    [
+      'Edge-58574061',
+      [-8968341.251951, 9082322.823831],
+      ['p0/-168/170/b11hhw98~bb/s', 'p0/-168/170/b11hhw98~bbba/s']
+    ],
+    [
+      'Edge-3b099f59',
+      [8939229.368057, 14423745.66393],
+      ['p0/167/270/b1pkg3xf~abba/s', 'p0/167/270/b1pkg3xf~abbb/s']
+    ]
+  ]) {
+    const w = new World(seed);
+    const fs = w.query(centerBox(p, 140), 13, { roadsOnly: true });
+    for (const order of [fs, fs.slice().reverse()])
+      for (const mode of ['walk', 'drive']) {
+        const graph = roadGraph(order, { mode });
+        const near = graph.nodes.filter(n => dist(n.p, p) < 0.75);
+        assert.equal(near.length, 1, seed);
+        assert.ok(dist(near[0].p, p) < 0.0001);
+        const arms = streets.map(id => near[0].next.find(e => e[2] === id));
+        assert.ok(arms.every(Boolean));
+        const [a, b] = arms.map(e => graph.nodes[e[0]].p);
+        const trip = pathfind(graph, a, b, { maxSnap: 0.001 });
+        assert.ok(trip && trip.ways.includes(streets[0]) && trip.ways.includes(streets[1]));
+      }
+  }
+});

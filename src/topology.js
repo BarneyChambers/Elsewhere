@@ -190,6 +190,16 @@ export function nodeLines(lines, { planar = false, limit = null, spacers = [] } 
       const s = { a, b, box, f, i };
       for (const g of grid.query(box)) {
         if ((f === g.f && i - g.i <= 1) || !hits(g.box, box)) continue;
+        // An exact shared endpoint is already noded. Nearly collinear ways
+        // can otherwise acquire a false cut through cancellation in the
+        // intersection ratio, even several centimetres past the shared end.
+        // Rail crossings still need their point marker below.
+        if (
+          f.tags?.highway &&
+          g.f.tags?.highway &&
+          (dist2(a, g.a) === 0 || dist2(a, g.b) === 0 || dist2(b, g.a) === 0 || dist2(b, g.b) === 0)
+        )
+          continue;
         const hit = intersection(a, b, g.a, g.b);
         if (!hit) continue;
         const { t, u, p } = hit;

@@ -506,7 +506,8 @@ export function retireEmptyEnds(plan, blocks, approaches, limit) {
   const result = [];
   for (const f of plan) {
     const span = trim.get(f);
-    if (!span || (span.lo <= 0.02 && span.hi >= span.len - 0.02)) {
+    // A millimetre of overshoot can straddle two routing keys.
+    if (!span || (span.lo === 0 && span.hi === span.len)) {
       result.push(f);
       continue;
     }
