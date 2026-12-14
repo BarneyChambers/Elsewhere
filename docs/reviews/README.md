@@ -2,6 +2,8 @@
 
 Each review records ten new, reproducible camera positions and the real places used to check them. The linked GitHub issues contain the observations, proposed changes, acceptance checks and closing commits. Screenshots are local renders of Elsewhere. The comparisons link to OpenMapTiles.
 
+Open [index.html](index.html) locally to drag the comparison slider, switch rounds and explore a location in the current viewer. The gallery works offline. OpenMapTiles and GitHub links need a connection.
+
 | Review | UTC | Locations | Issues |
 | --- | --- | ---: | --- |
 | [02](02/) | 2026-12-14 04:45 | 10 | [#19](https://github.com/BarneyChambers/Elsewhere/issues/19) [#20](https://github.com/BarneyChambers/Elsewhere/issues/20) [#21](https://github.com/BarneyChambers/Elsewhere/issues/21) [#22](https://github.com/BarneyChambers/Elsewhere/issues/22) [#23](https://github.com/BarneyChambers/Elsewhere/issues/23) [#24](https://github.com/BarneyChambers/Elsewhere/issues/24) [#25](https://github.com/BarneyChambers/Elsewhere/issues/25) [#26](https://github.com/BarneyChambers/Elsewhere/issues/26) [#27](https://github.com/BarneyChambers/Elsewhere/issues/27) [#28](https://github.com/BarneyChambers/Elsewhere/issues/28) |

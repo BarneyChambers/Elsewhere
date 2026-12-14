@@ -138,6 +138,8 @@ node tools/export.mjs exports Halcyon 0 -165 3200 2600
 
 [Visual reviews](docs/reviews/) pair ten generated locations at a time with comparable OpenMapTiles views. Each includes the seed, camera and a link to the real place. [Open issues](https://github.com/BarneyChambers/Elsewhere/issues) track the differences that affect how the map looks or plays.
 
+To inspect the changes offline, open [docs/reviews/index.html](docs/reviews/index.html) in your local copy. Drag the divider or use the arrow keys with the slider focused. **Explore this view** reopens the exact camera in your current build. To reproduce an inspection, run `node tools/review.mjs 2` for the camera list or add a new output folder to [render all ten screenshots](docs/Reviewing.md).
+
 The [validation report](docs/Validation.md) compares Northwick with six real-world sampling windows. Its building coverage falls inside the urban range. Its streets are denser than all six examples, a useful lead for further work.
 
 The [performance notes](docs/Performance.md) explain how to measure a cold start, a pan and the time spent drawing a busy neighbourhood. They also cover checks for incomplete exports and stale views.

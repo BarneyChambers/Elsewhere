@@ -139,7 +139,7 @@ The seventh camera is just below the street entrance threshold. At Липинс�
 | --- | --- |
 | [![Street entrance and station name](check-m6z17.webp)](check-m6z17.webp) | [![Street-level detail around the entrance](check-m6z18.webp)](check-m6z18.webp) |
 
-The four stations without an entrance led us to the waterfront below in seed `barney`. Two retail polygons cover 9.96 km². The nearest eligible surface street is between 200 and 499 metres away. A 600-metre square around শান্তিগ্রাম has no shops or buildings.
+The four stations without an entrance led us to [issue #29](https://github.com/BarneyChambers/Elsewhere/issues/29) at the waterfront below in seed `barney`. Two retail polygons cover 9.96 km². The nearest eligible surface street is between 200 and 499 metres away. A 600-metre square around শান্তিগ্রাম has no shops or buildings.
 
 | [Waterfront](bay-overview.webp) | [Station detail](bay-inset.webp) |
 | --- | --- |
