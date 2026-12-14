@@ -1396,7 +1396,7 @@ function drawLabels(
         capital ? 650 : 550
       ],
       town: [8, 17, z < 10 ? 11 : 14, 500],
-      suburb: [11, 17, z < 14 ? 12 : 15, 400],
+      suburb: [f.principal ? 10 : 11, 17, z < 11 ? 11 : z < 14 ? 12 : 15, z < 11 ? 500 : 400],
       village: [10, 18, z < 12 ? 10 : z < 14 ? 12 : 14, 450],
       neighbourhood: [15, 19, 12, 400],
       hamlet: [destination ? 11 : 12, 17, z < 14 ? 10 : 12, 400]

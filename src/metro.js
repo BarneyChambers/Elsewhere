@@ -504,6 +504,7 @@ export function metroLayout(w, t, roadsOnly = false) {
         if (!edges.has(eid)) edges.set(eid, { a, b, long: false, s: hash(eid, t.s) });
         if (d > Math.max(dist(a.p, c.p), dist(b.p, c.p)) * 0.99) edges.get(eid).long = true;
       }
+    const connections = new Uint16Array(hubs.length);
     for (const [eid, { a, b, long, s }] of edges) {
       if (long && roll(s, 1) < 0.62) continue;
       const p = metroCurve(a.p, b.p, s, bay ? 0.051 : 0.108),
@@ -518,8 +519,25 @@ export function metroLayout(w, t, roadsOnly = false) {
       // Each link joins just two nearby hubs. Route numbers belong to the
       // through corridors below, where they can persist across intersections.
       roads.push(line(id + '/connector/' + eid, p, tags, { tier: main ? 1 : 2 }));
+      connections[a.i] += main ? 2 : 1;
+      connections[b.i] += main ? 2 : 1;
     }
     const survey = alignRiverLinks(w, roads);
+    // Rank station districts on the full urban network. A centre survives a
+    // pan even if a stronger, nearby district has moved outside the viewport.
+    const centres = hubs.filter(h => h.level < 2);
+    const junctions = hubs
+      .filter(h => h.level === 2 && connections[h.i] >= 3)
+      .map(h => {
+        const transfer = stops.some(stop => stop.tags.name !== h.name && dist2(stop.p[0], h.p) < 800 ** 2);
+        return { h, importance: connections[h.i] + (transfer ? 3 : 0) - score(h.p) };
+      });
+    const principal = new Set();
+    for (const { h } of junctions.sort((a, b) => b.importance - a.importance)) {
+      if (centres.some(c => dist2(c.p, h.p) < 6500 ** 2)) continue;
+      centres.push(h);
+      principal.add(h);
+    }
     for (const h of hubs.slice(1)) {
       if (h.level !== 3 || roll(h.s, 3) < 0.28) {
         const tag = {
@@ -528,7 +546,7 @@ export function metroLayout(w, t, roadsOnly = false) {
           place: h.level === 1 ? 'town' : h.level === 2 ? 'suburb' : 'neighbourhood'
         };
         if (h.level === 1) tag.population = String(Math.round(83000 + roll(h.s, 9) * 279000));
-        districts.push(point(id + '/centre/' + h.i, h.p, tag));
+        districts.push(point(id + '/centre/' + h.i, h.p, tag, principal.has(h) ? { principal: true } : undefined));
       }
     }
     // Long corridors connect opposite sides, independent of district edges.
