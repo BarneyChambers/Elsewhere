@@ -113,3 +113,39 @@ test('each country naming pack covers 128 slots without nearby repetitions', () 
     assert.equal(labels.size, 128, code);
   }
 });
+
+test('neighbouring countries avoid translation repeats in every language', () => {
+  for (const { code } of languageList) {
+    for (const seed of [839, 1451987]) {
+      const names = new Set();
+      for (let i = -5; i < 3; i++)
+        for (let j = -2; j < 2; j++)
+          for (let k = 0; k < 4; k++) {
+            const name = countryName(code, seed, i, j, k);
+            assert.notEqual(countryName(code, seed, i + 1, j - 5, k), name);
+            names.add(name);
+          }
+      assert.equal(names.size, 128, code);
+    }
+  }
+});
+
+test('country labels, Places and inspection agree after evicting the territory cache', () => {
+  const w = new World('Survey-33c86510', { cacheScale: 0.04 });
+  const m = metersPerPixel(5.34),
+    box = centerBox([-5196054, -521121], 640 * m, 377.5 * m);
+  const labels = w.query(box, 5, { display: true }).filter(f => f.tags.place === 'country' && inside(f.p[0], box));
+  const english = labels.filter(f => f.tags['name:en']);
+  assert.ok(english.length >= 10);
+  const roots = english.map(f => f.tags.name.replace(/(land|ia|mark|vale|mere|wick|shire|haven)$/, ''));
+  assert.equal(new Set(roots).size, roots.length);
+  w.clear();
+  const places = w.countriesIn(box);
+  w.clear();
+  for (const label of labels) {
+    const record = places.find(t => t.id === label.id);
+    assert.equal(record.name, label.tags.name);
+    assert.deepEqual(w.countryAt(...label.p[0]), record);
+    assert.equal(record.capital?.id, label.capital?.id);
+  }
+});
