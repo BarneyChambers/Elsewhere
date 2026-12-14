@@ -1,9 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { World, chunkSize, extract, isOpenAt, route, toGeoJSON, toOSM } from '../src/index.js';
-import { centerBox, dist, hits, intersection, pad, segDist2 } from '../src/math.js';
+import { centerBox, dist, hits, intersection, overlaps, pad, segDist2 } from '../src/math.js';
 import { airportMarket, localAviation, passengerProgramme } from '../src/aviation.js';
 import { coastalPlaces } from '../src/coast.js';
+import { facilitiesFor } from '../src/facilities.js';
+import { metroGround } from '../src/growth.js';
+import { findSites } from '../src/network.js';
 import { inspectAirport } from '../tools/aviation-audit.mjs';
 
 const exact = { maxSnap: 0.05, buffer: 180 };
@@ -231,6 +234,49 @@ test('an apron node cannot collapse on export and a driveway cannot join a flyov
     other
       .query(centerBox(former, 2), 16)
       .some(f => f.tags.bridge && f.p.some((q, i) => i && segDist2(former, q, f.p[i - 1]) < 0.01))
+  );
+});
+
+test('a neighbouring city retains its occupied wards while the bay keeps both airports', () => {
+  const w = new World('Aviation-d97eabb2e4');
+  const neighbour = findSites(w, centerBox(w.earth.bay.p, 90000), 0).find(t => t.id === 'p0/-2/5');
+  const planning = metroGround(w, neighbour).planning;
+  const bay = w.airportsIn(centerBox(w.earth.bay.p, 46000));
+  for (const [id, p] of [
+    ['bay/aerodrome', [-112390, 291252]],
+    ['bay/cargo', [-107488, 291117]]
+  ]) {
+    const site = bay.find(s => s.id === id);
+    assert.ok(site);
+    assert.ok(!overlaps(planning, site.zone.p));
+    check(w, site);
+    const previous = w.query(centerBox(p, 250), 16);
+    const wards = previous.filter(f => f.id.startsWith(neighbour.id + '/ward/'));
+    assert.ok(wards.some(f => f.tags.building));
+    assert.ok(wards.some(f => f.tags.highway));
+    assert.ok(!previous.some(f => f.airportId));
+  }
+});
+
+test('a bay approach beyond its wards survives either order of airport placement', () => {
+  const w = new World('Confluence-0605ae91c0', { cacheScale: 0.04 });
+  const [bay, inland] = ['bay', 'p0/-2/5'].map(id =>
+    findSites(w, centerBox(w.earth.bay.p, 90000), 0).find(t => t.id === id)
+  );
+  const freight = facilitiesFor(w, inland).find(s => s.id === inland.id + '/cargo');
+  const first = facilitiesFor(w, bay);
+  assert.ok(freight && first.some(s => s.terminal));
+  assert.ok(first.every(s => !overlaps(s.zone.p, freight.zone.p)));
+  check(w, freight);
+  const approach = w
+    .query(centerBox([-84391, 278915], 1350), 16)
+    .find(f => f.id.startsWith('bay/metro/approach/p2/-20/66/') && f.tags.highway);
+  assert.ok(approach);
+  w.clear();
+  assert.deepEqual(facilitiesFor(w, bay), first);
+  assert.deepEqual(
+    facilitiesFor(w, inland).find(s => s.id === freight.id),
+    freight
   );
 });
 

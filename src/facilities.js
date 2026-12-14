@@ -164,24 +164,41 @@ function campusSites(w, t) {
   if (outlying && airportMarket(t, towns, []).settlements > 44) return [];
   const roads = transport(w, b, 2),
     buffers = [],
+    planning = [],
+    adjacent = [],
     parcels = new Grid(860);
   if (t.head) roads.push(...coastBelt(w).filter(f => f.kind === 'line'));
+  // Two cities can share a hinterland. Include the full reach of nearby
+  // metropolitan roads used by World.query, even if the neighbouring
+  // city centre is outside this host's population and candidate windows.
+  // Never ask for a neighbour's airports while placing our own.
+  const peers = t.metro
+    ? findSites(w, centerBox(t.p, limit + 55300), 0).filter(
+        q => q.metro && q.id !== t.id && dist2(q.p, t.p) < (limit + 55300) ** 2
+      )
+    : [];
+  const owns = peers.length ? p => peers.every(q => dist2(p, t.p) < dist2(p, q.p)) : null;
   if (t.metro) {
-    const m = metroLayout(w, t),
-      ring = m.ground.planning;
-    m.ribbon ??= roadSettlements(w, t, m.network, m.nearby);
-    roads.push(...m.network.filter(f => !f.tags.tunnel), ...m.ribbon.streets);
-    buffers.push(line('metro-limit', ring.concat([ring[0]]), {}));
-    for (const a of m.ribbon.blocks) parcels.add(a.box, a);
+    for (const city of [t, ...peers]) {
+      const m = metroLayout(w, city),
+        ring = m.ground.planning;
+      m.ribbon ??= roadSettlements(w, city, m.network, m.nearby);
+      const lines = city === t ? roads : adjacent;
+      lines.push(...m.network.filter(f => !f.tags.tunnel), ...m.ribbon.streets);
+      planning.push(ring);
+      buffers.push(line(city.id + '/metro-limit', ring.concat([ring[0]]), {}));
+      for (const a of m.ribbon.blocks) parcels.add(a.box, a);
+    }
   }
   const drainage = rivers(w, b, 14);
   const water = drainage.filter(f => f.tags.waterway || f.surface === 'basin');
   const banks = drainage.filter(f => f.surface === 'river');
   const market = airportMarket(t, towns, roads);
   if (outlying && market.railway && market.settlements > 22 && market.arterialLinks >= 5) return [];
-  const motorways = roads.filter(f => f.tags.highway === 'motorway');
+  const approaches = adjacent.length ? roads.concat(adjacent) : roads;
+  const motorways = approaches.filter(f => f.tags.highway === 'motorway');
   const roadById = new Map(roads.map(f => [f.id, f]));
-  const corridor = corridorIndex([...roads, ...water, ...buffers], b, 515);
+  const corridor = corridorIndex([...approaches, ...water, ...buffers], b, 515);
   const nearby = new Grid(1900);
   for (const v of towns) if (!v.metro) nearby.add(centerBox(v.p, v.r * 1.65 + 190), v);
   const origin = t.head ? w.earth.head.at(-5250, 0) : t.p;
@@ -246,6 +263,9 @@ function campusSites(w, t) {
         const plan = { ...row, s, p, length, width, large, kind, outlying };
         const ps = rectangle(p, u, length + 68, width + 84),
           box = bounds(ps);
+        // Keep the full parcel and the approach on our side of every
+        // inter-city bisector. Two independent plans cannot claim it.
+        if (owns && (!ps.every(owns) || !owns(add(gate, u, -11)) || !owns(add(gate, u, 11)))) continue;
         if (
           nearby.test(pad(box, 120), q => {
             const [dx, dy] = recentered(q, plan);
@@ -253,7 +273,7 @@ function campusSites(w, t) {
           })
         )
           continue;
-        if (t.metro && contains(p, metroLayout(w, t).ground.planning)) continue;
+        if (planning.some(ring => contains(p, ring))) continue;
         if (!clearOfCorridors(ps, box, corridor)) continue;
         if (parcels.test(box, a => hits(a.box, box) && overlaps(ps, a.ps))) continue;
         const roadEnd = add(p, v, width * 0.5 + 14);
@@ -364,7 +384,7 @@ function campusSites(w, t) {
     if (first && t.metro && market.catchment > 10500000) addField(localAviation(t, market, role));
   }
   if (t.head || t.coast) {
-    const water = waterAirfield(w, t, towns, roads, market, min, limit);
+    const water = waterAirfield(w, t, towns, approaches, market, min, limit, owns);
     if (water) sites.push(water);
   }
   return sites;

@@ -482,7 +482,7 @@ export function compactAirfield(t, plan) {
 // Reuse a public town pier. The deck, its dry landing and its approach
 // already belong to the waterfront and must never be copied into the map.
 // A water field has a berth and floating approach, no asphalt shore parcel.
-export function waterAirfield(w, t, towns, roads, market, min, limit) {
+export function waterAirfield(w, t, towns, roads, market, min, limit, owns) {
   const choices = towns.filter(q => {
     if (!q.coast || q.port || q.metro || q.t !== 1) return false;
     const d = dist(t.p, q.coast.shore);
@@ -535,7 +535,7 @@ export function waterAirfield(w, t, towns, roads, market, min, limit) {
           at(-span - 19, a),
           at(-19, a)
         ];
-        if (!ring.every(wet)) continue;
+        if ((owns && !ring.every(owns)) || !ring.every(wet)) continue;
         const box = bounds(ring);
         const conflict = obstacles.some(f => {
           if (!hits(f.box, box)) return false;
