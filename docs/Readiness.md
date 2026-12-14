@@ -1,10 +1,10 @@
 # What it takes to ship a world
 
-**Baseline estimate • 62 / 100** &nbsp; **Target • 95 / 100** &nbsp; **Scope • offline JavaScript game maps**
+**Reviewed estimate • 64 / 100** &nbsp; **Target • 95 / 100** &nbsp; **Scope • offline JavaScript game maps**
 
 A player should be able to pick an unfamiliar seed, plan a journey, visit a real entrance, save the game and return to the same street after an update. A developer should be able to export that district and use it without the viewer.
 
-The starting score is an engineering judgement from 14 December 2026. Use it to prioritise work, with the measured failure rates reported separately. [Review 08](reviews/08/checks.json) sampled 112 views without a continuity conflict, but found 28 residential doors without a ground-level path, three metro stops without a nearby boarding point and three marinas with dry ground. The [realism audit](Realism.md) describes what players would notice. Keep the original samples unchanged when recording a fix.
+The starting estimate of 62 / 100 is an engineering judgement from 14 December 2026. Use it to prioritise work, with the measured failure rates reported separately. [Review 08](reviews/08/checks.json) sampled 112 views without a continuity conflict, but found 28 residential doors without a ground-level path, three metro stops without a nearby boarding point and three marinas with dry ground. The [realism audit](Realism.md) describes what players would notice. Keep the original samples unchanged when recording a fix.
 
 ## Order of work
 
@@ -40,7 +40,7 @@ Run `node tools/readiness.mjs` to total the reviewed evidence. `--release` also 
 
 | Check | Points | Evidence | What must work |
 | :-- | --: | :-- | :-- |
-| coast | 2 | Open | Trace both the rendered coast and game terrain in 100 or more marinas, including at least 40 fresh sites. All sampled basins and ferry exits must be wet. Verify dry walks and preserve working berths. |
+| coast | 2 | [Reviewed](Release-evidence.md#coast) | Trace both the rendered coast and game terrain in 100 or more marinas, including at least 40 fresh sites. All sampled basins and ferry exits must be wet. Verify dry walks and preserve working berths. |
 | seams | 1 | Open | Compare at least 100 views, including 30 fresh ones. Record at least 10,000 overlapping features across pans and zooms with no unexplained changes. Show skipped views. |
 | crossings | 1 | Open | Test river crossings, grades and dry approaches at 20 or more sites. Reject unmarked walks across open water and bridges that return to the same bank without a valid viaduct. |
 

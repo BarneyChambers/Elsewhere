@@ -10,6 +10,7 @@ const read = path => readFileSync(new URL(path, plan), 'utf8');
 test('the reviewed release plan accounts for every point', () => {
   const report = readiness(current, read);
   assert.equal(report.target, 95);
+  assert.ok(current.includes('Reviewed estimate • ' + report.score + ' / 100'));
   assert.ok(report.score >= 62 && report.score <= report.target);
   assert.equal(Object.keys(report.areas).length, 8);
   if (report.open.length) assert.equal(report.ready, false);
