@@ -152,11 +152,11 @@ function airfieldProgramme(plan) {
   };
 }
 
-function airfieldCover(site, plan, at) {
+export function airfieldCover(site, plan, at, panel, extension = 0.38) {
   // Difference in local millimetres cuts around the angled runway as well as
   // the parallel one. Extend each buffer through the end of the turf panel.
   const { biome } = plan.context;
-  const turf = [at(-0.93, -0.68), at(0.93, -0.68), at(0.93, 0.096), at(-0.93, 0.096)];
+  const turf = panel || [at(-0.93, -0.68), at(0.93, -0.68), at(0.93, 0.096), at(-0.93, 0.096)];
   const voids = [];
   for (const f of site.features) {
     if (!['runway', 'taxiway'].includes(f.tags.aeroway) && !f.tags['disused:aeroway']) continue;
@@ -164,7 +164,7 @@ function airfieldCover(site, plan, at) {
     const a = f.p[0],
       b = f.p.at(-1);
     const runway = f.tags.aeroway === 'runway';
-    const reach = (runway ? 0.38 * plan.length : 0) + dist(a, b) + 12;
+    const reach = (runway ? extension * plan.length : 0) + dist(a, b) + 12;
     voids.push([rectangle(lerp(a, b, 0.5), unit(sub(b, a)), reach, Number(f.tags.width) + 10)]);
   }
   const fill = ['desert', 'dunes'].includes(biome)

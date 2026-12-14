@@ -210,6 +210,7 @@ export function nearby(world, origin, query = '', options = {}) {
     return matches.sort(closer).slice(0, limit);
   }
   if (regional) {
+    const included = new Set();
     const cutoff = () => (matches.length < limit ? radius : matches[limit - 1].distance);
     for (const site of nearestFacilities(world, origin, radius, cutoff)) {
       const a = site.aviation;
@@ -222,21 +223,25 @@ export function nearby(world, origin, query = '', options = {}) {
           continue;
         if (!airSearch[category](a, term)) continue;
       } else if (category !== site.kind) continue;
-      const terminal = category === 'passenger_terminal';
-      const p = terminal ? a.arrival.walk : site.p;
-      const distance = Math.sqrt(dist2(p, origin));
-      if (distance > radius) continue;
-      const feature = terminal ? site.features.find(f => f.tags.aeroway === 'terminal') : site.zone;
-      if (!feature) continue;
-      matches.push({
-        id: feature.id,
-        type: category,
-        name: site.name,
-        p,
-        distance,
-        feature,
-        ...(a ? { airportId: site.id, aviation: a, city: a.context.city } : {})
-      });
+      for (const terminal of category === 'passenger_terminal' ? a.terminals : [null]) {
+        if (terminal && (!terminal.arrival.walk || !terminal.arrival.drive)) continue;
+        const p = terminal ? terminal.arrival.walk : site.p;
+        const distance = Math.sqrt(dist2(p, origin));
+        if (distance > radius) continue;
+        const feature = terminal ? site.features.find(f => f.id === terminal.id) : site.zone;
+        if (!feature || included.has(feature.id) || (open && !open(feature.tags))) continue;
+        included.add(feature.id);
+        matches.push({
+          id: feature.id,
+          type: category,
+          name: terminal ? terminal.name : site.name,
+          p,
+          distance,
+          feature,
+          ...(terminal ? { terminalId: terminal.id, terminal } : {}),
+          ...(a ? { airportId: site.id, aviation: a, city: a.context.city } : {})
+        });
+      }
       if (matches.length >= limit) matches.sort(closer).length = limit;
     }
     return matches.sort(closer);

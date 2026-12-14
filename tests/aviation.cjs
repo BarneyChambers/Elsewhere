@@ -20,7 +20,7 @@ const cases = [
 ];
 
 (async () => {
-  const { World, categoryOf } = await import('../src/index.js');
+  const { World, categoryOf, route } = await import('../src/index.js');
   const dir = path.resolve(process.argv[2] || 'qa/airports');
   fs.mkdirSync(dir, { recursive: true });
   const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome' });
@@ -145,7 +145,63 @@ const cases = [
       assert.deepEqual(errors, []);
       console.log('OK', label, a.code);
     };
+    const transfer = async (seed, width, start) => {
+      const w = new World(seed),
+        site = w.startingFacilities().find(f => f.terminal),
+        a = site.aviation;
+      const [x, y] = site.p,
+        halls = a.terminals;
+      assert.equal(halls.length, 2);
+      const label = 'transfer-' + seed.slice(-4) + '-' + width + '-T' + (start + 1);
+      await page.setViewportSize({ width, height: width < 720 ? 825 : 960 });
+      await page.goto('about:blank');
+      await page.goto(file + '#seed=' + seed + '&x=' + x + '&y=' + y + '&z=13.8');
+      await ready();
+      await places();
+      await sel('#air-kind').selectOption('passenger_terminal');
+      const rows = sel('#place-list .nearby-entry').filter({ hasText: a.code });
+      await rows.nth(1).waitFor();
+      assert.equal(await rows.count(), 2);
+      const row = i => rows.filter({ hasText: halls[i].name });
+      const inspect = async i => {
+        const selected = sel('.air-terminals [aria-pressed="true"]');
+        await selected.filter({ hasText: 'T' + (i + 1) + ' · ' + halls[i].gates + ' gates' }).waitFor();
+        assert.equal(await sel('#air-transfer').textContent(), 'Route from T' + (i + 1) + ' to T' + (2 - i));
+        assert.equal(await sel('#air-visit').textContent(), 'Visit T' + (i + 1) + ' entrance');
+        assert.ok(await sel('#inspect').evaluate(c => c.scrollWidth <= c.clientWidth + 1));
+      };
+      await row(1 - start).click();
+      await inspect(1 - start);
+      await sel('.air-terminals button').nth(start).click();
+      await inspect(start);
+      await photo(label + '-plan');
+      await sel('#return-results').click();
+      await row(start).click();
+      await inspect(start);
+      await sel('.air-platform').first().click();
+      await checkPoint(halls[start].arrival.platforms[0].p);
+      await sel('#air-visit').click();
+      await checkPoint(halls[start].arrival.walk);
+      await photo(label + '-door');
+      await sel('#air-transfer').click();
+      for (const mode of ['walk', 'drive', 'walk']) {
+        const trip = route(w, halls[start].arrival[mode], halls[1 - start].arrival[mode], { mode, maxSnap: 0.25 });
+        assert.ok(trip);
+        const m = trip.metres;
+        const expected =
+          (m >= 1000 ? Number((m / 1000).toFixed(2)).toLocaleString('en-GB') + ' km' : Math.round(m) + ' m') +
+          (mode === 'walk' ? ' on foot' : ' by road');
+        await sel('[data-travel=' + mode + ']').click();
+        await sel('#route-status').filter({ hasText: expected }).waitFor();
+        await photo(label + '-' + mode);
+      }
+      assert.deepEqual(errors, []);
+      console.log('OK', label, a.code);
+    };
     try {
+      await transfer('Aviation-c1cfcef3ed', 1440, 0);
+      await transfer('Aviation-624b35ab87', 390, 1);
+      await transfer('Aviation-2b3123d8fa', 1440, 1);
       for (const fixture of cases) await run(fixture, 1420);
       for (const i of [1, 5, 6]) await run(cases[i], 320);
     } catch (err) {

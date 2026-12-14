@@ -1412,6 +1412,30 @@ body.clean #scale {
   margin-top: 8px;
   border-radius: 7px;
 }
+.air-terminals {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  margin-top: 8px;
+  border-radius: 8px;
+  background: #edf3f1;
+}
+.air-terminals button {
+  flex: 1;
+  min-height: 32px;
+  padding: 6px 2px;
+  color: #146453;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.air-terminals button:hover {
+  background: #dae9e4;
+}
+.air-terminals button[aria-pressed='true'] {
+  color: #fff;
+  background: var(--green);
+}
 #airfield .air-data {
   margin: 9px 0 12px;
   row-gap: 5px;

@@ -1747,7 +1747,10 @@ for (const button of all('[data-travel]'))
   button.onclick = () => {
     if (travelMode === button.dataset.travel) return;
     travelMode = button.dataset.travel;
-    if (airportTrip) waypoints[1] = airportTrip[travelMode];
+    if (airportTrip) {
+      const { arrival, from } = airportTrip;
+      waypoints = [from?.[travelMode] || arrival.gate, arrival[travelMode]];
+    }
     updateRoute();
   };
 $('reset-route').onclick = () => setRoute(true);

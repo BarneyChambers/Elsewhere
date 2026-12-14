@@ -81,6 +81,7 @@ export function clipFeatures(features, b) {
       clipLine(f.p, b).forEach((ps, i) => {
         const piece = line(f.id + (i ? '#' + i : ''), ps, f.tags, f.site ? { site: f.site } : undefined);
         if (f.airportId) piece.airportId = f.airportId;
+        if (f.terminalId) piece.terminalId = f.terminalId;
         if (f.railwayLines) piece.railwayLines = f.railwayLines;
         out.push(piece);
       });

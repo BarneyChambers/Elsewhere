@@ -83,6 +83,7 @@ export function pieceFeature(f, rings, i) {
   const extra = holes.length ? { holes: holes.filter(h => h.length > 2 && Math.abs(area(h)) > 0.18) } : {};
   if (f.surface) extra.surface = f.surface;
   if (f.airportId) extra.airportId = f.airportId;
+  if (f.terminalId) extra.terminalId = f.terminalId;
   if (f.aviation) extra.aviation = f.aviation;
   if (f.landmark) Object.assign(extra, { landmark: f.landmark, focus: f.focus, city: f.city, design: f.design });
   if (f.site) extra.site = f.site;

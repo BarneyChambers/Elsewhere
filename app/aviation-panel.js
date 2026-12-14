@@ -54,7 +54,7 @@ function inspectAirport(f) {
 
 // A small plan of the actual site, oriented along the longest runway.
 // North remains marked so the site can be related to the main map.
-function flightPlan(site, strips) {
+function flightPlan(site, strips, hall) {
   const a = site.aviation,
     water = a.surface === 'water',
     closed = a.status === 'disused';
@@ -138,10 +138,26 @@ function flightPlan(site, strips) {
     if (t.building || k === 'helipad')
       draw(f.p, k === 'terminal' || k === 'helipad' ? '#117d68' : '#658489', '#fff', 0.35);
   }
-  const pin = a.arrival.walk;
-  if (pin) {
+  if (a.terminals.length > 1) {
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 8px sans-serif';
+    for (const t of a.terminals) {
+      const [x, y] = project(t.arrival.walk);
+      ctx.beginPath();
+      ctx.arc(x, y, 7, 0, 2 * Math.PI);
+      ctx.fillStyle = t === hall ? '#a9530a' : '#136652';
+      ctx.fill();
+      ctx.strokeStyle = 'white';
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+      ctx.fillStyle = '#fff';
+      ctx.fillText('T' + t.ref, x, y + 0.3);
+    }
+    ctx.textBaseline = 'alphabetic';
+  } else if (a.arrival.walk) {
     ctx.beginPath();
-    ctx.arc(...project(pin), 3.25, 0, 2 * Math.PI);
+    ctx.arc(...project(a.arrival.walk), 3.25, 0, 2 * Math.PI);
     ctx.fillStyle = '#e69c35';
     ctx.fill();
     ctx.strokeStyle = 'white';
@@ -185,12 +201,12 @@ function visitAirportPoint(p) {
   requestPaint();
 }
 
-function airportAccess(arrival) {
+function airportAccess(arrival, from = null) {
   setRoute(true);
   travelMode = 'walk';
-  airportTrip = arrival;
+  airportTrip = { arrival, from };
   routeSnap = 0.25;
-  waypoints = [arrival.gate, arrival.walk];
+  waypoints = [from?.walk || arrival.gate, arrival.walk];
   $('reset-route').hidden = false;
   updateRoute();
 }
@@ -213,7 +229,13 @@ function showAirport(site) {
   }
   const a = site.aviation,
     c = a.context,
-    terminal = picked.tags.aeroway === 'terminal';
+    terminal = picked.tags.aeroway === 'terminal',
+    pair = a.terminals.length > 1,
+    hall =
+      a.terminals.find(
+        t => t.id === picked.terminalId || picked.id === t.id || picked.id.startsWith(t.id + '/')
+      ) || a.terminals[0],
+    arrival = pair ? hall.arrival : a.arrival;
   const summary = fieldName(a);
   if (terminal) $('picked').textContent = site.name;
   $('centre').textContent = 'Show whole airport';
@@ -225,7 +247,25 @@ function showAirport(site) {
   const label = el('div', 'air-caption');
   label.append(el('span', null, picked.id === site.id || terminal ? summary : site.name), el('b', null, a.code));
   const strips = site.features.filter(f => f.tags.aeroway === 'runway').sort((a, b) => length(b.p) - length(a.p));
-  section.replaceChildren(label, flightPlan(site, strips));
+  section.replaceChildren(label, flightPlan(site, strips, hall));
+  if (pair) {
+    const choices = el('div', 'air-terminals');
+    choices.setAttribute('role', 'group');
+    choices.setAttribute('aria-label', 'Passenger terminals');
+    for (const t of a.terminals) {
+      const button = el('button', null, 'T' + t.ref + ' · ' + t.gates + (t.gates === 1 ? ' gate' : ' gates'));
+      button.setAttribute('aria-pressed', String(t === hall));
+      button.title = t.name;
+      button.onclick = () => {
+        const f = site.features.find(f => f.id === t.id);
+        const back = $('return-results').onclick;
+        inspectFeature(f, back);
+        focusAirport(site.zone.box);
+      };
+      choices.append(button);
+    }
+    section.append(choices);
+  }
   const list = el('dl', 'air-data');
   const row = (key, value) => list.append(el('dt', null, key), el('dd', null, value));
   const details = [word(a.status), a.access === 'closed' ? null : word(a.access) + ' access'];
@@ -249,7 +289,12 @@ function showAirport(site) {
         ? surface + ' · ' + a.configuration.replaceAll('_', ' ').replace('open v', 'open V')
         : surface
     );
-    if (a.terminal !== 'none') {
+    if (pair) {
+      row(
+        'Terminal ' + hall.ref,
+        word(hall.concourse) + ' · ' + hall.gates + (hall.gates === 1 ? ' gate' : ' gates')
+      );
+    } else if (a.terminal !== 'none') {
       const layout = a.terminal === 'midfield' ? 'Midfield ' + a.concourse.replaceAll('_', ' ') : word(a.terminal);
       row('Terminal', layout + ' · ' + a.gates + (a.gates === 1 ? ' gate' : ' gates'));
     }
@@ -271,9 +316,9 @@ function showAirport(site) {
         .join(' · ')
     );
   row('Locality', c.pierTown || c.city);
-  if (a.arrival.platforms.length && a.access === 'public') {
+  if (arrival.platforms.length && a.access === 'public') {
     const links = el('dd', 'air-platforms');
-    for (const platform of a.arrival.platforms) {
+    for (const platform of arrival.platforms) {
       const ref = site.features.find(f => f.id === platform.id)?.tags.local_ref;
       const stop = el('button', 'air-platform', ref ? 'Stop ' + ref : 'Bus stop');
       stop.onclick = () => visitAirportPoint(platform.p);
@@ -283,24 +328,33 @@ function showAirport(site) {
     list.append(el('dt', null, 'Ground access'), links);
   }
   section.append(list);
-  if (a.access === 'public' && a.status !== 'disused' && a.arrival.walk) {
+  if (a.access === 'public' && a.status !== 'disused' && arrival.walk) {
     const visit = el(
       'button',
       'small wide',
       a.type === 'seaplane'
         ? 'Visit the pier'
-        : a.terminal !== 'none'
-          ? 'Visit terminal entrance'
-          : 'Visit public entrance'
+        : pair
+          ? 'Visit T' + hall.ref + ' entrance'
+          : a.terminal !== 'none'
+            ? 'Visit terminal entrance'
+            : 'Visit public entrance'
     );
     visit.id = 'air-visit';
-    visit.onclick = () => visitAirportPoint(a.arrival.walk);
+    visit.onclick = () => visitAirportPoint(arrival.walk);
     section.append(visit);
-    if (a.arrival.drive && a.arrival.gate && a.terminal !== 'none') {
+    if (arrival.drive && arrival.gate && a.terminal !== 'none') {
       const access = el('button', 'small wide', 'Route from airport gate');
       access.id = 'air-route';
-      access.onclick = () => airportAccess(a.arrival);
+      access.onclick = () => airportAccess(arrival);
       section.append(access);
+      if (pair) {
+        const other = a.terminals.find(t => t !== hall);
+        const transfer = el('button', 'small wide', 'Route from T' + hall.ref + ' to T' + other.ref);
+        transfer.id = 'air-transfer';
+        transfer.onclick = () => airportAccess(other.arrival, arrival);
+        section.append(transfer);
+      }
     }
   }
   section.hidden = false;

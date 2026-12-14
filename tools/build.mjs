@@ -55,6 +55,7 @@ const core = [
   'search',
   'aviation',
   'airstrips',
+  'commercial',
   'facilities',
   'wilderness',
   'world',

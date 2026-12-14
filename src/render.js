@@ -935,6 +935,18 @@ export function renderMap(ctx, features, camera, opts = {}) {
   if (layers.roads !== false && z >= 11) stroke(subways, '#70707080', z >= 14 ? 1.3 : 0.82, [5, 4]);
   if (layers.roads !== false && z < 12)
     stroke(roads.overview, '#b5b4b3', 0.55 * 2 ** ((z - Math.floor(z)) * 0.58));
+  // Forecourts and the public link between terminals carry the airport
+  // approach at overview scale. Ordinary service aisles still wait for z14.
+  if (layers.roads !== false && z >= 12 && z < 14 && roads.gservice) {
+    const approaches = roads.gservice.filter(
+      f => f.airportId && f.detail === 12 && !f.tags.access && !f.tags.service
+    );
+    if (approaches.length) {
+      const width = mix(0.85, 2, (z - 12) * 0.5);
+      stroke(approaches, '#9fa9a8', width);
+      stroke(approaches, '#fff', width * 0.57);
+    }
+  }
   if (layers.roads !== false && roads.regional)
     stroke(roads.regional, C['primary-low-zoom'], z < 7 ? mix(0.3, 0.44, z - 6) : mix(0.44, 0.82, z - 7));
   if (layers.roads !== false && roads.townLinks)

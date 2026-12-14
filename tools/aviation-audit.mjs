@@ -48,6 +48,69 @@ const enters = ([a, b], ring) =>
 const exact = { maxSnap: 0.05 };
 const usableTrip = (graph, a, b) => pathfind(graph, a, b, exact) && pathfind(graph, b, a, exact);
 
+function passengerAccess(world, site, drive, walk, report, deep) {
+  const { features, roads, aviation: a, gate } = site;
+  const halls = a.terminals;
+  const buildings = features.filter(f => f.tags.aeroway === 'terminal');
+  if (halls.length !== buildings.length || !halls.length) report('passenger building count');
+  if (new Set(halls.map(h => h.name)).size !== halls.length) report('ambiguous terminal names');
+  if (new Set(halls.map(h => h.id)).size !== halls.length) report('duplicate terminal IDs');
+  const foot = roadGraph(
+    roads.filter(f => f.tags.highway === 'footway'),
+    { mode: 'walk' }
+  );
+  const results =
+    deep && world.nearby(site.p, 'passenger terminal', { radius: 2900 }).filter(r => r.airportId === site.id);
+  if (deep && results.length !== halls.length) report('wrong passenger result count');
+  for (const h of halls) {
+    const own = features.filter(f => f.terminalId === h.id);
+    const hall = buildings.find(f => f.id === h.id);
+    const door = own.find(f => f.tags.entrance === 'main');
+    const gates = own.filter(f => f.tags.aeroway === 'gate');
+    const stands = new Set(own.filter(f => f.tags.aeroway === 'parking_position').map(f => f.id));
+    const { drive: drop, walk: entrance, platforms } = h.arrival;
+    if (!hall || hall.tags.name !== h.name || hall.tags.ref !== h.ref || !contains(h.p, hall.p))
+      report('unmatched terminal building', h.id);
+    if (
+      h.gates !== gates.length ||
+      !gates.length ||
+      h.stands !== stands.size ||
+      gates.some(f => !stands.has(f.standId))
+    )
+      report('unmatched gate or stand', h.id);
+    if (
+      !door ||
+      dist(door.p[0], entrance) > 0.05 ||
+      !usableTrip(walk, gate, entrance) ||
+      pathfind(drive, gate, entrance, exact)
+    )
+      report('unusable terminal door', h.id);
+    if (!usableTrip(drive, gate, drop) || !usableTrip(foot, drop, entrance))
+      report('unusable terminal kerb', h.id);
+    if (h !== halls[0] && !usableTrip(foot, halls[0].arrival.walk, entrance))
+      report('missing transfer walk', h.id);
+    if (
+      !platforms.length ||
+      platforms.some(
+        b => !own.some(f => f.id === b.id && f.tags.bus === 'yes') || !usableTrip(foot, entrance, b.p)
+      )
+    )
+      report('missing terminal platform', h.id);
+    if (
+      deep &&
+      !results.some(
+        r =>
+          r.id === h.id &&
+          r.terminalId === h.id &&
+          r.name === h.name &&
+          r.feature.id === h.id &&
+          dist(r.p, entrance) < 0.05
+      )
+    )
+      report('wrong passenger destination', h.id);
+  }
+}
+
 function airborneNetwork(ways, buildings, fields, roads, report) {
   // Test raw common vertices before the exporter's general noding pass.
   const reached = new Set(ways[0]?.p.map(p => key(p)) || []);
@@ -150,6 +213,7 @@ export function inspectAirport(world, site, deep = false) {
     const staff = roadGraph(roads.map(f => ({ ...f, tags: { ...f.tags, access: 'yes' } })));
     if (!roads.some(f => dist(f.p[0], gate) < 0.001)) report('missing entrance');
     if (a.access === 'public') {
+      if (a.roles.includes('passenger')) passengerAccess(world, site, drive, walk, report, deep);
       if (!a.arrival.drive || !usableTrip(drive, gate, a.arrival.drive)) report('no public drive');
       if (!a.arrival.walk || !usableTrip(walk, gate, a.arrival.walk)) report('no public walk');
       if (a.terminal === 'midfield' && a.arrival.platforms.length !== 2) report('missing boarding point');
@@ -218,12 +282,16 @@ export function inspectAirport(world, site, deep = false) {
         junction = edges(source).find(([a, b]) => segDist2(gate, a, b) < 0.005 ** 2);
       const entry = junction.find(q => dist(q, gate) > 1);
       const joined = [...frontage, ...map.filter(f => f.airportId === site.id && f.tags.highway)];
-      if (
-        !entry ||
-        !usableTrip(roadGraph(joined), entry, a.arrival.drive) ||
-        !usableTrip(roadGraph(joined, { mode: 'walk' }), entry, a.arrival.walk)
-      )
-        report('unreachable from map feeder', source.id);
+      const drive = roadGraph(joined),
+        walk = roadGraph(joined, { mode: 'walk' });
+      for (const destination of a.terminals.length ? a.terminals : [a]) {
+        if (
+          !entry ||
+          !usableTrip(drive, entry, destination.arrival.drive) ||
+          !usableTrip(walk, entry, destination.arrival.walk)
+        )
+          report('unreachable from map feeder', destination.id || source.id);
+      }
     }
     if (!onWater) {
       for (const f of external) {
@@ -307,6 +375,12 @@ export function aviationSurvey(count, series, deep = false) {
       ])
         increment(key, a[key]);
       for (const r of a.roles) increment('roles', r);
+      if (a.roles.includes('passenger')) {
+        increment('passengerTerminals', a.terminals.length);
+        increment('passengerRunways', a.runways);
+        increment('passengerConfiguration', a.configuration);
+        for (const hall of a.terminals) increment('concourse', hall.concourse);
+      }
       for (const f of site.features.filter(f => f.tags.aeroway === 'runway'))
         increment('runwayLength500mBins', Math.floor(length(f.p) / 500) * 500);
       increment('biome', a.context.biome);

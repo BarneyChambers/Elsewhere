@@ -31,6 +31,8 @@ import { languages, placePhrase } from './languages.js';
 import { coastBelt, coastalPlaces } from './coast.js';
 import {
   airportMarket,
+  islandMarket,
+  majorCatchment,
   localAviation,
   airfieldContext,
   passengerProgramme,
@@ -39,6 +41,7 @@ import {
   completeAviation
 } from './aviation.js';
 import { airfieldEnvelopes, compactAirfield, waterAirfield } from './airstrips.js';
+import { commercialCampus } from './commercial.js';
 import { metroLayout } from './metro.js';
 import { roadSettlements } from './fringe.js';
 import { land, sheets } from './terrain.js';
@@ -120,7 +123,7 @@ function levelEntrance(street, gate, water, motorways) {
 // Broad parcel relief can miss an intervening ridge. Test the actual
 // alignment after layout, including each arm of a crossing field. These
 // are world-building limits for earthwork on the ungraded terrain.
-function runwayGround(w, campus) {
+function runwayGround(w, campus, terrain) {
   const a = campus.aviation;
   if (!a?.runways) return true;
   const small = a.type === 'airstrip';
@@ -129,21 +132,41 @@ function runwayGround(w, campus) {
     if (f.tags.aeroway !== 'runway') continue;
     const start = f.p[0],
       end = f.p.at(-1);
-    const length = dist(start, end),
-      n = Math.ceil(length / 96);
-    let low = Infinity,
-      high = -Infinity,
-      previous;
-    for (let i = 0; i <= n; i++) {
-      const g = w.terrainAt(...lerp(start, end, i / n));
-      if (g.water || g.ocean || g.biome === 'pond') return false;
-      low = Math.min(low, g.elevation);
-      high = Math.max(high, g.elevation);
-      if (high - low > length * (small ? 0.036 : 0.025)) return false;
-      if (i && Math.abs(g.elevation - previous) > (small ? 8 : 6)) return false;
-      previous = g.elevation;
+    const length = dist(start, end);
+    const limit = length * (small ? 0.036 : 0.025),
+      rise = small ? 8 : 6;
+    function suitable(a, b, fine) {
+      const n = Math.ceil(length / (fine ? 44 : 96));
+      let low = Infinity,
+        high = -Infinity,
+        previous,
+        earlier;
+      for (let i = 0; i <= n; i++) {
+        const g = w.terrainAt(...lerp(a, b, i / n));
+        if (g.water || g.ocean || g.biome === 'pond') return false;
+        low = Math.min(low, g.elevation);
+        high = Math.max(high, g.elevation);
+        if (high - low > limit) return false;
+        if (i && Math.abs(g.elevation - previous) > rise) return false;
+        if (fine && i > 1 && Math.abs(g.elevation - earlier) > rise) return false;
+        earlier = previous;
+        previous = g.elevation;
+      }
+      relief = Math.max(relief, high - low);
+      return true;
     }
-    relief = Math.max(relief, high - low);
+    if (!suitable(start, end, false)) return false;
+    // A narrow ridge can pass between the first samples, or catch just
+    // one side of a broad passenger runway. Test centre and both edges.
+    if (a.roles.includes('passenger')) {
+      const edge = Number(f.tags.width) * 0.5,
+        cross = normal(unit(sub(end, start)));
+      for (const offset of [-edge, 0, edge])
+        if (!suitable(add(start, cross, offset), add(end, cross, offset), true)) {
+          terrain.constrained = true;
+          return false;
+        }
+    }
   }
   a.context.runwayRelief = relief;
   return true;
@@ -240,7 +263,9 @@ function campusSites(w, t) {
   candidates.sort((a, b) => a.cost - b.cost || a.s - b.s);
   const sites = [],
     reserved = [];
+  let onIsland;
   function choose(kind, sizes) {
+    const terrain = { constrained: false };
     const large = t.metro;
     const local = kind !== 'military' && kind !== 'aerodrome';
     // Large freight yards need a regional approach. Local fields favour
@@ -251,8 +276,17 @@ function campusSites(w, t) {
       ? candidates.filter(row => kind !== 'cargo' || access(row)).sort((a, b) => rank(a) - rank(b))
       : candidates;
     for (const [length, width] of sizes) {
+      // Keep the cape's existing mix of local fields and rescue sites.
+      // Only extend its ladder for a lost passenger plot on rough ground.
+      if (kind === 'aerodrome' && t.head && length < 1680 && !terrain.constrained) break;
       const reach = Math.hypot(length, width) * 0.5;
-      for (const row of pool) {
+      const hub = kind === 'aerodrome' && length > 4500;
+      // An exceptional parcel needs a strong existing road. If none of
+      // the nearer approaches fit, continue with the ordinary size ladder.
+      const rows = hub
+        ? pool.filter(row => access(row) && dist2(row.gate, t.p) >= (min + 8500) ** 2).slice(0, 480)
+        : pool;
+      for (const row of rows) {
         const { u, v, gate } = row,
           s = local ? hash(kind, row.s) : row.s,
           approach = 110 + roll(s, 54) * (large ? 259 : 139);
@@ -293,11 +327,15 @@ function campusSites(w, t) {
             if (k % 5 === 0 && l % 2 === 0) samples.push(w.terrainAt(...q).elevation);
           }
         const rise = Math.max(...samples) - Math.min(...samples);
-        if (!valid || rise > (local ? Math.min(84, 0.05 * length) : large ? 109 : 91)) continue;
+        if (!valid || rise > (hub ? 55 : local ? Math.min(84, 0.05 * length) : large ? 109 : 91)) continue;
         if (Math.min(...samples) > 3500) continue;
         if (kind !== 'military') {
           plan.context = airfieldContext(w, t, plan, market, roads, rise);
           if (plan.context.floodRisk > 0.56) continue;
+          if (kind === 'aerodrome' && !large && (market.port || t.head || plan.context.coastal)) {
+            onIsland ??= islandMarket(t, (x, y) => land(w, x, y));
+            plan.context.island = onIsland(p);
+          }
           if (local) {
             const places = towns.filter(q => q.id !== t.id && !reserved.some(c => c.locality?.id === q.id));
             plan.locality = places.sort((a, b) => dist2(p, a.p) - dist2(p, b.p))[0] || {
@@ -306,8 +344,32 @@ function campusSites(w, t) {
             };
           }
         }
-        const campus = local ? compactAirfield(t, plan) : buildCampus(t, plan);
-        if (!runwayGround(w, campus)) continue;
+        const spec = kind === 'aerodrome' && passengerProgramme(t, plan);
+        if (spec.offset && spec.size !== 'mega') {
+          // Prefer the flatter half for the longer end or angled wing.
+          // Columns run left to right and the wing starts at negative
+          // local x. Mirror it if the relief rises more on the left.
+          const range = points => Math.max(...points) - Math.min(...points);
+          const excess = range(samples.slice(3)) - range(samples.slice(0, 6));
+          if (Math.abs(excess) > 9) plan.longSide = Math.sign(excess);
+        }
+        let campus = local
+          ? compactAirfield(t, plan)
+          : spec.offset
+            ? commercialCampus(t, plan, spec)
+            : buildCampus(t, plan, spec);
+        if (!runwayGround(w, campus, terrain)) {
+          if (!spec.offset) continue;
+          // Moving the angled wing out towards the edge of the tested
+          // plot sometimes clears a ridge. Try that alignment once, then
+          // fall back to the conventional programme on this same parcel.
+          campus = commercialCampus(t, plan, spec, true);
+          if (!runwayGround(w, campus, terrain)) {
+            if (hub) continue;
+            campus = buildCampus(t, plan, passengerProgramme(t, plan, true));
+            if (!runwayGround(w, campus, terrain)) continue;
+          }
+        }
         if (kind !== 'military') {
           // The projection of a dry road onto a dry field may cut a small
           // pond. Reserve the whole approach against the visible coast and
@@ -349,6 +411,7 @@ function campusSites(w, t) {
       'aerodrome',
       t.metro
         ? [
+            ...(majorCatchment(market) ? [[4760, 2370]] : []),
             [4090, 1710],
             [3680, 1440],
             [3160, 1270],
@@ -359,12 +422,18 @@ function campusSites(w, t) {
           ? [
               [2570, 908],
               [2170, 790],
-              [1680, 710]
+              [1680, 710],
+              [1420, 598],
+              [1190, 520]
             ]
           : [
               [2660, 960],
               [2140, 847],
-              [1850, 742]
+              [1850, 742],
+              // A short commuter field can still fit an upland settlement
+              // after all of the larger regional plots fail the grade test.
+              [1420, 598],
+              [1190, 520]
             ].slice(market.catchment < 95000 ? 2 : market.catchment < 180000 ? 1 : 0)
     );
   }
@@ -376,8 +445,11 @@ function campusSites(w, t) {
       [961, 737]
     ]);
   const served = sites.some(site => site.terminal);
-  if (candidates.length && (!served || t.metro || roll(t.s, 802) < 0.46)) {
-    const role = !served && !market.railway ? 'airstrip' : localAviation(t, market);
+  const role = !served && !market.railway ? 'airstrip' : localAviation(t, market);
+  // Recovering a compact passenger site should still leave the cape's
+  // emergency role eligible for its own separate parcel.
+  const rescue = t.head && role === 'heliport' && reserved.some(c => c.kind === 'aerodrome' && c.length < 1680);
+  if (candidates.length && (!served || t.metro || rescue || roll(t.s, 802) < 0.46)) {
     const addField = kind => choose(kind, airfieldEnvelopes(t, kind, market));
     const first = addField(role);
     if (!first && role !== 'airstrip') addField('airstrip');
@@ -434,7 +506,7 @@ export function* nearestFacilities(w, origin, radius, cutoff) {
     for (const site of facilitiesFor(w, t)) if (hits(site.box, b)) yield site;
   }
 }
-function buildCampus(t, plan) {
+function buildCampus(t, plan, spec) {
   const { kind, p, gate, u, v, length, width, s } = plan,
     airport = kind === 'aerodrome';
   const id = t.id + '/' + kind,
@@ -444,7 +516,6 @@ function buildCampus(t, plan) {
   const at = (x, y) => add(add(p, u, x), v, y);
   const relative = (x, y) => at(x * w, y * h);
   const local = ps => ps.map(([x, y]) => relative(x, y));
-  const spec = airport && passengerProgramme(t, plan);
   const wide = spec && spec.bays >= 6;
   const midfield = airport && spec.terminal === 'midfield';
   const approach = dist(gate, p);
@@ -553,8 +624,10 @@ function buildCampus(t, plan) {
     : dual
       ? [-0.703 + roll(s, 722) * 0.077, -0.11 + roll(s, 723) * 0.068]
       : [-0.56 + roll(s, 722) * 0.26];
-  const crossways = midfield ? [-0.73] : [-station, 0, station],
-    exits = [0, 2, 4, 6, 8];
+  const crossways = midfield ? [-0.73] : [-station, 0, station];
+  const exits = [0, 2, 4, 6, 8].filter(
+    k => spec.stands >= 12 || k % 4 === 0 || roll(s, 942 + k) < (dual ? 0.7 : 0.35)
+  );
   // Fill the intervening ground using pavement widths in metres. Leave
   // shoulders along each runway and extra space beside angled turnoffs.
   const cover = ['desert', 'dunes'].includes(biome) ? { natural: 'sand' } : { landuse: 'grass' };
@@ -660,13 +733,21 @@ function buildCampus(t, plan) {
       if (!exits.some(k => stations[k] === x)) path.push([x, taxiLevel]);
       tw('cross' + j, local(path), 'C' + (j + 1));
     }
-  const yard = (x, y) => relative(x, y - apronShift);
+  // A shared frontage can occupy more of one end. Size and translate the
+  // entire apron, public loop, parking and workshop rows together, leaving
+  // the existing taxiway junctions and the source road in place.
+  const scale =
+    !midfield && wide && (plan.context.railNearby || plan.context.port) ? 0.81 + 0.18 * roll(s, 949) : 1;
+  const bias = spec.bays < 6 ? 0 : spec.roles.includes('cargo') ? -1 : Math.floor(3 * roll(s, 950)) - 1;
+  const shift = (bias || (roll(s, 951) < 0.5 ? -1 : 1)) * (1 - scale) * 0.63;
+  const yard = (x, y) => relative(y === taxiLevel ? x : x * scale + shift, y - apronShift);
   const yardRing = points => points.map(([x, y]) => yard(x, y));
   // Extend one concrete apron right to the maintenance fronts. The rear
   // lane and its driveways use the opposite face of each building.
-  const count = spec.bays / 2;
+  const rowSize = side => spec.bays / 2 + side * bias;
   const hangars = [];
   for (const side of [-1, 1]) {
+    const count = rowSize(side);
     const spacing = 0.276 / count;
     for (let i = 0; i < count; i++)
       hangars.push(side * (0.355 + spacing * (i + 0.43 + 0.14 * roll(s, 751 + i + side * 6))));
@@ -756,7 +837,7 @@ function buildCampus(t, plan) {
     const cargo = spec.roles.includes('cargo') && i < 2;
     const token = cargo ? 'warehouse' + i : 'hangar' + i;
     const depth = 0.088 + roll(s, 775 + i) * 0.033;
-    const breadth = Math.min(0.135, (0.276 / count) * (0.65 + roll(s, 783 + i) * 0.18));
+    const breadth = scale * Math.min(0.135, (0.276 / rowSize(Math.sign(x))) * (0.65 + roll(s, 783 + i) * 0.18));
     const ring = rectangle(yard(x, front + depth / 2), u, w * breadth, h * depth);
     const door = lerp(ring[2], ring[3], 0.5);
     const threshold = yard(x, front);
@@ -801,7 +882,7 @@ function buildCampus(t, plan) {
   for (const [i, x] of lots.entries()) {
     areaFeature(
       'parking' + i,
-      rectangle(yard(x, 0.798), u, w * 0.175, h * 0.142),
+      rectangle(yard(x, 0.798), u, w * 0.175 * scale, h * 0.142),
       { amenity: 'parking', parking: 'surface', access: 'customers' },
       13
     );
