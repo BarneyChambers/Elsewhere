@@ -2,6 +2,26 @@
 
 The worker generates the world. The main thread keeps a painted map under the pointer while the next area loads. The most expensive request is often a dense city just as individual buildings appear. Both a street close-up and a wider regional view can be much cheaper.
 
+## V2 • Building the neighbourhood view
+
+The first V2 profile found that the worker was constructing full building features only to unpack them again for display. Ordinary frontage lots now write directly to the existing compact representation at zooms 14 and 15. Courtyards, unfamiliar tags and other complex geometry still travel as complete features. An existing spatial index already includes the corridor buffer. Asking it to search a second margin added unnecessary work. Non-overlapping sibling intervals on a single straight frontage also avoid a polygon intersection.
+
+The controlled comparison used Node 24.22.3 and the [pre-change world](https://github.com/BarneyChambers/Elsewhere/tree/5bc68ee) with just the packing and collision changes from [61560dd](https://github.com/BarneyChambers/Elsewhere/commit/61560dd). It excluded the separate lake change in that commit. Each 1,440 × 900 view had a 155 px margin. We captured complete input blocks once, replayed them with fresh display caches in alternating order, and discarded two warm-ups. These are the upper middle observations from ten measured trials in milliseconds. All three pairs matched the SHA-256 of coordinates, attributes and other features.
+
+| Area | Blocks | Before | After | Digest prefix |
+| :-- | --: | --: | --: | :-- |
+| Halcyon bay at 14.25 | 6,591 | 1,005 | 822 | `50bd06f6e490` |
+| barney centre at 14.65 | 3,092 | 485 | 413 | `ed28d7e07421` |
+| Doorstep-10 at 15 | 1,556 | 295 | 240 | `f88595c9e96b` |
+
+```sh
+node --expose-gc tools/block-benchmark.mjs 10
+```
+
+Additional arguments can name other trusted local checkout roots with a compatible block cache. The current checkout supplies every variant with the same plans. Review the digests before interpreting time differences. New planning rules intentionally change the inputs and outputs.
+
+Whole generation medians for the same patch over eight cold runs of each Halcyon camera were 2,501 → 2,211 ms at the bay, 755 → 696 ms downtown, 1,167 → 1,106 ms in the suburbs and 297 → 295 ms at the coast. The shop close-up at 17.4 bypasses this packer and measured 488 → 536 ms. These measurements include neither browser painting nor a guarantee for other seeds. A later dense-lake stress test of cold water polygons over a 48 × 28.8 km area rose from about 55 to 187 ms to preserve enclosed water identities at town zoom. Visiting connected samples depth first reduced its initial 439 ms. Limit that extra classification to scales where the shoreline grid can resolve the body.
+
 ## Reproduce a benchmark
 
 From the project root, use Node.js 20 or later.
