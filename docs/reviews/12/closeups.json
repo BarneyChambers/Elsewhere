@@ -10,7 +10,8 @@
       "y": -9495054.67,
       "z": 6.35,
       "match": "Western Pacific, East China Sea and the Ryukyu Islands",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#5.83/27.05/127.63"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#5.83/27.05/127.63",
+      "revision": "5c02a992"
     },
     {
       "issue": 142,
@@ -21,7 +22,8 @@
       "y": -3540180,
       "z": 9.94,
       "match": "Boreal woods inland of the Varangerfjord",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#8.07/69.59/29.54"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#8.07/69.59/29.54",
+      "revision": "5c02a992"
     },
     {
       "issue": 143,
@@ -32,7 +34,8 @@
       "y": 287621.53,
       "z": 12.86,
       "match": "Dockside industry at Sewri, Mumbai",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#12.43/18.993/72.858"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#12.43/18.993/72.858",
+      "revision": "5c02a992"
     },
     {
       "issue": 144,
@@ -43,7 +46,8 @@
       "y": -1513959,
       "z": 15.63,
       "match": "Altanbulag in Töv Province",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.71/47.7001/106.40675"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.71/47.7001/106.40675",
+      "revision": "5c02a992"
     },
     {
       "issue": 145,
@@ -54,7 +58,8 @@
       "y": 3944820,
       "z": 16.51,
       "match": "Shops and restaurants in Mong Kok, Hong Kong",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.04/22.3188/114.172"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.04/22.3188/114.172",
+      "revision": "5c02a992"
     },
     {
       "issue": 146,
@@ -65,7 +70,8 @@
       "y": -61693.24,
       "z": 17.6,
       "match": "West Worthing station and the crossing on South Street",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.58/50.81835/-0.39265"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.58/50.81835/-0.39265",
+      "revision": "5c02a992"
     },
     {
       "issue": 147,
@@ -76,7 +82,8 @@
       "y": 32384.821,
       "z": 17.3,
       "match": "Short side streets in central Kolkata",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.83/22.5567/88.3522"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.83/22.5567/88.3522",
+      "revision": "5c02a992"
     },
     {
       "issue": 148,
@@ -87,7 +94,8 @@
       "y": 279378.3,
       "z": 18.45,
       "match": "Walking along a shopping street in Maadi",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.89/29.96041/31.25678"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.89/29.96041/31.25678",
+      "revision": "5c02a992"
     },
     {
       "issue": 149,
@@ -98,7 +106,8 @@
       "y": 19803695.49,
       "z": 18.6,
       "match": "Waterside paths in Banani, Dhaka",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#18.12/23.7954/90.4088"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#18.12/23.7954/90.4088",
+      "revision": "5c02a992"
     },
     {
       "issue": 150,
@@ -109,7 +118,8 @@
       "y": -10735291.03,
       "z": 19,
       "match": "Rows of terraced homes in York",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.88/53.95005/-1.09445"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.88/53.95005/-1.09445",
+      "revision": "5c02a992"
     }
   ]
 }
