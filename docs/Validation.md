@@ -6,7 +6,7 @@ Three checks answer different questions. A route test asks whether a person can 
 
 ## Reference district
 
-The following snapshot records [**Elsewhere 1.3.0**](https://github.com/BarneyChambers/Elsewhere/tree/cb94fbd8adfe5d4af9b81ee6af844cb4849d2a58) with seed `Halcyon`. The 3,200 × 2,600 m window is centred at X 0, Y −165. Regenerate it from the project root.
+The following snapshot records [**Elsewhere 1.4.0**](https://github.com/BarneyChambers/Elsewhere/tree/8389b73392d6a8108121f71be77889d4ef6b4c04) with seed `Halcyon`. The 3,200 × 2,600 m window is centred at X 0, Y −165. Regenerate it from the project root.
 
 ```sh
 node tools/export.mjs exports Halcyon 0 -165 3200 2600
@@ -17,16 +17,16 @@ python tests/density.py exports/region.osm 50.63 -30 1600
 
 | Check | Result for this window |
 | --- | ---: |
-| Game features | 32,071 |
-| Building features including multipolygons | 10,038 |
-| Driving graph nodes / edges | 9,066 / 9,989 |
-| OSM nodes / ways / relations | 93,378 / 17,933 / 84 |
+| Game features | 27,400 |
+| Building features including multipolygons | 8,600 |
+| Driving graph nodes / edges | 8,014 / 8,482 |
+| OSM nodes / ways / relations | 77,852 / 15,968 / 78 |
 | Missing references, including relation members | 0 |
 | Invalid rings | 0 |
 | Overlapping buildings | 0 |
 | Buildings intersecting water or tested road centrelines | 0 |
 
-The SHA-256 of the uncompressed XML is `236e6cd94517993b4977b1155b9f4bf5e1e26360997d48e1116424d079ca895b`. Regenerating after a generator upgrade can change the expected result. [The import and rendering guide](../carto/) runs Osmium, osm2pgsql, PostGIS and all 81 Carto layers on the extract.
+The SHA-256 of the uncompressed XML is `9ab5cfd4a1d79201559f946f690ae362fc47d720aee9b4b0b4b1f002ce6848d1`. Regenerating after a generator upgrade can change the expected result. [The import and rendering guide](../carto/) runs Osmium, osm2pgsql, PostGIS and all 81 Carto layers on the extract.
 
 The Python geometry test reconstructs multipolygons, checks way lengths and references, checks winding in GeoJSON and validates local and geographic polygons. It ignores tiny numerical overlaps, bridges and paths in the road collision count. It checks road centrelines, so it cannot certify clearance to every pavement edge. A passing district is evidence for that window.
 
@@ -36,7 +36,7 @@ The middle **1.6 × 1.6 km** of the export was measured with the same script use
 
 | Area | Side, km | Buildings/km² | Footprint | Street km/km² | Service km/km² |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| **Northwick, generated** | 1.6 | **1,094** | **26.85%** | **21.70** | **3.39** |
+| **Northwick, generated** | 1.6 | **973** | **24.97%** | **17.12** | **2.14** |
 | Luxembourg Centre | 1.6 | 754 | 18.70% | 14.07 | 5.76 |
 | Gare | 1.2 | 1,345 | 33.61% | 16.36 | 4.48 |
 | Belair | 1.6 | 1,208 | 20.95% | 12.70 | 2.95 |
@@ -44,9 +44,15 @@ The middle **1.6 × 1.6 km** of the export was measured with the same script use
 | Mersch | 1.6 | 563 | 12.59% | 8.10 | 5.70 |
 | Rural west | 3.2 | 51 | 1.22% | 1.33 | 0.18 |
 
-Northwick’s building density and footprint coverage fall inside the urban sample range. Its ordinary street length is about a third higher than the densest street network in this small sample. For the game this suggests looking at short blocks, street spacing and the balance between shared and individual access. It does not establish a universal target. The six reference places come from a single country.
+Northwick’s building density and footprint coverage fall inside the urban sample range. Its ordinary street length per square kilometre is 4.6% above the densest comparison, Gare. For [the previous snapshot](https://github.com/BarneyChambers/Elsewhere/tree/cb94fbd8adfe5d4af9b81ee6af844cb4849d2a58), the difference was 32.6%. The six references come from one country. They offer a scale check for particular kinds of towns.
 
-A second pass over twelve generated city centres on 1.3.0 found 12.55 to 21.70 km of streets per km², with a median of 18.52. Ten exceeded the highest of the four urban Luxembourg measurements. Their typical site coverage was 24.65%. Repeat that pass with `python tools/density-audit.py`. The script takes an optional list of seeds.
+### Street spacing across twelve city centres
+
+![Street length per square kilometre in the same twelve city centres across two builds, compared with the range from four urban reference windows.](images/street-density.svg)
+
+Each run covers the central 1.6 × 1.6 km square at X 0, Y −165. Larger city blocks brought the median down from 18.52 to 15.29 km of streets per km². Three cities exceed the upper end of the urban reference range, down from ten. Median building coverage moved from 24.65% to 23.60%. The new distribution is narrower than the one in the previous build. The next question is how spacing should vary with terrain, development history and local transport.
+
+Repeat the twelve-window check with `python tools/density-audit.py`. The script accepts a list of seeds for other comparisons. [Download both runs as CSV](street-density.csv).
 
 [The survey script](../tests/density.py) counts simple closed building ways by centroid. It excludes buildings represented only by relations. It clips street centrelines to the sampling box, counts service roads separately, and excludes paths from the ordinary street column. Extremely long ways starting over 5 km outside the measurement margin can be missed. Footprint percentages sum areas of buildings selected by centroid. Different local mapping practices affect the counts.
 
@@ -99,6 +105,7 @@ The browser checks require Playwright and a local Chrome installation. Playwrigh
 node tools/build.mjs
 node tests/browser.cjs qa
 node tests/viewport.cjs
+node tests/layers.cjs
 node tests/countries.cjs qa
 node tests/tours.cjs
 ```

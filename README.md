@@ -148,7 +148,7 @@ node tools/export.mjs exports Halcyon 0 -165 3200 2600
 
 To inspect the changes offline, open [docs/reviews/index.html](docs/reviews/index.html) in your local copy. Press **/** to find an issue, place, seed or topic across all reviews. Try `#46` for a close-up of a coastal pond. Drag the divider to compare matching views. **Explore this view** reopens the exact camera in your current build. To reproduce an inspection, run `node tools/review.mjs 2` for the camera list or add a new output folder to [render all ten screenshots](docs/Reviewing.md).
 
-The [validation report](docs/Validation.md) compares Northwick with six real-world sampling windows. Its building coverage falls inside the urban range. Its streets are denser than all six examples, a useful lead for further work.
+The [validation report](docs/Validation.md) compares Northwick with six real-world sampling windows. Across [twelve generated city centres](docs/Validation.md#street-spacing-across-twelve-city-centres), median street length fell from 18.52 to 15.29 km per km². Three still have denser street networks than the busiest of the four urban reference areas.
 
 The [performance notes](docs/Performance.md) explain how to measure a cold start, a pan and the time spent drawing a busy neighbourhood. They also cover checks for incomplete exports and stale views.
 
