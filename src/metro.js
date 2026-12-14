@@ -961,6 +961,133 @@ function wardZone(t, district, model) {
   for (const end of model.buffers) if (hits(pad(end.box, 12), district.box)) (zone.buffers ??= []).push(end.p[0]);
   return { zone, green, hub, relative, strength, A, n };
 }
+// A smaller channel does not get a district-scale quayside. A local cut
+// can then run *along* the water between two otherwise valid crossings.
+// Slide both junctions on their original parent edges. Subdivision uses
+// the same vertex objects for streets and lots, so move them together.
+function riversideCut(f, ends, plan, blocks, edges, members) {
+  const first = f.p[0],
+    last = f.p.at(-1);
+  const axis = unit(sub(last, first)),
+    side = normal(axis);
+  const near = (p, margin) =>
+    edges.some(g => segDist2(p, g.a, g.b) < (Math.max(g.f.widths[g.i], g.f.widths[g.i - 1]) * 0.5 + margin) ** 2);
+  const span = length(f.p);
+  if (span < 38 || span > 480 || !near(first, 15) || !near(last, 15)) return;
+  const samples = Math.ceil(span / 6);
+  let immersed = 0;
+  for (let j = 0; j <= samples; j++) if (near(along(f.p, (span * j) / samples), 0)) immersed++;
+  if (immersed < 0.55 * (samples + 1)) return;
+  const streams = [...new Set(edges.map(g => g.f))];
+  const bridges = ways => (ways.length ? splitBridges(ways, streams, null, []).filter(g => g.tags.bridge) : []);
+  const decks = bridges(ends);
+  const onDeck = (p, spans) => spans.some(g => g.p.some((q, i) => i && segDist2(p, q, g.p[i - 1]) < 2 ** 2));
+  const parentEdge = (street, p) => {
+    const i = street.p.findIndex((q, k) => k && segDist2(p, q, street.p[k - 1]) < 1e-6);
+    if (i > 0) return [street.p[i - 1], street.p[i]];
+  };
+  const a = parentEdge(ends[0], first),
+    b = parentEdge(ends[1], last);
+  if (!a || !b) return;
+  const children = [];
+  for (const g of plan)
+    if (!members.includes(g) && hits(g.box, f.box))
+      for (const p of [g.p[0], g.p.at(-1)]) {
+        for (let i = 1; i < f.p.length; i++) {
+          const u = f.p[i - 1],
+            v = f.p[i];
+          if (segDist2(p, u, v) > 1e-6) continue;
+          if (dist(p, first) < 2 || dist(p, last) < 2) return;
+          children.push({ g, p, u, v, t: dist(p, u) / dist(u, v) });
+          break;
+        }
+      }
+  const affected = blocks.filter(bl => bl.ps.some(p => f.p.includes(p) || children.some(child => p === child.p)));
+  if (!affected.length || affected.some(bl => bl.kind === 'landmark')) return;
+  const shifted = (edge, p, d) => {
+    const q = add(p, side, d);
+    const at = intersection(edge[0], edge[1], add(q, axis, -38), add(q, axis, 38))?.p;
+    if (!at || edge.some(v => dist(v, at) < 4) || onDeck(at, decks)) return;
+    return at;
+  };
+  for (let distance = 14; distance <= 42; distance += 2)
+    for (const d of [-distance, distance]) {
+      const u = shifted(a, first, d),
+        v = shifted(b, last, d);
+      if (!u || !v) continue;
+      const path = f.p.map(p => (p === first ? u : p === last ? v : add(p, side, d)));
+      const len = length(path);
+      if (len < span * 0.6 || len > span * 1.45) continue;
+      let clear = true;
+      for (let j = 0; j <= samples; j++)
+        if (near(along(path, (len * j) / samples), 6)) {
+          clear = false;
+          break;
+        }
+      if (!clear) continue;
+      const move = new Map(f.p.map((p, i) => [p, path[i]]));
+      for (const child of children) move.set(child.p, lerp(move.get(child.u), move.get(child.v), child.t));
+      const replace = p => move.get(p) || p;
+      const attached = children.map(({ g }) => ({ ...g, p: g.p.map(replace) }));
+      const crossings = bridges(attached);
+      if (children.some(c => onDeck(move.get(c.p), crossings))) continue;
+      if (
+        affected.some(bl => {
+          const ps = bl.ps.map(replace);
+          if (area(ps) < Math.max(315, bl.A * 0.28)) return true;
+          // Never move a junction past an earlier side road or form a bow tie.
+          return ps.some((p, i) =>
+            ps.some(
+              (q, j) =>
+                j > i + 1 &&
+                (i > 0 || j < ps.length - 1) &&
+                intersection(p, ps[(i + 1) % ps.length], q, ps[(j + 1) % ps.length])
+            )
+          );
+        })
+      )
+        continue;
+      for (const g of [...members, ...children.map(c => c.g)]) {
+        g.p = g.p.map(replace);
+        g.box = bounds(g.p);
+        if (g.turningHead) g.turningHead = replace(g.turningHead);
+      }
+      for (const bl of affected) {
+        bl.ps = bl.ps.map(replace);
+        bl.box = bounds(bl.ps);
+        bl.A = area(bl.ps);
+        bl.c = centroid(bl.ps);
+      }
+      return;
+    }
+}
+function fitRiverStreets(plan, blocks, parents, wet, box) {
+  const streams = wet
+    .query(pad(box, 38))
+    .filter(g => g.f.width > 3 && g.f.width <= 17 && hits(pad(g.box, 38), box));
+  if (!streams.length) return;
+  for (const f of plan) {
+    const ends = parents.get(f);
+    if (!ends?.[0] || f.tags.highway === 'footway') continue;
+    const reach = pad(f.box, 65);
+    if (!streams.some(g => hits(g.box, reach))) continue;
+    const edges = streams.filter(g => hits(g.box, reach));
+    if (ends[1]) riversideCut(f, ends, plan, blocks, edges, [f]);
+    else if (f.turningHead) {
+      // A short footway commonly completes a cul-de-sac. The turning
+      // circle and the walk must follow the same bank as its approach.
+      const walk = plan.find(g => g.tags.highway === 'footway' && g.id === f.id.slice(0, -2) + '/walk');
+      if (!walk || walk.p.length !== 2 || !walk.p.includes(f.turningHead)) continue;
+      const tip = walk.p.find(p => p !== f.turningHead);
+      const parent = plan.find(
+        g => g !== walk && g !== f && g.p.some((q, i) => i && segDist2(tip, q, g.p[i - 1]) < 1e-6)
+      );
+      if (!parent) continue;
+      const p = f.p.concat([tip]);
+      riversideCut({ ...f, p, box: bounds(p) }, [ends[0], parent], plan, blocks, edges, [f, walk]);
+    }
+  }
+}
 function crossesWideRiver(way, wet) {
   return wet.test(
     pad(way.box, 82),
@@ -1297,6 +1424,7 @@ function ward(w, t, district, model, subdivision, overview = false, parks = true
       return { ...collectors, blocks: neighbourhoodParks(t, blocks, hub, model, subdivision), extra };
     }
     parcelate(zone, face, plan, blocks, id);
+    fitRiverStreets(plan, blocks, zone.parents, subdivision.wet, district.box);
     const sites = { park: neighbourhoodParks(t, blocks, hub, model, subdivision).map(b => b.c) };
     for (const b of blocks) {
       if (b.kind === 'landmark' || (b.kind === 'park' && b.A >= neighbourhoodParkArea)) continue;
