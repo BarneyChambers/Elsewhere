@@ -377,6 +377,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
     rail = [],
     trees = [],
     furniture = [],
+    zebras = [],
     marine = [],
     subways = [],
     places = [],
@@ -899,11 +900,21 @@ export function renderMap(ctx, features, camera, opts = {}) {
       const t = f.tags,
         p = project(f.p[0]);
       if (t.highway === 'crossing') {
+        // Work in the road painter's CSS pixels, including fractional zoom.
+        // The canvas transform scales both road and crossing for high DPI.
+        const paint = roadPaint(f.roadClass || 'tertiary', z, false);
+        if (!paint) continue;
+        const span = paint.w - 2 * paint.edge - 1.5,
+          width = clamp(span * 0.4, 5.8, 13),
+          count = Math.max(5, Math.round(span / 2.1)),
+          stripe = span / (2 * count - 1),
+          angle = f.angle || 0;
+        zebras.push([...p, span, width, 1, angle + Math.PI / 2]);
         ctx.save();
         ctx.translate(...p);
-        ctx.rotate(f.angle || 0);
+        ctx.rotate(angle);
         ctx.fillStyle = '#b5b2ab';
-        for (let j = -3; j <= 3; j++) ctx.fillRect(-2.9, j * 1.63 - 0.38, 5.8, 0.84);
+        for (let j = 0; j < count; j++) ctx.fillRect(-width * 0.5, j * 2 * stripe - span * 0.5, width, stripe);
         ctx.restore();
       } else if (t.highway === 'traffic_signals') {
         if (z < 17) continue;
@@ -924,9 +935,10 @@ export function renderMap(ctx, features, camera, opts = {}) {
     }
   if (previous) ctx.restore();
   if (opts.captureBase) opts.captureBase(ctx.canvas);
-  if (layers.labels !== false)
+  if (layers.labels !== false || (z >= 16 && layers.roads !== false))
     drawLabels(ctx, {
       placeLabels: opts.placeLabels,
+      zebras,
       landmarks,
       places,
       roads,
@@ -943,7 +955,6 @@ export function renderMap(ctx, features, camera, opts = {}) {
       h,
       layers
     });
-  else if (z >= 16 && layers.roads !== false) drawDirections(ctx, roads, px, project, w, h);
   ctx.restore();
 }
 // Direction follows the way geometry, including bends and westbound streets
@@ -1004,6 +1015,7 @@ function drawLabels(
   ctx,
   {
     placeLabels,
+    zebras,
     landmarks,
     places,
     roads,
@@ -1052,6 +1064,8 @@ function drawLabels(
     for (const box of boxes) grid.add(box, box);
     return true;
   }
+  for (const stripe of zebras) reserve(...stripe);
+  if (layers.labels === false) return drawDirections(ctx, roads, px, project, w, h, reserve);
   function label(text, x, y, fill, halo = 2.5, background = '#ffffffc7') {
     ctx.lineWidth = halo;
     ctx.strokeStyle = background;

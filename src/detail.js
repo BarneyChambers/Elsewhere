@@ -284,7 +284,7 @@ export function streetDetails(w, roads, towns, box, z, fixtures, corridors = fix
                 'crossing:markings': 'zebra',
                 tactile_paving: 'yes'
               },
-              { angle: Math.atan2(q[1] - a[1], q[0] - a[0]), detail: 17 }
+              { angle: Math.atan2(q[1] - a[1], q[0] - a[0]), roadClass: h, detail: 17 }
             )
           );
       }
