@@ -714,7 +714,10 @@ export class World {
             if (
               access &&
               (!access.some(box => hits(block.box, box)) ||
-                (!(walkAccess && (block.kind === 'residential' || block.kind === 'school')) &&
+                (!(
+                  walkAccess &&
+                  (block.kind === 'residential' || block.kind === 'school' || block.kind === 'pitch')
+                ) &&
                   !['commercial', 'retail', 'industrial', 'church', 'hospital', 'parking'].includes(block.kind)))
             )
               continue;
@@ -731,7 +734,7 @@ export class World {
                   else if (
                     walkAccess &&
                     f.tags.highway === 'footway' &&
-                    (block.kind === 'school' || f.tags.access === 'customers' || f.court)
+                    (block.kind === 'school' || block.kind === 'pitch' || f.tags.access === 'customers' || f.court)
                   )
                     append(f, 17);
                   if (fixtures && f.kind === 'line' && f.tags.highway && hits(f.box, fixtures.box))

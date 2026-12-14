@@ -260,6 +260,48 @@ function parkBench(c, boundary, walks, play, corridors) {
   }
 }
 
+// The playing lines and the surrounding clear area are separate. A short
+// site can take a junior field or a court, never a scaled-down adult pitch.
+// Values are metres along and across the field, then the two run-offs.
+const footballSizes = [
+  [100, 60, 3, 3],
+  [80, 50, 3, 3],
+  [54.9, 36.6, 3, 3]
+];
+const basketballSize = [28, 15, 2, 2];
+const tennisSize = [23.77, 10.97, 5.5, 3.05];
+function recreation(b, sides, corridors, out, link, path) {
+  const { id, c, s } = b,
+    ring = outline(b);
+  const courts = roll(s, 651) < 0.36 ? [tennisSize, basketballSize] : [basketballSize, tennisSize];
+  const options = [...footballSizes, ...courts];
+  // Prefer the established street frontage and its existing approach.
+  for (const [i, side] of sides.entries()) {
+    const u = unit(sub(side.b, side.a)),
+      v = normal(u),
+      entry = lerp(side.a, side.b, 0.5);
+    for (const size of options) {
+      const [w, h, x, y] = size;
+      if ((w + 2 * x) * (h + 2 * y) >= b.A) continue;
+      const buffer = rectangle(c, u, w + 2 * x, h + 2 * y);
+      if (!contained(buffer, ring) || !clearOfCorridors(buffer, bounds(buffer), corridors)) continue;
+      // Approach the near touchline from an adjoining street. A walkway
+      // should never run across the playing surface to reach the centre.
+      if (dot(sub(c, entry), v) <= h * 0.5 + y || !link(add(c, v, -h * 0.5), i, path)) continue;
+      const sport = size === basketballSize ? 'basketball' : size === tennisSize ? 'tennis' : 'soccer';
+      out.push(
+        polygon(id + '/main', rectangle(c, u, w, h), {
+          leisure: 'pitch',
+          sport,
+          surface: sport === 'soccer' ? 'grass' : 'asphalt'
+        })
+      );
+      return;
+    }
+  }
+  // Leave an irregular recreation ground open for informal games.
+  if (clearOfCorridors([c], bounds([c]), corridors)) link(c, 0, path);
+}
 function civic(b, town, corridors, out, detail) {
   const { c, id, ps, kind, axis, A, s } = b,
     r = random(s);
@@ -275,6 +317,16 @@ function civic(b, town, corridors, out, detail) {
     if (!sides.length) return;
     const e = sides[idx % sides.length],
       junction = lerp(e.a, e.b, 0.5);
+    if (sport) {
+      const entry = curbAt(junction, unit(sub(e.b, e.a)), corridors);
+      if (
+        !entry ||
+        entry.street.tags.foot === 'no' ||
+        entry.street.tags.access === 'no' ||
+        !clearOfCorridors([junction, q], bounds([junction, q]), corridors, entry)
+      )
+        return;
+    }
     if (
       park &&
       corridors.test(
@@ -289,11 +341,13 @@ function civic(b, town, corridors, out, detail) {
     )
       return;
     if (!ps.some((a, j) => intersection(a, ps[(j + 1) % ps.length], q, lerp(q, junction, 0.99)))) {
-      out.push(line(id + '/walk' + idx, [junction, q], tags));
+      out.push(line(id + '/walk' + (sport ? 0 : idx), [junction, q], tags));
       if (kind === 'school') out.push(point(id + '/main/door', q, { entrance: 'main' }, { detail: 17 }));
+      return true;
     }
   };
   const path = { highway: 'footway', surface: 'paving_stones' };
+  if (sport) return recreation(b, sides, corridors, out, link, path);
   if (park) {
     for (let j = 0; j < Math.min(sides.length, 4); j++) link(c, j, path);
     const w = Math.sqrt(A);
@@ -338,8 +392,8 @@ function civic(b, town, corridors, out, detail) {
   const grounds = school && outline(b);
   const fits = shape => contained(shape, ps) && clearOfCorridors(shape, bounds(shape), corridors);
   const size = Math.sqrt(A),
-    width = church ? 31 : sport ? Math.min(100, size * 0.93) : Math.min(81, size * 0.62),
-    height = church ? 13 : sport ? width * 0.589 : width * r(0.37, 0.68);
+    width = church ? 31 : Math.min(81, size * 0.62),
+    height = church ? 13 : width * r(0.37, 0.68);
   for (let mult = 1, step = 0.105; mult > 0.24; mult -= step) {
     const w = width * mult,
       h = height * mult,
@@ -352,13 +406,7 @@ function civic(b, town, corridors, out, detail) {
       continue;
     }
     let tags;
-    if (sport)
-      tags = {
-        leisure: 'pitch',
-        sport: w >= 52 ? 'soccer' : w > 29 ? 'basketball' : 'tennis',
-        surface: w >= 52 ? 'grass' : 'hard'
-      };
-    else if (church) {
+    if (church) {
       const [building, religion] = worship(town.l);
       tags = {
         building,
@@ -374,7 +422,7 @@ function civic(b, town, corridors, out, detail) {
     if (school && sides.length) ps2.splice(1, 0, front);
     out.push(polygon(id + '/main', ps2, tags));
     if (sides.length) link(front, 0, path);
-    if (!sport && A > 4000) {
+    if (A > 4000) {
       // Close part of the gap behind the school before reducing play space.
       for (const [scale, gap] of school
         ? [
@@ -399,7 +447,7 @@ function civic(b, town, corridors, out, detail) {
     }
     return;
   }
-  if (A < 5400 && !sport)
+  if (A < 5400)
     out.push(
       point(id + '/poi', c, {
         ...(church ? { amenity: 'place_of_worship', religion: worship(town.l)[1] } : { amenity: kind }),
