@@ -4,7 +4,7 @@ import {profiles,facilityName} from './names.js';
 
 const shops=['bakery','florist','beauty','clothes','optician','bicycle','convenience','books','butcher','shoes','hairdresser','jewelry','deli','gift','supermarket','laundry','greengrocer','electronics'];
 const services=['bank','cafe','restaurant','pharmacy','pub','bar','doctors','cafe','post_office','restaurant','dentist','fast_food','restaurant','ice_cream','cafe','hotel','restaurant','pub','bar','fast_food','cafe','restaurant','cafe','restaurant','bar','bank'];
-const realWidths={motorway:15,trunk:10,primary:7,secondary:6.5,tertiary:5.6,residential:4.15,living_street:3.7,service:2.8};
+const realWidths={motorway_link:6,motorway:15,trunk:10,primary:7,secondary:6.5,tertiary:5.6,residential:4.15,living_street:3.7,service:2.8};
 export function rightOfWay(f){
   if(f.tags.railway)return 8.9;
   if(f.tags.waterway)return f.width*.5+3;
@@ -80,7 +80,7 @@ function civic(b,town,corridors,out) {
   const park=kind==='park',sport=kind==='pitch';
   if(!contains(c,ps))return;
   const sides=ps.map((a,i)=>({a,b:ps[(i+1)%ps.length],f:b.roads[i]}))
-    .filter(g=>g.f.tags.highway).sort((a,b)=>dist2(b.a,b.b)-dist2(a.a,a.b));
+    .filter(g=>g.f.tags.highway&&!['motorway','motorway_link'].includes(g.f.tags.highway)).sort((a,b)=>dist2(b.a,b.b)-dist2(a.a,a.b));
   const u=sides.length?unit(sub(sides[0].b,sides[0].a)):axis;
   const link=(q,idx,tags)=>{
     if(!sides.length)return;
@@ -178,7 +178,7 @@ export function develop(b,town,corridors){
   for(let k=0;k<ps.length;k++){
     const a=ps[k],q=ps[(k+1)%ps.length],road=b.roads[k],hw=road.tags.highway;
     const l=dist(a,q);
-    if(!hw||hw==='motorway'||hw==='footway'||l<9.2)continue;
+    if(!hw||hw==='motorway'||hw==='motorway_link'||hw==='footway'||l<9.2)continue;
     const u=unit(sub(q,a)),v=normal(u),main=['primary','secondary','tertiary','trunk'].includes(hw);
     const major=industry||office,base=industry?r(31,68):office?r(19,42):flats?r(16,27):
       (rows?7.8:garden?Math.max(profile.front*1.55,17):profile.front*(dense?.92:1.24)*(terraced?.91:1.18))*(town.t===2?1.31:1)*(1+fringe*.71);

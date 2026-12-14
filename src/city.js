@@ -216,18 +216,31 @@ function divide(ps,roads,axis,ratio,s,spacing,style) {
     const size=b.d-a.d;
     if(size<spacing*.41||Math.min(a.oblique,b.oblique)<.29)continue;
     if(a.i>b.i)[a,b]=[b,a];
+    // A new street may stop short of controlled-access infrastructure.
+    // It needs at least one genuinely accessible parent edge.
+    // Keep ordinary side streets away from the ramp throat, even when
+    // their mathematical endpoint falls on the intersecting surface avenue.
+    if(closeToRamp(a,ps,roads,n)||closeToRamp(b,ps,roads,n))continue;
+    const barrier=reservedEdge(roads[a.i])||reservedEdge(roads[b.i]);
+    if(barrier&&(!linksCars(roads[a.i])&&!linksCars(roads[b.i])||size<70))continue;
     const cut=bendStreet(a,b,axis,ps,style,size,r);
     const m1=[a.p,...ps.slice(a.i+1,b.i+1),b.p,...cut.slice(1,-1).reverse()];
     const m2=[b.p,...ps.slice(b.i+1),...ps.slice(0,a.i+1),a.p,...cut.slice(1,-1)];
     const x=area(m1),y=area(m2);
     if(Math.min(x,y)<.245*spacing**2)continue;
-    const quality=(.5+.5*Math.min(a.oblique,b.oblique))*Math.pow(Math.min(x,y)/Math.max(x,y),.15);
+    const quality=(barrier?.79:!linksCars(roads[a.i])&&!linksCars(roads[b.i])?.70:1)*(.5+.5*Math.min(a.oblique,b.oblique))*Math.pow(Math.min(x,y)/Math.max(x,y),.15);
     if(best&&best.q>quality)continue;
     best={cut,sideA:roads[a.i],sideB:roads[b.i],q:quality,m1,m2,left:roads.slice(a.i,b.i+1),right:[...roads.slice(b.i),...roads.slice(0,a.i+1)]};
   }
   return best;
 }
-const linksCars=f=>!!f.tags.highway&&!['motorway','footway','path','track','cycleway'].includes(f.tags.highway);
+function closeToRamp(q,ps,roads,n){
+  const prev=(q.i+n-1)%n,next=(q.i+1)%n;
+  return roads[prev].tags.highway==='motorway_link'&&dist2(q.p,ps[q.i])<31**2||
+    roads[next].tags.highway==='motorway_link'&&dist2(q.p,ps[next])<31**2;
+}
+const reservedEdge=f=>f.tags.highway==='motorway'||f.tags.highway==='motorway_link'||!!f.tags.railway||f.reserved;
+const linksCars=f=>!!f.tags.highway&&!['motorway','motorway_link','footway','path','track','cycleway'].includes(f.tags.highway);
 // Suburban streets sometimes end in a turning head. Pedestrians can still
 // pass through to the next street. Both blocks share every vertex of the
 // cut, including the transition between the road and the short passage.
@@ -235,9 +248,10 @@ function emitStreet(town,choice,plan,base,type,seedKey,endStreet,latticeKey){
   const {cut,left,right,m1,m2,sideA,sideB}=choice;
   const fromA=linksCars(sideA);
   const fromB=linksCars(sideB);
+  const blocked=reservedEdge(sideA)||reservedEdge(sideB);
   const headAtStart=!fromA||fromB&&roll(hash(base,town.s),773)<.5;
   let path=cut,walk,split;
-  if(endStreet&&(fromA||fromB)&&dist2(cut[0],cut.at(-1))>106**2){
+  if(blocked||endStreet&&(fromA||fromB)&&dist2(cut[0],cut.at(-1))>106**2){
     const d=22+roll(hash(base,town.s),770)*21;
     const j=headAtStart?0:cut.length-2;
     const a=cut[j],b=cut[j+1],t=Math.min(.82,d/dist(a,b));
@@ -247,11 +261,13 @@ function emitStreet(town,choice,plan,base,type,seedKey,endStreet,latticeKey){
     cut.splice(j+1,0,p);
     split=headAtStart?0:cut.length-2;
     const way=headAtStart?[cut[0],p]:[p,cut.at(-1)];
-    walk=localRoad(town,base+'/walk',way,'footway');
+    walk=blocked?line(base+'/verge',way,{},{reserved:true}):localRoad(town,base+'/walk',way,'footway');
+    if(blocked)type='residential';
     path=headAtStart?cut.slice(1).reverse():cut.slice(0,-1);
   }
   const f=localRoad(town,base+'/s',path,type,seedKey+'/s');
   f.layout=town.layout;
+  if(!fromA||!fromB)delete f.tags.oneway;
   if(latticeKey&&f.tags.name){
     const nameSeed=hash(latticeKey,town.lattice.seed);
     f.tags.name=streetName(town.l,nameSeed,false);
@@ -259,7 +275,7 @@ function emitStreet(town,choice,plan,base,type,seedKey,endStreet,latticeKey){
     f.numbering={origin:town.lattice.anchor,u};
     delete f.tags.oneway;
   }
-  if(walk){delete f.tags.oneway;f.turningHead=path.at(-1);plan.push(walk)}
+  if(walk){delete f.tags.oneway;f.turningHead=path.at(-1);if(!blocked)plan.push(walk)}
   plan.push(f);
   for(let i=0;i<cut.length-1;i++){
     left.push(cut.length-2-i===split?walk:f);
@@ -324,8 +340,12 @@ export function parcelate(town,face,plan,blocks,root,branch='',orientation=null)
       const kindRoll=roll(s,340);
       if(A<56500&&kindRoll<(style==='historic'?.27:style==='garden'?.05:grid?.065:density<.4?.23:.14))
         type=kindRoll<(style==='historic'?.115:.032)?'footway':'service';
-      const barrier=!linksCars(sideA)||!linksCars(sideB);
-      const endStreet=type==='residential'&&((style==='garden'&&A<106000&&roll(s,877)<.583)||barrier&&A<67500);
+      const a=linksCars(sideA),b=linksCars(sideB);
+      // Dividing a block enclosed by paths cannot create an isolated public
+      // street. A lane with a single connection must be usable in both
+      // directions, regardless of its name, style or frontage.
+      if(!a&&!b)type='footway';
+      const endStreet=type==='residential'&&((style==='garden'&&A<106000&&roll(s,877)<.583)||(!a||!b)&&A<67500);
       emitStreet(town,choice,plan,base,type,seedKey,endStreet,latticeKey);
       parcelate(town,{ps:m1,roads:left},plan,blocks,root,branch+'a',chosen);
       parcelate(town,{ps:m2,roads:right},plan,blocks,root,branch+'b',chosen);
@@ -333,7 +353,7 @@ export function parcelate(town,face,plan,blocks,root,branch='',orientation=null)
     }
   }
   if(town.minimumCutArea)return;
-  const actual=roads.filter(f=>f.tags.highway&&!['motorway','path','footway','cycleway'].includes(f.tags.highway));
+  const actual=roads.filter(f=>f.tags.highway&&!['motorway','motorway_link','path','footway','cycleway'].includes(f.tags.highway));
   if(!actual.length||A<315)return;
   const near=dist(town.stop,c)<town.r*.205,centre=density<.302;
   const industrial=!centre&&(noise(town.s+77,c[0]/820,c[1]/820)>.56||near&&density>.44);

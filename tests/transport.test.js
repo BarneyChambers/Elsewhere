@@ -44,3 +44,15 @@ test('rural connections avoid the sea even between sampled vertices',()=>{
   }
   assert.ok(checked>50);
 });
+
+test('streets inside a pedestrian district remain connected to regional roads',()=>{
+  const w=new World('barney');
+  const sites=w.placesIn(centerBox([-979028,-1159518],9000));
+  const city=sites.find(t=>t.id==='p0/-18/-22');
+  for(const id of ['p2/-233/-276','p2/-235/-276','p2/-235/-279']){
+    const target=sites.find(t=>t.id===id);
+    const trip=route(w,city.p,target.p);
+    assert.ok(trip&&trip.metres<dist(city.p,target.p)*1.6,id);
+    assert.ok(Math.max(...trip.snap)<165,id);
+  }
+});

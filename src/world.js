@@ -42,7 +42,7 @@ export class World {
     this.earth=makeGeography(this.s);
     this.oceanName=placeName(1,this.s+52)+' Ocean';this.straitName=placeName(2,this.s+174)+' Sea';this.basin=makeBasin(this);this.version=VERSION;
     const cache=clamp(options.cacheScale??1,.04,5);
-    for(const [id,n] of Object.entries({drainage:38500,peaks:6200,urbanCover:21,avenues:4700,campuses:84,relief:342,formations:26,places:19800,conurbations:9,shorelines:40,subdivisions:3,wards:280,shapes:1400,routes:5800,hydro:950,sheets:620,towns:83,blocks:2800,fields:1350}))
+    for(const [id,n] of Object.entries({expressways:48,drainage:38500,peaks:6200,urbanCover:21,avenues:4700,campuses:84,relief:342,formations:26,places:19800,conurbations:9,shorelines:40,subdivisions:3,wards:280,shapes:1400,routes:5800,hydro:950,sheets:620,towns:83,blocks:2800,fields:1350}))
       this[id]=new LRU(Math.ceil(n*cache));
   }
   clear(){for(const v of Object.values(this))if(v instanceof LRU)v.map.clear()}
@@ -101,6 +101,7 @@ export class World {
   nearby(origin,query,options){return nearby(this,origin,query,options)}
   facilitiesIn(b){return facilitiesIn(this,b)}
   startingFacilities(){return facilitiesFor(this,this.home)}
+  cityNetwork(town=this.home){return town.metro?metroLayout(this,town).network:[]}
   neighbourhoods(x=0,y=0){
     if(!Number.isFinite(x)||!Number.isFinite(y))throw new TypeError('Expected world coordinates');
     const p=[x,y];
@@ -159,7 +160,7 @@ export class World {
       if(opts.roadsOnly&&!t.highway)return;
       if(opts.poisOnly&&!(t.amenity||t.shop||t.tourism||t.railway==='station'||t.leisure==='park'||t.aeroway==='aerodrome'||t.landuse==='military'))return;
       if(opts.display){
-        if(z<15&&f.kind==='point'&&!t.place&&!t.railway&&!t.man_made&&t.natural!=='peak'&&t.highway!=='turning_circle')return;
+        if(z<15&&f.kind==='point'&&t.highway!=='motorway_junction'&&!t.place&&!t.railway&&!t.man_made&&t.natural!=='peak'&&t.highway!=='turning_circle')return;
         if(z<16&&t.shop)return;
         if(z<8&&f.kind==='line'&&(t.railway||['tertiary','residential'].includes(t.highway)))return;
       }
@@ -194,6 +195,7 @@ export class World {
       trunks.push(...campus.roads);
     }
     const streets=trunks.slice(),plans=[];
+    if(z>=11&&!opts.roadsOnly)for(const f of trunks)if(f.junctions)for(const exit of f.junctions)append(exit);
     if(!opts.poisOnly&&!opts.roadsOnly)for(const f of sheets(this,b,z,opts.display&&z<9?'sea':null))append(f);
     if(!opts.roadsOnly&&z<=13)for(const f of borders(this,b,z))append(f);
     for(const f of waters)append(f);

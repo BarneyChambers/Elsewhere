@@ -4,7 +4,7 @@ import {pad,hits,inside,centroid,dist,clamp,lerp,length,along,Grid,hash} from '.
 import {metersPerPixel} from './world.js';
 import {colors as C,widths,icons} from './style.js';
 
-const roadOrder=['track','footway','cycleway','path','service','living_street','residential','unclassified','tertiary','secondary','primary','trunk','motorway'];
+const roadOrder=['track','footway','cycleway','path','service','living_street','residential','unclassified','tertiary','secondary','primary','trunk','motorway_link','motorway'];
 const major=['motorway','trunk','primary','secondary'];
 const palette={
   scree:['#ede6dd','#baa995'],glacier:['#f9fcff','#cbdfe5'],sand:['#f6e5c2','#ebd9b6'],bare_rock:['#dedbd6','#cbc4bc'],
@@ -65,6 +65,7 @@ function roadPaint(cls,z,deck) {
   if(!whole)return null;
   let w=whole*2**((z-Math.floor(z))*.58),edge=atZoom(data[deck?'bridge_casing_width':'casing_width'],z);
   if(z>19)w=whole*2**((z-19)*.7);
+  if(cls==='motorway_link')cls='motorway';
   const important=major.includes(cls),low=z<12;
   let color=important?C[cls+(low?'-low-zoom':'-fill')]:cls==='living_street'?C['living-street-fill']:low?'#fff':'#fff';
   let stroke=deck?'#424040':(important?C[cls+(low?'-low-zoom-casing':'-casing')]:cls==='tertiary'?'#8f8f8f':'#b9b9b9');
@@ -118,7 +119,7 @@ export function renderMap(ctx,features,camera,opts={}) {
   const {x,y,z,w,h}=camera,px=1/metersPerPixel(z),zoom=Math.floor(z),layers=opts.layers||{};
   const keep=pad([x-w/px*.5,y-h/px*.5,x+w/px*.5,y+h/px*.5],135/px);
   const X=v=>(v-x)*px+w/2,Y=v=>(v-y)*px+h/2,project=p=>[X(p[0]),Y(p[1])];
-  const areas={},roads={},rivers=[],rail=[],trees=[],furniture=[],marine=[],subways=[],places=[],pois=[],boundaries=[],sea=[],hedges=[],labels=[],addresses=[],summitLabels=[],airways=[],facilities=[],turns=[];
+  const areas={},roads={},rivers=[],rail=[],trees=[],furniture=[],marine=[],subways=[],places=[],pois=[],boundaries=[],sea=[],hedges=[],labels=[],addresses=[],summitLabels=[],airways=[],facilities=[],turns=[],junctions=[];
   const group=(list,k,f)=>(list[k]??=[]).push(f);
   ctx.save();
   ctx.fillStyle=C['land-color'];ctx.fillRect(0,0,w,h);
@@ -158,6 +159,7 @@ export function renderMap(ctx,features,camera,opts={}) {
     }else if(t.natural==='tree')trees.push(f);
     else if(t.natural==='peak'){if(layers.land!==false&&layers.terrain!==false)summitLabels.push(f)}
     else if(t.highway==='turning_circle')turns.push(f);
+    else if(t.highway==='motorway_junction')junctions.push(f);
     else if(t.place)places.push(f);
     else if(t.entrance||t.highway==='street_lamp'||t.highway==='crossing'||t.highway==='traffic_signals')furniture.push(f);
     else pois.push(f);
@@ -310,6 +312,16 @@ export function renderMap(ctx,features,camera,opts={}) {
       }else pass(list);
     }
     tracks(rail.filter(f=>!!f.tags.bridge===(level==='b')));
+  }
+  if(layers.roads!==false&&z>=11){
+    const seen=new Set();
+    for(const f of junctions){
+      const [a,b]=project(f.p[0]),k=f.id.split('/junction')[0];
+      if(z<15&&seen.has(k))continue;
+      seen.add(k);
+      ctx.fillStyle='#5488ae';ctx.strokeStyle='#ffffff';ctx.lineWidth=1;
+      ctx.beginPath();ctx.arc(a,b,z>=13?3.5:2.6,0,2*Math.PI);ctx.fill();ctx.stroke();
+    }
   }
   for(const level of ['4','2']){
     const list=boundaries.filter(f=>f.tags.admin_level===level);

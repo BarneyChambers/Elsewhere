@@ -188,12 +188,16 @@ function metroSubdivision(w,t,model) {
     const primary=[...model.network.filter(f=>f.tags.tunnel!=='yes'),...external,...anchors(w,t).filter(f=>f.kind==='line'),...banks];
     const districtFaces=faces([rim,...primary],limit);
     const wet=segments(hydro,242,limit).grid;
-    const corridors=segments(primary.filter(f=>f.tags.highway&&f.tags.highway!=='motorway'),380,limit).grid;
+    const corridors=segments(primary.filter(f=>f.tags.highway&&f.tags.highway!=='motorway'&&f.tags.highway!=='motorway_link'),380,limit).grid;
     const parcels=[];
     let i=0;
     for(const face of districtFaces){
       const a=face.ps[0],b=face.ps[1],m=add(lerp(a,b,.5),normal(unit(sub(b,a))),.18);
       if(!contains(m,surface))continue;
+      // Leave the narrow land between a slip road and the main carriageway
+      // clear, even when the face looks large enough to hold houses.
+      if(area(face.ps)<136000&&face.roads.some(f=>f.tags.highway==='motorway_link')&&
+        face.roads.some(f=>f.tags.highway==='motorway'))continue;
       const e=face.roads.findIndex(f=>f.bank);
       if(e!==-1){
         const p=face.ps[e],q=face.ps[(e+1)%face.ps.length],mid=lerp(p,q,.5);

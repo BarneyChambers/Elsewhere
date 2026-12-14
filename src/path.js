@@ -29,7 +29,7 @@ class Heap {
 export function roadGraph(features,{mode='drive',noded=false}={}){
   const walk=mode==='walk';
   const usable=features.filter(f=>f.kind==='line'&&f.tags.highway&&
-    (walk?f.tags.highway!=='motorway':!['cycleway','path','footway','track'].includes(f.tags.highway))&&
+    (walk?!['motorway','motorway_link'].includes(f.tags.highway):!['cycleway','path','footway','track'].includes(f.tags.highway))&&
     f.tags.access!=='private');
   const ways=noded?usable:nodeLines(usable).lines;
   const nodes=[],lookup=new Map(),edges=[];

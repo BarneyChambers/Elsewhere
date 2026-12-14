@@ -1,3 +1,4 @@
+import {motorwayLayout} from './express.js';
 import {alignRoad,staysDry} from './alignment.js';
 import {settlementSuitability} from './habitat.js';
 import {metroOverlap} from './growth.js';
@@ -5,7 +6,7 @@ import {namingStyle,languages,languageRoads} from './languages.js';
 import '../vendor/delaunator.min.js';
 import {coastalPlaces,trimShore} from './coast.js';
 import {coastNear} from './geography.js';
-import {add,sub,dist,dist2,dot,normal,dir,unit,area,TAU,inside,hits,pad,clamp,bounds,point,line,polygon,gridHash,roll,hash,noise,random,lerp,smooth,simplify,eachCell,Grid} from './math.js';
+import {add,sub,dist,dist2,dot,normal,dir,unit,area,TAU,inside,hits,pad,bounds,point,line,polygon,gridHash,roll,hash,noise,random,lerp,smooth,simplify,eachCell,Grid} from './math.js';
 import {profiles,placeName,streetName} from './names.js';
 import {land,regionAt} from './terrain.js';
 import {riverProximity} from './drainage.js';
@@ -195,28 +196,37 @@ function edgesNear(w,b,t) {
   }
   return [...out.values()];
 }
-// A bypass approaches the same side of a town tangentially from both
-// directions. Long-distance links then curve out towards the next settlement.
-function approach(town,target,rail) {
-  const hub=rail?town.stop:town.interchange,axis=sub(hub,town.p),out=unit(axis),to=unit(sub(target,hub));
+// Determine incident links in a fixed neighbourhood. A viewport that sees
+// just one exit must agree with one which sees the whole metropolitan area.
+function expressPlan(w,town){
+  if(!town.metro)return;
+  return w.expressways.get(town.id,()=>{
+    const [x,y]=town.p,near=edgesNear(w,[x,y,x,y],0);
+    const neighbours=near.filter(e=>!e.ruralLink&&roll(e.s,1)<.49&&(e.x.id===town.id||e.y.id===town.id))
+      .map(e=>e.x.id===town.id?e.y:e.x).sort((a,b)=>a.id<b.id?-1:1);
+    return motorwayLayout(w,town,neighbours,curveRoad)||null;
+  });
+}
+function approach(town,other,rail,plan,s) {
+  const gate=plan?.gates.get(other.id);
+  if(gate)return gate;
+  const hub=rail?town.stop:town.interchange,target=other.p,axis=sub(hub,town.p),out=unit(axis),to=unit(sub(target,hub));
   const sign=dot(normal(out),to)<0?-1:1,u=normal(out);
   if(rail){
     const d=town.r;
     return [hub,add(hub,u,d*.11*sign),add(add(hub,u,d*.28*sign),to,d*.09),add(add(hub,u,d*.44*sign),to,d*.32)];
   }
-  const phi=Math.acos(clamp(dot(out,unit(sub(target,town.p))),-1,1));
-  const turn=Math.max(.06,phi-1.2),n=Math.ceil(turn/.24);
-  const list=[hub],r=dist(hub,town.p),start=Math.atan2(out[1],out[0]);
-  for(let i=1;i<=n;i++){
-    const a=start+turn*sign*i/n;
-    list.push(add(town.p,dir(a),r*(1+.04*Math.sin(i*Math.PI/n))));
-  }
-  const a=normal(dir(start+turn*sign)),p=list.at(-1);
-  list.push(add(p,a,sign*r*.25),add(add(p,a,sign*r*.4),to,r*.55));
-  return list;
+  // A single approach skirts one side of the built-up area. Avoid a succession
+  // of constant-radius arcs even where a smaller city has only one interchange.
+  const r=Math.min(dist(hub,town.p),dist(hub,target)*.28),back=-dot(out,to);
+  const across=add([0,0],u,sign),lead=unit(add(to,across,.63+roll(s,141)*.72));
+  if(back<.36)return [hub,add(hub,lead,.28*r),add(add(hub,lead,.31*r),to,r*.67)];
+  const flank=add(add(town.p,across,r*(1.02+.34*roll(s,149))),out,.26*r);
+  const onward=unit(sub(target,flank));
+  return [hub,add(hub,across,r*.65),flank,add(flank,onward,r*1.18)];
 }
-function through(x,y,s,rail=false){
-  const start=approach(x,y.p,rail),end=approach(y,x.p,rail);
+function through(x,y,s,rail=false,first,last){
+  const start=approach(x,y,rail,first,s),end=approach(y,x,rail,last,s+1);
   const trunk=curveRoad(start.at(-1),end.at(-1),s,rail?.49:.61,true);
   return simplify(smooth([...start,...trunk.slice(1,-1),...end.reverse()],2),rail?2.7:5.5);
 }
@@ -228,8 +238,8 @@ function routePair(w,{id,x,y,s,ruralLink=false},t) {
     const p=nearRing(a,b.p);
     return a.coast&&land(w,...p)<.002?a.p:p;
   };
-  const start=isFast?x.interchange:anchor(x,y),end=isFast?y.interchange:anchor(y,x);
-  const initial=isFast?through(x,y,s):curveRoad(start,end,s,t===0?.76:1,false);
+  const first=isFast?expressPlan(w,x):null,last=isFast?expressPlan(w,y):null;
+  const initial=isFast?through(x,y,s,false,first,last):curveRoad(anchor(x,y),anchor(y,x),s,t===0?.76:1,false);
   const path=alignRoad(w,initial,s,t,isFast);
   if(!path)return [];
   const ref=(isFast?pr.motor:pr.road)+rnd.int(1,t===0?99:t===1?499:998);
@@ -244,6 +254,8 @@ function routePair(w,{id,x,y,s,ruralLink=false},t) {
       result.push(line(id+'/rail',p,{railway:'rail',usage:'main',gauge:'1435',electrified:'contact_line',name:x.name+' – '+y.name},{tier:0,from:x.id,to:y.id}));
   }
   if(isFast)for(const town of [x,y]){
+    const layout=town===x?first:last;
+    if(layout?.gates.has(town===x?y.id:x.id)){result.push(...layout.roads);continue}
     const p=nearRing(town,town.interchange);
     result.push(line(town.id+'/access',curveRoad(p,town.interchange,town.s,.38,false),
       {highway:'primary',name:streetName(town.l,town.s,true),maxspeed:'70',lanes:'2',surface:'asphalt'},{tier:1}));

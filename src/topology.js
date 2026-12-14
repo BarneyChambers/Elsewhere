@@ -23,6 +23,7 @@ function crosses(f,g){
   if((f.tags.tunnel==='yes'||g.tags.tunnel==='yes')&&(f.tags.layer||'0')!==(g.tags.layer||'0'))return false;
   if(f.tags.aeroway||g.tags.aeroway)return !!(f.tags.aeroway&&g.tags.aeroway);
   if(f.tags.waterway||g.tags.waterway)return !!(f.tags.waterway&&g.tags.waterway);
+  if(f.tags.highway==='motorway_link'||g.tags.highway==='motorway_link')return false;
   if(f.tags.railway||g.tags.railway)return true;
   if(f.tags.highway==='motorway'||g.tags.highway==='motorway'){
     return f.tags.highway==='motorway'&&g.tags.highway==='motorway';
@@ -49,7 +50,12 @@ export function nodeLines(lines,{planar=false,limit=null,spacers=[]}={}){
         if(!hit)continue;
         const {t,u,p}=hit;
         if(!planar){
-          if(!crosses(f,g.f))continue;
+          // A slip road can end on an existing avenue between two vertices.
+          // Interior crossings along it never create extra turns.
+          const terminal=(s,v)=>s.f.tags.highway==='motorway_link'&&
+            (s.i===1&&v<1e-7||s.i===s.f.p.length-1&&v>1-1e-7);
+          const ramp=(terminal(s,t)&&g.f.tags.highway||terminal(g,u)&&f.tags.highway);
+          if(!ramp&&!crosses(f,g.f))continue;
           const endpoint=t<1e-7||t>1-1e-7||u<1e-7||u>1-1e-7;
           if(!endpoint&&(f.tags.layer||'0')!==(g.f.tags.layer||'0'))continue;
           if((f.tags.highway&&g.f.tags.railway)||(g.f.tags.highway&&f.tags.railway))
