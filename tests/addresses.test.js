@@ -2,7 +2,64 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { World, extract, toGeoJSON, toOSM } from '../src/index.js';
 import { avenueNumbering, frontageAddress } from '../src/addresses.js';
-import { centerBox } from '../src/math.js';
+import { centerBox, centroid, inside } from '../src/math.js';
+
+test('grid numbers progress on both arms without letters, duplicate pairs or a restart at a crop', () => {
+  const datum = { origin: [100, 200], u: [0.6, 0.8] };
+  const seen = new Set();
+  for (const sign of [-1, 1]) {
+    for (const side of [-1, 1]) {
+      let last = 0;
+      for (let i = 0; i < 200; i++) {
+        const d = sign * (2.8 + i * 5.9);
+        const value = frontageAddress([100 + d * 0.6, 200 + d * 0.8], { numbering: datum }, [
+          -0.8 * side,
+          0.6 * side
+        ]);
+        assert.match(value, /^[1-9]\d*$/);
+        assert.equal(+value % 2, side === 1 ? 1 : 0);
+        assert.ok(+value > last);
+        assert.ok(!seen.has(value));
+        seen.add(value);
+        last = +value;
+      }
+    }
+  }
+});
+
+test('Suka Utara house numbers are numeric and agree across street, search and export views', () => {
+  const p = [-18216, 327378],
+    seed = 'Survey-8dfade37',
+    w = new World(seed);
+  const m = 100000 / 2 ** 18.87,
+    box = centerBox(p, 640 * m, 377.5 * m);
+  const fs = w.query(box, 18);
+  const no = f => f.tags['addr:housenumber'];
+  const buildings = fs.filter(f => f.tags.building && no(f) && inside(centroid(f.p), box));
+  assert.ok(buildings.length > 170);
+  const addresses = buildings.map(f => {
+    assert.match(no(f), /^[1-9]\d*$/);
+    return [f.tags['addr:city'], f.tags['addr:street'], no(f)].join('/');
+  });
+  assert.equal(new Set(addresses).size, buildings.length);
+  const expected = new Map(buildings.map(f => [f.id, no(f)]));
+  const crop = centerBox(p, 60);
+  const part = new World(seed).query(crop, 17);
+  // The query includes bounding boxes that only touch a corner of the
+  // crop. Give the export room to retain the complete footprints.
+  const data = extract(w, centerBox(p, 135));
+  const geo = new Map(toGeoJSON(data).features.map(f => [f.id, f.properties]));
+  const shared = part.filter(f => expected.has(f.id));
+  assert.ok(shared.length > 25);
+  for (const f of shared) {
+    assert.equal(no(f), expected.get(f.id));
+    assert.equal(geo.get(f.id)['addr:housenumber'], no(f));
+  }
+  const venue = part.find(f => f.id.endsWith('/business') && no(f));
+  const near = w.nearby(venue.p[0], venue.tags.name, { radius: 40 }).find(r => r.id === venue.id);
+  assert.equal(no(near.feature), no(venue));
+  assert.equal(no(venue), expected.get(venue.id.slice(0, -9)));
+});
 
 test('avenue numbers follow a bend, keep side parity and survive a split before the origin', () => {
   const path = [

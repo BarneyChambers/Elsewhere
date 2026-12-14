@@ -41,8 +41,11 @@ export function frontageAddress(p, road, side) {
     metres = at.along - (datum?.zero ?? 0);
     left = at.left;
   }
-  // The narrowest supported frontage is 5.9 m. As on the planned grids,
-  // opposite sides have different parity and the reverse arm has suffix A.
-  const pair = Math.floor(Math.abs(metres) / 5.75);
-  return String(pair * 2 + (left ? 2 : 1)) + (metres < 0 ? 'A' : '');
+  // The narrowest supported frontage is 5.9 m. In a grid the true ends
+  // can be many wards away. Reserve one odd/even pair in each group of
+  // four for each arm, counting away from the same district origin.
+  const pair = Math.floor(Math.abs(metres) / 5.75),
+    parity = left ? 2 : 1;
+  if (datum?.u) return String(pair * 4 + (metres < 0 ? 2 : 0) + parity);
+  return String(pair * 2 + parity) + (metres < 0 ? 'A' : '');
 }
