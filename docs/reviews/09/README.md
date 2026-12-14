@@ -12,78 +12,98 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 `#seed=Survey-518a4411&x=-21909426&y=-22208387&z=4.22`
 
-[Compare with Fennoscandia and the Barents Sea](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#2.59/65.6/25.8) · 5366.03 m/px
+[Compare with Fennoscandia and the Barents Sea](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#2.59/65.6/25.8) · 5366.03 m/px · [#110](https://github.com/BarneyChambers/Elsewhere/issues/110)
 
 [![Generated 01-world](01-world.webp)](01-world.webp)
+
+- [#110](https://github.com/BarneyChambers/Elsewhere/issues/110) Give distant open waters stable regional names
 
 ## 02 · واحة الصباح
 
 `#seed=Survey-cae8c268&x=21079066&y=2045189&z=6.94`
 
-[Compare with Kuwait City and the Persian Gulf](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#6.39/29.37/47.98) · 814.43 m/px
+[Compare with Kuwait City and the Persian Gulf](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#6.39/29.37/47.98) · 814.43 m/px · [#111](https://github.com/BarneyChambers/Elsewhere/issues/111)
 
 [![Generated 02-capital](02-capital.webp)](02-capital.webp)
+
+- [#111](https://github.com/BarneyChambers/Elsewhere/issues/111) Keep major through routes legible below zoom seven
 
 ## 03 · تلة الزيتون
 
 `#seed=Survey-304be2ab&x=-108051&y=276396&z=10.81`
 
-[Compare with Tokyo Bay and Yokohama](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#10.16/35.551/139.751) · 55.70 m/px
+[Compare with Tokyo Bay and Yokohama](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#10.16/35.551/139.751) · 55.70 m/px · [#112](https://github.com/BarneyChambers/Elsewhere/issues/112)
 
 [![Generated 03-metro](03-metro.webp)](03-metro.webp)
+
+- [#112](https://github.com/BarneyChambers/Elsewhere/issues/112) Show selected secondary city centres at metropolitan scale
 
 ## 04 · روضة الواحة
 
 `#seed=Survey-6b656c76&x=2964010&y=-10185318&z=13.55`
 
-[Compare with Saint-Bresson and the Vosges foothills, France](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#12.62/47.875/6.499) · 8.34 m/px
+[Compare with Saint-Bresson and the Vosges foothills, France](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#12.62/47.875/6.499) · 8.34 m/px · [#113](https://github.com/BarneyChambers/Elsewhere/issues/113)
 
 [![Generated 04-village](04-village.webp)](04-village.webp)
+
+- [#113](https://github.com/BarneyChambers/Elsewhere/issues/113) Connect isolated farmland clusters to rural tracks
 
 ## 05 · Chamont
 
 `#seed=Survey-69b9c19b&x=10564960&y=-8984602&z=13.97`
 
-[Compare with Albertville and the Isere valley, France](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#13.1/45.675/6.39) · 6.23 m/px
+[Compare with Albertville and the Isere valley, France](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#13.1/45.675/6.39) · 6.23 m/px · [#114](https://github.com/BarneyChambers/Elsewhere/issues/114)
 
 [![Generated 05-town](05-town.webp)](05-town.webp)
+
+- [#114](https://github.com/BarneyChambers/Elsewhere/issues/114) Keep valley town streets off severe cross-slopes around Chamont
 
 ## 06 · 丰水
 
 `#seed=Survey-5dc759cf&x=3584652&y=-12483109&z=12.75`
 
-[Compare with Eutin and the Holstein lakes, Germany](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#11.63/54.139/10.619) · 14.52 m/px
+[Compare with Eutin and the Holstein lakes, Germany](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#11.63/54.139/10.619) · 14.52 m/px · [#115](https://github.com/BarneyChambers/Elsewhere/issues/115)
 
 [![Generated 06-coast](06-coast.webp)](06-coast.webp)
+
+- [#115](https://github.com/BarneyChambers/Elsewhere/issues/115) Keep the lake at 丰水 classified consistently across zooms
 
 ## 07 · Flughafen Freudenlingen
 
 `#seed=Survey-537bb8c4&x=27028&y=13221&z=15.29`
 
-[Compare with Munich Airport, Germany](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.35/48.3531/11.785) · 2.50 m/px
+[Compare with Munich Airport, Germany](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.35/48.3531/11.785) · 2.50 m/px · [#116](https://github.com/BarneyChambers/Elsewhere/issues/116)
 
 [![Generated 07-airport](07-airport.webp)](07-airport.webp)
+
+- [#116](https://github.com/BarneyChambers/Elsewhere/issues/116) Give airport hangars a connected approach from the apron
 
 ## 08 · Mixed neighbourhood
 
 `#seed=Survey-c6bf5220&x=-502&y=8798&z=17.05`
 
-[Compare with Beitou district, Taipei](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.55/25.135/121.505) · 0.74 m/px
+[Compare with Beitou district, Taipei](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.55/25.135/121.505) · 0.74 m/px · [#117](https://github.com/BarneyChambers/Elsewhere/issues/117)
 
 [![Generated 08-ward](08-ward.webp)](08-ward.webp)
+
+- [#117](https://github.com/BarneyChambers/Elsewhere/issues/117) Fit private gardens to the available residential plots
 
 ## 09 · 景谷咖啡馆
 
 `#seed=Survey-c9877a4f&x=-21627300&y=19979878&z=17.98`
 
-[Compare with Zhongxi District, Tainan](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.51/22.9922/120.2019) · 0.39 m/px
+[Compare with Zhongxi District, Tainan](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.51/22.9922/120.2019) · 0.39 m/px · [#118](https://github.com/BarneyChambers/Elsewhere/issues/118)
 
 [![Generated 09-shopping](09-shopping.webp)](09-shopping.webp)
+
+- [#118](https://github.com/BarneyChambers/Elsewhere/issues/118) Give Chinese specialist shops names that identify the trade
 
 ## 10 · Aşağıdere
 
 `#seed=Survey-9e645b76&x=-186564&y=218569&z=18.64`
 
-[Compare with Alsancak, Izmir](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.93/38.433/27.143) · 0.24 m/px
+[Compare with Alsancak, Izmir](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.93/38.433/27.143) · 0.24 m/px · [#119](https://github.com/BarneyChambers/Elsewhere/issues/119)
 
 [![Generated 10-street](10-street.webp)](10-street.webp)
+
+- [#119](https://github.com/BarneyChambers/Elsewhere/issues/119) Separate bay metro connectors from the central avenue at Aşağıdere

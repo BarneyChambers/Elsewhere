@@ -42,7 +42,9 @@
         "mpp": 5370.267439962334,
         "nominalScaleOffsetPercent": 0.079
       },
-      "issues": []
+      "issues": [
+        110
+      ]
     },
     {
       "slug": "02-capital",
@@ -80,7 +82,9 @@
         "mpp": 813.345152828365,
         "nominalScaleOffsetPercent": -0.133
       },
-      "issues": []
+      "issues": [
+        111
+      ]
     },
     {
       "slug": "03-metro",
@@ -119,7 +123,9 @@
         "mpp": 55.66074672169712,
         "nominalScaleOffsetPercent": -0.073
       },
-      "issues": []
+      "issues": [
+        112
+      ]
     },
     {
       "slug": "04-village",
@@ -159,7 +165,9 @@
         "mpp": 8.340000625853136,
         "nominalScaleOffsetPercent": 0.028
       },
-      "issues": []
+      "issues": [
+        113
+      ]
     },
     {
       "slug": "05-town",
@@ -199,7 +207,9 @@
         "mpp": 6.229004479084357,
         "nominalScaleOffsetPercent": -0.044
       },
-      "issues": []
+      "issues": [
+        114
+      ]
     },
     {
       "slug": "06-coast",
@@ -239,7 +249,9 @@
         "mpp": 14.46737440421099,
         "nominalScaleOffsetPercent": -0.34
       },
-      "issues": []
+      "issues": [
+        115
+      ]
     },
     {
       "slug": "07-airport",
@@ -277,7 +289,9 @@
         "mpp": 2.4908249271113516,
         "nominalScaleOffsetPercent": -0.209
       },
-      "issues": []
+      "issues": [
+        116
+      ]
     },
     {
       "slug": "08-ward",
@@ -315,7 +329,9 @@
         "mpp": 0.7385066341653518,
         "nominalScaleOffsetPercent": 0.211
       },
-      "issues": []
+      "issues": [
+        117
+      ]
     },
     {
       "slug": "09-shopping",
@@ -353,7 +369,9 @@
         "mpp": 0.386028794831916,
         "nominalScaleOffsetPercent": -0.198
       },
-      "issues": []
+      "issues": [
+        118
+      ]
     },
     {
       "slug": "10-street",
@@ -392,7 +410,9 @@
         "mpp": 0.24551824853138712,
         "nominalScaleOffsetPercent": 0.296
       },
-      "issues": []
+      "issues": [
+        119
+      ]
     }
   ]
 }

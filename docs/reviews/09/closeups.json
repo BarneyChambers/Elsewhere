@@ -1,0 +1,115 @@
+{
+  "original": "22905ab1",
+  "views": [
+    {
+      "issue": 110,
+      "name": "Waters east of the Rivania archipelago",
+      "file": "sea-names",
+      "seed": "Survey-518a4411",
+      "x": -19763012,
+      "y": -21583244,
+      "z": 5.36,
+      "match": "The Baltic and Gulf of Bothnia",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#4.03/59.5/19.75"
+    },
+    {
+      "issue": 111,
+      "name": "R51 and R42 at the desert peninsula",
+      "file": "capital-links",
+      "seed": "Survey-cae8c268",
+      "x": 20923007,
+      "y": 2035382,
+      "z": 6.84,
+      "match": "Regional routes in Kuwait and eastern Saudi Arabia",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#6.3/28.55/47.72"
+    },
+    {
+      "issue": 112,
+      "name": "Districts behind the bay waterfront",
+      "file": "metro-centres",
+      "seed": "Survey-304be2ab",
+      "x": -119345,
+      "y": 269830,
+      "z": 10.93,
+      "match": "Centres in the Tokyo and Kawasaki conurbation",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#10.28/35.635/139.657"
+    },
+    {
+      "issue": 113,
+      "name": "Outlying fields in the northern pastures",
+      "file": "field-tracks",
+      "seed": "Survey-6b656c76",
+      "x": 2968358,
+      "y": -10183081,
+      "z": 14.57,
+      "match": "Field access around the Alsatian plain",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#13.62/48.65/7.52"
+    },
+    {
+      "issue": 114,
+      "name": "Chamont’s uphill streets",
+      "file": "valley-grades",
+      "seed": "Survey-69b9c19b",
+      "x": 10566960,
+      "y": -8986064,
+      "z": 15.28,
+      "match": "Streets on the slope at Albertville",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.41/45.667/6.405"
+    },
+    {
+      "issue": 115,
+      "name": "Lake shore at 丰水",
+      "file": "lake-coast",
+      "seed": "Survey-5dc759cf",
+      "x": 3584652,
+      "y": -12483109,
+      "z": 13.75,
+      "match": "The lakefront at Eutin",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#12.62/54.142/10.621"
+    },
+    {
+      "issue": 116,
+      "name": "Southern hangars at Freudenlingen airport",
+      "file": "hangar-access",
+      "seed": "Survey-537bb8c4",
+      "x": 26628,
+      "y": 11860,
+      "z": 16.84,
+      "match": "Aircraft maintenance aprons at Heathrow",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.8/51.4715/-0.4291"
+    },
+    {
+      "issue": 117,
+      "name": "Private gardens in the central ward",
+      "file": "rear-gardens",
+      "seed": "Survey-c6bf5220",
+      "x": -473,
+      "y": 8764,
+      "z": 16.58,
+      "match": "Residential blocks in Beitou, Taipei",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.08/25.1316/121.5032"
+    },
+    {
+      "issue": 118,
+      "name": "Specialist shops on 长江大道",
+      "file": "shop-names",
+      "seed": "Survey-c9877a4f",
+      "x": -21627300,
+      "y": 19979878,
+      "z": 18.47,
+      "match": "Specialist retailers in central Tainan",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#18/22.9935/120.203"
+    },
+    {
+      "issue": 119,
+      "name": "Çam Caddesi and Kızılhisar Bulvarı",
+      "file": "split-avenue",
+      "seed": "Survey-9e645b76",
+      "x": -186514,
+      "y": 218554,
+      "z": 18.01,
+      "match": "Angled intersections by Kültürpark in Izmir",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.3/38.43/27.1425"
+    }
+  ]
+}
