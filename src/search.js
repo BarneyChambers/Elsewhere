@@ -243,9 +243,9 @@ export function nearby(world, origin, query = '', options = {}) {
   }
   const seen = new Set();
   for (let r = Math.min(radius, 360); ; r = Math.min(radius, r * 2.6)) {
-    // A station marker is on the rail, up to six metres from its public
-    // boarding point. Include the marker before testing the true distance.
-    for (const f of world.query(centerBox(origin, r + 6), 14, { poisOnly: true })) {
+    // A crossing can move boarding 23 m along the rail and 5 m sideways.
+    // Include the marker before testing the actual passenger distance.
+    for (const f of world.query(centerBox(origin, r + 24), 14, { poisOnly: true })) {
       const t = f.tags;
       if (f.site && !f.landmark) continue;
       const type =

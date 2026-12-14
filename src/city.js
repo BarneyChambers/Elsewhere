@@ -901,13 +901,28 @@ function boardingStreets(town, s, ways, station, limit) {
       const p = nearest(s, n.p, nodes[j].p),
         d = dist(s, p);
       if (station && d < 6) continue;
-      if (d < 0.1) return []; // branch halt already on a public street
-      if (d < boardingReach) candidates.push({ p, d, a: n.id, b: j });
+      if (d < 0.1) {
+        // A crossing connects the street network, but the rail centreline
+        // is not a waiting area. Keep connected street points on both sides.
+        for (const end of [n.p, nodes[j].p]) {
+          const gap = dist(p, end);
+          if (gap < 5) continue;
+          for (const offset of [7, 13, 20]) {
+            const reach = Math.min(offset, gap);
+            candidates.push({ p: lerp(p, end, reach / gap), d: reach, a: n.id, b: j, crossing: true });
+            if (reach === gap) break;
+          }
+        }
+        continue;
+      }
+      if (d < boardingReach)
+        candidates.push({ p, d, a: n.id, b: j, edge: !station && d < 32 ? [n.p, nodes[j].p] : null });
     }
   }
   for (const c of candidates) {
     const walk = Math.min(distance[c.a] + dist(nodes[c.a].p, c.p), distance[c.b] + dist(nodes[c.b].p, c.p));
     c.score = c.d + Math.max(0, walk + c.d - direct);
+    if (c.crossing || c.edge) c.walk = walk;
   }
   if (station && seen.size < 6) return [];
   // A street just outside this component may reconnect beyond the local
@@ -918,6 +933,43 @@ function boardingStreets(town, s, ways, station, limit) {
   )
     return [];
   return candidates;
+}
+
+function crossingPlatforms(s, candidates, barriers, ways, box) {
+  const approaches = [];
+  const traffic = segments(
+    ways.filter(f => !['footway', 'path', 'steps', 'cycleway', 'pedestrian'].includes(f.tags.highway)),
+    120,
+    box
+  ).all;
+  for (const rail of barriers) {
+    if (rail.f.tags.railway !== 'rail' || segDist2(s, rail.a, rail.b) > 0.01) continue;
+    for (const end of [rail.a, rail.b]) {
+      const d = dist(s, end);
+      if (d < 11) continue;
+      const side = normal(unit(sub(end, s)));
+      for (const offset of [11, 16, 23]) {
+        if (d < offset) continue;
+        const stop = lerp(s, end, offset / d);
+        for (const c of candidates) {
+          if (!c.crossing && !c.edge) continue;
+          const entrance = add(stop, side, dot(side, sub(c.p, s)) < 0 ? -5 : 5);
+          const p = c.edge ? nearest(entrance, ...c.edge) : c.p;
+          if (
+            traffic.some(
+              g =>
+                segDist2(entrance, g.a, g.b) < Math.max(5.5, 1.7 * (+g.f.tags.lanes || 2) + 1.8) ** 2 ||
+                intersection(p, entrance, g.a, g.b)?.t > 0.001
+            )
+          )
+            continue;
+          const path = dist(p, entrance);
+          approaches.push({ p, entrance, d: path, score: path + c.walk + dist(p, c.p) + offset * 0.24 });
+        }
+      }
+    }
+  }
+  return approaches;
 }
 
 // Resolve passenger stops against the connected public network before building
@@ -955,14 +1007,13 @@ function passengerPlatform(w, town, roads, approaches, waters, extra, station) {
   const track = station && barriers.find(g => g.f.tags.railway && segDist2(s, g.a, g.b) < 0.01);
   if (station && !track) return;
   const side = track && normal(unit(sub(track.b, track.a)));
-  for (const { p, d } of candidates.sort((a, b) => a.score - b.score)) {
+  if (!station && candidates.some(c => c.crossing))
+    candidates = crossingPlatforms(s, candidates, barriers, publicWays, b);
+  for (const { p, d, entrance: offset } of candidates.sort((a, b) => a.score - b.score)) {
     // A station building can serve trains in either direction. Place the
     // boarding point beside the mainline on the side of the public walk.
-    const entrance = side
-      ? add(s, side, dot(side, sub(p, s)) < 0 ? -5 : 5)
-      : d > 6
-        ? add(s, unit(sub(p, s)), 5)
-        : p;
+    const entrance =
+      offset ?? (side ? add(s, side, dot(side, sub(p, s)) < 0 ? -5 : 5) : d > 6 ? add(s, unit(sub(p, s)), 5) : p);
     const ps = [p, entrance];
     if (
       barriers.some(g => {

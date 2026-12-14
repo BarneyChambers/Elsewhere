@@ -58,7 +58,7 @@ for (const [seed, cape] of [
     assert.ok(!joined.some(s => s.includes('v="rail"')));
   });
 }
-test('existing public crossing and non-public stop do not gain extra approach walks', () => {
+test('a public crossing keeps its original walk and a private halt gets no passenger approach', () => {
   const w = new World('Survey-2e9b09eb'),
     sites = coastalPlaces(w);
   const served = sites.find(t => t.id === 'cape/1'),
@@ -66,7 +66,61 @@ test('existing public crossing and non-public stop do not gain extra approach wa
   w._belt = coastBelt(w).map(f => (f.id === 'cape/2/halt' ? { ...f, tags: { ...f.tags, access: 'private' } } : f));
   for (const t of [served, privateTown]) {
     const fs = w.query(centerBox(t.stop, 100), 17);
-    assert.ok(!fs.some(f => f.id.startsWith(t.id + '/halt/')));
-    if (t === served) assert.ok(route(w, t.p, t.stop, { mode: 'walk', maxSnap: 0.5, buffer: 250 }));
+    if (t === privateTown) assert.ok(!fs.some(f => f.id.startsWith(t.id + '/halt/')));
+    else {
+      assert.ok(route(w, t.p, t.stop, { mode: 'walk', maxSnap: 0.5, buffer: 250 }));
+      assert.equal(fs.filter(f => f.id === t.id + '/halt/platform').length, 1);
+      assert.equal(fs.filter(f => f.id === t.id + '/halt/access').length, 1);
+    }
   }
 });
+
+for (const [seed, i, count] of [
+  ['Survey-68271ec3', 2, 2],
+  ['Survey-2e9b09eb', 1, 2],
+  ['Jolier', 0, 1]
+]) {
+  test('boarding stays off the carriageway and rails at ' + seed + ' cape ' + i, () => {
+    const w = new World(seed),
+      t = coastalPlaces(w).find(t => t.id === 'cape/' + i),
+      id = t.id + '/halt';
+    const box = centerBox(t.stop, 70),
+      fs = w.query(box, 18),
+      at = fs.find(f => f.id === id + '/platform').p[0],
+      walk = fs.find(f => f.id === id + '/access');
+    const gap = f => Math.sqrt(Math.min(...f.p.slice(1).map((q, j) => segDist2(at, f.p[j], q))));
+    const rails = fs.filter(f => f.tags.railway === 'rail');
+    assert.equal(rails.length, count);
+    assert.ok(Math.abs(Math.min(...rails.map(gap)) - 5) < 0.01);
+    for (const f of fs) {
+      if (
+        f.tags.highway &&
+        f.kind === 'line' &&
+        !['footway', 'path', 'steps', 'cycleway'].includes(f.tags.highway)
+      )
+        assert.ok(gap(f) > 5.49);
+      if (f.tags.building) assert.ok(!overlaps(walk.p, f.p), f.id);
+    }
+    const options = { mode: 'walk', buffer: 300, maxSnap: 0.1 };
+    for (const [a, b] of [
+      [t.p, at],
+      [at, t.p]
+    ]) {
+      const leg = route(w, a, b, options);
+      assert.ok(leg?.ways.includes(walk.id));
+      assert.ok(leg.metres < 1.2 * dist(a, b));
+      assert.equal(route(w, a, b, { ...options, mode: 'drive' }), null);
+    }
+    for (const mode of ['drive', 'walk']) assert.ok(route(w, t.p, t.stop, { ...options, mode }));
+    const fresh = new World(seed),
+      r = fresh.nearby(at, 'stations', { radius: 0.1 }).find(f => f.id === id);
+    assert.deepEqual(r.p, at);
+    assert.deepEqual(r.feature.p[0], t.stop);
+    assert.deepEqual(fresh.query(centerBox(at, 1), 17).find(f => f.id === id + '/platform').p[0], at);
+    const xml = toOSM(extract(w, box)).split('\n');
+    for (const tag of ['station', 'level_crossing', 'platform'])
+      assert.ok(xml.some(s => s.includes('k="railway" v="' + tag + '"')));
+    const node = xml.find(s => s.includes('k="railway" v="platform"')).match(/<node id="(\d+)"/)[1];
+    assert.ok(xml.some(s => s.includes('k="highway" v="footway"') && s.includes('<nd ref="' + node + '"/>')));
+  });
+}
