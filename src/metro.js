@@ -83,7 +83,7 @@ function railTermini(w, t, network, stops, boundary) {
   const stations = new Set(stops.map(f => f.p[0]));
   const tracks = network.filter(f => f.tags.railway === 'rail');
   const cuts = [];
-  let regional;
+  const cityLines = [...network, ...anchors(w, t).filter(f => f.kind === 'line')];
   for (const rail of tracks) {
     const ps = rail.p;
     // A detached spur with a lone station may depend on both tails.
@@ -91,17 +91,17 @@ function railTermini(w, t, network, stops, boundary) {
     for (const reverse of [false, true]) {
       const route = reverse ? ps.slice().reverse() : ps;
       if (!contains(route[0], boundary)) continue;
+      // An overrun cannot pass its first stop. Query only the unserved
+      // span and the clearance a buffer stop needs on either side.
+      const end = route.findIndex(p => stations.has(p));
+      const reach = pad(bounds(route.slice(0, end + 1)), 12);
+      const regional = [...cityLines, ...transport(w, reach, 2)];
       let d = 0,
         free = Infinity;
       for (let i = 1; i < route.length; i++) {
         const a = route[i - 1],
           b = route[i],
           bound = bounds([a, b]);
-        regional ??= [
-          ...network,
-          ...transport(w, pad(bounds(boundary), 320), 2),
-          ...anchors(w, t).filter(f => f.kind === 'line')
-        ];
         for (const other of regional) {
           if (other === rail || other.tags.tunnel || !hits(bound, other.box)) continue;
           for (let j = 1; j < other.p.length; j++) {

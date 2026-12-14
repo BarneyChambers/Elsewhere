@@ -95,6 +95,14 @@ These are development-machine observations on Node 24.22.3. The baseline is comm
 
 One Chrome pass at 1,440 × 930 reached a street preview in 1.23 s and full detail in 2.43 s. Three subsequent requests took 316, 316 and 273 ms including paint, compared with 1,528, 1,470 and 1,514 ms before. Very wide displays still cost several seconds on a first visit. A 3,434 × 1,279 run over the seed `barney` at zoom 14 took roughly 1.8 s to preview and 5.7 s to finish. Performance depends on hardware, device scale, map content and cache history.
 
+## Terminal railway planning
+
+Checking a surface line for its last junction used to build every regional route in the city. The first station now bounds the search at each end. The planner extends the search 12 metres beyond that span to allow for clearance at a buffer stop.
+
+A comparison with `8865731` used the home and bay cities of 70 seeds. Network geometry and terminal markers matched across all 140 layouts. The cold layout step averaged 66.0 ms, down from 78.6 ms. The route cache held 1,758 entries across the run, down from 22,243. Full views often need many of those routes anyway. In five alternating runs at zoom 10.1, Halcyon went from a median 796 ms to 761 ms, while the bay of Survey-951a746e went from 785 ms to 789 ms. These figures precede the new mountain railway planner.
+
+Run `node --test tests/rail-termini.test.js` to check that the smaller query still keeps each buffer clear of the full regional network.
+
 ## What the fast path preserves
 
 - Display zooms 14 and 15 store ordinary lot footprints and bounds as 64-bit coordinates with a dictionary for their fields. Each request sends a new buffer. The cache retains its own copy for the next movement.

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { World, extract, toOSM, roadGraph, pathfind } from '../src/index.js';
 import { metroLayout } from '../src/metro.js';
 import { coastalPlaces } from '../src/coast.js';
-import { dist, centerBox, contains, segDist2 } from '../src/math.js';
+import { dist, centerBox, contains, segDist2, bounds, pad } from '../src/math.js';
+import { transport } from '../src/network.js';
 
 function layout(seed, roadsFirst = false) {
   const w = new World(seed),
@@ -57,6 +58,22 @@ test('unserved tails leave the street grid clear and keep surface stations', () 
           f => f.tags.railway === 'level_crossing'
         )
       );
+  }
+});
+
+test('rail terminals load only nearby routes and still clear the wider network', () => {
+  for (const seed of ['tidal-11', 'Survey-951a746e', 'barney']) {
+    const { w, model } = layout(seed);
+    const nearby = w.routes.map.size;
+    const all = transport(w, pad(bounds(model.ground.planning), 320));
+    assert.ok(nearby * 2 < w.routes.map.size, seed);
+    assert.ok(model.buffers.length);
+    for (const end of model.buffers)
+      for (const f of all) {
+        if (f.tags.tunnel) continue;
+        for (let i = 1; i < f.p.length; i++)
+          assert.ok(segDist2(end.p[0], f.p[i - 1], f.p[i]) >= 12 ** 2, end.id + ' / ' + f.id);
+      }
   }
 });
 
