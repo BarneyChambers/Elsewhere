@@ -10,7 +10,8 @@
       "y": -21583244,
       "z": 5.36,
       "match": "The Baltic and Gulf of Bothnia",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#4.03/59.5/19.75"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#4.03/59.5/19.75",
+      "revision": "c9493206"
     },
     {
       "issue": 111,
@@ -21,7 +22,8 @@
       "y": 2035382,
       "z": 6.84,
       "match": "Regional routes in Kuwait and eastern Saudi Arabia",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#6.3/28.55/47.72"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#6.3/28.55/47.72",
+      "revision": "c9493206"
     },
     {
       "issue": 112,
@@ -32,7 +34,8 @@
       "y": 269830,
       "z": 10.93,
       "match": "Centres in the Tokyo and Kawasaki conurbation",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#10.28/35.635/139.657"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#10.28/35.635/139.657",
+      "revision": "c9493206"
     },
     {
       "issue": 113,
@@ -43,7 +46,8 @@
       "y": -10183081,
       "z": 14.57,
       "match": "Field access around the Alsatian plain",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#13.62/48.65/7.52"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#13.62/48.65/7.52",
+      "revision": "c9493206"
     },
     {
       "issue": 114,
@@ -54,7 +58,8 @@
       "y": -8986064,
       "z": 15.28,
       "match": "Streets on the slope at Albertville",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.41/45.667/6.405"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.41/45.667/6.405",
+      "revision": "c9493206"
     },
     {
       "issue": 115,
@@ -65,7 +70,8 @@
       "y": -12483109,
       "z": 13.75,
       "match": "The lakefront at Eutin",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#12.62/54.142/10.621"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#12.62/54.142/10.621",
+      "revision": "c9493206"
     },
     {
       "issue": 116,
@@ -76,7 +82,8 @@
       "y": 11860,
       "z": 16.84,
       "match": "Aircraft maintenance aprons at Heathrow",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.8/51.4715/-0.4291"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.8/51.4715/-0.4291",
+      "revision": "c9493206"
     },
     {
       "issue": 117,
@@ -87,7 +94,8 @@
       "y": 8764,
       "z": 16.58,
       "match": "Residential blocks in Beitou, Taipei",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.08/25.1316/121.5032"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.08/25.1316/121.5032",
+      "revision": "c9493206"
     },
     {
       "issue": 118,
@@ -98,7 +106,8 @@
       "y": 19979878,
       "z": 18.47,
       "match": "Specialist retailers in central Tainan",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#18/22.9935/120.203"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#18/22.9935/120.203",
+      "revision": "c9493206"
     },
     {
       "issue": 119,
@@ -109,7 +118,8 @@
       "y": 218554,
       "z": 18.01,
       "match": "Angled intersections by Kültürpark in Izmir",
-      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.3/38.43/27.1425"
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.3/38.43/27.1425",
+      "revision": "c9493206"
     }
   ]
 }

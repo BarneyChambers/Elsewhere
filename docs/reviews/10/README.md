@@ -8,13 +8,17 @@ Use the camera fragment after the filename in the address bar of the offline vie
 
 All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://openmaptiles.org/) references use data by [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and are hosted by the project.
 
+The follow-up uses commit `c9493206` and viewer checksum `495fb2ebbf11`. Each pair uses the same seed, zoom and camera.
+
 ## 01 · Calderia
 
 `#seed=Survey-33c86510&x=-5196054&y=-521121&z=5.34`
 
 [Compare with The Adriatic and central Mediterranean](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#4.55/42.52/16.15) · 2468.88 m/px · [#120](https://github.com/BarneyChambers/Elsewhere/issues/120)
 
-[![Generated 01-world](01-world.webp)](01-world.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 01-world](01-world.webp)](01-world.webp) | [![Follow-up 01-world](01-world-after.webp)](01-world-after.webp) |
 
 - [#120](https://github.com/BarneyChambers/Elsewhere/issues/120) Vary neighbouring country names without repeating a fixed sequence
 
@@ -24,7 +28,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Wuwei and the Hexi Corridor](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#8.6/37.83/102.67) · 159.75 m/px · [#121](https://github.com/BarneyChambers/Elsewhere/issues/121)
 
-[![Generated 02-biome](02-biome.webp)](02-biome.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 02-biome](02-biome.webp)](02-biome.webp) | [![Follow-up 02-biome](02-biome-after.webp)](02-biome-after.webp) |
 
 - [#121](https://github.com/BarneyChambers/Elsewhere/issues/121) Use soil and available water when a dry city gives way to open land
 
@@ -34,7 +40,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Lahore metropolitan district](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#11.43/31.507/74.343) · 24.25 m/px · [#122](https://github.com/BarneyChambers/Elsewhere/issues/122)
 
-[![Generated 03-metro](03-metro.webp)](03-metro.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 03-metro](03-metro.webp)](03-metro.webp) | [![Follow-up 03-metro](03-metro-after.webp)](03-metro-after.webp) |
 
 - [#122](https://github.com/BarneyChambers/Elsewhere/issues/122) Resolve overlapping agricultural and built land in the game query
 
@@ -44,7 +52,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Monte do Trigo and the Alentejo fields](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#13.71/38.396/-7.721) · 4.59 m/px · [#123](https://github.com/BarneyChambers/Elsewhere/issues/123)
 
-[![Generated 04-village](04-village.webp)](04-village.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 04-village](04-village.webp)](04-village.webp) | [![Follow-up 04-village](04-village-after.webp)](04-village-after.webp) |
 
 - [#123](https://github.com/BarneyChambers/Elsewhere/issues/123) Connect warehouse loading areas to the road in Várzea da Cruz
 
@@ -54,7 +64,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Lovozero on the Kola Peninsula](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#11.86/68.005/35.017) · 7.89 m/px · [#124](https://github.com/BarneyChambers/Elsewhere/issues/124)
 
-[![Generated 05-town](05-town.webp)](05-town.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 05-town](05-town.webp)](05-town.webp) | [![Follow-up 05-town](05-town-after.webp)](05-town-after.webp) |
 
 - [#124](https://github.com/BarneyChambers/Elsewhere/issues/124) Slow regional roads through built-up town centres
 
@@ -64,7 +76,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Fatsa and Bolaman on the Black Sea](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#12.22/41.027/37.584) · 12.38 m/px · [#125](https://github.com/BarneyChambers/Elsewhere/issues/125)
 
-[![Generated 06-coast](06-coast.webp)](06-coast.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 06-coast](06-coast.webp)](06-coast.webp) | [![Follow-up 06-coast](06-coast-after.webp)](06-coast-after.webp) |
 
 - [#125](https://github.com/BarneyChambers/Elsewhere/issues/125) Distinguish passenger ferry services from unserved harbour piers
 
@@ -74,7 +88,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Hamburg Eimsbüttel around the Osterstraße U-Bahn stop](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.86/53.57633/9.95125) · 0.78 m/px · [#126](https://github.com/BarneyChambers/Elsewhere/issues/126)
 
-[![Generated 07-station](07-station.webp)](07-station.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 07-station](07-station.webp)](07-station.webp) | [![Follow-up 07-station](07-station-after.webp)](07-station-after.webp) |
 
 - [#126](https://github.com/BarneyChambers/Elsewhere/issues/126) Give apartment wings behind shared courtyards a street address
 
@@ -84,7 +100,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Chowk and the Gomti in Lucknow](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.64/26.8668/80.9163) · 1.37 m/px · [#127](https://github.com/BarneyChambers/Elsewhere/issues/127)
 
-[![Generated 08-ward](08-ward.webp)](08-ward.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 08-ward](08-ward.webp)](08-ward.webp) | [![Follow-up 08-ward](08-ward-after.webp)](08-ward-after.webp) |
 
 - [#127](https://github.com/BarneyChambers/Elsewhere/issues/127) Keep local street junctions on the banks of the river in शांतिपुरी
 
@@ -94,7 +112,9 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Qutb Minar and Mehrauli in Delhi](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#15.4/28.5245/77.1855) · 1.59 m/px · [#128](https://github.com/BarneyChambers/Elsewhere/issues/128)
 
-[![Generated 09-landmark](09-landmark.webp)](09-landmark.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 09-landmark](09-landmark.webp)](09-landmark.webp) | [![Follow-up 09-landmark](09-landmark-after.webp)](09-landmark-after.webp) |
 
 - [#128](https://github.com/BarneyChambers/Elsewhere/issues/128) Join places of worship to the final point of their public walk
 
@@ -104,6 +124,8 @@ All embedded images come from Elsewhere. The real-world [OpenMapTiles](https://o
 
 [Compare with Wenhua East Road and Yuhuangge North Street in Yinchuan](https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.92/38.4664/106.2795) · 0.49 m/px · [#129](https://github.com/BarneyChambers/Elsewhere/issues/129)
 
-[![Generated 10-street](10-street.webp)](10-street.webp)
+| Reviewed | Follow-up |
+| --- | --- |
+| [![Reviewed 10-street](10-street.webp)](10-street.webp) | [![Follow-up 10-street](10-street-after.webp)](10-street-after.webp) |
 
 - [#129](https://github.com/BarneyChambers/Elsewhere/issues/129) Consider school entrances when siting pedestrian crossings on local shopping streets

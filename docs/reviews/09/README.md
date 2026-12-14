@@ -20,7 +20,7 @@ The follow-up uses commit `aedbf356` and viewer checksum `94caa7cc39d1`. Each pa
 | --- | --- |
 | [![Reviewed 01-world](01-world.webp)](01-world.webp) | [![Follow-up 01-world](01-world-after.webp)](01-world-after.webp) |
 
-- [#110](https://github.com/BarneyChambers/Elsewhere/issues/110) Give distant open waters stable regional names
+- [#110](https://github.com/BarneyChambers/Elsewhere/issues/110) Give distant open waters stable regional names — The wide view now has five regional sea names and the closer view has two. Mar de Castilera agrees with the location readout. Two enclosed lake controls stayed unnamed by this rule.
 
 ## 02 · واحة الصباح
 
@@ -32,7 +32,7 @@ The follow-up uses commit `aedbf356` and viewer checksum `94caa7cc39d1`. Each pa
 | --- | --- |
 | [![Reviewed 02-capital](02-capital.webp)](02-capital.webp) | [![Follow-up 02-capital](02-capital-after.webp)](02-capital-after.webp) |
 
-- [#111](https://github.com/BarneyChambers/Elsewhere/issues/111) Keep major through routes legible below zoom seven
+- [#111](https://github.com/BarneyChambers/Elsewhere/issues/111) Keep major through routes legible below zoom seven — All 27 primary approaches and links remain visible at zoom 6.94. The R42 and R51 junction stays put across zoom seven. Another 52 eligible links in three other capitals stayed visible.
 
 ## 03 · تلة الزيتون
 
@@ -44,7 +44,7 @@ The follow-up uses commit `aedbf356` and viewer checksum `94caa7cc39d1`. Each pa
 | --- | --- |
 | [![Reviewed 03-metro](03-metro.webp)](03-metro.webp) | [![Follow-up 03-metro](03-metro-after.webp)](03-metro-after.webp) |
 
-- [#112](https://github.com/BarneyChambers/Elsewhere/issues/112) Show selected secondary city centres at metropolitan scale
+- [#112](https://github.com/BarneyChambers/Elsewhere/issues/112) Show selected secondary city centres at metropolitan scale — At zoom 10.81 seven of 50 centres were labelled in the original city and eleven of 74 in a second metropolis. The labels use the complete network so a short pan cannot promote a district just because a stronger one moved out of view.
 
 ## 04 · روضة الواحة
 
@@ -56,7 +56,7 @@ The follow-up uses commit `aedbf356` and viewer checksum `94caa7cc39d1`. Each pa
 | --- | --- |
 | [![Reviewed 04-village](04-village.webp)](04-village.webp) | [![Follow-up 04-village](04-village-after.webp)](04-village-after.webp) |
 
-- [#113](https://github.com/BarneyChambers/Elsewhere/issues/113) Connect isolated farmland clusters to rural tracks
+- [#113](https://github.com/BarneyChambers/Elsewhere/issues/113) Connect isolated farmland clusters to rural tracks — Six new shared farm entrances reduced the count of fields more than 1 km from a route from 217 to 171 in the original view. In the second view the count fell from 70 to 54. Outlying fields still remain.
 
 ## 05 · Chamont
 
@@ -68,7 +68,7 @@ The follow-up uses commit `aedbf356` and viewer checksum `94caa7cc39d1`. Each pa
 | --- | --- |
 | [![Reviewed 05-town](05-town.webp)](05-town.webp) | [![Follow-up 05-town](05-town-after.webp)](05-town-after.webp) |
 
-- [#114](https://github.com/BarneyChambers/Elsewhere/issues/114) Keep valley town streets off severe cross-slopes around Chamont
+- [#114](https://github.com/BarneyChambers/Elsewhere/issues/114) Keep valley town streets off severe cross-slopes around Chamont — The share of 100 m intervals with more than 30 m of elevation change fell from 647 of 3,358 to 99 of 3,027. The station, walk and through roads still work. A follow-up recovered residential floor area from 3.21 to about 3.84 million m² on accessible sites. The original grid offered 6.47 million m² but crossed ravines. Two other mountain cities improved and the level control kept its original geometry.
 
 ## 06 · 丰水
 
@@ -80,7 +80,7 @@ The follow-up uses commit `aedbf356` and viewer checksum `94caa7cc39d1`. Each pa
 | --- | --- |
 | [![Reviewed 06-coast](06-coast.webp)](06-coast.webp) | [![Follow-up 06-coast](06-coast-after.webp)](06-coast-after.webp) |
 
-- [#115](https://github.com/BarneyChambers/Elsewhere/issues/115) Keep the lake at 丰水 classified consistently across zooms
+- [#115](https://github.com/BarneyChambers/Elsewhere/issues/115) Keep the lake at 丰水 classified consistently across zooms — Two enclosed lakes retain their water type from zoom 12 through 19 and in XML. Checked 993 samples in two orders. All ten fresh coastal draws included offshore marine water.
 
 ## 07 · Flughafen Freudenlingen
 
@@ -92,7 +92,7 @@ The follow-up uses commit `aedbf356` and viewer checksum `94caa7cc39d1`. Each pa
 | --- | --- |
 | [![Reviewed 07-airport](07-airport.webp)](07-airport.webp) | [![Follow-up 07-airport](07-airport-after.webp)](07-airport-after.webp) |
 
-- [#116](https://github.com/BarneyChambers/Elsewhere/issues/116) Give airport hangars a connected approach from the apron
+- [#116](https://github.com/BarneyChambers/Elsewhere/issues/116) Give airport hangars a connected approach from the apron — All 18 hangars across three airports now join the apron taxi lanes. All nine stands per site remain reachable. Shared door nodes survive a 6 m export crop and rear service roads remain separate.
 
 ## 08 · Mixed neighbourhood
 
@@ -104,7 +104,7 @@ The follow-up uses commit `aedbf356` and viewer checksum `94caa7cc39d1`. Each pa
 | --- | --- |
 | [![Reviewed 08-ward](08-ward.webp)](08-ward.webp) | [![Follow-up 08-ward](08-ward-after.webp)](08-ward-after.webp) |
 
-- [#117](https://github.com/BarneyChambers/Elsewhere/issues/117) Fit private gardens to the available residential plots
+- [#117](https://github.com/BarneyChambers/Elsewhere/issues/117) Fit private gardens to the available residential plots — Five gardens now follow five rear-wall bearings, with areas ranging from 411 to 1,065 m². Nine in a second city vary too. Overlapping views, exports and obstacle controls passed.
 
 ## 09 · 景谷咖啡馆
 
@@ -116,7 +116,7 @@ The follow-up uses commit `aedbf356` and viewer checksum `94caa7cc39d1`. Each pa
 | --- | --- |
 | [![Reviewed 09-shopping](09-shopping.webp)](09-shopping.webp) | [![Follow-up 09-shopping](09-shopping-after.webp)](09-shopping-after.webp) |
 
-- [#118](https://github.com/BarneyChambers/Elsewhere/issues/118) Give Chinese specialist shops names that identify the trade
+- [#118](https://github.com/BarneyChambers/Elsewhere/issues/118) Give Chinese specialist shops names that identify the trade — Generic 商店 endings dropped from 25 of 39 to zero in 常台 and from 23 of 35 to zero on a second street. All 74 IDs, stems, categories and addresses matched. Local text search, map and export checks passed.
 
 ## 10 · Aşağıdere
 
@@ -128,4 +128,4 @@ The follow-up uses commit `aedbf356` and viewer checksum `94caa7cc39d1`. Each pa
 | --- | --- |
 | [![Reviewed 10-street](10-street.webp)](10-street.webp) | [![Follow-up 10-street](10-street-after.webp)](10-street-after.webp) |
 
-- [#119](https://github.com/BarneyChambers/Elsewhere/issues/119) Separate bay metro connectors from the central avenue at Aşağıdere
+- [#119](https://github.com/BarneyChambers/Elsewhere/issues/119) Separate bay metro connectors from the central avenue at Aşağıdere — After 468 m of shared avenue the district road turns 37.9°. Walk and drive both reach 270 m beyond the fork. Closely parallel probes fell from 279 to eight at 5 m in this bay, and from 8,117 to 440 in 121 bays. The original and second city kept all checked buildings clear.
