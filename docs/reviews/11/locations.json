@@ -1,0 +1,433 @@
+{
+  "round": 11,
+  "captured": "2026-12-14T13:45:19.793Z",
+  "viewport": [
+    1280,
+    820
+  ],
+  "initialBundleSHA256": "4a81b922f95adbd66603c4cc5384c76907c05ddde0ce618e61dcbb6061bc2483",
+  "picks": [
+    {
+      "slug": "01-world",
+      "category": "world",
+      "seed": "Survey-8efbdceb",
+      "name": "دار الذهب",
+      "type": "untargeted",
+      "x": -17991476,
+      "y": -708203,
+      "z": 4.32,
+      "camera": "#seed=Survey-8efbdceb&x=-17991476&y=-708203&z=4.32",
+      "mpp": 5006.686734935137,
+      "terrain": "Permanent ice",
+      "language": "ur",
+      "site": {
+        "x": -18360965,
+        "y": -469437
+      },
+      "fallback": null,
+      "offsetMetres": 439921.95202899346,
+      "bearingRadians": 5.709481656855651,
+      "maximumOffset": 520000,
+      "biome": "ice",
+      "elevation": 3830,
+      "water": false,
+      "ocean": false,
+      "reference": {
+        "slug": "01-world",
+        "name": "Eastern Mediterranean, Anatolia and West Asia",
+        "lat": 34.8,
+        "lon": 37.4,
+        "z": 3.68,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#3.68/34.8/37.4",
+        "mpp": 5014.590178925249,
+        "nominalScaleOffsetPercent": 0.158
+      },
+      "issues": [
+        130
+      ]
+    },
+    {
+      "slug": "02-biome",
+      "category": "biome",
+      "seed": "Survey-81b1dcd4",
+      "name": "Savanna",
+      "type": "savanna",
+      "x": 3810504,
+      "y": 2422700,
+      "z": 9.31,
+      "camera": "#seed=Survey-81b1dcd4&x=3810504&y=2422700&z=9.31",
+      "mpp": 157.5472185980715,
+      "terrain": "Savanna",
+      "language": "es",
+      "site": {
+        "x": 3828739.1931799343,
+        "y": 2442311.676228737,
+        "z": 6.49
+      },
+      "fallback": null,
+      "offsetMetres": 26779.47189192366,
+      "bearingRadians": 3.9633544891489194,
+      "maximumOffset": 43800,
+      "biome": "savanna",
+      "elevation": 68,
+      "water": true,
+      "ocean": false,
+      "reference": {
+        "slug": "02-biome",
+        "name": "Extremadura pasture and oak country around Cáceres",
+        "lat": 39.54,
+        "lon": -6.38,
+        "z": 8.58,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#8.58/39.54/-6.38",
+        "mpp": 157.7329156786296,
+        "nominalScaleOffsetPercent": 0.118
+      },
+      "issues": [
+        131
+      ]
+    },
+    {
+      "slug": "03-metro",
+      "category": "metro",
+      "seed": "Survey-6d03dc1b",
+      "name": "Santa Cruz do Campo",
+      "type": "bay",
+      "x": -2658,
+      "y": 304235,
+      "z": 10.43,
+      "camera": "#seed=Survey-6d03dc1b&x=-2658&y=304235&z=10.43",
+      "mpp": 72.48650247212156,
+      "terrain": "Open water",
+      "language": "pt",
+      "site": {
+        "x": -10560.978195397502,
+        "y": 295047.37833023525,
+        "z": 10.88,
+        "region": "Bay megacity · 13.6M"
+      },
+      "fallback": null,
+      "offsetMetres": 12118.970925935053,
+      "bearingRadians": 0.8604078992339832,
+      "maximumOffset": 13300,
+      "biome": "ocean",
+      "elevation": 0,
+      "water": true,
+      "ocean": true,
+      "reference": {
+        "slug": "03-metro",
+        "name": "Rio de Janeiro and Guanabara Bay",
+        "lat": -22.877,
+        "lon": -43.185,
+        "z": 9.96,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#9.96/-22.877/-43.185",
+        "mpp": 72.40451427546891,
+        "nominalScaleOffsetPercent": -0.113
+      },
+      "issues": [
+        132
+      ]
+    },
+    {
+      "slug": "04-village",
+      "category": "village",
+      "seed": "Survey-fcff897e",
+      "name": "Piano di Levante",
+      "type": "riverside",
+      "x": 9398702,
+      "y": 11523700,
+      "z": 14.48,
+      "camera": "#seed=Survey-fcff897e&x=9398702&y=11523700&z=14.48",
+      "mpp": 4.3760841309076755,
+      "terrain": "Tundra",
+      "language": "it",
+      "site": {
+        "id": "p2/2249/2757",
+        "draws": 1,
+        "x": 9399721.908600008,
+        "y": 11523577.300503995,
+        "region": "Central uplands"
+      },
+      "fallback": null,
+      "offsetMetres": 1027.2627310918704,
+      "bearingRadians": 3.0223192413001376,
+      "maximumOffset": 1470,
+      "biome": "tundra",
+      "elevation": 353,
+      "water": false,
+      "ocean": false,
+      "reference": {
+        "slug": "04-village",
+        "name": "Möðrudalur, isolated Icelandic highland settlement",
+        "lat": 65.374,
+        "lon": -15.883,
+        "z": 12.86,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#12.86/65.374/-15.883",
+        "mpp": 4.387070098396003,
+        "nominalScaleOffsetPercent": 0.251
+      },
+      "issues": [
+        133
+      ]
+    },
+    {
+      "slug": "05-town",
+      "category": "town",
+      "seed": "Survey-f7d31c3c",
+      "name": "Loma Nueva",
+      "type": "radial",
+      "x": -21782708,
+      "y": -17295222,
+      "z": 13.57,
+      "camera": "#seed=Survey-f7d31c3c&x=-21782708&y=-17295222&z=13.57",
+      "mpp": 8.222861186924378,
+      "terrain": "Grassland",
+      "language": "es",
+      "site": {
+        "id": "p0/-408/-324",
+        "draws": 2,
+        "x": -21783081.412426148,
+        "y": -17296090.62234154,
+        "region": "Atlantic shires"
+      },
+      "fallback": null,
+      "offsetMetres": 945.4848556287797,
+      "bearingRadians": 1.165305398068394,
+      "maximumOffset": 1230,
+      "biome": "grass",
+      "elevation": 213,
+      "water": false,
+      "ocean": false,
+      "reference": {
+        "slug": "05-town",
+        "name": "Medina del Campo, Castile",
+        "lat": 41.308,
+        "lon": -4.917,
+        "z": 12.8,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#12.8/41.308/-4.917",
+        "mpp": 8.24440241248791,
+        "nominalScaleOffsetPercent": 0.262
+      },
+      "issues": [
+        134
+      ]
+    },
+    {
+      "slug": "06-coast",
+      "category": "coast",
+      "seed": "Survey-56b607d7",
+      "name": "Бороворечье",
+      "type": "harbour",
+      "x": 18242634,
+      "y": -18096231,
+      "z": 15.24,
+      "camera": "#seed=Survey-56b607d7&x=18242634&y=-18096231&z=15.24",
+      "mpp": 2.5840616222000947,
+      "terrain": "Open water",
+      "language": "ru",
+      "site": {
+        "id": "p0/342/-339",
+        "draws": 2,
+        "x": 18242979.938541654,
+        "y": -18096487.46055067,
+        "region": "Atlantic shires",
+        "offshore": [
+          18242976.60102654,
+          -18096447.600031447
+        ]
+      },
+      "fallback": null,
+      "offsetMetres": 430.63382200169207,
+      "bearingRadians": 2.5025988648695248,
+      "maximumOffset": 466,
+      "biome": "ocean",
+      "elevation": 0,
+      "water": true,
+      "ocean": true,
+      "reference": {
+        "slug": "06-coast",
+        "name": "Sochi marina and seafront",
+        "lat": 43.5791,
+        "lon": 39.718,
+        "z": 14.42,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.42/43.5791/39.718",
+        "mpp": 2.5866857151118605,
+        "nominalScaleOffsetPercent": 0.102
+      },
+      "issues": [
+        135
+      ]
+    },
+    {
+      "slug": "07-interchange",
+      "category": "interchange",
+      "seed": "Survey-eaa4c681",
+      "name": "Exit 18",
+      "type": "motorway junction",
+      "x": 3821,
+      "y": 9119,
+      "z": 15.05,
+      "camera": "#seed=Survey-eaa4c681&x=3821&y=9119&z=15.05",
+      "mpp": 2.9478037381739655,
+      "terrain": "Temperate forest",
+      "language": "ru",
+      "site": {
+        "id": "p0/0/0/bypass/exit1/junction0",
+        "x": 3631.3178503398294,
+        "y": 9040.707889880512
+      },
+      "fallback": null,
+      "offsetMetres": 205.2047085392179,
+      "bearingRadians": 0.3938843760503665,
+      "maximumOffset": 222,
+      "biome": "forest",
+      "elevation": 195,
+      "water": false,
+      "ocean": false,
+      "reference": {
+        "slug": "07-interchange",
+        "name": "Katy Freeway at Heights Boulevard and Yale Street, Houston",
+        "lat": 29.7764,
+        "lon": -95.3985,
+        "z": 14.49,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.49/29.7764/-95.3985",
+        "mpp": 2.952458960329369,
+        "nominalScaleOffsetPercent": 0.158
+      },
+      "issues": [
+        136
+      ]
+    },
+    {
+      "slug": "08-ward",
+      "category": "ward",
+      "seed": "Survey-f1900bf6",
+      "name": "Mixed neighbourhood",
+      "type": "lanes",
+      "x": -1931,
+      "y": -387,
+      "z": 16.83,
+      "camera": "#seed=Survey-f1900bf6&x=-1931&y=-387&z=16.83",
+      "mpp": 0.8583515050421224,
+      "terrain": "Grassland",
+      "language": "ur",
+      "site": {
+        "x": -2040.0562696578927,
+        "y": -524.8885556633079,
+        "z": 15.96
+      },
+      "fallback": null,
+      "offsetMetres": 175.80251344792592,
+      "bearingRadians": 0.9032042818394744,
+      "maximumOffset": 410,
+      "biome": "grass",
+      "elevation": 152,
+      "water": false,
+      "ocean": false,
+      "reference": {
+        "slug": "08-ward",
+        "name": "Shalimar Gardens, Lahore",
+        "lat": 31.5856,
+        "lon": 74.3817,
+        "z": 16.25,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.25/31.5856/74.3817",
+        "mpp": 0.8555272225269402,
+        "nominalScaleOffsetPercent": -0.329
+      },
+      "issues": [
+        137
+      ]
+    },
+    {
+      "slug": "09-landmark",
+      "category": "landmark",
+      "seed": "Survey-ce34989c",
+      "name": "Menara Tegal Wangi",
+      "type": "observation_tower",
+      "x": -109996,
+      "y": 285949,
+      "z": 17.55,
+      "camera": "#seed=Survey-ce34989c&x=-109996&y=285949&z=17.55",
+      "mpp": 0.5211030032174663,
+      "terrain": "Temperate forest",
+      "language": "id",
+      "site": {
+        "id": "bay/landmark/observation_tower",
+        "x": -110015.70078025256,
+        "y": 286068.10103795794,
+        "z": 17.725824184261416
+      },
+      "fallback": null,
+      "offsetMetres": 120.71941842644051,
+      "bearingRadians": 4.874169370187408,
+      "maximumOffset": 159,
+      "biome": "forest",
+      "elevation": 187,
+      "water": false,
+      "ocean": false,
+      "reference": {
+        "slug": "09-landmark",
+        "name": "Monas and Merdeka Square, Jakarta",
+        "lat": -6.1746,
+        "lon": 106.827,
+        "z": 17.19,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.19/-6.1746/106.827",
+        "mpp": 0.5204407996662902,
+        "nominalScaleOffsetPercent": -0.127
+      },
+      "issues": [
+        138
+      ]
+    },
+    {
+      "slug": "10-street",
+      "category": "street",
+      "seed": "Survey-87f89cf3",
+      "name": "Campo Blanco",
+      "type": "metro",
+      "x": -66,
+      "y": 72,
+      "z": 17.81,
+      "camera": "#seed=Survey-87f89cf3&x=-66&y=72&z=17.81",
+      "mpp": 0.4351668227647494,
+      "terrain": "Grassland",
+      "language": "es",
+      "site": {
+        "x": 0,
+        "y": 0,
+        "z": 10.88,
+        "region": "River metropolis · 11.1M"
+      },
+      "fallback": null,
+      "offsetMetres": 97.67292357659824,
+      "bearingRadians": 2.309518923604051,
+      "maximumOffset": 427,
+      "biome": "grass",
+      "elevation": 138,
+      "water": false,
+      "ocean": false,
+      "reference": {
+        "slug": "10-street",
+        "name": "Justicia shopping streets, Madrid",
+        "lat": 40.424,
+        "lon": -3.697,
+        "z": 17.06,
+        "style": "openstreetmap",
+        "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.06/40.424/-3.697",
+        "mpp": 0.43608273240206596,
+        "nominalScaleOffsetPercent": 0.21
+      },
+      "issues": [
+        139
+      ]
+    }
+  ]
+}

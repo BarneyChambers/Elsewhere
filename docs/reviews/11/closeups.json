@@ -1,0 +1,115 @@
+{
+  "original": "f9900f5d",
+  "views": [
+    {
+      "issue": 130,
+      "name": "Loops enclosing water",
+      "file": "empty-boundary",
+      "seed": "Survey-8efbdceb",
+      "x": -17366230,
+      "y": -1802618,
+      "z": 4.92,
+      "match": "Aegean and central Mediterranean islands",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#4.24/37.07/21.84"
+    },
+    {
+      "issue": 131,
+      "name": "Inland coastal names at Playa Dorada",
+      "file": "inland-beach",
+      "seed": "Survey-81b1dcd4",
+      "x": 3760650,
+      "y": 2415860,
+      "z": 10.35,
+      "match": "Inland villages near Trujillo and Cáceres",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#9.62/39.459/-6.08"
+    },
+    {
+      "issue": 132,
+      "name": "Right-angle start of the A2",
+      "file": "a2-approach",
+      "seed": "Survey-6d03dc1b",
+      "x": -13101,
+      "y": 290869,
+      "z": 15.22,
+      "match": "Urban motorway approaches in Rio de Janeiro",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.75/-22.889/-43.226"
+    },
+    {
+      "issue": 133,
+      "name": "Piano di Levante at street scale",
+      "file": "absent-village",
+      "seed": "Survey-fcff897e",
+      "x": 9399722,
+      "y": 11523577,
+      "z": 16.4,
+      "match": "Möðrudalur farmstead and access roads",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.78/65.3737/-15.8835"
+    },
+    {
+      "issue": 134,
+      "name": "Loma Nueva motorway junction",
+      "file": "motorway-turn",
+      "seed": "Survey-f7d31c3c",
+      "x": -21785568,
+      "y": -17295236,
+      "z": 15.22,
+      "match": "A-6 and CL-602 at Medina del Campo",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#14.45/41.3075/-4.892"
+    },
+    {
+      "issue": 135,
+      "name": "The south bank of Бороворечье",
+      "file": "cove-housing",
+      "seed": "Survey-56b607d7",
+      "x": 18242376,
+      "y": -18095849,
+      "z": 17.28,
+      "match": "Sochi central waterfront",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#16.46/43.5777/39.7206"
+    },
+    {
+      "issue": 136,
+      "name": "Missing stretch above the М-14",
+      "file": "bridge-sidewalk",
+      "seed": "Survey-eaa4c681",
+      "x": 4025,
+      "y": 8722,
+      "z": 18.12,
+      "match": "Katy Freeway at Heights Boulevard",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.56/29.77645/-95.3972"
+    },
+    {
+      "issue": 137,
+      "name": "Palace garden entrance",
+      "file": "rear-entrance",
+      "seed": "Survey-f1900bf6",
+      "x": -1834,
+      "y": -333,
+      "z": 19,
+      "match": "Garden walk in Shalimar Gardens",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#18.42/31.58556/74.38165"
+    },
+    {
+      "issue": 138,
+      "name": "Footings of Menara Tegal Wangi",
+      "file": "tower-supports",
+      "seed": "Survey-ce34989c",
+      "x": -110016,
+      "y": 286068,
+      "z": 18.32,
+      "match": "Base of the National Monument in Jakarta",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.96/-6.1754/106.82715"
+    },
+    {
+      "issue": 139,
+      "name": "Alleys serving eight addresses",
+      "file": "named-alleys",
+      "seed": "Survey-87f89cf3",
+      "x": -69,
+      "y": 148,
+      "z": 18.6,
+      "match": "Narrow streets in Justicia",
+      "url": "https://openmaptiles.org/maps/style-preview.html?style=openstreetmap#17.85/40.4244/-3.6974"
+    }
+  ]
+}
