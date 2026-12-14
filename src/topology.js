@@ -329,7 +329,7 @@ function subpath(ps, cum, a, b) {
 }
 // Intersect a polyline with the actual shoreline. Distances are measured
 // along the road, so a winding route may cross the same lake several times.
-function lakeSpans(f, basins) {
+function waterSpans(f, basins, margin = 8) {
   const spans = [];
   for (const basin of basins) {
     if (!hits(f.box, basin.box)) continue;
@@ -350,7 +350,7 @@ function lakeSpans(f, basins) {
           const lo = at[j - 1],
             hi = at[j];
           if (hi - lo > 1e-8 && contains(lerp(a, b, (lo + hi) / 2), ring))
-            spans.push([d + lo * length - 8, d + hi * length + 8]);
+            spans.push([d + lo * length - margin, d + hi * length + margin]);
         }
       }
       d += length;
@@ -373,7 +373,7 @@ export function lakesideStreets(streets, basins) {
     const local = ['residential', 'service', 'living_street', 'track', 'path', 'footway', 'cycleway'].includes(
       f.tags.highway
     );
-    const cuts = lakeSpans(f, basins);
+    const cuts = waterSpans(f, basins);
     if (!cuts.length) {
       out.push(f);
       continue;
@@ -417,7 +417,7 @@ function spanRanges(roads, rivers, limit, motorways) {
   for (const f of roads) {
     if (f.tags.tunnel === 'yes' || f.tags.bridge === 'yes') continue;
     let d = 0;
-    const ranges = basins.length ? lakeSpans(f, basins) : [];
+    const ranges = basins.length ? waterSpans(f, basins) : [];
     for (let i = 1; i < f.p.length; i++) {
       const a = f.p[i - 1],
         b = f.p[i],
@@ -463,29 +463,45 @@ export function splitBridges(roads, rivers, limit = null, motorways = null) {
       out.push(f);
       continue;
     }
-    const parts = spans.get(f),
-      cum = [0];
-    for (let i = 1; i < f.p.length; i++) cum.push(cum[i - 1] + dist(f.p[i - 1], f.p[i]));
-    let prev = 0;
-    const emit = (a, b, deck) => {
-      if (b - a < 0.003) return;
-      const extra = deck ? { bridge: 'yes', layer: '1' } : {};
-      const id = f.id + (deck ? '/bridge/' : '/part/') + Math.round(a * 1000);
-      const tags = { ...f.tags, ...extra };
-      if (deck && tags.railway) {
-        delete tags.cutting;
-        delete tags.embankment;
-      }
-      const piece = line(id, subpath(f.p, cum, a, b), tags, { source: f.id, tier: f.tier });
-      if (f.railwayLines) piece.railwayLines = f.railwayLines;
-      out.push(piece);
-    };
-    for (const [a, b] of parts) {
-      emit(prev, a, false);
-      emit(a, b, true);
-      prev = b;
-    }
-    emit(prev, cum.at(-1), false);
+    bridgeParts(f, spans.get(f), out);
   }
   return out;
+}
+
+// Park links run straight between a gate and the central path junction.
+// Leave 1.5 m of deck on each bank and never land a deck in the street
+// or on that junction. A long crossing needs a separate regional bridge.
+export function parkCrossing(f, banks) {
+  const parts = waterSpans(f, banks, 1.5);
+  if (!parts.length) return [f];
+  const span = dist(f.p[0], f.p[1]);
+  if (parts.some(([a, b]) => a < 1 || b > span - 1 || b - a > 28)) return [];
+  const out = [];
+  bridgeParts(f, parts, out);
+  return out;
+}
+
+function bridgeParts(f, parts, out) {
+  const cum = [0];
+  for (let i = 1; i < f.p.length; i++) cum.push(cum[i - 1] + dist(f.p[i - 1], f.p[i]));
+  let prev = 0;
+  const emit = (a, b, deck) => {
+    if (b - a < 0.003) return;
+    const extra = deck ? { bridge: 'yes', layer: '1' } : {};
+    const id = f.id + (deck ? '/bridge/' : '/part/') + Math.round(a * 1000);
+    const tags = { ...f.tags, ...extra };
+    if (deck && tags.railway) {
+      delete tags.cutting;
+      delete tags.embankment;
+    }
+    const piece = line(id, subpath(f.p, cum, a, b), tags, { source: f.id, tier: f.tier });
+    if (f.railwayLines) piece.railwayLines = f.railwayLines;
+    out.push(piece);
+  };
+  for (const [a, b] of parts) {
+    emit(prev, a, false);
+    emit(a, b, true);
+    prev = b;
+  }
+  emit(prev, cum.at(-1), false);
 }

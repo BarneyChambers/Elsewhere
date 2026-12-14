@@ -1,6 +1,7 @@
 import { regionalHouse, regionalPlans, residentialMaterials } from './architecture.js';
 import { frontageAddress } from './addresses.js';
 import { insetRing } from './geometry.js';
+import { parkCrossing } from './topology.js';
 import { marketPlan, tenant } from './commerce.js';
 import { worship } from './languages.js';
 import {
@@ -342,7 +343,10 @@ function civic(b, town, corridors, out, detail) {
     )
       return;
     if (!ps.some((a, j) => intersection(a, ps[(j + 1) % ps.length], q, lerp(q, junction, 0.99)))) {
-      out.push(line(id + '/walk' + (sport ? 0 : idx), [junction, q], tags));
+      const walk = line(id + '/walk' + (sport ? 0 : idx), [junction, q], tags);
+      if (park && corridors.banks?.length && corridors.test(pad(walk.box, 5), g => g.f?.tags.waterway))
+        out.push(...parkCrossing(walk, corridors.banks));
+      else out.push(walk);
       if (kind === 'school') out.push(point(id + '/main/door', q, { entrance: 'main' }, { detail: 17 }));
       return true;
     }

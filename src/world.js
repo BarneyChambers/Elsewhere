@@ -667,7 +667,9 @@ export class World {
       const neighbourhoods =
         access && access.map(box => pad(box, farmEnds && farmEnds.includes(box) ? 2100 : 680));
       const relevant = f =>
-        !access || (walkAccess && f.tags.railway === 'rail') || neighbourhoods.some(box => hits(f.box, box));
+        !access ||
+        (walkAccess && (f.tags.railway === 'rail' || f.tags.waterway)) ||
+        neighbourhoods.some(box => hits(f.box, box));
       const constraints = local
         .filter(f => f.tags.tunnel !== 'yes' && relevant(f))
         .concat(
@@ -678,6 +680,10 @@ export class World {
       if (access) for (const box of neighbourhoods) constraints.push(...sheets(this, box, 14, 'sea'));
       else if (z >= 14) constraints.push(...detailedSea);
       corridors = corridorIndex(constraints, corridorBox, z < 12 ? 590 : 92, p => land(this, ...p) > 0);
+      // A park in the middle of a trip needs the same bank geometry as its
+      // detailed map, even when the endpoints are in other districts.
+      if (z >= 14 || walkAccess)
+        corridors.banks = waters.filter(f => f.surface === 'river' && hits(f.box, corridorBox));
       if (fixtures) fixtures.corridors = corridors;
       if (z >= 14 || walkAccess) {
         const walks = riverWalks(local, corridors, b);
