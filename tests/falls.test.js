@@ -80,6 +80,15 @@ test('a crop on the far bank finds the lip and pool without adding a second rive
   }
 });
 
+test('the dry margin of a plunge pool cannot erase the wet toe beside it', () => {
+  const world = new World('Jacaranda');
+  const p = [-6819806, -948924];
+  const q = world.watercourseAt(...p);
+  assert.equal(q.id, 'brook/-236/326/4824');
+  assert.ok(q.bankDistance < 0);
+  assert.equal(world.terrainAt(...p).water, 'stream');
+});
+
 test('a mapped curtain exports with the plunge pool and its width', () => {
   const { feature: f } = w.waterfallDestinations().find(r => r.feature.fall.type === 'curtain');
   const bundle = extract(w, centerBox(f.p[0], 90));

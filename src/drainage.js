@@ -1269,7 +1269,12 @@ function sampleWater(w, x, y, ground, margin = bankMargin) {
       // is free to descend toward a separate valley.
       floor = Math.max(floor, elevation + 0.035 * Math.min(100, d) - Math.max(0, d - 100) * flank);
     }
-    if (gap >= closest || bankDistance > margin) return;
+    // A pool is measured from its rim and a stream from its centreline.
+    // Just upstream of the rim a dry margin can be closer than the wet
+    // channel itself. Prefer actual water, then the nearest sample.
+    if (bankDistance > margin) return;
+    const wet = bankDistance <= 0;
+    if (result && (wet !== (result.bankDistance <= 0) ? !wet : gap >= closest)) return;
     closest = gap;
     result = { id, water, elevation, bankDistance };
     if (margin > bankMargin) result.intermittent = n ? seasonalFlow(n, water === 'lake', volume(w, n)) : false;
