@@ -1,5 +1,6 @@
 import { sedimentCoast, coastalDestinations, depositAt, distributaryAt } from './sediment.js';
 import { damsIn, findHydroStation, hydroDestinations } from './hydropower.js';
+import { lowlandFrame, reclaimedCoast, pumpedRoute, lowlandDestinations } from './lowlands.js';
 import { workingPort, portDestinations } from './port.js';
 import { universityDestinations } from './university.js';
 import { karstIn, karstDestinations, karstAt } from './karst.js';
@@ -266,6 +267,12 @@ export class World {
     if (this._powerStation === undefined) this._powerStation = findHydroStation(this);
     return this._powerStation;
   }
+  drainageRoute(id) {
+    return pumpedRoute(this.lowlands(), id);
+  }
+  lowlands() {
+    return reclaimedCoast(this);
+  }
   damsIn(b) {
     if (
       !Array.isArray(b) ||
@@ -373,7 +380,8 @@ export class World {
     this._infrastructure ??= [
       ...portDestinations(this.containerPort()),
       ...towns.flatMap(t => universityDestinations(this.university(t))),
-      ...hydroDestinations(this.hydroStation())
+      ...hydroDestinations(this.hydroStation()),
+      ...lowlandDestinations(this.lowlands())
     ];
     if (origin) {
       const near = towns.some(t => dist(t.p, origin) < 44000)
@@ -654,6 +662,7 @@ export class World {
         opts.poisOnly &&
         !(
           f.landmark ||
+          (f.polder && ['polder', 'quarter', 'pump', 'mill', 'waterbus', 'beacon'].includes(f.polder.kind)) ||
           f.port?.kind === 'port' ||
           (f.hydro && ['dam', 'pool', 'hall'].includes(f.hydro.kind)) ||
           f.campus?.kind === 'building' ||
@@ -680,6 +689,7 @@ export class World {
           t.natural !== 'peak' &&
           !f.karst &&
           !f.hydro &&
+          !f.polder &&
           !f.delta &&
           t.waterway !== 'waterfall' &&
           t.highway !== 'turning_circle'
@@ -787,6 +797,9 @@ export class World {
     for (const f of waters) append(f);
     const schemes = z >= 10 ? damsIn(this, pad(b, 2100)) : [];
     for (const s of schemes) for (const f of s.parts) append(f);
+    const frame = z >= 10 && lowlandFrame(this);
+    const polder = frame && hits(frame.box, pad(b, 2600)) ? this.lowlands() : null;
+    if (polder) for (const f of polder.parts) append(f);
     if (z >= 10 && !opts.roadsOnly && !opts.poisOnly)
       for (const f of sedimentCoast(this)?.features || []) if (f.kind !== 'line') append(f);
     if (z >= 12 && !opts.roadsOnly && !opts.poisOnly)
@@ -921,6 +934,7 @@ export class World {
           waters.filter(f => (f.tags.waterway || f.surface === 'basin') && hits(f.box, corridorBox) && relevant(f))
         );
       for (const s of schemes) constraints.push(s.pool, s.works);
+      if (polder) constraints.push(polder.claim);
       // A curved waterfront may run between the analytic samples used to
       // site the district. Reserve the same coast polygons used by the map.
       if (access) for (const box of neighbourhoods) constraints.push(...sheets(this, box, 14, 'sea'));
@@ -958,7 +972,11 @@ export class World {
             yards
           );
         for (const s of schemes) yards.push(s.pool, s.works);
+        if (polder) yards.push(polder.claim);
         for (const f of cultivatedLand(this, rural, z, towns, trunks, waters, sites, yards)) {
+          // Hedges belong to the uncut field. A reclaimed plot has a
+          // ditch on its boundary and must not inherit a mainland hedge.
+          if (polder && f.tags.barrier === 'hedge' && hits(polder.claim.box, f.box)) continue;
           if (fixtures && f.kind === 'line' && f.tags.highway) fixtures.paths.push(f);
           append(f);
         }

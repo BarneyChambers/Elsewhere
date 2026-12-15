@@ -450,6 +450,11 @@ function texture(ctx, cls, sx, sy) {
 // a business marker from the building that contains it.
 function enabledOnMap(f, layers) {
   const t = f.tags;
+  if (f.polder) {
+    if (t.waterway || ['boat', 'pipe', 'outfall'].includes(f.polder.kind)) return layers.waterways !== false;
+    if (t.building) return layers.buildings !== false;
+    if (f.kind === 'area') return layers.land !== false;
+  }
   if (f.hydro && (t.water || t.waterway || t.man_made)) return layers.waterways !== false;
   if (f.hydro && t.power && !t.building) return layers.land !== false;
   if (f.port && f.kind === 'area')
@@ -502,6 +507,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
     marine = [],
     quayRoads = [],
     hydroWorks = [],
+    reclaimed = [],
     dockCargo = [],
     cranes = [],
     subways = [],
@@ -570,6 +576,15 @@ export function renderMap(ctx, features, camera, opts = {}) {
   for (const f of features) {
     if (!hits(keep, f.box) || !enabledOnMap(f, layers)) continue;
     const t = f.tags;
+    if (f.polder) {
+      reclaimed.push(f);
+      if (
+        ['boat', 'pipe', 'ditch', 'drain', 'canal', 'waterbus', 'isle', 'mill', 'landing', 'town'].includes(
+          f.polder.kind
+        )
+      )
+        continue;
+    }
     if (f.hydro) {
       hydroWorks.push(f);
       if (['grid', 'intake', 'dam', 'penstock', 'spillway', 'outlet'].includes(f.hydro.kind)) continue;
@@ -1004,6 +1019,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
   }
   if (sediment.length) drawSediment(ctx, sediment, project, px, z, false);
   if (karst.length) drawKarst(ctx, karst, project, px, z);
+  if (reclaimed.length) drawLowlands(ctx, reclaimed, project, px, z);
   if (hydroWorks.length) drawPowerStation(ctx, hydroWorks, project, px, z);
   if (layers.land !== false) stroke(hedges, '#91b783', Math.max(1.1, px * 1.2));
   function tracks(fs) {
@@ -1327,6 +1343,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
       transit,
       dockCargo,
       hydroWorks,
+      reclaimed,
       placeLabels: opts.placeLabels,
       world: opts.world,
       zebras,
@@ -1350,6 +1367,99 @@ export function renderMap(ctx, features, camera, opts = {}) {
       layers
     });
   ctx.restore();
+}
+// The ship canal and the field drains are separate hydraulic systems.
+// Draw the blue lines first so bridges can carry a normal road casing.
+function drawLowlands(ctx, fs, project, px, z) {
+  const colors = {
+    wheat: '#e3d491',
+    rapeseed: '#e8d977',
+    potato: '#c9b68c',
+    barley: '#d3c592',
+    flax: '#a8caa8',
+    sugar_beet: '#b2ce8f'
+  };
+  ctx.save();
+  ctx.lineCap = 'round';
+  function trace(ps, color, width = 1, fill) {
+    ctx.beginPath();
+    ctx.moveTo(...project(ps[0]));
+    for (const p of ps.slice(1)) ctx.lineTo(...project(p));
+    if (fill) {
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+    if (width) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.stroke();
+    }
+  }
+  for (const f of fs) {
+    const a = f.polder;
+    if (a.kind === 'crop') {
+      trace(f.p, '#a3ad7e', 0.64, colors[a.crop]);
+      if (z >= 16) {
+        const count = Math.max(2, Math.floor(dist(f.p[0], f.p[1]) / 6));
+        for (let i = 1; i < count; i++)
+          trace([lerp(f.p[0], f.p[1], i / count), lerp(f.p[3], f.p[2], i / count)], '#8f935549', 0.75);
+      }
+    }
+    if (a.kind === 'dyke') {
+      trace(f.p, '#6f9165', Math.max(3.2, px * 21));
+      trace(f.p, '#c5d58b', Math.max(2.1, px * 18));
+    }
+  }
+  for (const f of fs) {
+    const k = f.polder.kind;
+    if (f.tags.waterway) {
+      const n = Math.max(k === 'ditch' ? 1 : 2, px * f.width);
+      if (k === 'canal') trace(f.p, '#928b76', n + Math.max(2.4, px * 4));
+      trace(f.p, k === 'ditch' ? '#70adbe' : k === 'canal' ? '#8dc8df' : '#69accb', n);
+    }
+  }
+  for (const f of fs) {
+    const a = f.polder,
+      k = a.kind;
+    if (k === 'waterbus') {
+      ctx.setLineDash([6, 3]);
+      trace(f.p, '#116b96', z >= 15 ? 2 : 1.2);
+      ctx.setLineDash([]);
+    }
+    if (k === 'pipe') {
+      ctx.setLineDash([4, 3]);
+      trace(f.p, '#147b90', 2);
+      ctx.setLineDash([]);
+    }
+    if (k === 'boat') {
+      const end = add(a.centre, a.u, a.size * 0.62);
+      trace(
+        [f.p[0], f.p[1], end, f.p[2], f.p[3]],
+        '#184559',
+        1,
+        ['#edcf94', '#c66943', '#eee7d1', '#498786', '#e1ae5a'][a.paint]
+      );
+    }
+    if (k === 'landing') trace(f.p, '#876653', 1, '#dfba89');
+    if (k === 'mill') {
+      const [x, y] = project(f.p[0]),
+        size = clamp(7 * px, 7, 18);
+      ctx.fillStyle = '#fff6dc';
+      ctx.strokeStyle = '#4a554c';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, y, size, 0, 2 * Math.PI);
+      ctx.fill();
+      ctx.stroke();
+      for (const d of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(x + size, y + size * d);
+        ctx.lineTo(x - size, y - size * d);
+        ctx.stroke();
+      }
+    }
+  }
 }
 // Lay out the dam before the road on its crest. The spillway and the
 // return channel run right through to the river polygon below the dam.
@@ -1884,6 +1994,7 @@ function drawLabels(
     transit,
     dockCargo,
     hydroWorks,
+    reclaimed,
     placeLabels,
     world,
     zebras,
@@ -1947,6 +2058,29 @@ function drawLabels(
   }
   for (const stripe of zebras) reserve(...stripe);
   if (layers.labels === false) return drawDirections(ctx, roads, px, project, w, h, reserve);
+  for (const f of reclaimed) {
+    const a = f.polder;
+    if (!(
+      (['stop', 'pump', 'mill', 'market', 'beacon'].includes(a.kind) && z >= 14) ||
+      (['quarter', 'polder'].includes(a.kind) && z < 15.7) ||
+      (['isle', 'bridge'].includes(a.kind) && z >= 17.5)
+    ))
+      continue;
+    const [x, base] = project(a.centre || (f.kind === 'point' ? f.p[0] : centroid(f.p)));
+    const y = base + (a.kind === 'stop' || a.kind === 'mill' || a.kind === 'beacon' ? -21 : 0);
+    const text = (a.kind === 'stop' ? 'W1 · ' : '') + f.tags.name;
+    ctx.font = '600 12px "Noto Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const w = ctx.measureText(text).width + 12;
+    if (!reserve(x, y, w, 20, 3)) continue;
+    if (a.kind === 'stop' || a.kind === 'pump') {
+      ctx.fillStyle = a.kind === 'pump' ? '#3e6958' : '#175774';
+      ctx.fillRect(x - w / 2, y - 10, w, 20);
+      ctx.fillStyle = '#fff9e9';
+      ctx.fillText(text, x, y);
+    } else label(text, x, y, '#3e5542');
+  }
   for (const f of hydroWorks) {
     const k = f.hydro.kind;
     if (

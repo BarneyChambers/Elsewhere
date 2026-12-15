@@ -32,3 +32,14 @@ Choose **Halcyon → Places → Infrastructure → Yorkhead Dam**. The dam holds
 - The dam site must avoid transport corridors, settlements, other river reaches and tributaries. Each bank is traced to the first suitable contour. The upstream water surface is level and the service road and station apron have their own grades. The approach road forms a local route down to the hall and has no guaranteed connection to the intercity network.
 - `world.riverProfile(site.source)` retains the original endpoints, length and total fall. The water rises behind the dam. The two sides of the drop survive coarse `traceRiver` sampling. Runoff is a relative catchment measure. The simulation holds a fixed reservoir level and does not estimate electricity output or seasonal storage.
 - `site.parts` contains all shared map features. The entrance, power station road, crest, footpaths, penstocks, spillway and tailrace carry elevations in metres above the world datum.
+
+## Polders and canal districts
+
+Choose **Halcyon → Places → Infrastructure → Brierwood Polder**. This part of the original sea shelf was enclosed near the Brierwood delta. The ground surface is negative inside the dyke. Ordinary sea sheets follow the new coast and leave the fields dry. Halcyon has 30 fields at −4.30 m, a 4.47 km ring road and two ramps to the farms. Water from the field ditches collects in the main drain at −6.04 m. The pump lifts it to the tidal ship canal through a conduit beneath the dyke.
+
+The **Brierwood Canal Quarter** has four islands. Walk under the bridge on a towpath or follow a ramp to cross over the same canal. Open **West Gate** to see the 376 m ride to **Fish Market** on the W1 waterbus. The other two stops are **South Basin** and **Weavers Steps**.
+
+- `world.lowlands()` returns the whole coastal plan when a shelf is available. Its `parts` include buildings and their doors, plots, canal centrelines with widths, bridges, moorings, gangways, a waterbus route and the working docks.
+- `world.drainageRoute(plot.id)` follows a field or ditch through the pump to sea. Its sections include the open waterways and the buried pressure pipe. The latter has a separate elevation profile. Water and tides use a fixed level.
+- `world.terrainAt` and `world.watercourseAt` distinguish reclaimed ground, drains, tidal canals and open sea. `world.elevationProfile` retains the bridge deck above both the channel and its towpaths. Waterbus berths sit on the navigable track. Their boarding points sit on the adjacent floating pier.
+- Search locally for `polders`, `pump houses`, `windmills`, `canal city`, `waterbus` or `lighthouses`. The W1 loop stays within the harbour. The island road system has no through road to the mainland.

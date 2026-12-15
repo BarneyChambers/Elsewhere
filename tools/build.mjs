@@ -32,6 +32,8 @@ const coreFiles = [
   'karst',
   'sediment',
   'hydropower',
+  'lowlands',
+  'canals',
   'landscape',
   'terrain',
   'growth',

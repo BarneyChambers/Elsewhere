@@ -1,6 +1,7 @@
 import { distributaryAt, distributaryProfile, sedimentCoast, depositAt } from './sediment.js';
 import { karstProfile, karstWater, karstHeight, karstAt } from './karst.js';
 import { damForReach, damAt, impoundProfile, impoundTerrain, poolWater } from './hydropower.js';
+import { polderTerrain, polderWater } from './lowlands.js';
 // A directed catchment graph in a rotated, perturbed lattice. Each junction
 // chooses one lower neighbour. The world has no global extent to flood-fill,
 // so upstream contributions are integrated over a bounded drainage distance.
@@ -1263,15 +1264,21 @@ function sampleWater(w, x, y, ground, margin = bankMargin) {
 // For floodplain planning, extend the bank search without changing the
 // shorter watercourseAt contract or the terrain used for a road profile.
 export function valleyWater(w, x, y) {
+  const pumped = polderWater(w, x, y, 420);
+  if (pumped) return pumped;
   const local = poolWater(w, x, y, 430) || karstWater(w, x, y, 430) || distributaryAt(w, x, y, 460);
   return local ? { ...local, intermittent: false } : sampleWater(w, x, y, null, 1450);
 }
 export function watercourseAt(w, x, y) {
   if (!Number.isFinite(x) || !Number.isFinite(y)) throw new TypeError('Expected world coordinates');
+  const pumped = polderWater(w, x, y);
+  if (pumped) return pumped;
   return poolWater(w, x, y) || karstWater(w, x, y) || distributaryAt(w, x, y) || sampleWater(w, x, y, null);
 }
 export function terrainAt(w, x, y) {
   const t = basinTerrain(w, x, y);
+  const polder = polderTerrain(w, x, y, t);
+  if (polder) return polder;
   if (!t.ocean) {
     const dam = damAt(w, x, y);
     if (dam) return impoundTerrain(dam, x, y, t);

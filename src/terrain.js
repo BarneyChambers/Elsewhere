@@ -1,5 +1,6 @@
 import { naturalCovers, coverScores } from './habitat.js';
 import { sedimentCoast } from './sediment.js';
+import { lowlandFrame } from './lowlands.js';
 import { climatePoint, rangeName } from './relief.js';
 import {
   basinField,
@@ -320,6 +321,7 @@ function fieldSheet(w, x, y, step, type, occupied) {
   const climate = {},
     scores = [];
   const coast = sedimentCoast(w);
+  const reclaimed = lowlandFrame(w);
   // Sample every climate value once. Winner minus runner-up is positive for
   // exactly one cover and changes sign along the common boundary.
   let cursor = 0;
@@ -331,11 +333,12 @@ function fieldSheet(w, x, y, step, type, occupied) {
       // Tidal sediment has its own mapped vegetation bands. Never drape
       // the mainland forest across them or the intervening seawater.
       if (
-        coast &&
-        a >= coast.box[0] &&
-        a <= coast.box[2] &&
-        b >= coast.box[1] &&
-        b <= coast.box[3] &&
+        ((coast && a >= coast.box[0] && a <= coast.box[2] && b >= coast.box[1] && b <= coast.box[3]) ||
+          (reclaimed &&
+            a >= reclaimed.box[0] &&
+            a <= reclaimed.box[2] &&
+            b >= reclaimed.box[1] &&
+            b <= reclaimed.box[3])) &&
         basinField(w, a, b) < 0
       )
         scores.fill(-1);

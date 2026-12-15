@@ -1,4 +1,5 @@
 import { sedimentMargin } from './sediment.js';
+import { reclaimedMargin } from './lowlands.js';
 // Continent-scale relief and guaranteed sample landscapes. Dimensions below are
 // metres. Seeded frames are combined with the same continuous continental field.
 // These are points in the world, never templates loaded when the camera jumps.
@@ -285,10 +286,16 @@ function continentalSample(w, x, y, thresholdOnly, terrain = false, limit = Infi
 }
 // Preserve the sign of the original shore. Negative values denote water.
 export function coastalCeiling(w, x, y, limit) {
-  return sedimentMargin(w, x, y, continentalSample(w, x, y, false, true, limit), true);
+  return reclaimedMargin(
+    w,
+    x,
+    y,
+    sedimentMargin(w, x, y, continentalSample(w, x, y, false, true, limit), true),
+    true
+  );
 }
 export function continentalField(w, x, y) {
-  return sedimentMargin(w, x, y, basinField(w, x, y));
+  return reclaimedMargin(w, x, y, sedimentMargin(w, x, y, basinField(w, x, y)));
 }
 // Compute runoff and the old mouth before adding any alluvial islands.
 export function basinField(w, x, y) {
@@ -411,7 +418,7 @@ export function coastalWater(w, x, y) {
   return body.startsWith('lake/') ? 'lake' : body;
 }
 export function shoreMarginAt(w, p) {
-  return sedimentMargin(w, p[0], p[1], continentalSample(w, p[0], p[1], true));
+  return reclaimedMargin(w, p[0], p[1], sedimentMargin(w, p[0], p[1], continentalSample(w, p[0], p[1], true)));
 }
 // Find the first dry-to-wet crossing on a ray. Used for promenades, headlands,
 // fishing villages and harbour structures independently of the display zoom.

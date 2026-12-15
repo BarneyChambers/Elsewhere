@@ -73,6 +73,12 @@ const searchAliases = {
   park: 'parks|green space',
   school: 'schools|education',
   university: 'universities|college|colleges|campus|campuses|university campus|university campuses',
+  pumping_station: 'pumping stations|pump house|pump houses|drainage pump|pumps',
+  polder: 'polders|reclaimed land',
+  windmill: 'windmills|drainage mill',
+  canal_district: 'canal district|canal city|canal quarter|canal cities',
+  waterbus: 'water bus|water buses|waterbus|waterbuses|canal boat|canal boats',
+  lighthouse: 'lighthouses|harbour light',
   dam: 'dams|hydroelectric dams|hydroelectric dam',
   reservoir: 'reservoirs',
   turbine_hall: 'turbine halls|turbine hall|hydroelectric station|hydroelectric stations|hydropower',
@@ -261,6 +267,15 @@ export function nearby(world, origin, query = '', options = {}) {
       if (f.site && !f.landmark && !f.campus) continue;
       const type =
         f.landmark ||
+        (f.polder &&
+          {
+            polder: 'polder',
+            quarter: 'canal_district',
+            pump: 'pumping_station',
+            mill: 'windmill',
+            beacon: 'lighthouse',
+            waterbus: 'waterbus'
+          }[f.polder.kind]) ||
         (f.hydro && { dam: 'dam', pool: 'reservoir', hall: 'turbine_hall' }[f.hydro.kind]) ||
         (f.port?.kind === 'port' && 'container_port') ||
         t.shop ||
@@ -275,7 +290,7 @@ export function nearby(world, origin, query = '', options = {}) {
               ? 'military'
               : null) ||
         (t.railway === 'station' ? 'station' : t.leisure === 'park' ? 'park' : null);
-      if (!type || (f.kind === 'line' && type !== 'dam') || seen.has(f.id)) continue;
+      if (!type || (f.kind === 'line' && type !== 'dam' && type !== 'waterbus') || seen.has(f.id)) continue;
       if (
         category === 'shop'
           ? !t.shop
@@ -290,6 +305,8 @@ export function nearby(world, origin, query = '', options = {}) {
       )
         continue;
       const p =
+        f.polder?.door ||
+        (f.polder?.kind === 'waterbus' && world.lowlands().stops[0].stop.p[0]) ||
         f.hydro?.door ||
         f.hydro?.c ||
         (f.hydro && f.centre) ||

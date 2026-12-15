@@ -1452,7 +1452,7 @@ function inspectFeature(f, back = null, selection = null) {
       : null;
   const profile = river || (hillside && hillside.max - hillside.min >= 15 ? hillside : null);
   const aviation = inspectAirport(f);
-  const illustrated = !!(landmark || split || transit || f.karst || f.delta || f.port || f.campus || f.hydro);
+  const illustrated = !!(landmark || split || transit || f.karst || f.delta || f.port || f.campus || f.hydro || f.polder);
   $('inspect').classList.toggle('has-facts', illustrated || !!profile || aviation);
   $('tag-group').hidden = false;
   showSurvey(profile, selection, f);
@@ -1481,6 +1481,9 @@ function inspectFeature(f, back = null, selection = null) {
   if (f.campus) {
     $('tag-group').open = false;
     inspectUniversity(f);
+  } else if (f.polder) {
+    $('tag-group').open = false;
+    inspectLowland(f);
   } else if (f.hydro) {
     $('tag-group').open = false;
     inspectHydro(f);

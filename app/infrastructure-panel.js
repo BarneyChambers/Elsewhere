@@ -457,3 +457,239 @@ function inspectHydro(f) {
           ];
   facilityLinks(f, 'hydro', dam.tags.name, facts);
 }
+
+function inspectLowland(f) {
+  const site = lookupWorld.lowlands();
+  if (!site || site.id !== f.polder.id) return;
+  const { field, sump, crest, quay, drains, plots, dyke, town, bridges, canals, frontages, stops, waterbus } =
+    site;
+  const a = f.polder,
+    k = a.kind;
+  const city = [
+    'quarter',
+    'town',
+    'canal',
+    'towpath',
+    'isle',
+    'wharf',
+    'canalhouse',
+    'bridge',
+    'street',
+    'market',
+    'landing',
+    'stop',
+    'waterbus',
+    'boat',
+    'gangway',
+    'beacon',
+    'garden'
+  ].includes(k);
+  const ink = '#184956',
+    water = '#216e92',
+    accent = '#ad482a';
+  const level = n => n.toFixed(2) + ' m';
+  let facts;
+  $('picked').textContent =
+    f.tags.name ||
+    (f.tags['addr:street']
+      ? f.tags['addr:housenumber'] + ' ' + f.tags['addr:street']
+      : k === 'crop'
+        ? f.tags.ref + ' · ' + word(f.tags.crop)
+        : word(k));
+  if (city) {
+    const { canvas, ctx, path, at, badge } = facilityPlan(town.p, site.c, site.u, site.v, '#eae6ce');
+    for (const g of frontages) path(g.p, g.id === f.id ? accent : '#c5b392');
+    for (const g of canals) path(g.p, null, '#85c5d0', g === site.sea ? 18 : 13);
+    for (const g of bridges) path(g.p, null, g.id === f.id ? accent : '#a08b69', g.id === f.id ? 5.1 : 3.6);
+    ctx.setLineDash([6, 3]);
+    path(waterbus.p, null, water, 3.2);
+    ctx.setLineDash([]);
+    for (const stop of stops) {
+      const selected = stop.index === a.index || stop.stop.id === f.id;
+      const [x, y] = at(stop.berth);
+      ctx.beginPath();
+      ctx.arc(x, y, 7.2, 0, 2 * Math.PI);
+      ctx.fillStyle = selected ? accent : water;
+      ctx.fill();
+      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = '#fffef5';
+      ctx.stroke();
+      badge(stop.berth, 'W1 · ' + (stop.index + 1), selected ? accent : ink, stop.index < 2 ? -25 : 25);
+    }
+    if (a.centre && !['isle', 'landing', 'bridge'].includes(k)) {
+      ctx.beginPath();
+      ctx.arc(...at(a.centre), 5.5, 0, 2 * Math.PI);
+      ctx.fillStyle = accent;
+      ctx.fill();
+    }
+    ctx.fillStyle = ink;
+    ctx.fillRect(0, 255, 600, 45);
+    ctx.font = 'bold 18px "Noto Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fffced';
+    ctx.fillText(
+      'W1  ·  ' + measure(waterbus.polder.metres) + ' circuit  ·  ' + stops.length + ' landings',
+      300,
+      284
+    );
+    $('kind').textContent =
+      town.tags.name + ' · ' + (k === 'stop' ? 'W1 waterbus' : k === 'waterbus' ? 'Passenger service' : word(k));
+    canvas.setAttribute(
+      'aria-label',
+      'W1 serves ' + stops.map(q => q.stop.tags.name).join(', ') + ' before returning to the first stop.'
+    );
+    facts = [
+      ['Canals', canals.length],
+      ['Bridges', bridges.length],
+      ['Quay level', level(quay)]
+    ];
+    const stop = stops.find(g => [g.stop.id, g.pier.id, g.access.id].includes(f.id));
+    if (stop) {
+      const next = stops[(stop.index + 1) % stops.length];
+      const distance = next.metres - stop.metres + (next.index === 0 ? waterbus.polder.metres : 0);
+      facts = [
+        ['Stop', 'W1 · ' + (stop.index + 1)],
+        ['Next landing', next.stop.tags.name],
+        ['By boat', measure(distance)]
+      ];
+    } else if (k === 'bridge') {
+      facts = [
+        ['Deck', level(f.structure.heights[1])],
+        ['Clearance', level(a.clearance)],
+        ['Span', measure(a.span * 2)]
+      ];
+    } else if (f.tags.building) {
+      facts = [
+        ['Quay', level(quay)],
+        ['Floor', level(f.structure.start)],
+        ['Storeys', f.tags['building:levels']]
+      ];
+    }
+  } else {
+    // Section through the main drain, lift, culvert, crest and tidal cut.
+    const canvas = $('elevation');
+    canvas.width = 1200;
+    canvas.height = 600;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(2, 2);
+    const y = h => 158 - h * 12.6;
+    const label = (text, x, row, size = 19, color = ink, align = 'center') => {
+      ctx.fillStyle = color;
+      ctx.font = '600 ' + size + 'px "Noto Sans", sans-serif';
+      ctx.textAlign = align;
+      ctx.fillText(text, x, row);
+    };
+    ctx.fillStyle = '#e9efe6';
+    ctx.fillRect(0, 0, 600, 300);
+    ctx.strokeStyle = water;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    ctx.moveTo(0, 158);
+    ctx.lineTo(600, 158);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#d2c092';
+    ctx.beginPath();
+    ctx.moveTo(0, 300);
+    const fy = y(field),
+      low = y(sump),
+      top = y(crest);
+    for (const [x, z] of [
+      [0, fy],
+      [154, fy],
+      [161, low],
+      [222, low],
+      [228, fy],
+      [291, fy],
+      [365, top],
+      [391, top],
+      [449, y(quay)],
+      [474, y(quay)],
+      [474, 158],
+      [600, 158],
+      [600, 300]
+    ])
+      ctx.lineTo(x, z);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#639266';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(0, fy);
+    ctx.lineTo(154, fy);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(290, fy);
+    ctx.lineTo(365, top);
+    ctx.lineTo(391, top);
+    ctx.lineTo(449, y(quay));
+    ctx.stroke();
+    ctx.fillStyle = '#71b1c9';
+    ctx.fillRect(156, low - 8, 69, 10);
+    ctx.fillRect(474, 158, 126, 144);
+    ctx.fillStyle = '#af613f';
+    ctx.fillRect(225, fy - 47, 66, 48);
+    ctx.fillStyle = ink;
+    ctx.fillRect(218, fy - 54, 80, 8);
+    ctx.beginPath();
+    ctx.moveTo(179, low - 3);
+    ctx.lineTo(257, low - 3);
+    ctx.lineTo(257, fy - 15);
+    ctx.lineTo(493, fy - 15);
+    ctx.lineTo(493, 157);
+    ctx.strokeStyle = water;
+    ctx.lineWidth = 7;
+    ctx.stroke();
+    ctx.fillStyle = ink;
+    ctx.fillRect(249, fy - 24, 16, 19);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(257, fy - 15, 5, 0, 2 * Math.PI);
+    ctx.fill();
+    label('Fields', 72, fy - 39);
+    label(level(field), 72, fy - 13, 20, accent);
+    label('Pump', 257, fy - 66);
+    label('Dyke', 380, top - 37);
+    label(level(crest), 380, top - 12, 20, ink);
+    label('Sea', 541, 123);
+    label('0 m', 541, 148, 19, water);
+    label('Drain', 184, low + 23, 17, ink);
+    ctx.fillStyle = ink;
+    ctx.fillRect(0, 266, 600, 34);
+    const flow = lookupWorld.drainageRoute(f.id);
+    label(
+      flow
+        ? measure(flow.metres) + ' to sea  ·  ' + level(-sump) + ' lift'
+        : drains.length - 1 + ' ditches  ·  ' + level(-sump) + ' lift to the canal',
+      300,
+      289,
+      18,
+      '#fffdec'
+    );
+    canvas.setAttribute(
+      'aria-label',
+      'Water in the main drain is ' +
+        level(-sump) +
+        ' below sea level. The pump lifts it to the ship canal under the dyke.'
+    );
+    $('kind').textContent = site.name + ' · Reclaimed land';
+    facts = [
+      ['Field level', level(field)],
+      ['Main drain', level(sump)],
+      ['Pump lift', level(-sump)]
+    ];
+    if (k === 'crop')
+      facts = [
+        ['Area', a.hectares.toFixed(1) + ' ha'],
+        ['Drain', f.tags.ref],
+        ['Field level', level(field)]
+      ];
+    if (k === 'dyke' || k === 'polder')
+      facts = [
+        ['Ring road', measure(dyke.polder.metres)],
+        ['Crest', level(crest)],
+        ['Fields', plots.length]
+      ];
+  }
+  facilityLinks(f, 'polder', site.name + ' · Polder and harbour', facts);
+}
