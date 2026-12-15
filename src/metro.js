@@ -1,5 +1,6 @@
 import { avenueNumbering } from './addresses.js';
 import { workingPort } from './port.js';
+import { reserveUniversity } from './university.js';
 import { reserveLandmarks } from './landmarks.js';
 import { roadSettlements, trimLocalStreets, balanceStreetEnds } from './fringe.js';
 import { languages, languageRoads, labelled } from './languages.js';
@@ -915,12 +916,18 @@ function metroSubdivision(w, t, model) {
         if (!green) parcelate({ ...zone, minimumCutArea: landmarkCutArea, visitPlot }, d.face, [], [], d.id);
       }
     );
+    const university = reserveUniversity(w, t, parcels, model, wet, water, (d, visitPlot) => {
+      const { zone, green } = wardZone(t, d, model);
+      // Retain the city's normal upper bound on a connected block.
+      if (!green) parcelate({ ...zone, minimumCutArea: 195000, visitPlot }, d.face, [], [], d.id);
+    });
     return {
       parcels,
       banks,
       wet,
       corridors,
       landmarks,
+      university,
       basins: water.filter(f => f.surface === 'basin'),
       barriers: primary.filter(f => f.tags.railway || f.tags.highway?.startsWith('motorway'))
     };
@@ -1545,6 +1552,14 @@ export function populateMetro(
   if (z < 10) return;
   const subdivision = metroSubdivision(w, t, m),
     near = z >= 14 || walkAccess ? bankStreetExtent(subdivision.banks, b) : pad(b, 210);
+  const campus = subdivision.university;
+  if (campus && z >= 11 && hits(around, campus.box)) {
+    for (const f of campus.parts) {
+      if (f.tags.highway && f.kind === 'line') {
+        if ((z >= f.detail || walkAccess) && hits(f.box, around)) streets.push(f);
+      } else append(f);
+    }
+  }
   if (z >= 12 && !roadsOnly && !poisOnly)
     for (const f of m.water) {
       if (f.tags.natural !== 'beach' || !hits(f.box, b)) continue;
@@ -1618,6 +1633,10 @@ export function metroFieldPlans(w, t, near, visit, overview) {
 
 export function metroLandmarks(w, t) {
   return metroSubdivision(w, t, metroLayout(w, t)).landmarks;
+}
+
+export function metroUniversity(w, t) {
+  return t?.metro ? metroSubdivision(w, t, metroLayout(w, t)).university : null;
 }
 
 // Choose actual street locations in this city, so a tour stays meaningful

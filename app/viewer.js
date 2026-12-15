@@ -82,6 +82,8 @@ function readLink() {
     ['levels', 'landforms', 'infrastructure'].includes(tour) && feature && feature.length <= 200
       ? { tour, feature }
       : null;
+  if (requestedPlace?.tour === 'infrastructure' && ['court', 'sports', 'garden'].includes(params.get('gate')))
+    requestedPlace.gate = params.get('gate');
   tourLink = null;
   if (params.get('seed')) state.seed = params.get('seed').slice(0, 80);
   for (const k of ['x', 'y', 'z']) if (params.has(k) && Number.isFinite(+params.get(k))) state[k] = +params.get(k);
@@ -102,6 +104,7 @@ function writeLink() {
   if (tourLink) {
     params.set('tour', tourLink.tour);
     params.set('feature', tourLink.feature);
+    if (tourLink.gate) params.set('gate', tourLink.gate);
   }
   const hash = '#' + params.toString();
   if (hash === cameraHash) return;
@@ -881,6 +884,7 @@ function startTour(cmd, target = null) {
   $('places').scrollTop = 0;
 }
 function visitTourPlace(site) {
+  const gate = site.feature.campus?.kind === 'building' ? tourLink?.gate : null;
   const rows = tourRows,
     query = $('search').value,
     tour = tourKind,
@@ -897,6 +901,13 @@ function visitTourPlace(site) {
     refreshPlaces();
   });
   tourLink = { tour, feature: site.feature.id };
+  if (gate) {
+    const start = $('station-stops').querySelector('.campus-origin select');
+    if (start && Array.from(start.options).some(o => o.value === gate)) {
+      start.value = gate;
+      start.onchange();
+    }
+  }
   writeLink();
 }
 function visitRelatedPlace(id) {
@@ -1443,7 +1454,7 @@ function inspectFeature(f, back = null, selection = null) {
   const aviation = inspectAirport(f);
   $('inspect').classList.toggle(
     'has-facts',
-    landmark || !!split || !!profile || aviation || !!transit || !!f.karst || !!f.delta || !!f.port
+    landmark || !!split || !!profile || aviation || !!transit || !!f.karst || !!f.delta || !!f.port || !!f.campus
   );
   $('tag-group').hidden = false;
   showSurvey(profile, selection, f);
@@ -1467,9 +1478,12 @@ function inspectFeature(f, back = null, selection = null) {
                 measure(river.metres) +
                 ' section'
               : description + ' · generated feature';
-  $('illustration').hidden = !landmark && !split && !transit && !f.karst && !f.delta && !f.port;
+  $('illustration').hidden = !landmark && !split && !transit && !f.karst && !f.delta && !f.port && !f.campus;
   $('tag-group').open = !landmark && !profile && !aviation && !split && !transit;
-  if (f.port) {
+  if (f.campus) {
+    $('tag-group').open = false;
+    inspectUniversity(f);
+  } else if (f.port) {
     $('tag-group').open = false;
     inspectFreight(f);
   } else if (f.delta) {

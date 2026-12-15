@@ -17,3 +17,4 @@ export { terrainRaster, biomePalette } from './relief.js';
 export { languages, languageList, languageRegions, LANGUAGE_SCALE } from './languages.js';
 export { cargoStacks, cargoPalette } from './port.js';
 export { quayDatum } from './grade.js';
+export { campusWalk } from './university.js';

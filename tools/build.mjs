@@ -54,6 +54,7 @@ const core = [
   'blocks',
   'display',
   'country',
+  'university',
   'port',
   'metro',
   'interchange',

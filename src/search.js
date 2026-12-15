@@ -72,6 +72,9 @@ const searchAliases = {
   station: 'rail|railway station|train station|subway|metro|stations',
   park: 'parks|green space',
   school: 'schools|education',
+  university: 'universities|college|colleges|campus|campuses|university campus|university campuses',
+  container_port: 'container ports|container port|freight port|freight ports|container terminal',
+  dormitory: 'dormitories|student residence|student residences|student housing',
   hospital: 'hospitals',
   ferry_terminal: 'ferry|ferries|ferry terminal|passenger ferry',
   landing_stage: 'landing stage|inactive ferry|unserved pier|harbour pier',
@@ -252,11 +255,13 @@ export function nearby(world, origin, query = '', options = {}) {
     // Include the marker before testing the actual passenger distance.
     for (const f of world.query(centerBox(origin, r + 24), 14, { poisOnly: true })) {
       const t = f.tags;
-      if (f.site && !f.landmark) continue;
+      if (f.site && !f.landmark && !f.campus) continue;
       const type =
         f.landmark ||
+        (f.port?.kind === 'port' && 'container_port') ||
         t.shop ||
         (t.amenity === 'ferry_terminal' && t.ferry === 'no' ? 'landing_stage' : t.amenity) ||
+        (f.campus?.kind === 'building' && (t.building === 'dormitory' ? 'dormitory' : 'academic_building')) ||
         t.tourism ||
         (f.aviation?.status === 'disused'
           ? 'disused_aerodrome'
@@ -280,7 +285,7 @@ export function nearby(world, origin, query = '', options = {}) {
                 !searchText(t.cuisine).split(';').includes(term)
       )
         continue;
-      const p = f.focus || (f.kind === 'point' ? f.p[0] : centroid(f.p));
+      const p = f.campus?.door || f.focus || (f.kind === 'point' ? f.p[0] : centroid(f.p));
       const d2 = dist2(p, origin);
       if (!Number.isFinite(d2) || d2 > r * r) continue;
       if (open && !open(t)) continue;

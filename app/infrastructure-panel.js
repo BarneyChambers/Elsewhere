@@ -58,8 +58,8 @@ function facilityLinks(f, group, title, facts) {
   const list = $('station-stops');
   list.hidden = false;
   list.setAttribute('aria-label', title);
-  const destinations = lookupWorld.infrastructureDestinations();
-  for (const site of destinations.filter(a => a.feature[group])) {
+  const destinations = lookupWorld.infrastructureDestinations(f.p[0]);
+  for (const site of destinations.filter(a => a.feature[group] && a.feature[group].id === f[group].id)) {
     const button = el('button', 'facility-link');
     button.append(el('span', null, site.name), el('small', null, site.description));
     if (site.feature.id === f.id) button.setAttribute('aria-current', 'location');
@@ -71,6 +71,126 @@ function facilityLinks(f, group, title, facts) {
       visitTourPlace(site);
     };
     list.append(button);
+  }
+  return list;
+}
+
+function inspectUniversity(f) {
+  const site = lookupWorld.universityAt(f.p[0]);
+  if (!site || site.id !== f.campus.id) return;
+  const { c, u, v, buildings, grounds, courts, paths, gates } = site;
+  const selected = buildings.find(g => g.id === f.id || g.id === f.entranceFor);
+  const role = f.campus.kind;
+  $('picked').textContent = selected?.tags.name || f.tags.name || site.name;
+  $('kind').textContent = selected
+    ? site.name + ' · Building ' + selected.tags.ref
+    : role === 'campus'
+      ? 'University campus · ' + gates.length + ' entrances'
+      : site.name + ' · ' + categoryLabel(role);
+  const summary = [
+    ['Grounds', site.zone.campus.hectares.toFixed(1) + ' ha'],
+    ['Buildings', buildings.length],
+    ['Gates', gates.length]
+  ];
+  if (role === 'circuit') summary[0] = ['Circuit', measure(length(site.track.p))];
+  if (selected)
+    summary.splice(
+      0,
+      3,
+      ['Building', selected.tags.ref],
+      ['Floors', selected.tags['building:levels']],
+      ['On foot', '']
+    );
+  const list = facilityLinks(f, 'campus', site.name, summary);
+  function draw(gate) {
+    const route = campusWalk(site, selected, gate);
+    const extent = [...buildings, ...grounds, ...courts].flatMap(b => b.p);
+    if (role === 'circuit') extent.push(...site.ring);
+    if (route) extent.push(...route.p);
+    const { canvas, ctx, at, path } = facilityPlan(extent, c, u, v, '#d8e7cc');
+    path(site.ring, '#edf0d5', '#95ac87', 1.7);
+    for (const a of site.gardens) path(a.p, '#c9dfb2');
+    for (const a of courts) path(a.p, '#a5c985', f.id === a.id ? '#b24f2a' : '#84a16e', 2);
+    for (const a of grounds) {
+      path(a.p, '#72ad90', f.id === a.id ? '#b24f2a' : '#fffceb', 2);
+      path([lerp(a.p[0], a.p[3], 0.5), lerp(a.p[1], a.p[2], 0.5)], null, '#fffceb', 1.2);
+    }
+    for (const a of paths) {
+      const arcade = a.campus.kind === 'arcade';
+      path(a.p, null, arcade ? '#236563' : '#aba187', arcade ? 7 : 4.2);
+      path(a.p, null, '#fffff5', arcade ? 3.4 : 2.9);
+      if (a === site.track && role === 'circuit') path(a.p, null, '#b74420', 4.5);
+    }
+    for (const a of site.parts)
+      if (a.campus.kind === 'tree') {
+        ctx.beginPath();
+        ctx.arc(...at(a.p[0]), 3.1, 0, Math.PI * 2);
+        ctx.fillStyle = '#62885e';
+        ctx.fill();
+      }
+    if (route) {
+      path(route.p, null, '#fff7df', 9);
+      path(route.p, null, '#c95225', 5);
+      ctx.beginPath();
+      ctx.arc(...at(route.p[0]), 7, 0, Math.PI * 2);
+      ctx.fillStyle = '#c95225';
+      ctx.fill();
+      $('architectural-facts').lastElementChild.querySelector('b').textContent = measure(route.metres);
+    }
+    for (const a of buildings) {
+      const active = a.id === selected?.id;
+      const col = active ? '#b74420' : a.campus.role === 'residence' ? '#665786' : '#204d5a';
+      const [x, y] = at(a.campus.centre);
+      path(a.p, col, '#fff9e5', 1.6);
+      ctx.beginPath();
+      ctx.arc(x, y, active ? 14 : 11.8, 0, Math.PI * 2);
+      ctx.fillStyle = col;
+      ctx.fill();
+      ctx.font = 'bold 18px "Noto Sans", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fffefa';
+      ctx.fillText(a.tags.ref, x, y + 6);
+    }
+    const label = route
+      ? gate.feature.tags.name + '  →  ' + selected.tags.ref + '   ·   ' + measure(route.metres)
+      : 'University Gate   ↓';
+    ctx.font = '600 19px "Noto Sans", sans-serif';
+    ctx.textAlign = 'center';
+    const width = ctx.measureText(label).width + 26;
+    ctx.fillStyle = '#f9faef';
+    ctx.fillRect(300 - width / 2, 3, width, 30);
+    ctx.fillStyle = route ? '#a93e1c' : '#194653';
+    ctx.fillText(label, 300, 25);
+    canvas.setAttribute(
+      'aria-label',
+      site.name +
+        '. ' +
+        (route
+          ? label + '. ' + selected.tags.name
+          : 'The main gate is at the top. The residence halls are on the left and the playing fields on the right.')
+    );
+  }
+  draw(gates[0]);
+  if (selected) {
+    const row = el('label', 'campus-origin', 'Walk from'),
+      select = el('select');
+    for (const g of gates) {
+      const item = el('option', null, g.feature.tags.name);
+      item.value = g.kind;
+      select.append(item);
+    }
+    select.onchange = () => {
+      const gate = gates[select.selectedIndex];
+      if (!gate) return;
+      draw(gate);
+      if (tourLink?.feature === f.id) {
+        tourLink.gate = gate.kind === 'main' ? null : gate.kind;
+        writeLink();
+      }
+    };
+    row.append(select);
+    list.prepend(row);
+    $('architectural-facts').lastElementChild.setAttribute('aria-live', 'polite');
   }
 }
 

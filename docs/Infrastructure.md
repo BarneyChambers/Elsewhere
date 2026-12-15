@@ -13,3 +13,13 @@ The six quays in this seed hold 6,024 containers. The ship has a separate manife
 - `cargoStacks(feature)` expands a yard or vessel into container columns. Each records the position, orientation, tier count and first colour index in `cargoPalette`. Clipping the footprint leaves the original layout intact.
 - The sea below the deck remains at datum. The approach joins the surveyed ground to the 2.45 m quay. Customs and warehouse floors have the same finish allowance as other buildings. The freight tunnel carries a longitudinal survey and shares rail nodes only at its ends.
 - The normal GeoJSON and OSM exports include the terminal, private service roads, crane positions, buildings, tracks, stack footprints and stock counts. The individual boxes in a stack are graphical detail.
+
+## Universities
+
+Try **Halcyon → Northwick University**. Choose the library, then change **Walk from** to **Pavilion Gate**. The orange line now follows the 439 m route through the promenade and arcade. The main gate is 186 m from the same door. Share the browser link to reopen the plan with the same walk selected.
+
+On the same seed, Millham has a different campus inland from the port. Each university reserves a branch of its city's normal street plan. It needs a gentle, dry site with room for a usable core, real frontages on different streets and no existing landmark. Where the setback permits, a running circuit joins the gate walks. Botanical gardens fill larger spaces between the paths and the surrounding roads.
+
+- `world.university()` returns the starting city's campus or `null`. Supply a metropolitan town to query another city. `world.universityAt(p)` finds the campus containing a point.
+- `campusWalk(site, building, gate)` follows the same footways as the inspector, ending at a surveyed door. Omit the gate for the main entrance. Use the regular `route` API for journeys from town.
+- `world.infrastructureDestinations(origin)` includes the starting and port cities, plus universities near a distant map position. Nearby search also recognises campuses, student housing, libraries and container ports.

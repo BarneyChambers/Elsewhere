@@ -74,7 +74,7 @@ export function landmarkProgramme(t, homeSeed) {
 // Distance from an origin to a polygon edge in the local L-infinity norm.
 // A minimum occurs at an endpoint or on one of the two diagonals of the
 // square. Checking all edges keeps even a concave setback clear.
-function plotRadius(ps, c, u, v) {
+export function plotRadius(ps, c, u, v) {
   let radius = Infinity;
   let prev = sub(ps.at(-1), c),
     x = dot(prev, u),
@@ -124,7 +124,7 @@ function plotFront(face, c) {
   }
   return best;
 }
-function simplePlot(ps) {
+export function simplePlot(ps) {
   if (area(ps) <= 0 || ps.length > 48) return false;
   for (let i = 0; i < ps.length; i++) {
     if (dist2(ps[i], ps[(i + 1) % ps.length]) < 0.01) return false;

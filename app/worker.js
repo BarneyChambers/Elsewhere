@@ -3,8 +3,8 @@ let workerWorld, awaitingTerrain, sentFrame, previewRaster;
 
 // Keep Places short, but make every stop and branch on its diagrams
 // addressable. These small records refer to complete, unclipped features.
-function linkedTour(w, cmd) {
-  if (cmd === 'infrastructure') return w.infrastructureDestinations();
+function linkedTour(w, cmd, origin) {
+  if (cmd === 'infrastructure') return w.infrastructureDestinations(origin);
   const rows = [...(cmd === 'levels' ? w.levelDestinations() : w.landformDestinations())];
   const known = new Set(rows.map(a => a.feature.id));
   const related = (feature, p, z) => {
@@ -84,7 +84,7 @@ self.onmessage = async ({ data: q, ports }) => {
     } else if (q.cmd === 'climbs') {
       payload = workerWorld.mountainRoads();
     } else if (q.cmd === 'landforms' || q.cmd === 'levels' || q.cmd === 'infrastructure') {
-      payload = linkedTour(workerWorld, q.cmd);
+      payload = linkedTour(workerWorld, q.cmd, q.origin);
     } else if (q.cmd === 'wilderness') {
       payload = workerWorld.wildernessDestinations();
     } else if (q.cmd === 'districts') {

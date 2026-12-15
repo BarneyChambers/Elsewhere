@@ -1535,6 +1535,23 @@ body.clean #scale {
 #station-stops .facility-link small {
   grid-column: 2;
 }
+#station-stops .campus-origin {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 1px 1px 9px;
+  font-size: 13px;
+  color: var(--green);
+}
+#station-stops .campus-origin select {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  margin: 0;
+  height: 34px;
+  padding: 2px 8px;
+  font-size: 13px;
+}
 #tag-group summary {
   display: none;
 }

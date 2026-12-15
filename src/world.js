@@ -1,5 +1,6 @@
 import { sedimentCoast, coastalDestinations, depositAt, distributaryAt } from './sediment.js';
 import { workingPort, portDestinations } from './port.js';
+import { universityDestinations } from './university.js';
 import { karstIn, karstDestinations, karstAt } from './karst.js';
 import { hillsideHomes } from './hillside-home.js';
 import { cityLevels, interchangeTour } from './interchange.js';
@@ -15,6 +16,7 @@ import {
   LRU,
   dist,
   dist2,
+  segDist2,
   bounds,
   inside,
   hits,
@@ -30,7 +32,7 @@ import { wildernessDestinations } from './wilderness.js';
 import { terrainRaster, biomeDestinations, summits } from './relief.js';
 import { nearby } from './search.js';
 import { coastalPlaces, coastBelt, waterfront, passengerFerries } from './coast.js';
-import { populateMetro, metroLayout, cityExamples, metroLandmarks } from './metro.js';
+import { populateMetro, metroLayout, cityExamples, metroLandmarks, metroUniversity } from './metro.js';
 import { makeGeography, coastalWater } from './geography.js';
 import { sheets, land, protectedAreas } from './terrain.js';
 import { civicPlace, politicalMap, countryAt, countriesIn, regionalSeas } from './politics.js';
@@ -331,8 +333,32 @@ export class World {
   containerPort(town = coastalPlaces(this).find(t => t.metro && t.port)) {
     return town?.metro && town.coast ? workingPort(this, town, metroLayout(this, town)) : null;
   }
-  infrastructureDestinations() {
-    return (this._infrastructure ??= portDestinations(this.containerPort()));
+  university(town = this.home) {
+    return metroUniversity(this, town);
+  }
+  universityAt(p) {
+    for (const t of findSites(this, centerBox(p, 19000), 0)) {
+      if (!t.metro) continue;
+      const campus = this.university(t);
+      if (!campus || !inside(p, pad(campus.box, 3))) continue;
+      if (contains(p, campus.ring) || campus.ring.some((q, i) => segDist2(p, campus.ring.at(i - 1), q) < 0.01))
+        return campus;
+      if (campus.gates.some(g => segDist2(p, g.p, g.start) <= 25)) return campus;
+    }
+    return null;
+  }
+  infrastructureDestinations(origin) {
+    const towns = [this.home, ...coastalPlaces(this).filter(t => t.metro)];
+    this._infrastructure ??= [
+      ...portDestinations(this.containerPort()),
+      ...towns.flatMap(t => universityDestinations(this.university(t)))
+    ];
+    if (origin && !towns.some(t => dist(t.p, origin) < 44000)) {
+      const near = findSites(this, centerBox(origin, 42500), 0).filter(t => t.metro);
+      if (near.length)
+        return [...near.flatMap(t => universityDestinations(this.university(t))), ...this._infrastructure];
+    }
+    return this._infrastructure;
   }
   roadProfile(road) {
     return roadRelief(this, road);
@@ -599,6 +625,8 @@ export class World {
         opts.poisOnly &&
         !(
           f.landmark ||
+          f.port?.kind === 'port' ||
+          f.campus?.kind === 'building' ||
           t.amenity ||
           t.shop ||
           t.tourism ||

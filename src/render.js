@@ -94,6 +94,7 @@ const palette = {
   industrial: [C.industrial, C['industrial-line']],
   religious: ['#d0d0d0', '#aaa'],
   school: [C.societal_amenities, '#c9b875'],
+  university: ['#e2eace', '#8d9870'],
   hospital: [C.societal_amenities, '#c9b875'],
   parking: [C.parking, '#bbb'],
   water: [C['water-color'], '#8db8ca'],
@@ -146,6 +147,7 @@ const order = [
   'grassApron',
   'helipad',
   'allotments',
+  'university',
   'recreation_ground',
   'park',
   'pitch',
@@ -629,12 +631,13 @@ export function renderMap(ctx, features, camera, opts = {}) {
       }
       const cls = fillType(f);
       if (t.building) {
-        if (layers.buildings === false || z < (t.aeroway || f.landmark ? 12 : 14)) continue;
+        if (layers.buildings === false || z < (t.aeroway || f.landmark ? 12 : f.campus ? 13 : 14)) continue;
+        if (f.campus && z >= 15.5) labels.push(f);
         if (z >= 17 && t['addr:housenumber']) addresses.push(f);
       }
       if (f.surface === 'sea') sea.push(f);
       else if (t.natural === 'water' || t.building || f.landmark || layers.land !== false) group(areas, cls, f);
-      if (['park', 'hospital', 'school'].includes(cls) && t.name) labels.push(f);
+      if (['park', 'hospital', 'school', 'university'].includes(cls) && t.name) labels.push(f);
       if (t.amenity === 'place_of_worship' || (t.amenity === 'parking' && z >= 16)) pois.push(f);
       if (t.water === 'lake' && t.name && z >= 14) labels.push(f);
     } else if (f.kind === 'line') {
@@ -759,7 +762,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
       ].includes(cls)
     )
       outline = 0;
-    if (['park', 'school', 'hospital', 'pitch', 'parking'].includes(cls) && z >= 13) outline = 0.62;
+    if (['park', 'school', 'hospital', 'university', 'pitch', 'parking'].includes(cls) && z >= 13) outline = 0.62;
     if (cls === 'military') outline = z >= 11 ? 1.35 : 0.73;
     if (['aerodrome', 'heliport', 'formerAirfield', 'helipad'].includes(cls)) outline = 0.65;
     const textured =
@@ -1050,7 +1053,11 @@ export function renderMap(ctx, features, camera, opts = {}) {
         for (const f of all)
           if (f.site) {
             const width = clamp(Number(f.tags.width) * px, 1.15, 28);
-            stroke([f], '#c9b99e', width + 1.25);
+            stroke(
+              [f],
+              f.campus?.kind === 'arcade' ? '#317973' : '#c9b99e',
+              width + (f.campus?.kind === 'arcade' ? 3.1 : 1.25)
+            );
             stroke([f], '#fff6e8', width);
           }
         if (!fs?.length || !p) continue;
@@ -2369,6 +2376,17 @@ function drawLabels(
       const [x, y] = here(f),
         name = f.tags.name;
       if (!inside([x, y], view)) continue;
+      if (f.campus?.kind === 'building') {
+        textStyle(11, 650);
+        const text = z >= 18.1 ? f.tags.ref + ' · ' + name : f.tags.ref;
+        const ww = ctx.measureText(text).width + 9;
+        if (!reserve(x, y, ww, 17, 2)) continue;
+        ctx.fillStyle = f.campus.role === 'residence' ? '#665786' : '#204d5a';
+        ctx.fillRect(x - ww / 2, y - 8.5, ww, 17);
+        label(text, x, y, '#fffdf0', 0);
+        continue;
+      }
+      if (f.campus?.kind === 'campus' && z >= 15.5) continue;
       const size = z >= 16 ? 12 : 10;
       textStyle(size, 450, !!(f.tags.leisure || f.tags.water));
       const max = Math.max(54, (f.box[2] - f.box[0]) * px * 1.1),
