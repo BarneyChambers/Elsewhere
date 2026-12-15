@@ -1456,7 +1456,7 @@ function inspectFeature(f, back = null, selection = null) {
       : null;
   const profile = river || (hillside && hillside.max - hillside.min >= 15 ? hillside : null);
   const aviation = inspectAirport(f);
-  const illustrated = !!(landmark || split || transit || f.karst || f.delta || f.port || f.campus || f.hydro || f.polder || f.abbey);
+  const illustrated = !!(landmark || split || transit || f.karst || f.delta || f.port || f.campus || f.hydro || f.polder || f.abbey || f.ghost);
   $('inspect').classList.toggle('has-facts', illustrated || !!profile || aviation);
   $('tag-group').hidden = false;
   showSurvey(profile, selection, f);
@@ -1485,6 +1485,9 @@ function inspectFeature(f, back = null, selection = null) {
   if (f.campus) {
     $('tag-group').open = false;
     inspectUniversity(f);
+  } else if (f.ghost) {
+    $('tag-group').open = false;
+    inspectGhost(f);
   } else if (f.abbey) {
     $('tag-group').open = false;
     inspectAbbey(f);

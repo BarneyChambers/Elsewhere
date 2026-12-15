@@ -32,6 +32,7 @@ const coreFiles = [
   'karst',
   'heritage',
   'abbey',
+  'ghost',
   'sediment',
   'hydropower',
   'lowlands',

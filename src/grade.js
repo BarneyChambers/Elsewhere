@@ -2,6 +2,7 @@ import { coastalCeiling } from './geography.js';
 import { karstDetail } from './karst.js';
 import { hydroGround } from './hydropower.js';
 import { polderGround } from './lowlands.js';
+import { ghostGround } from './ghost.js';
 import { clamp, mix, dist, dist2, centerBox, centroid, lerp, sub, dot, normal, length } from './math.js';
 import { findSites } from './network.js';
 import { waterfront } from './coast.js';
@@ -127,6 +128,9 @@ export class BuiltGround {
     this.shelf.clear();
   }
   height(x, z) {
+    return ghostGround(this.w, x, z, this.baseHeight(x, z));
+  }
+  baseHeight(x, z) {
     return polderGround(
       this.w,
       x,
@@ -136,7 +140,7 @@ export class BuiltGround {
   }
   floor(f, ids, ...constraints) {
     if (f.split) return f.split.front - floorFinish;
-    if ((f.port || f.campus || f.hydro || f.polder || f.abbey) && f.structure)
+    if ((f.port || f.campus || f.hydro || f.polder || f.abbey || f.ghost) && f.structure)
       return f.structure.start - floorFinish;
     const c = centroid(f.p),
       h = this.height(...c, ...constraints);
@@ -158,7 +162,9 @@ export class BuiltGround {
 export const floorFinish = 0.085;
 export { gradeBlend, gradeStep, gradeEase };
 export const buildingHeight = t =>
-  Math.max(3.12, clamp(parseFloat(t.height) || (+t['building:levels'] || 1) * 3.18 + 0.24, 2.4, 560));
+  t.building === 'ruins' && parseFloat(t.height) > 0
+    ? clamp(parseFloat(t.height), 0.05, 560)
+    : Math.max(3.12, clamp(parseFloat(t.height) || (+t['building:levels'] || 1) * 3.18 + 0.24, 2.4, 560));
 
 export function builtFeature(f) {
   const t = f.tags;

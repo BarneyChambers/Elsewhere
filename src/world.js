@@ -5,6 +5,7 @@ import { workingPort, portDestinations } from './port.js';
 import { universityDestinations } from './university.js';
 import { karstIn, karstDestinations, karstAt, primaryKarst } from './karst.js';
 import { abbeyDestinations } from './abbey.js';
+import { ghostAt, ghostTownsIn, primaryGhostTown, ghostDestinations } from './ghost.js';
 import { hillsideHomes } from './hillside-home.js';
 import { cityLevels, interchangeTour } from './interchange.js';
 import { GENERATOR_ID } from './revision.js';
@@ -138,6 +139,7 @@ export class World {
       campuses: 84,
       relief: 420,
       formations: 26,
+      ghosts: 192,
       limestone: 2048,
       places: 19800,
       conurbations: 9,
@@ -168,6 +170,7 @@ export class World {
   clear() {
     this.grade.clear();
     this._limestoneCell = null;
+    this._ghostCell = null;
     this._hydroCell = null;
     for (const v of Object.values(this)) if (v instanceof LRU) v.clear();
   }
@@ -279,10 +282,22 @@ export class World {
     if (this._abbey === undefined) this._abbey = primaryKarst(this, true)?.abbey || null;
     return this._abbey;
   }
+  ghostTown(origin) {
+    if (origin) return ghostAt(this, ...origin);
+    if (this._ghostTown === undefined) this._ghostTown = primaryGhostTown(this);
+    return this._ghostTown;
+  }
   heritageDestinations(origin) {
     const home = this.monastery();
     const local = origin && this.monastery(origin);
-    return [...(local && local.id !== home?.id ? abbeyDestinations(local) : []), ...abbeyDestinations(home)];
+    const ghost = this.ghostTown();
+    const nearby = origin && this.ghostTown(origin);
+    return [
+      ...(local && local.id !== home?.id ? abbeyDestinations(local) : []),
+      ...(nearby && nearby.id !== ghost?.id ? ghostDestinations(nearby) : []),
+      ...abbeyDestinations(home),
+      ...ghostDestinations(ghost)
+    ];
   }
   damsIn(b) {
     if (
@@ -647,7 +662,7 @@ export class World {
     function append(f, detail = z) {
       // Route queries use the regional road zoom even when their two
       // endpoints are on a local footpath or an individual front step.
-      if (opts.roadsOnly && z >= 13 && f?.tags.highway && (f.abbey || f.hydro || f.polder)) detail = 19;
+      if (opts.roadsOnly && z >= 13 && f?.tags.highway && (f.abbey || f.ghost || f.hydro || f.polder)) detail = 19;
       if (fixtures && f?.tags.building && f.kind === 'area' && hits(f.box, fixtures.box))
         fixtures.buildings.push(f);
       if (
@@ -676,6 +691,7 @@ export class World {
         opts.poisOnly &&
         !(
           f.landmark ||
+          (f.ghost && ['town', 'pit', 'works'].includes(f.ghost.kind)) ||
           (f.polder && ['polder', 'quarter', 'pump', 'mill', 'waterbus', 'beacon'].includes(f.polder.kind)) ||
           f.port?.kind === 'port' ||
           (f.hydro && ['dam', 'pool', 'hall'].includes(f.hydro.kind)) ||
@@ -705,6 +721,7 @@ export class World {
           !f.hydro &&
           !f.polder &&
           !f.abbey &&
+          !f.ghost &&
           !f.delta &&
           t.waterway !== 'waterfall' &&
           t.highway !== 'turning_circle'
@@ -822,6 +839,8 @@ export class World {
             .filter(Boolean)
         : [];
     for (const a of abbeys) if (hits(a.box, b)) for (const f of a.parts) append(f);
+    const ghosts = z >= 11 ? ghostTownsIn(this, pad(b, 2100)) : [];
+    for (const s of ghosts) if (hits(s.box, b)) for (const f of s.parts) append(f);
     if (z >= 10 && !opts.roadsOnly && !opts.poisOnly)
       for (const f of sedimentCoast(this)?.features || []) if (f.kind !== 'line') append(f);
     if (z >= 12 && !opts.roadsOnly && !opts.poisOnly)
@@ -963,6 +982,11 @@ export class World {
       if (access) for (const box of neighbourhoods) constraints.push(...sheets(this, box, 14, 'sea'));
       else if (z >= 14) constraints.push(...detailedSea);
       corridors = corridorIndex(constraints, corridorBox, z < 12 ? 590 : 92, p => land(this, ...p) > 0);
+      // Reserve the whole former town, including the last edge of its
+      // concave boundary. A track must not enter through the open end of
+      // a polyline or cut across a deserted yard on a short route query.
+      for (const { claim } of ghosts)
+        corridors.add(claim.box, { area: claim.p, buffer: claim.box });
       if (gradeAccess) corridors.gradeAccess = gradeAccess;
       // A street beside a railway may have a usable pavement on just one
       // side. Generate the same paths as the map, only on failed approaches.
@@ -997,11 +1021,13 @@ export class World {
         for (const s of schemes) yards.push(s.pool, s.works);
         if (polder) yards.push(polder.claim);
         for (const a of abbeys) yards.push(a.claim);
+        for (const s of ghosts) yards.push(s.claim);
         for (const f of cultivatedLand(this, rural, z, towns, trunks, waters, sites, yards)) {
           // Hedges belong to the uncut field. A reclaimed plot has a
           // ditch on its boundary and must not inherit a mainland hedge.
           if (polder && f.tags.barrier === 'hedge' && hits(polder.claim.box, f.box)) continue;
           if (f.tags.barrier === 'hedge' && abbeys.some(a => hits(a.claim.box, f.box))) continue;
+          if (f.tags.barrier === 'hedge' && ghosts.some(s => hits(s.claim.box, f.box))) continue;
           if (fixtures && f.kind === 'line' && f.tags.highway) fixtures.paths.push(f);
           append(f);
         }

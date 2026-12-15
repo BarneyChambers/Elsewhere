@@ -76,6 +76,9 @@ const searchAliases = {
   pumping_station: 'pumping stations|pump house|pump houses|drainage pump|pumps',
   polder: 'polders|reclaimed land',
   monastery: 'monasteries|abbey|abbeys|cliff monastery|cliff monasteries',
+  ghost_town: 'ghost town|ghost towns|abandoned settlement|abandoned settlements|abandoned village',
+  old_quarry: 'quarry|quarries|clay pit|clay pits|abandoned quarry|old quarry',
+  former_works: 'abandoned works|old works|brickworks|stone works',
   windmill: 'windmills|drainage mill',
   canal_district: 'canal district|canal city|canal quarter|canal cities',
   waterbus: 'water bus|water buses|waterbus|waterbuses|canal boat|canal boats',
@@ -278,6 +281,7 @@ export function nearby(world, origin, query = '', options = {}) {
             waterbus: 'waterbus'
           }[f.polder.kind]) ||
         (f.hydro && { dam: 'dam', pool: 'reservoir', hall: 'turbine_hall' }[f.hydro.kind]) ||
+        (f.ghost && { town: 'ghost_town', pit: 'old_quarry', works: 'former_works' }[f.ghost.kind]) ||
         (f.port?.kind === 'port' && 'container_port') ||
         t.shop ||
         (t.amenity === 'ferry_terminal' && t.ferry === 'no' ? 'landing_stage' : t.amenity) ||
@@ -308,6 +312,8 @@ export function nearby(world, origin, query = '', options = {}) {
       const p =
         f.abbey?.door ||
         f.abbey?.centre ||
+        f.ghost?.door ||
+        f.ghost?.centre ||
         f.polder?.door ||
         (f.polder?.kind === 'waterbus' && world.lowlands().stops[0].stop.p[0]) ||
         f.hydro?.door ||

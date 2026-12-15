@@ -450,7 +450,7 @@ function texture(ctx, cls, sx, sy) {
 // a business marker from the building that contains it.
 function enabledOnMap(f, layers) {
   const t = f.tags;
-  if (f.abbey) {
+  if (f.abbey || f.ghost) {
     if (t.building) return layers.buildings !== false;
     if (f.kind === 'area') return layers.land !== false;
   }
@@ -584,6 +584,10 @@ export function renderMap(ctx, features, camera, opts = {}) {
     if (f.abbey) {
       historicSites.push(f);
       if (f.kind === 'area' && !t.building) continue;
+    }
+    if (f.ghost) {
+      historicSites.push(f);
+      if (f.kind === 'area' || t.railway === 'abandoned') continue;
     }
     if (f.polder) {
       reclaimed.push(f);
@@ -1392,10 +1396,88 @@ export function renderMap(ctx, features, camera, opts = {}) {
     });
   ctx.restore();
 }
-// The ship canal and the field drains are separate hydraulic systems.
-// Draw the blue lines first so bridges can carry a normal road casing.
+// Broken outlines distinguish abandoned shells from the remaining
+// roofed buildings. The quarry bands follow the actual haul-road runs.
+function drawGhostTown(ctx, fs, project, px, z) {
+  const historic = fs.filter((f) => f.ghost);
+  ctx.save();
+  function mark(ps, fill, line, width, dash = []) {
+    ctx.beginPath();
+    ctx.moveTo(...project(ps[0]));
+    for (const p of ps.slice(1)) ctx.lineTo(...project(p));
+    if (fill) {
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+    if (line) {
+      ctx.setLineDash(dash);
+      ctx.lineWidth = width;
+      ctx.strokeStyle = line;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+  for (const kind of ['town', 'green', 'yard', 'pit', 'tram'])
+    for (const f of historic) {
+      if (f.ghost.kind !== kind) continue;
+      if (kind === 'town') mark(f.p, '#e5e0c9', '#957860', 1.25, [6, 5]);
+      if (kind === 'green') mark(f.p, '#b5c499');
+      if (kind === 'yard') mark(f.p, '#cfbfae', '#947964', 0.9);
+      if (kind === 'pit') {
+        mark(f.p, '#d2b298', '#8a624e', 1);
+        const { centre, u, v } = f.ghost;
+        for (const [i, color] of ['#c29a77', '#af8366', '#906650'].entries()) {
+          const start = 136 - 84 - i * 15;
+          mark(
+            rectangle(add(centre, v, (start - 10) / 2), u, 87 - i * 3, start + 10),
+            color,
+            '#855e46',
+            0.66
+          );
+        }
+      }
+      if (kind === 'tram') {
+        mark(f.p, null, '#5d5449', Math.max(1.65, 1.32 * px), [10, 3, 3, 3]);
+        if (z >= 16) mark(f.p, null, '#635a4b', Math.max(4, 2.96 * px), [1, Math.max(5, 2.7 * px)]);
+      }
+    }
+  for (const f of historic) {
+    const { condition, kind } = f.ghost;
+    if (condition) {
+      const high = condition === 'roofed',
+        base = condition === 'foundation';
+      mark(
+        f.p,
+        high ? '#b47959' : base ? '#d4d0b0' : '#d7ab88',
+        base ? '#8e8e70' : '#7b523e',
+        Math.max(1.05, Math.min(3.1, 0.68 * px)),
+        high ? [] : base ? [2, 3] : [7, 3]
+      );
+      if (z >= 17.4 && !high) {
+        const [a, b, c, d] = f.p;
+        mark([lerp(a, c, 0.24), lerp(a, c, 0.76)], null, '#9f785c', 1.12);
+        mark([lerp(b, d, 0.24), lerp(b, d, 0.76)], null, '#9f785c', 1.12);
+      }
+    }
+    if (['tank', 'chimney', 'gantry', 'register'].includes(kind)) {
+      const [x, y] = project(f.p[0]),
+        radius = Math.max(2.7, px * (kind === 'tank' ? 3.65 : kind === 'register' ? 1 : 2.3));
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fillStyle = kind === 'tank' ? '#56747c' : '#8e482f';
+      ctx.fill();
+      ctx.strokeStyle = '#fff2ce';
+      ctx.lineWidth = 1.21;
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
 function drawHistoricSites(ctx, fs, project, px, z) {
   ctx.save();
+  if (fs.some(f => f.ghost)) drawGhostTown(ctx, fs, project, px, z);
   for (const f of fs) {
     const a = f.abbey;
     if (!a) continue;
@@ -1434,6 +1516,8 @@ function drawHistoricSites(ctx, fs, project, px, z) {
   ctx.restore();
 }
 
+// The ship canal and the field drains are separate hydraulic systems.
+// Draw the blue lines first so bridges can carry a normal road casing.
 function drawLowlands(ctx, fs, project, px, z) {
   const colors = {
     wheat: '#e3d491',
@@ -2128,22 +2212,25 @@ function drawLabels(
   for (const stripe of zebras) reserve(...stripe);
   if (layers.labels === false) return drawDirections(ctx, roads, px, project, w, h, reserve);
   for (const f of historicSites) {
-    const kind = f.abbey?.kind;
+    const kind = f.abbey?.kind || f.ghost?.kind;
     if (!(
       kind === 'close' ||
+      kind === 'town' ||
+      (f.ghost && z >= 15.5 && ['pit', 'tank', 'works', 'school', 'store'].includes(kind)) ||
+      (f.ghost && z >= 17.7 && ['chimney', 'hall', 'gantry'].includes(kind)) ||
       (kind === 'trailhead' && z >= 15) ||
       (['guest', 'cell', 'church', 'bell', 'belfry', 'dormitory', 'refectory'].includes(kind) && z >= 18)
     ))
       continue;
-    const [x, base] = project(f.abbey.centre || f.p[0]);
+    const [x, base] = project((f.abbey || f.ghost).centre || f.p[0]);
     const y = base - (kind === 'close' ? Math.max(20, px * 25) : 12);
-    const text = f.tags.name;
+    const text = f.tags.name + (kind === 'town' ? ' · abandoned ' + f.ghost.empty : '');
     ctx.font = '600 12px "Noto Sans", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const width = ctx.measureText(text).width + 12;
     if (!reserve(x, y, width, 20, 3)) continue;
-    if (kind === 'close') {
+    if (kind === 'close' || kind === 'town') {
       ctx.fillStyle = '#86482f';
       ctx.fillRect(x - width / 2, y - 10, width, 20);
       ctx.fillStyle = '#fff6e4';
