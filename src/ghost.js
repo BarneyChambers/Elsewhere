@@ -139,6 +139,7 @@ function settleProspect(w, cell) {
 }
 
 export function ghostTownsIn(w, b) {
+  if (!w.ghosts) return [];
   const out = [];
   eachCell(b, ghostCellSize, (i, j) => {
     const cell = prospectCell(w, i, j);
@@ -149,6 +150,7 @@ export function ghostTownsIn(w, b) {
   return out;
 }
 export function ghostAt(w, x, y) {
+  if (!w.ghosts) return null;
   const cell = prospectCell(w, Math.floor(x / ghostCellSize), Math.floor(y / ghostCellSize));
   if (!cell.box || x < cell.box[0] || y < cell.box[1] || x > cell.box[2] || y > cell.box[3]) return null;
   const s = settleProspect(w, cell);

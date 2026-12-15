@@ -4,6 +4,14 @@ import { World, route, roadGraph, pathfind, extract, toGeoJSON, toOSM, structure
 import { add, normal, lerp, dist, segDist2, centerBox, overlaps, contains, intersection } from '../src/math.js';
 import { contextAt } from '../src/landscape.js';
 import { floorFinish } from '../src/grade.js';
+import { ghostAt, ghostGround, ghostTownsIn } from '../src/ghost.js';
+
+test('partial terrain providers without settlement data retain their own ground', () => {
+  const terrain = { s: 13 };
+  assert.equal(ghostAt(terrain, 3, 8), null);
+  assert.equal(ghostGround(terrain, 3, 8, 29), 29);
+  assert.deepEqual(ghostTownsIn(terrain, [0, 0, 1800, 1800]), []);
+});
 
 const world = new World('Halcyon'),
   s = world.ghostTown();
