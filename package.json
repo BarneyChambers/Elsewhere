@@ -6,6 +6,7 @@
   "exports": "./src/index.js",
   "scripts": {
     "build": "node tools/build.mjs",
+    "pair": "node tools/pair.mjs",
     "test": "node --test",
     "export": "node tools/export.mjs"
   },

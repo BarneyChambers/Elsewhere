@@ -1001,7 +1001,14 @@ function loadingDrive(corridors, site, entry, onLand) {
 // Place frontages along the actual edges of the block. Corner lots compete
 // for area by deterministic priority and are tested against the whole block.
 export function develop(b, town, corridors, detail = 19, world, packLot, survey) {
-  const sites = survey ? [] : null;
+  const hillside = b.hillside && b.kind === 'residential' && detail >= 15 && world?.grade;
+  // A raised garden needs the whole parcel, including neighbouring claims.
+  // Run the detailed pass even for a compact display packet on those blocks.
+  if (hillside) {
+    detail = 19;
+    packLot = undefined;
+  }
+  const sites = survey || hillside ? [] : null;
   const out = [],
     { id, kind, ps, s, density, A, c } = b;
   if (kind === 'open') return [];
@@ -1324,6 +1331,6 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
     }
     return true;
   });
-  if (sites?.length) surveyPlots(b, town, sites, taken, visible, clearPlot, survey);
+  if (sites?.length) surveyPlots(b, town, sites, taken, visible, clearPlot, survey, hillside && world);
   return visible;
 }

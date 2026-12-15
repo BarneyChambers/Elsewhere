@@ -1,4 +1,5 @@
 import { add, area, bounds, dist, hits, lerp, normal, pad, ringsIntersect, segDist2, Grid } from './math.js';
+import { hillsideHome } from './hillside-home.js';
 
 // Model the access as a strip even when a low-detail view skips drawing
 // the walk. Create vertices only when another candidate actually gets close.
@@ -198,7 +199,7 @@ function terraceBoundary(site) {
   return ring;
 }
 
-export function surveyPlots(block, town, sites, taken, features, clear, survey) {
+export function surveyPlots(block, town, sites, taken, features, clear, survey, hillsideWorld) {
   const used = new Grid(40);
   const index = new Map();
   for (const f of features) {
@@ -224,7 +225,8 @@ export function surveyPlots(block, town, sites, taken, features, clear, survey) 
   }
   for (const site of sites) {
     const { id, streetId, setback, plotBox: box } = site;
-    if (!hits(box, survey.bounds)) continue;
+    if (hillsideWorld) hillsideHome(hillsideWorld, site, index, features);
+    if (!survey || !hits(box, survey.bounds)) continue;
     const p = site.row ? terraceBoundary(site) : site.plot;
     const building = index.get(id),
       t = building.tags;
@@ -247,6 +249,11 @@ export function surveyPlots(block, town, sites, taken, features, clear, survey) 
       buildingId: id,
       streetId: access ? streetId : null,
       entranceId: door?.id ?? null,
+      ...(building.split && {
+        rearEntranceId: building.split.rearEntranceId,
+        gardenId: building.split.gardenId,
+        split: building.split
+      }),
       accessId: access?.id ?? null,
       tenantIds: tenant ? [tenant.id] : [],
       landuse: block.kind,

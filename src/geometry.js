@@ -87,6 +87,9 @@ export function pieceFeature(f, rings, i) {
   if (f.aviation) extra.aviation = f.aviation;
   if (f.landmark) Object.assign(extra, { landmark: f.landmark, focus: f.focus, city: f.city, design: f.design });
   if (f.site) extra.site = f.site;
+  if (f.split) extra.split = f.split;
+  if (f.structure) extra.structure = f.structure;
+  if (f.propertyId) extra.propertyId = f.propertyId;
   return polygon(f.id + (i ? '#' + i : ''), p, f.tags, extra);
 }
 

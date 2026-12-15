@@ -1,0 +1,209 @@
+import { clamp, mix, dist, centerBox, centroid, lerp, sub, dot, normal, length } from './math.js';
+import { findSites } from './network.js';
+
+// A single continuous datum for both clients. Use globally anchored knots
+// so a footprint or street does not change at a query or sector boundary.
+const gradeStep = 16,
+  gradeField = 512,
+  gradeRegion = 4096;
+const gradeEase = x => clamp(x) ** 2 * (3 - 2 * clamp(x));
+function gradeBlend(a, b, c, d, t) {
+  const s = 1 - t;
+  return (a * s * s * s + b * (4 + t * t * (3 * t - 6)) + c * (4 + s * s * (3 * s - 6)) + d * t * t * t) / 6;
+}
+function gradeCache(map, key, limit, fn) {
+  if (map.has(key)) return map.get(key);
+  if (map.size >= limit) map.delete(map.keys().next().value);
+  const r = fn();
+  map.set(key, r);
+  return r;
+}
+function gradeSpline(fn, x, z, scale) {
+  const a = x / scale,
+    b = z / scale,
+    i = Math.floor(a),
+    j = Math.floor(b),
+    t = a - i;
+  const row = y => gradeBlend(fn(i - 1, y), fn(i, y), fn(i + 1, y), fn(i + 2, y), t);
+  return gradeBlend(row(j - 1), row(j), row(j + 1), row(j + 2), b - j);
+}
+export class BuiltGround {
+  constructor(w) {
+    this.w = w;
+    this.sites = new Map();
+    this.broad = new Map();
+    this.samples = new Map();
+    this.coarse = (x, z) =>
+      gradeCache(this.broad, x + ':' + z, 768, () => w.terrainAt(x * gradeField, z * gradeField).elevation);
+    this.fine = (x, z) =>
+      gradeCache(this.samples, x + ':' + z, 16384, () => this.sample(x * gradeStep, z * gradeStep));
+  }
+  towns(x, z) {
+    const i = Math.floor(x / gradeRegion),
+      j = Math.floor(z / gradeRegion);
+    return gradeCache(this.sites, i + ':' + j, 12, () => {
+      const c = [(i + 0.5) * gradeRegion, (j + 0.5) * gradeRegion];
+      const nearby = findSites(this.w, centerBox(c, 8900));
+      const cities = findSites(this.w, centerBox(c, 43200), 0);
+      const places = nearby.filter(s => s.t !== 0).concat(cities);
+      return places
+        .filter(s => dist(c, s.p) < s.extent + gradeRegion * 0.71 + 1700)
+        .map(s => ({
+          p: s.p,
+          h: this.w.terrainAt(...s.p).elevation,
+          r: s.extent,
+          mean: gradeSpline(this.coarse, ...s.p, gradeField),
+          port: !!s.coast
+        }));
+    });
+  }
+  sample(x, z, t = this.w.terrainAt(x, z)) {
+    const h = t.elevation;
+    if (t.ocean || h <= 0) return 0;
+    let weight = 0,
+      value = 0;
+    for (const s of this.towns(x, z)) {
+      const d = Math.hypot(x - s.p[0], z - s.p[1]);
+      // The boundary is an extent, not the last flat street. Ease off
+      // inside it. A hamlet should not flatten the next mountain road.
+      // Keep the longer coastal ramp to meet low quays without a cliff.
+      const apron = s.port ? (s.r < 600 ? 720 : 1680) : clamp(s.r * 0.41, 165, 1380);
+      const k = gradeEase((s.r + apron - d) / (apron + (s.port ? 0 : s.r * 0.39)));
+      if (!k) continue;
+      const local = gradeSpline(this.coarse, x, z, gradeField);
+      // Anchor a town at its actual altitude, retaining broad contours and
+      // a little local relief. Avoid large gradients at the edge of a port.
+      const slope = s.port ? 0.07 : 0.28;
+      const street = s.h + (local - s.mean) * slope + (h - s.h) * 0.038;
+      value += Math.max(0, street) * k;
+      weight += k;
+    }
+    if (!weight) return h;
+    const grade = mix(h, value / weight, Math.min(1, weight));
+    return h < 18 ? mix(h, grade, gradeEase(h / 18)) : grade;
+  }
+
+  clear() {
+    this.sites.clear();
+    this.broad.clear();
+    this.samples.clear();
+  }
+  height(x, z) {
+    return gradeSpline(this.fine, x, z, gradeStep);
+  }
+  floor(f, ids, ...constraints) {
+    if (f.split) return f.split.front - floorFinish;
+    const c = centroid(f.p),
+      h = this.height(...c, ...constraints);
+    const door = ids?.get(f.id + '/door')?.p[0] ?? (/\/lot\d+-\d+$/.test(f.id) ? lerp(f.p[0], f.p[1], 0.5) : null);
+    // Grade a street house from the front pavement. Opposite rows then
+    // agree on the road height, even on steep hillsides. With a 48 m
+    // query halo and 19 m maximum influence every owner sees this door.
+    if (!door || Math.max(f.box[2] - f.box[0], f.box[3] - f.box[1]) > 28) return h;
+    const d = dist(c, door);
+    if (d < 0.01) return h;
+    const target = this.height(
+      door[0] + ((door[0] - c[0]) * 3.25) / d,
+      door[1] + ((door[1] - c[1]) * 3.25) / d,
+      ...constraints
+    );
+    return h + clamp((target - h) * 0.87, -0.94, 0.94);
+  }
+}
+export const floorFinish = 0.085;
+export { gradeBlend, gradeStep, gradeEase };
+export const buildingHeight = t =>
+  Math.max(3.12, clamp(parseFloat(t.height) || (+t['building:levels'] || 1) * 3.18 + 0.24, 2.4, 560));
+
+export function builtFeature(f) {
+  const t = f.tags;
+  return !!(
+    f.structure ||
+    t.building ||
+    t.entrance ||
+    t.bridge ||
+    t.railway ||
+    t.highway ||
+    t.leisure === 'garden' ||
+    t.man_made === 'pier' ||
+    t.barrier === 'retaining_wall'
+  );
+}
+
+// A pair of endpoints is kept in world space. Clipping or noding a stair
+// cannot put its new start back at the bottom of the original flight.
+export function structureAt(structure, p, ground) {
+  if (!structure) return ground;
+  if (structure.end == null) return structure.start;
+  const axis = sub(structure.b, structure.a);
+  const t = clamp(dot(sub(p, structure.a), axis) / (dot(axis, axis) || 1));
+  return mix(structure.start, structure.end, t);
+}
+
+// Floor as a function of position along the fall line. The middle strip is
+// a clear stair with a wall on either side. Collision uses a smooth ramp.
+export function splitFloor(s, p) {
+  const d = dot(sub(p, s.origin), normal(s.u));
+  return mix(s.front, s.rear, clamp((d - s.start) / (s.end - s.start)));
+}
+
+function streetOffset(t) {
+  if (t.layer != null && Number.isFinite(+t.layer)) return +t.layer * (t.railway ? 6 : 4.8);
+  if (t.tunnel || t.location === 'underground') return -4.8;
+  if (t.bridge) return 4.8;
+  return 0;
+}
+
+export function elevationProfile(grade, f, index) {
+  if (!f?.p?.length || !f.tags) throw new TypeError('Expected an Elsewhere feature');
+  const t = f.tags,
+    isHouse = f.kind === 'area' && !!t.building;
+  const parent = t.entrance && index?.get(f.entranceFor ?? f.id.replace(/\/door$/, ''));
+  const owner = isHouse ? f : parent?.tags.building ? parent : null;
+  const base = owner ? grade.floor(owner, index) + floorFinish : null;
+  const offset = streetOffset(t);
+  const samples = [];
+  const sample = (p, metres) => {
+    const ground = grade.height(...p);
+    const structure = f.structure
+      ? structureAt(f.structure, p, ground)
+      : owner?.split
+        ? splitFloor(owner.split, p)
+        : (base ?? ground + offset);
+    samples.push({ p, ground, structure, ...(metres != null && { metres }) });
+  };
+  if (f.kind === 'line') {
+    // Sample the centre of a two-vertex bridge too. Bound work on trunk
+    // roads while keeping every original vertex and both ends of ramps.
+    let s = 0;
+    const step = Math.max(12, length(f.p) / 256);
+    sample(f.p[0], 0);
+    for (let k = 1; k < f.p.length; k++) {
+      const a = f.p[k - 1],
+        b = f.p[k],
+        span = dist(a, b);
+      const count = Math.max(1, Math.ceil(span / step), t.bridge || t.tunnel ? 2 : 1);
+      for (let j = 1; j <= count; j++) {
+        sample(j === count ? b : lerp(a, b, j / count), s + (span * j) / count);
+      }
+      s += span;
+    }
+    // Legacy bridge and tunnel tags have a stacking order, but no design
+    // survey. Blend their estimated clearance to grade at each abutment.
+    if (offset && !f.structure && (t.bridge || t.tunnel) && !t.railway) {
+      for (const q of samples)
+        q.structure = q.ground + offset * clamp(Math.min(q.metres, s - q.metres) / Math.min(60, s / 2 || 1));
+    }
+  } else for (const p of f.p) sample(p);
+  const first = samples[0];
+  const ground = isHouse ? grade.height(...centroid(f.p)) : first.ground;
+  const height = isHouse ? buildingHeight(t) : 0;
+  return {
+    ground,
+    structure: f.structure ? first.structure : (base ?? first.structure),
+    ...(isHouse && { height, top: (f.split?.rear ?? base) + height }),
+    ...(f.split && { split: f.split }),
+    samples,
+    estimated: !f.structure && !owner?.split && offset !== 0
+  };
+}

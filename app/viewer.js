@@ -802,17 +802,20 @@ function refreshPlaces() {
   const q = searchText($('search').value),
     list = $('place-list');
   const mountainTour = tourKind === 'climbs',
+    levelTour = tourKind === 'levels',
     wildernessTour = tourKind === 'wilderness';
   const inTour = placeMode === 'explore' && (landmarkRows !== null || tourRows !== null);
   const mode = placeMode === 'explore' && !inTour && q && categoryOf(q) ? 'nearby' : placeMode;
   $('search').placeholder = inTour
     ? landmarkRows !== null
       ? 'Landmark, city or type'
-      : wildernessTour
-        ? 'Peak or landscape'
-        : mountainTour
-          ? 'Road name or number'
-          : 'Neighbourhood or street style'
+      : levelTour
+        ? 'Place or structure'
+        : wildernessTour
+          ? 'Peak or landscape'
+          : mountainTour
+            ? 'Road name or number'
+            : 'Neighbourhood or street style'
     : {
         countries: 'Country, capital or language',
         languages: 'Language or region',
@@ -866,6 +869,22 @@ function refreshPlaces() {
             refreshPlaces();
           }
         );
+      };
+    } else if (site?.tour) {
+      btn.onclick = () => {
+        const rows = tourRows,
+          query = $('search').value;
+        // On a phone the inspector covers the bottom half of the map.
+        const lift = map.clientWidth <= 710 ? map.clientHeight * 0.24 * metersPerPixel(z) : 0;
+        jumpTo(p[0], p[1] + lift, z);
+        inspectFeature(site.feature, () => {
+          panel('places');
+          placeMode = 'explore';
+          tourKind = site.tour;
+          tourRows = rows;
+          $('search').value = query;
+          refreshPlaces();
+        });
       };
     } else if (site) {
       btn.classList.add('landmark-entry');
@@ -1011,11 +1030,13 @@ function refreshPlaces() {
       'button',
       'small wide',
       loading
-        ? wildernessTour
-          ? 'Finding remote forests…'
-          : mountainTour
-            ? 'Finding passes…'
-            : 'Finding streets…'
+        ? levelTour
+          ? 'Surveying levels…'
+          : wildernessTour
+            ? 'Finding remote forests…'
+            : mountainTour
+              ? 'Finding passes…'
+              : 'Finding streets…'
         : open
           ? 'Back to all places'
           : 'Explore city neighbourhoods'
@@ -1060,11 +1081,31 @@ function refreshPlaces() {
       mountains.id = 'mountain-tour';
       mountains.insertAdjacentHTML('afterbegin', iconSVG('terrain', 16));
       mountains.onclick = () => startTour('climbs');
-      atlas.append(icons, tour, mountains, countries);
-      list.append(atlas, wildernessButton());
+      const levels = el('button', 'small', 'City levels');
+      levels.id = 'levels-tour';
+      levels.insertAdjacentHTML('afterbegin', iconSVG('layers', 16));
+      levels.onclick = () => startTour('levels');
+      atlas.append(icons, tour, mountains, countries, wildernessButton(), levels);
+      list.append(atlas);
     } else list.append(tour);
     if (open) {
       if (loading) return;
+      if (levelTour) {
+        list.append(el('div', 'eyebrow', 'City levels'));
+        for (const a of tourRows) {
+          if (
+            q &&
+            !searchText(
+              [a.name, a.description, a.feature.split ? 'raised garden hillside stairs' : ''].join(' ')
+            ).includes(q)
+          )
+            continue;
+          row(a.name, a.description, a.p, a.z, a.icon, { ...a, tour: 'levels' });
+        }
+        if (!items.size)
+          list.append(el('p', null, q ? 'No matching places.' : 'No suitable sites found in this sample.'));
+        return;
+      }
       if (wildernessTour) {
         list.append(el('div', 'eyebrow', 'Wilderness'));
         for (const a of tourRows) {
@@ -1251,7 +1292,9 @@ function selectFeature(p) {
     else surveyAt(p);
     return;
   }
-  const parent = f.site && shot.fs.find(q => q.id === f.site && q.landmark);
+  const parent =
+    (f.propertyId && shot.fs.find(q => q.id === f.propertyId && q.split)) ||
+    (f.site && shot.fs.find(q => q.id === f.site && q.landmark));
   inspectFeature(parent || f, null, p);
 }
 function inspectFeature(f, back = null, selection = null) {
@@ -1270,6 +1313,7 @@ function inspectFeature(f, back = null, selection = null) {
         ? measure(length(f.p))
         : 'Point';
   const landmark = Boolean(f.landmark);
+  const split = f.split;
   $('inspect').scrollTop = 0;
   const river = f.tags.waterway || f.tags.water === 'river' ? lookupWorld.riverProfile(f.id) : null;
   const hillside =
@@ -1282,7 +1326,7 @@ function inspectFeature(f, back = null, selection = null) {
       : null;
   const profile = river || (hillside && hillside.max - hillside.min >= 15 ? hillside : null);
   const aviation = inspectAirport(f);
-  $('inspect').classList.toggle('has-facts', landmark || !!profile || aviation);
+  $('inspect').classList.toggle('has-facts', landmark || !!split || !!profile || aviation);
   $('tag-group').hidden = false;
   showSurvey(profile, selection, f);
   const nation = f.tags.place === 'country' && f.capital;
@@ -1305,17 +1349,28 @@ function inspectFeature(f, back = null, selection = null) {
                 measure(river.metres) +
                 ' section'
               : description + ' · generated feature';
-  $('illustration').hidden = !landmark;
-  $('tag-group').open = !landmark && !profile && !aviation;
-  if (landmark) {
-    drawArchitecture($('elevation'), f);
+  $('illustration').hidden = !landmark && !split;
+  $('tag-group').open = !landmark && !profile && !aviation && !split;
+  if (landmark || split) {
+    if (split) {
+      $('kind').textContent = 'Split-level home · ' + description + ' footprint';
+      drawSplitSection($('elevation'), f, lookupWorld);
+    } else drawArchitecture($('elevation'), f);
     $('architectural-facts').replaceChildren();
-    const facts = [
-      ['Built', f.tags.start_date],
-      ['Height', f.tags.height + ' m']
-    ];
-    if (size) facts.push(['Footprint', description]);
-    else facts.push(['Material', word(f.tags.material)]);
+    const facts = split
+      ? [
+          ['Front door', split.front.toFixed(1) + ' m'],
+          ['Rear door', split.rear.toFixed(1) + ' m'],
+          ['Garden', split.garden.toFixed(1) + ' m']
+        ]
+      : [
+          ['Built', f.tags.start_date],
+          ['Height', f.tags.height + ' m']
+        ];
+    if (!split) {
+      if (size) facts.push(['Footprint', description]);
+      else facts.push(['Material', word(f.tags.material)]);
+    }
     for (const [key, value] of facts) {
       const item = el('div');
       item.append(el('small', null, key), el('b', null, value));

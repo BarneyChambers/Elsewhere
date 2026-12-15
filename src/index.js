@@ -5,6 +5,7 @@ export { extract, clipFeatures, toOSM, toGeoJSON, projection, ANCHOR } from './e
 export { roadGraph, pathfind, route } from './path.js';
 export { renderMap, loadSymbols } from './render.js';
 export { architectureAt } from './architecture.js';
+export { builtFeature, structureAt, splitFloor } from './grade.js';
 export { landmarkKinds } from './landmarks.js';
 export { profiles } from './names.js';
 export { isOpenAt } from './commerce.js';

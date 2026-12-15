@@ -38,6 +38,7 @@ const core = [
   'alignment',
   'express',
   'network',
+  'grade',
   'country-names',
   'politics',
   'topology',
@@ -46,6 +47,7 @@ const core = [
   'addresses',
   'commerce',
   'architecture',
+  'hillside-home',
   'parcels',
   'blocks',
   'display',
@@ -68,7 +70,7 @@ const core = [
 const engine = vendor + '\n;\n' + core;
 const render = code('src/style.js') + '\nconst C=colors;\n' + code('src/render.js');
 const workerApp = read('app/worker.js');
-const viewerApp = ['architecture', 'river', 'survey', 'aviation-panel', 'viewer']
+const viewerApp = ['architecture', 'section', 'river', 'survey', 'aviation-panel', 'viewer']
   .map(n => read('app/' + n + '.js'))
   .join('\n');
 const worker = engine + '\n' + workerApp;

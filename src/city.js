@@ -1374,6 +1374,9 @@ export function planTown(w, town, transport, waters) {
     const edge =
       town.t === 2 ? 1.46 : Math.max(0.52, (town.t === 1 ? 0.73 : 0.802) + rough + (connected ? 0.48 : 0));
     const slope = hill?.gradient ? Math.hypot(...hill.gradient(b.c, 94)) : 0;
+    // Only survey individual foundations where the settlement planner has
+    // measured a sustained slope. A high, flat plateau is still level.
+    if (hill && (hill.gradient ? slope : hill.grade) >= 0.057) b.hillside = true;
     const bluff = b.density > 0.52 && !connected && slope > 0.31;
     if (b.density > edge || bluff) {
       b.fringe = 1;

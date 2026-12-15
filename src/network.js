@@ -928,21 +928,24 @@ function passCamera(f) {
   return p && { score, p, hairpins: steep.length };
 }
 
-export function scenicRoads(w) {
+export function slopeSamples(w, attempts, low, high, minGrade, target) {
   const samples = [];
-  for (let i = 0; i < 1050; i++) {
+  for (let i = 0; i < attempts; i++) {
     const a = i * 2.39996322973,
       r = 255000 + Math.sqrt(i + 1) * 107000;
     const p = [Math.cos(a) * r, Math.sin(a) * r];
     const h = climatePoint(w, ...p, null);
-    if (h < 330 || h > 1680 || land(w, ...p) < 0.106) continue;
+    if (h < low || h > high || land(w, ...p) < 0.106) continue;
     const dx = climatePoint(w, p[0] + 400, p[1], null) - climatePoint(w, p[0] - 400, p[1], null);
     const dy = climatePoint(w, p[0], p[1] + 400, null) - climatePoint(w, p[0], p[1] - 400, null);
     const grade = Math.hypot(dx, dy) / 800;
-    if (grade < 0.06) continue;
-    samples.push({ p, score: Math.abs(grade - 0.17) + Math.abs(h - 1230) / 25000 });
+    if (grade < minGrade) continue;
+    samples.push({ p, score: Math.abs(grade - 0.17) + Math.abs(h - target) / 25000 });
   }
-  samples.sort((a, b) => a.score - b.score);
+  return samples.sort((a, b) => a.score - b.score);
+}
+export function scenicRoads(w) {
+  const samples = slopeSamples(w, 1050, 330, 1680, 0.06, 1230);
   const options = [];
   let checked = 0;
   for (const { p } of samples.slice(0, 32)) {

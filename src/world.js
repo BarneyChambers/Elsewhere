@@ -1,4 +1,6 @@
+import { hillsideHomes } from './hillside-home.js';
 import { GENERATOR_ID } from './revision.js';
+import { BuiltGround, elevationProfile, builtFeature } from './grade.js';
 import { DisplayCache } from './display.js';
 import { landmarkProgramme } from './landmarks.js';
 import { facilitiesIn, facilitiesFor, facilityReservations } from './facilities.js';
@@ -104,6 +106,7 @@ export class World {
     this.oceanName = placeName(1, this.s + 52) + ' Ocean';
     this.straitName = placeName(2, this.s + 174) + ' Sea';
     this.basin = makeBasin(this);
+    this.grade = new BuiltGround(this);
     this.version = VERSION;
     this.generatorId = GENERATOR_ID;
     const cache = clamp(options.cacheScale ?? 1, 0.04, 5);
@@ -151,6 +154,7 @@ export class World {
       this[id] = new LRU(Math.ceil(n * cache));
   }
   clear() {
+    this.grade.clear();
     for (const v of Object.values(this)) if (v instanceof LRU) v.clear();
   }
   get home() {
@@ -252,6 +256,13 @@ export class World {
   terrainAt(x, y) {
     return terrainAt(this, x, y);
   }
+  groundAt(x, y) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) throw new TypeError('Expected world coordinates');
+    return this.grade.height(x, y);
+  }
+  elevationProfile(feature, index) {
+    return elevationProfile(this.grade, feature, index);
+  }
   habitatAt(x, y) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) throw new TypeError('Expected world coordinates');
     if (land(this, x, y) < 0) return { natural: 'water', biome: coastalWater(this, x, y), fertile: 0 };
@@ -274,6 +285,9 @@ export class World {
   }
   mountainRoads() {
     return (this._mountainRoads ??= scenicRoads(this));
+  }
+  levelDestinations() {
+    return (this._levelDestinations ??= hillsideHomes(this));
   }
   roadProfile(road) {
     return roadRelief(this, road);
@@ -950,6 +964,10 @@ export class World {
       if (z >= 15 && z < 16 && !opts.roadsOnly)
         for (const f of cut) busPlatforms(this, f, towns, b, corridors, append);
     } else for (const f of physicalMainlines(streets)) append(f);
+    if (opts.elevations) {
+      const index = new Map(out.map(f => [f.id, f]));
+      return out.map(f => (builtFeature(f) ? { ...f, elevation: this.elevationProfile(f, index) } : f));
+    }
     return out;
   }
 }

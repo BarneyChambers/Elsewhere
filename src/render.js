@@ -545,9 +545,12 @@ export function renderMap(ctx, features, camera, opts = {}) {
   }
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
+  const terraces = [];
   for (const f of features) {
     if (!hits(keep, f.box) || !enabledOnMap(f, layers)) continue;
     const t = f.tags;
+    if (f.propertyId && f.kind === 'line') continue;
+    if (f.split && z >= 16 && layers.buildings !== false) terraces.push(f);
     if ((t.aeroway || t['disused:aeroway']) && f.kind === 'line') {
       if (layers.roads !== false) (t.surface === 'water' ? waterLanes : airways).push(f);
       continue;
@@ -1153,6 +1156,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
       stroke(quayRoads, paint.color, paint.w - 2 * paint.edge);
     }
   }
+  for (const f of terraces) drawSplitPlan(ctx, f.split, project, px, layers);
   for (const f of cranes) drawQuayCrane(ctx, project(f.p[0]), z);
   if (z >= 16 && layers.land !== false) {
     const size = clamp(1.87 * px, 1.55, 14.5);
@@ -1242,6 +1246,34 @@ export function renderMap(ctx, features, camera, opts = {}) {
       h,
       layers
     });
+  ctx.restore();
+}
+// Draw both roof planes and the flight up to the planted terrace in the
+// same local frame as the builder. Keep the private stair off public roads.
+function drawSplitPlan(ctx, s, project, px, layers) {
+  const [x, y] = project(s.origin);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(Math.atan2(s.u[1], s.u[0]));
+  ctx.scale(px, px);
+  const { width: w, start, end, foot, head, depth, span, endPlot } = s;
+  const slab = (a, b, c, d, col) => {
+    ctx.fillStyle = col;
+    ctx.fillRect(a, b, c, d);
+  };
+  slab(-w / 2, 0, w, start, '#75554125');
+  slab(-w / 2, end, w, depth - end, '#fff9df56');
+  slab(-w / 2, start, w, 0.95 / px, '#9a877a');
+  if (layers.land !== false) {
+    const d = endPlot - head;
+    slab(-span / 2, head, span, d, '#89b37a');
+    slab(0.2 - span / 2, head + 0.22, span - 0.4, d - 0.44, '#bfda9f');
+    for (const side of [-1, 1]) slab(side * (span / 2 - 0.87) - 0.47, head + 0.53, 0.94, d - 1.06, '#6fa36c');
+    slab(-0.78, depth, 1.56, head - depth + d * 0.55, '#f6ede1');
+    for (let i = 0; i <= 18 - s.count; i++)
+      slab(-0.82, foot + i * 0.29, 1.64, Math.min(0.14, 0.76 / px), '#92755c');
+    slab(-span / 2, endPlot - 0.24, span, 0.24, '#817464');
+  }
   ctx.restore();
 }
 function drawQuayCrane(ctx, [x, y], z) {

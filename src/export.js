@@ -83,6 +83,8 @@ export function clipFeatures(features, b) {
         if (f.airportId) piece.airportId = f.airportId;
         if (f.terminalId) piece.terminalId = f.terminalId;
         if (f.railwayLines) piece.railwayLines = f.railwayLines;
+        if (f.structure) piece.structure = f.structure;
+        if (f.propertyId) piece.propertyId = f.propertyId;
         out.push(piece);
       });
     } else if (contained && !f.surface && f.p.length < 26) out.push(f);
