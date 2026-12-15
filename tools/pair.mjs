@@ -102,8 +102,10 @@ export function pair(source, partner, { stage = false, link = false, online = fa
     );
   }
   if (link) {
-    git(source, 'config', '--local', 'elsewhere.game', game);
-    git(game, 'config', '--local', 'elsewhere.source', realpathSync(source));
+    // In a repository with worktree-specific config, an experimental
+    // pairing must not redirect builds from the primary checkout.
+    git(source, 'config', '--worktree', 'elsewhere.game', game);
+    git(game, 'config', '--worktree', 'elsewhere.source', realpathSync(source));
     console.log('Saved the local checkout paths in Git config.');
   }
   return { id, gameId };

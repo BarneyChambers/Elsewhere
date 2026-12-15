@@ -277,8 +277,65 @@ export function nodeLines(lines, { planar = false, limit = null, spacers = [] } 
   });
   return { lines: noded, crossings: [...crossings.values()] };
 }
+// Disconnected rings can sit inside another bounded face, for example
+// where several inlets interrupt a street grid. The outer walk then covers
+// the whole inner district a second time. Cut the surrounding face into
+// simple polygons with two untagged planning edges. They never enter the
+// street network, and the existing interior streets still bound their lots.
+function partitionEnclaves(out, exteriors) {
+  const groups = new Map();
+  for (const { ps, size } of exteriors) {
+    const box = bounds(ps);
+    let parent,
+      best = Infinity;
+    for (const f of out) {
+      const b = bounds(f.ps);
+      if (b[0] > box[0] || b[1] > box[1] || b[2] < box[2] || b[3] < box[3]) continue;
+      const a = area(f.ps);
+      if (a <= size + 0.001 || a >= best || !contains(ps[0], f.ps)) continue;
+      parent = f;
+      best = a;
+    }
+    if (parent) {
+      if (!groups.has(parent)) groups.set(parent, []);
+      groups.get(parent).push(ps);
+    }
+  }
+  const cuts = [];
+  for (const [parent, holes] of groups) {
+    const [x, y, r, b] = bounds(parent.ps);
+    const reach = Math.hypot(r - x, b - y) + 1;
+    // Parallel rays cannot cross. Use a local street bearing, and start
+    // at opposite support points so the cuts cannot enter their own ring.
+    const first = holes[0];
+    let longest = 0,
+      u;
+    for (const [i, p] of first.entries()) {
+      const q = first.at(i - 1);
+      if (dist2(q, p) <= longest) continue;
+      longest = dist2(q, p);
+      u = unit(sub(p, q));
+    }
+    for (const hole of holes) {
+      for (const sign of [-1, 1]) {
+        const start = hole.reduce((a, p) => (sign * dot(sub(p, a), u) > 0 ? p : a));
+        const end = [start[0] + sign * reach * u[0], start[1] + sign * reach * u[1]];
+        let hit;
+        for (const ring of [parent.ps, ...holes]) {
+          if (ring === hole) continue;
+          for (const [i, p] of ring.entries()) {
+            const h = intersection(start, end, ring.at(i - 1), p);
+            if (h && h.t > 0 && (!hit || h.t < hit.t)) hit = h;
+          }
+        }
+        if (hit) cuts.push(line(parent.roads[0].id + '/partition/' + cuts.length, [start, hit.p], {}));
+      }
+    }
+  }
+  return cuts;
+}
 // Half-edge walk. A bounded face has positive area in screen coordinates.
-export function faces(lines, limit) {
+export function faces(lines, limit, partition = true) {
   const split = nodeLines(lines, { planar: true, limit }).lines;
   const vertices = new Map(),
     edges = [],
@@ -324,7 +381,8 @@ export function faces(lines, limit) {
         e.index = i;
       });
   }
-  const out = [];
+  const out = [],
+    exteriors = [];
   for (const start of edges)
     if (!start.done) {
       let cur = start;
@@ -337,8 +395,15 @@ export function faces(lines, limit) {
         const choices = cur.b.out;
         cur = choices[(cur.rev.index + choices.length - 1) % choices.length];
       } while (!cur.done);
-      if (cur === start && ps.length >= 3 && area(ps) > 50) out.push({ ps, roads });
+      if (cur !== start || ps.length < 3) continue;
+      const a = area(ps);
+      if (a > 50) out.push({ ps, roads });
+      else if (partition && a < -50) exteriors.push({ ps, size: -a });
     }
+  if (exteriors.length > 1) {
+    const cuts = partitionEnclaves(out, exteriors);
+    if (cuts.length) return faces([...lines, ...cuts], limit, false);
+  }
   return out;
 }
 function subpath(ps, cum, a, b) {
