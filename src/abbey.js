@@ -418,6 +418,9 @@ export function cutAbbeyLedges(site, x, y, h) {
 
 export function abbeyDestinations(s) {
   if (!s) return [];
+  // These are also landing points in 3D. Stand just outside closed
+  // doors and on a real tread when framing the full hillside.
+  const middle = s.flightsDown[Math.floor(s.count / 2)];
   const group = 'Cliff monastery',
     stops = [];
   const row = (f, description, p, z = 18.3, icon = 'building') =>
@@ -426,28 +429,22 @@ export function abbeyDestinations(s) {
       group,
       name: f.tags.name,
       description,
-      p: p || f.abbey.door || f.abbey.centre || f.p[0],
+      p: p || (f.abbey.door && add(f.abbey.door, s.v, 1.65)) || f.abbey.centre || f.p[0],
       z,
       icon
     });
   row(
     s.close,
     s.steps + ' steps · ' + s.rise.toFixed(1) + ' m of ascent',
-    add(s.c, s.v, s.end * 0.45),
+    middle.p[0].map((x, i) => mix(x, middle.p[1][i], 0.5)),
     16.7,
     'terrain'
   );
   row(s.entry, 'Start below the lodge · ' + Math.round(s.distance) + ' m to the gate bridge', null, 18, 'terrain');
-  row(
-    s.flightsDown[0],
-    s.count + ' flights · stone steps and landings',
-    s.flightsDown[Math.floor(s.count / 2)].p[0],
-    17.5,
-    'terrain'
-  );
+  row(middle, s.count + ' flights · stone steps and landings', middle.p[0], 17.5, 'terrain');
   row(s.gate, 'Upper cloister · ' + s.summit.toFixed(1) + ' m', null, 18.8);
   row(s.church, 'Through the cloister and the herb gardens', null, 19);
-  row(s.bell, 'West tower · 19.1 m', null, 19);
+  row(s.bell, 'West tower · 19.1 m', add(s.bell.p[0], s.v, 4.62), 19);
   row(s.cell, 'Private chapel · ' + (s.summit - s.ledge).toFixed(1) + ' m below the court', null, 18.8);
   row(s.lookout, 'Valley balcony on the west wall', null, 18.8, 'terrain');
   return stops;
