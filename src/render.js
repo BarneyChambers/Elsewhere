@@ -648,11 +648,41 @@ export function renderMap(ctx, features, camera, opts = {}) {
       furniture.push(f);
     else pois.push(f);
   }
-  function trace(ps, closed = false) {
+  // Chrome can rescan every earlier contour when closing one more polygon
+  // on a long canvas path. Build short pieces, then append them in order.
+  // Paint once per original batch so adjoining edges still share the same
+  // antialiasing, winding rule, outline and pattern.
+  function contours(large) {
+    const split = large && typeof globalThis.Path2D?.prototype?.addPath === 'function';
+    let batch,
+      part,
+      count = 0;
+    return {
+      next() {
+        if (!split) return ctx;
+        if (count === 24) {
+          batch ??= new Path2D();
+          batch.addPath(part);
+          part = null;
+          count = 0;
+        }
+        count++;
+        return (part ??= new Path2D());
+      },
+      finish() {
+        if (batch) batch.addPath(part);
+        const path = batch || part;
+        batch = part = null;
+        count = 0;
+        return path;
+      }
+    };
+  }
+  function trace(ps, closed = false, path = ctx) {
     const p = ps[0];
-    ctx.moveTo(X(p[0]), Y(p[1]));
-    for (let i = 1; i < ps.length; i++) ctx.lineTo(X(ps[i][0]), Y(ps[i][1]));
-    if (closed) ctx.closePath();
+    path.moveTo(X(p[0]), Y(p[1]));
+    for (let i = 1; i < ps.length; i++) path.lineTo(X(ps[i][0]), Y(ps[i][1]));
+    if (closed) path.closePath();
   }
   function stroke(list, color, width, dash = null) {
     if (!list?.length || width < 0.025) return;
@@ -718,23 +748,29 @@ export function renderMap(ctx, features, camera, opts = {}) {
       z >= 10 &&
       ['sand', 'glacier', 'bare_rock', 'scree', 'wetland', 'grassland', 'scrub', 'heath', 'wood'].includes(cls);
     const pattern = textured ? texture(ctx, cls, X(0), Y(0)) : null;
+    const roofDetail = z >= 17 && cls === 'building';
+    const paths = contours(!roofDetail && list.length > 32);
     function flush(holes = false) {
+      const path = paths.finish(),
+        rule = holes ? 'evenodd' : 'nonzero';
       ctx.fillStyle = color;
       if (fade) ctx.globalAlpha = cls === 'wood' ? 0.81 : cls === 'glacier' ? 0.36 : 0.55;
-      ctx.fill(holes ? 'evenodd' : 'nonzero');
+      if (path) ctx.fill(path, rule);
+      else ctx.fill(rule);
       if (fade) ctx.globalAlpha = 1;
       if (outline) {
         ctx.strokeStyle = border;
         ctx.lineWidth = outline;
-        ctx.stroke();
+        if (path) ctx.stroke(path);
+        else ctx.stroke();
       }
       if (pattern) {
         ctx.fillStyle = pattern;
-        ctx.fill(holes ? 'evenodd' : 'nonzero');
+        if (path) ctx.fill(path, rule);
+        else ctx.fill(rule);
       }
       ctx.beginPath();
     }
-    const roofDetail = z >= 17 && cls === 'building';
     let count = 0;
     ctx.beginPath();
     if (list === sea) {
@@ -742,8 +778,8 @@ export function renderMap(ctx, features, camera, opts = {}) {
       // coast and islands in one fill so a shared edge never shows land below.
       for (const f of list) {
         if (covered(f.box)) continue;
-        trace(f.p, true);
-        if (f.holes) for (const ring of f.holes) trace(ring, true);
+        trace(f.p, true, paths.next());
+        if (f.holes) for (const ring of f.holes) trace(ring, true, paths.next());
       }
       flush(true);
       return;
@@ -761,11 +797,11 @@ export function renderMap(ctx, features, camera, opts = {}) {
       if (f.holes?.length) {
         if (count) flush();
         count = 0;
-        trace(f.p, true);
-        for (const ring of f.holes) trace(ring, true);
+        trace(f.p, true, paths.next());
+        for (const ring of f.holes) trace(ring, true, paths.next());
         flush(true);
       } else {
-        trace(f.p, true);
+        trace(f.p, true, paths.next());
         if (++count >= 1200) {
           flush();
           count = 0;
@@ -778,9 +814,15 @@ export function renderMap(ctx, features, camera, opts = {}) {
     ctx.fillStyle = z < 15 ? '#cfc4bb' : palette.building[0];
     ctx.strokeStyle = palette.building[1];
     ctx.lineWidth = 0.72;
+    const paths = contours(z >= 15);
     const flush = () => {
-      ctx.fill();
-      if (z >= 15) ctx.stroke();
+      const path = paths.finish();
+      if (path) ctx.fill(path);
+      else ctx.fill();
+      if (z >= 15) {
+        if (path) ctx.stroke(path);
+        else ctx.stroke();
+      }
       ctx.beginPath();
     };
     ctx.beginPath();
@@ -795,9 +837,11 @@ export function renderMap(ctx, features, camera, opts = {}) {
         d[i + 4] <= interior[3]
       )
         continue;
-      ctx.moveTo(X(d[i + 5]), Y(d[i + 6]));
-      for (let j = i + 7; j < i + d[i]; j += 2) ctx.lineTo(X(d[j]), Y(d[j + 1]));
-      ctx.closePath();
+      const path = paths.next();
+      path.moveTo(X(d[i + 5]), Y(d[i + 6]));
+      for (let j = i + 7; j < i + d[i]; j += 2) path.lineTo(X(d[j]), Y(d[j + 1]));
+      // Fill closes each subpath implicitly. An outline also needs a shared join.
+      if (z >= 15) path.closePath();
       if (++count === 1200) {
         flush();
         count = 0;
@@ -1271,12 +1315,57 @@ function drawQuayCrane(ctx, [x, y], z) {
 
 // Direction follows the way geometry, including bends and westbound streets
 // whose names are rotated independently for readability.
+// Both the label collision tests and one-way arrows work in viewport
+// pixels. Border bins retain partly visible objects, even on a scaled canvas.
+function screenIndex(w, h, size) {
+  const cols = Math.ceil(w / size) + 2,
+    rows = Math.ceil(h / size) + 2,
+    cells = [];
+  const column = x => clamp(Math.floor(x / size) + 1, 0, cols - 1),
+    row = y => clamp(Math.floor(y / size) + 1, 0, rows - 1);
+  return {
+    at(x, y) {
+      return cells[row(y) * cols + column(x)];
+    },
+    add(box, item) {
+      const left = column(box[0]),
+        right = column(box[2]),
+        bottom = row(box[3]);
+      for (let j = row(box[1]); j <= bottom; j++)
+        for (let i = left; i <= right; i++) (cells[j * cols + i] ??= []).push(item);
+    },
+    overlaps(box) {
+      const left = column(box[0]),
+        right = column(box[2]),
+        bottom = row(box[3]);
+      for (let j = row(box[1]); j <= bottom; j++) {
+        for (let i = left; i <= right; i++) {
+          const cell = cells[j * cols + i];
+          if (cell) for (const other of cell) if (hits(other, box)) return true;
+        }
+      }
+      return false;
+    }
+  };
+}
+
 function drawDirections(ctx, roads, px, project, w, h, reserve) {
   const ways = Object.values(roads).flat();
   const clearance = 10 / px;
-  function atJunction(way, p) {
+  // Look up candidates around the arrow before testing the real segments
+  // in metres. Leave an extra pixel for rounding at bin edges.
+  let index;
+  if (ways.length > 128 && ways.some(f => f.tags.oneway === 'yes' || f.tags.oneway === '-1')) {
+    index = screenIndex(w, h, 64);
+    for (const way of ways) {
+      const [x, y] = project(way.box),
+        [r, b] = project([way.box[2], way.box[3]]);
+      index.add([x - 11, y - 11, r + 11, b + 11], way);
+    }
+  }
+  function atJunction(way, p, x, y) {
     const box = centerBox(p, clearance);
-    return ways.some(f => {
+    return (index ? index.at(x, y) : ways)?.some(f => {
       if (f === way || !hits(f.box, box) || f.tags.bridge !== way.tags.bridge) return false;
       for (let i = 1; i < f.p.length; i++)
         if (segDist2(p, f.p[i - 1], f.p[i]) < clearance * clearance) return true;
@@ -1296,7 +1385,7 @@ function drawDirections(ctx, roads, px, project, w, h, reserve) {
         if (d < 12 || span - d < 12) continue;
         const p = along(f.p, d / px),
           [x, y] = project(p);
-        if (x < 0 || y < 0 || x > w || y > h || atJunction(f, p)) continue;
+        if (x < 0 || y < 0 || x > w || y > h || atJunction(f, p, x, y)) continue;
         const a = along(f.p, (d - 6) / px),
           b = along(f.p, (d + 6) / px);
         if (dist(a, b) * px < 11.5) continue;
@@ -1349,7 +1438,7 @@ function drawLabels(
     layers
   }
 ) {
-  const grid = new Grid(42),
+  const grid = screenIndex(w, h, 42),
     view = [-100, -100, w + 100, h + 100],
     font = '"Noto Sans", Arial, sans-serif';
   const textStyle = (sz, weight = 400, italic = false) => {
@@ -1358,23 +1447,30 @@ function drawLabels(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
-  const free = b => !grid.test(b, e => hits(e, b));
   function reserve(x, y, ww, hh, pad = 1.1, angle = 0) {
     if (x < -ww || x > w + ww || y < -hh || y > h + hh) return false;
+    if (!angle) {
+      const r = ww * 0.5 + pad,
+        s = hh * 0.5 + pad,
+        box = [x - r, y - s, x + r, y + s];
+      if (grid.overlaps(box)) return false;
+      grid.add(box, box);
+      return true;
+    }
     const ca = Math.cos(angle),
       sa = Math.sin(angle);
     const boxes = [];
-    const count = angle === 0 ? 1 : Math.max(1, Math.ceil(ww / 13));
+    const count = Math.max(1, Math.ceil(ww / 13));
     const half = (ww / count) * 0.5 + pad,
-      H = hh * 0.5 + pad;
+      H = hh * 0.5 + pad,
+      W = Math.abs(ca) * half + Math.abs(sa) * H,
+      R = Math.abs(sa) * half + Math.abs(ca) * H;
     for (let i = 0; i < count; i++) {
       const t = ww * ((i + 0.5) / count - 0.5),
         a = x + ca * t,
         b = y + sa * t;
-      const W = Math.abs(ca) * half + Math.abs(sa) * H,
-        R = Math.abs(sa) * half + Math.abs(ca) * H;
       const box = [a - W, b - R, a + W, b + R];
-      if (!free(box)) return false;
+      if (grid.overlaps(box)) return false;
       boxes.push(box);
     }
     for (const box of boxes) grid.add(box, box);
@@ -1829,6 +1925,9 @@ function drawLabels(
     }
   // Use distance along the line, never the viewport edges, to phase repeats.
   function pathLabels(list, water = false) {
+    if (!list.length) return;
+    const measured = new Map();
+    let currentSize;
     for (const f of list) {
       const name = f.tags.name;
       if (!name || f.tags.bridge) continue;
@@ -1844,9 +1943,18 @@ function drawLabels(
         continue;
       if (!water && z < (majorRoad ? 13.85 : 15)) continue;
       const size = water ? clamp(z - 3, 10, 13) : clamp(Math.floor(z) - (majorRoad ? 4 : 6), 9, 13);
-      textStyle(size, 400, water);
-      const ww = ctx.measureText(name).width,
-        l = length(f.p) * px;
+      const l = length(f.p) * px;
+      if (l < 9) continue;
+      if (size !== currentSize) {
+        currentSize = size;
+        textStyle(size, 400, water);
+        measured.clear();
+      }
+      let ww = measured.get(name);
+      if (ww === undefined) {
+        ww = ctx.measureText(name).width;
+        measured.set(name, ww);
+      }
       if (l < ww + 9) continue;
       const n = Math.max(1, Math.round(l / (water ? 486 : 327)));
       const cap = Math.min(250, n);
@@ -1881,22 +1989,29 @@ function drawLabels(
   const priorities = { station: 14, entrance: 13, hospital: 12, pharmacy: 10, bus_stop: 8, parking: 4, bench: 1 };
   const minimumZoom = { station: 12, entrance: 17, bench: 18 };
   const exits = new Map();
-  const ordered = pois.map(f => {
-    const marker = poiSymbol(f.tags);
-    if (f.stationId && marker[0] === 'entrance' && z >= minimumZoom.entrance) exits.set(f.stationId, here(f));
-    return [f, f.tags.amenity === 'place_of_worship' ? 12 : priorities[marker[0]] || 5, marker];
-  });
-  ordered.sort((a, b) => b[1] - a[1] || hash(a[0].id) - hash(b[0].id));
+  // Filter before sorting and compute each stable tie-breaker only once.
+  const ordered = [];
+  if (layers.pois !== false && z >= 12) {
+    for (const f of pois) {
+      const marker = poiSymbol(f.tags),
+        ico = marker[0],
+        worship = f.tags.amenity === 'place_of_worship';
+      if (f.stationId && ico === 'entrance' && z >= minimumZoom.entrance) exits.set(f.stationId, here(f));
+      const firstZoom = minimumZoom[ico] ?? (worship ? 14 : f.tags.shop ? 16 : 15);
+      if (!ico || z < firstZoom) continue;
+      const p = here(f);
+      if (!inside(p, view)) continue;
+      ordered.push({ f, marker, p, score: worship ? 12 : priorities[ico] || 5, sortKey: hash(f.id) });
+    }
+    ordered.sort((a, b) => b.score - a.score || a.sortKey - b.sortKey);
+  }
   function businesses(high) {
-    if (layers.pois === false || z < 12) return;
-    for (const [f, score, marker] of ordered) {
+    let fontSet = false;
+    for (const { f, marker, p, score } of ordered) {
       if (score >= 9 !== high) continue;
       const [ico, col] = marker,
+        [x, y] = p,
         worshipSite = f.tags.amenity === 'place_of_worship';
-      const firstZoom = minimumZoom[ico] ?? (worshipSite ? 14 : f.tags.shop ? 16 : 15);
-      if (!ico || z < firstZoom) continue;
-      const [x, y] = here(f);
-      if (!inside([x, y], view)) continue;
       const size = ico === 'station' ? 13 : ico === 'bench' ? 9 : z >= 17 ? 14 : 12;
       if (!reserve(x, y, size, size, z >= 17 ? 2.4 : z >= 16 ? 4.5 : 8.5)) continue;
       const im = iconImage(marker);
@@ -1922,7 +2037,10 @@ function drawLabels(
       )
         continue;
       const fs = z > 18 ? 11 : 10;
-      textStyle(fs, 400);
+      if (!fontSet) {
+        textStyle(fs, 400);
+        fontSet = true;
+      }
       const ww = ctx.measureText(name).width;
       // Prefer a label above the station if its lower position would hide
       // the street entrance. The original position remains a fallback.
