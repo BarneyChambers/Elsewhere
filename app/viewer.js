@@ -1391,6 +1391,9 @@ function hitTest(p) {
     else if (f.kind === 'point') {
       const d = dist(p, f.p[0]) / m;
       if (d < 10.5) score = (t.place ? 5 : 0) + d;
+      // The lip, changing width of the falling water and pool open the
+      // same survey, ahead of the stream that runs through them.
+      if (f.fall && fallSection(f.fall, ...p)?.bankDistance <= 2 * m) score = Math.min(score, 9);
     } else if (f.kind === 'line') {
       for (let i = 1; i < f.p.length; i++) {
         const ds = segDist2(p, f.p[i - 1], f.p[i]);
@@ -1445,7 +1448,7 @@ function inspectFeature(f, back = null, selection = null) {
   $('station-stops').hidden = true;
   $('station-stops').replaceChildren();
   $('inspect').scrollTop = 0;
-  const river = f.tags.waterway || f.tags.water === 'river' ? lookupWorld.riverProfile(f.id) : null;
+  const river = f.tags.waterway || f.tags.water === 'river' ? lookupWorld.riverProfile(f.fall ? f.channel : f.id) : null;
   const hillside =
     f.kind === 'line' &&
     ['unclassified', 'tertiary', 'secondary', 'primary', 'trunk', 'residential'].includes(f.tags.highway) &&
@@ -1456,9 +1459,13 @@ function inspectFeature(f, back = null, selection = null) {
       : null;
   const profile = river || (hillside && hillside.max - hillside.min >= 15 ? hillside : null);
   const aviation = inspectAirport(f);
-  const illustrated = !!(landmark || split || transit || f.karst || f.delta || f.port || f.campus || f.hydro || f.polder || f.abbey || f.ghost);
+  const illustrated = !!(landmark || split || transit || f.fall || f.karst || f.delta || f.port || f.campus || f.hydro || f.polder || f.abbey || f.ghost);
   $('inspect').classList.toggle('has-facts', illustrated || !!profile || aviation);
   $('tag-group').hidden = false;
+  // Keep the local fall above the wider catchment. A label hit can be
+  // hundreds of metres from its lip on the regional map.
+  if (illustrated) $('inspect').insertBefore($('illustration'), $(f.fall ? 'profile' : 'tag-group'));
+  if (f.fall && (!selection || !inside(selection, f.box))) selection = f.p[0];
   showSurvey(profile, selection, f);
   const nation = f.tags.place === 'country' && f.capital;
   $('kind').textContent =
@@ -1500,6 +1507,9 @@ function inspectFeature(f, back = null, selection = null) {
   } else if (f.port) {
     $('tag-group').open = false;
     inspectFreight(f);
+  } else if (f.fall) {
+    $('tag-group').open = false;
+    inspectWaterfall(f, river);
   } else if (f.delta) {
     $('tag-group').open = false;
     inspectDelta(f);

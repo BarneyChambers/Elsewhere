@@ -99,6 +99,8 @@ Choose **Places → Mountain roads** and follow a hairpin up the hillside. Click
 
 [![An unbroken forest between rocky ridges on Jacaranda](docs/images/remote-forest.webp)](docs/Wilderness.md)
 
+In **Places → Landforms**, look for **Waterfalls**. Compare the drop, bedrock and wet width of six forms in Halcyon. Click a pool or fall to read its section, then follow its stream. The matching 3D starts are in **Postcards → Waterfalls**. [Read the survey](docs/Headwaters.md).
+
 Choose **Places → Wilderness** to visit a remote summit, or type `wilderness` into Explore. A wet valley can have fertile soil and still be too isolated to farm. [Visit four regions without roads and see how they were surveyed](docs/Wilderness.md). From the slopes of Jacaranda, [follow a 17 m waterfall through nine connected stream and river sections](docs/Headwaters.md).
 
 ### Follow the water downhill

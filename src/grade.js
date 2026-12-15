@@ -1,4 +1,5 @@
 import { coastalCeiling } from './geography.js';
+import { fallGround } from './drainage.js';
 import { karstDetail } from './karst.js';
 import { hydroGround } from './hydropower.js';
 import { polderGround } from './lowlands.js';
@@ -44,7 +45,9 @@ export class BuiltGround {
     this.samples = new Map();
     this.shelf = new Map();
     this.coast = (x, z) =>
-      gradeCache(this.shelf, x + ':' + z, 2048, () => Math.max(0, coastalCeiling(w, x * coastStep, z * coastStep)));
+      gradeCache(this.shelf, x + ':' + z, 2048, () =>
+        Math.max(0, coastalCeiling(w, x * coastStep, z * coastStep))
+      );
     this.coarse = (x, z) =>
       gradeCache(this.broad, x + ':' + z, 768, () => w.terrainAt(x * gradeField, z * gradeField).elevation);
     this.fine = (x, z) =>
@@ -131,12 +134,13 @@ export class BuiltGround {
     return ghostGround(this.w, x, z, this.baseHeight(x, z));
   }
   baseHeight(x, z) {
-    return polderGround(
+    const h = polderGround(
       this.w,
       x,
       z,
       hydroGround(this.w, x, z, karstDetail(this.w, x, z, gradeSpline(this.fine, x, z, gradeStep)))
     );
+    return fallGround(this.w, x, z, h);
   }
   floor(f, ids, ...constraints) {
     if (f.split) return f.split.front - floorFinish;

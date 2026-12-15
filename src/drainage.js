@@ -41,6 +41,7 @@ import { languageAt, bisectRegion } from './languages.js';
 import { placeName } from './names.js';
 
 import { highlandIsolation } from './habitat.js';
+import { fallNames, fallSection, plungeBasin, fallGrade } from './falls.js';
 import { makeTributaries, tributaryRadius, indexTributaries, visitTributaries } from './headwaters.js';
 const reachSize = 17100;
 const channelKey = (i, j) =>
@@ -691,9 +692,60 @@ function tributaryList(w, b) {
 export function waterfalls(w, b, z) {
   if (z < 11) return [];
   const falls = [];
-  for (const { waterfall } of tributaryList(w, b))
-    if (waterfall && waterfall.detail <= z && hits(waterfall.box, b)) falls.push(waterfall);
+  for (const { waterfall } of tributaryList(w, pad(b, 12))) {
+    if (!waterfall || waterfall.detail > z || !hits(waterfall.box, b)) continue;
+    const pool = plungeBasin(waterfall);
+    if (hits(pool.box, b)) falls.push(pool);
+    falls.push(waterfall);
+  }
   return falls;
+}
+
+// Survey only wet mountain junctions and stop as soon as there is a live
+// example of each form. A tour never alters the underlying drainage plan.
+export function waterfallDestinations(w) {
+  const rows = new Map(),
+    types = Object.keys(fallNames);
+  let surveyed = 0;
+  for (let k = 0; k < 60000 && surveyed < 90 && rows.size < types.length; k++) {
+    const s = gridHash(w.s + 12335, k, 9);
+    const n = junction(w, Math.round((roll(s, 6) - 0.5) * 2250), Math.round((roll(s, 8) - 0.5) * 2250));
+    if (!n.forest || n.wet < 0.59 || n.heat < 0.074) continue;
+    surveyed++;
+    for (const { waterfall: feature } of tributaryPlan(w, n).records) {
+      if (!feature) continue;
+      const { type, rock, lip } = feature.fall;
+      if (rows.has(type)) continue;
+      rows.set(type, {
+        group: 'Waterfalls',
+        name: feature.tags.name,
+        icon: 'water',
+        feature,
+        p: lip,
+        z: 18,
+        description: fallNames[type] + ' · ' + feature.tags.height + ' m over ' + rock
+      });
+    }
+  }
+  return types.map(t => rows.get(t)).filter(Boolean);
+}
+// Reintroduce metre-scale ledges after grading the landscape on a 16 m
+// spline. Test one padded cell at a time, never resurvey per grid vertex.
+export function fallGround(w, x, y, h) {
+  const i = Math.floor(x / 512),
+    j = Math.floor(y / 512);
+  const falls = w.fallCells.get(i + '/' + j, () => {
+    const box = centerBox([i * 512 + 256, j * 512 + 256], 256 + 14);
+    return tributaryList(w, pad(box, 12))
+      .filter(r => r.waterfall && hits(r.waterfall.box, box))
+      .map(r => r.waterfall.fall);
+  });
+  for (const fall of falls) {
+    const s = fallSection(fall, x, y);
+    if (!s) continue;
+    return fallGrade(s, h);
+  }
+  return h;
 }
 export function rivers(w, b, z) {
   const out = mainRivers(w, b, z);
@@ -911,8 +963,9 @@ function brookProfile(w, id) {
   let metres = 0;
   const points = f.p.map((p, i) => {
     if (i) metres += dist(p, f.p[i - 1]);
-    const sample = { p: p.slice(), metres, elevation: elevations[i], width: f.width };
-    if (record.lip === i || (record.lip >= 0 && record.lip + 1 === i)) sample.waterfall = record.waterfall.id;
+    const sample = { p: p.slice(), metres, elevation: elevations[i], width: f.widths[i] };
+    if (f.cataract && (record.lip === i || record.lip + f.cataract.steps.length - 1 === i))
+      sample.waterfall = record.waterfall.id;
     return sample;
   });
   return {

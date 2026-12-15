@@ -1363,6 +1363,9 @@ body.clean #scale {
     margin: 3px 0 6px;
   }
 }
+#inspect.whole-river #illustration {
+  display: none;
+}
 #elevation {
   display: block;
   width: 100%;

@@ -7,6 +7,7 @@ import { climatePoint, passHeight, cascadeName } from './relief.js';
 import { parentMaterial, permeability } from './material.js';
 import { languageAt, languages } from './languages.js';
 import { continentalField } from './geography.js';
+import { bedrockFall, fallExtent } from './falls.js';
 
 export const tributaryRadius = 15500;
 const pitch = 310,
@@ -126,7 +127,7 @@ function tributaryMesh(w, n, peers, sources, lakes) {
 
 // A fall spends part of an existing drop at a local bedrock step.
 // Keep both the lip and the foot as surveyed vertices in the watercourse.
-function rockStep(w, node, path, z, names) {
+function rockStep(w, node, path, z, names, width) {
   if (node.runoff < 1.28) return null;
   let best;
   for (let i = 1; i < path.length; i++) {
@@ -146,17 +147,20 @@ function rockStep(w, node, path, z, names) {
       if (above < level - 2 || below < level - fall - 2 || above > level + 95) continue;
       const rock = parentMaterial(w, ...lerp(p, q, t), level);
       if (!['granite', 'basalt', 'sandstone'].includes(rock)) continue;
-      best = { fall, i, t, p, q, l, drop };
+      best = { fall, i, t, p, q, rock, drop };
     }
   }
   if (!best) return null;
-  const { fall, i, t, p, q, l, drop } = best,
-    gap = Math.min(fall * 0.44, 8);
+  const { fall, i, t, p, q, rock, drop } = best;
   const lip = lerp(p, q, t),
-    foot = lerp(p, q, t + gap / l),
     level = z[i - 1] - (drop - fall) * t;
-  path.splice(i, 0, lip, foot);
-  z.splice(i, 0, level, level - fall);
+  const profile = bedrockFall(w, lip, q, level, fall, rock, width);
+  const { foot, steps, pool, tail } = profile;
+  const benches = steps.slice(1, -1).map(s => lerp(lip, foot, s[0] / steps.at(-1)[0]));
+  // The pool's outflow is four millimetres below its inlet. This preserves
+  // the strictly downhill invariant even on the quiet surface of the pool.
+  path.splice(i, 0, lip, ...benches, foot, lerp(foot, pool, 2));
+  z.splice(i, 0, ...steps.map(s => s[1]), tail - 0.004);
   const k = languageAt(w, lip),
     lang = languages[k].code;
   let name = cascadeName(lang, node.s);
@@ -165,8 +169,15 @@ function rockStep(w, node, path, z, names) {
   return point(
     node.key + '/fall',
     lip,
-    { waterway: 'waterfall', height: String(fall), name, ['name:' + lang]: name },
-    { detail: fall >= 17 ? 11 : 12, channel: node.key }
+    {
+      waterway: 'waterfall',
+      height: String(fall),
+      name,
+      ['name:' + lang]: name,
+      'waterfall:type': profile.type,
+      width: profile.width.toFixed(1)
+    },
+    { detail: fall >= 17 ? 11 : 12, channel: node.key, fall: profile, box: fallExtent(profile) }
   );
 }
 
@@ -231,10 +242,15 @@ function brookCourse(w, first, names) {
   }
   path.push(to.p);
   heights.push(to.z);
-  const waterfall = rockStep(w, first, path, heights, names);
+  const width = Math.max(1, Math.min(8, Math.sqrt(first.runoff) * 1.57));
+  const waterfall = rockStep(w, first, path, heights, names, width);
   const { p, elevations } = followHollow(w, path, heights, !!to.id);
   const lip = waterfall ? p.indexOf(waterfall.p[0]) : -1;
-  const width = Math.max(1, Math.min(8, Math.sqrt(first.runoff) * 1.57));
+  const widths = p.map(() => width);
+  if (waterfall)
+    waterfall.fall.steps.forEach((s, i) => {
+      widths[lip + i] = s[2];
+    });
   const tags = { waterway: 'stream', width: String(Math.round(width)) };
   const drainsTo = to.id || to.key;
   const joinIndex = to.id ? to.k : 0;
@@ -242,7 +258,8 @@ function brookCourse(w, first, names) {
     drainsTo,
     joinIndex,
     width,
-    widths: p.map(() => width),
+    widths,
+    ...(waterfall ? { cataract: waterfall.fall } : {}),
     runoff: first.runoff * 0.004,
     detail: first.runoff < 0.46 ? 12 : 11
   });
@@ -282,7 +299,18 @@ export function indexTributaries(records) {
     for (let i = 1; i < f.p.length; i++) {
       const p = f.p[i - 1],
         q = f.p[i];
-      index.add(bounds([p, q]), { p, q, a: elevations[i - 1], b: elevations[i], width: f.width, id: f.id });
+      const pool = f.cataract && i === record.lip + f.cataract.steps.length ? f.cataract : null;
+      const box = pool ? centerBox(pool.pool, pool.radius) : bounds([p, q]);
+      index.add(box, {
+        p,
+        q,
+        a: elevations[i - 1],
+        b: elevations[i],
+        width: f.widths[i - 1],
+        endWidth: f.widths[i],
+        id: f.id,
+        pool
+      });
     }
   }
   for (const record of records)
@@ -292,16 +320,20 @@ export function indexTributaries(records) {
 
 export function visitTributaries(plan, p, range, consider) {
   if (!plan.records.length) return;
-  const radius = range + 4;
+  const radius = range + 10;
   plan.index.each(centerBox(p, radius), cell => {
     for (const s of cell) {
+      if (s.pool) {
+        const gap = dist(p, s.pool.pool) - s.pool.radius;
+        if (gap <= range) consider(gap, gap, s.pool.tail, 'stream', s.id, null, range);
+      }
       const dx = s.q[0] - s.p[0],
         dy = s.q[1] - s.p[1];
       const t = clamp(((p[0] - s.p[0]) * dx + (p[1] - s.p[1]) * dy) / (dx * dx + dy * dy || 1));
       const d2 = (s.p[0] + dx * t - p[0]) ** 2 + (s.p[1] + dy * t - p[1]) ** 2;
       if (d2 > radius ** 2) continue;
       const gap = Math.sqrt(d2),
-        bankDistance = gap - s.width * 0.5;
+        bankDistance = gap - mix(s.width, s.endWidth, t) * 0.5;
       if (bankDistance <= range) consider(gap, bankDistance, mix(s.a, s.b, t), 'stream', s.id, null, range);
     }
   });

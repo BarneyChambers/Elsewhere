@@ -40,7 +40,16 @@ import { populateMetro, metroLayout, cityExamples, metroLandmarks, metroUniversi
 import { makeGeography, coastalWater } from './geography.js';
 import { sheets, land, protectedAreas } from './terrain.js';
 import { civicPlace, politicalMap, countryAt, countriesIn, regionalSeas } from './politics.js';
-import { makeBasin, rivers, waterfalls, watercourseAt, riverProfile, traceRiver, terrainAt } from './drainage.js';
+import {
+  makeBasin,
+  rivers,
+  waterfalls,
+  waterfallDestinations,
+  watercourseAt,
+  riverProfile,
+  traceRiver,
+  terrainAt
+} from './drainage.js';
 import { contextAt, supportsMeadow } from './landscape.js';
 import {
   site,
@@ -124,6 +133,7 @@ export class World {
     for (const [id, n] of Object.entries({
       expressways: 48,
       drainage: 38500,
+      fallCells: 48,
       // At zoom 4 even a small pan used to evict the first visible tiles
       // before finishing a wide screen. Keep one atlas view plus its edges.
       cultures: 1680,
@@ -364,7 +374,14 @@ export class World {
     return cover;
   }
   landformDestinations() {
-    return (this._landformDestinations ??= [...this.karstDestinations(), ...this.coastalDestinations()]);
+    return (this._landformDestinations ??= [
+      ...this.karstDestinations(),
+      ...this.coastalDestinations(),
+      ...this.waterfallDestinations()
+    ]);
+  }
+  waterfallDestinations() {
+    return (this._waterfallDestinations ??= waterfallDestinations(this));
   }
   coastalDestinations() {
     return (this._coastalDestinations ??= coastalDestinations(this));
@@ -985,8 +1002,7 @@ export class World {
       // Reserve the whole former town, including the last edge of its
       // concave boundary. A track must not enter through the open end of
       // a polyline or cut across a deserted yard on a short route query.
-      for (const { claim } of ghosts)
-        corridors.add(claim.box, { area: claim.p, buffer: claim.box });
+      for (const { claim } of ghosts) corridors.add(claim.box, { area: claim.p, buffer: claim.box });
       if (gradeAccess) corridors.gradeAccess = gradeAccess;
       // A street beside a railway may have a usable pavement on just one
       // side. Generate the same paths as the map, only on failed approaches.

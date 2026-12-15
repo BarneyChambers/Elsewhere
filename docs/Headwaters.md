@@ -12,6 +12,21 @@
 
 [![The selected 26.25 km route across nine reaches to a lake](images/vargfallet-trace.webp)](images/vargfallet-trace.webp)
 
+## Six waterfalls in Halcyon
+
+Open **Places → Landforms → Waterfalls**. Select the lip or foot on the survey and follow the stream downstream. In Elsewhere 3D, the Waterfalls shelf opens beside each of the same pools.
+
+| Form | What to look for |
+| --- | --- |
+| Cascade | Several short flights of white water separated by shelves |
+| Plunge | A narrowing jet that leaves the cliff |
+| Horsetail | A fan of water that spreads down the sloping face |
+| Tiered falls | Two drops separated by a long, gently sloping shelf |
+| Wide curtain | Water spreading across a broad lip |
+| Steep single drop | One short run with nearly vertical flow |
+
+The tour samples real tributaries. A bounded search may return fewer than six forms on other seeds. The map and the game use the same coordinates, channel vertices and water levels. Each station on the fall records distance from the lip, elevation and wet width in metres. A short outflow drops another four millimetres across the pool to keep its course downhill.
+
 ## Where a channel starts
 
 1. An existing river supplies surveyed outlets. Wet, isolated mountain catchments compete for land around them. A cell can drain only to a reach it actually meets.

@@ -1,3 +1,4 @@
+import { fallNames } from './falls.js';
 import { karstContours } from './karst.js';
 import { cargoStacks, cargoPalette } from './port.js';
 // A fast, client-side interpretation of selected Carto layers. For the complete
@@ -469,7 +470,7 @@ function enabledOnMap(f, layers) {
       ? layers.waterways !== false
       : layers.land !== false && layers.terrain !== false;
   if (f.transit) return layers.roads !== false;
-  if (layers.waterways === false && (t.waterway || t.water === 'river')) return false;
+  if (layers.waterways === false && (t.waterway || t.water === 'river' || t.water === 'plunge_pool')) return false;
   if (f.kind === 'line') {
     if (t.highway || t.railway || t.aeroway || t['disused:aeroway'] || t.route === 'ferry')
       return layers.roads !== false;
@@ -1044,6 +1045,9 @@ export function renderMap(ctx, features, camera, opts = {}) {
       [5, 3]
     );
   }
+  if (z >= 16) {
+    for (const f of fallLabels) if (f.fall) drawWaterfall(ctx, f, project, px);
+  }
   if (sediment.length) drawSediment(ctx, sediment, project, px, z, false);
   if (karst.length && !historicSites.length) drawKarst(ctx, karst, project, px, z);
   if (reclaimed.length) drawLowlands(ctx, reclaimed, project, px, z);
@@ -1394,6 +1398,59 @@ export function renderMap(ctx, features, camera, opts = {}) {
       h,
       layers
     });
+  ctx.restore();
+}
+// The pool is a surveyed water polygon. Paint only the changing width of
+// the chute and the broken water on it, even when labels are switched off.
+function drawWaterfall(ctx, f, project, px) {
+  const { steps, foot, pool, radius } = f.fall,
+    lip = f.p[0],
+    bearing = Math.atan2(foot[1] - lip[1], foot[0] - lip[0]),
+    end = steps.length - 1,
+    half = i => Math.max(1.8, steps[i][2] * px * 0.5),
+    run = i => steps[i][0] * px;
+  ctx.save();
+  ctx.translate(...project(lip));
+  ctx.rotate(bearing);
+  ctx.beginPath();
+  ctx.moveTo(0, -half(0));
+  for (let i = 1; i < steps.length; i++) ctx.lineTo(run(i), -half(i));
+  ctx.arc(run(end), 0, half(end), -Math.PI / 2, Math.PI / 2);
+  for (let i = end - 1; i >= 0; i--) ctx.lineTo(run(i), half(i));
+  ctx.closePath();
+  ctx.fillStyle = '#56b0c8';
+  ctx.fill();
+  ctx.strokeStyle = '#31839f';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.beginPath();
+  const count = Math.max(1, Math.round(half(0) / 3.5));
+  for (let k = 0; k < count; k++) {
+    const offset = ((2 * k + 1) / count - 1) * 0.93;
+    ctx.moveTo(k % 2 ? 1 : 0, half(0) * offset);
+    for (let i = 1; i <= end; i++) ctx.lineTo(run(i), half(i) * offset);
+    ctx.lineTo(run(end) + (k % 2 ? 0.22 : 0.45) * half(end), half(end) * offset);
+  }
+  // Foam collects at the base of each flight, before the next shelf.
+  for (let i = 1; i <= end; i += 2) {
+    const r = half(i) * 0.9;
+    ctx.moveTo(run(i), -r);
+    ctx.quadraticCurveTo(run(i) + Math.min(5, r), 0, run(i), r);
+  }
+  ctx.lineWidth = 1.25;
+  ctx.strokeStyle = '#e3fbff';
+  ctx.stroke();
+  ctx.restore();
+  if (radius * px < 5) return;
+  ctx.save();
+  ctx.strokeStyle = '#edffff';
+  ctx.lineWidth = 1.4;
+  const [x, y] = project(pool);
+  for (const r of [0.35, 0.64]) {
+    ctx.beginPath();
+    ctx.arc(x, y, r * radius * px, bearing - 1.2, bearing + 1.2);
+    ctx.stroke();
+  }
   ctx.restore();
 }
 // Broken outlines distinguish abandoned shells from the remaining
@@ -2625,12 +2682,17 @@ function drawLabels(
     if (!inside([x, y], view)) continue;
     const size = z < 12 ? 10 : 11;
     textStyle(size, 550, true);
-    const name = f.tags.name,
-      drop = f.tags.height + ' m',
+    const close = f.fall && z >= 16,
+      name = f.tags.name,
+      drop = f.tags.height + ' m' + (close ? ' · ' + fallNames[f.fall.type] : ''),
       width = Math.max(ctx.measureText(name).width, ctx.measureText(drop).width);
+    // Stack the label on the upstream side, clear of the pool.
+    const above = close && f.fall.foot[1] > f.p[0][1],
+      gap = close ? Math.max(4, f.fall.width * px * 0.5) : 4,
+      top = above ? y - size * 2.1 - gap : y + size + gap;
     const full = z >= 13,
-      height = full ? size * 3.6 : size * 2.4,
-      centre = y + (full ? 11 : 6);
+      height = full ? size * 3.6 + gap - 4 : size * 2.4,
+      centre = y + (above ? -1 : 1) * (full ? 11 + (gap - 4) / 2 : 6);
     if (!reserve(x, centre, width, height, z < 12 ? 12 : 5)) continue;
     ctx.save();
     ctx.translate(x, y);
@@ -2651,12 +2713,19 @@ function drawLabels(
     ctx.lineWidth = 1.05;
     ctx.stroke();
     ctx.restore();
-    label(name, x, y + size + 4, '#17638c', 3.1);
+    label(name, x, top, '#17638c', 3.1);
     if (full) {
       textStyle(size - 1);
-      label(drop, x, y + size * 2.1 + 4, '#17638c', 3);
+      label(drop, x, top + size * 1.1, '#17638c', 3);
     }
-    placeLabels?.push({ feature: f, box: centerBox([x, centre], Math.max(8, width * 0.5), height * 0.5) });
+    placeLabels?.push({
+      feature: f,
+      box: centerBox(
+        [x, close ? top + size * 0.55 : centre],
+        Math.max(8, width * 0.5),
+        close ? size * 1.2 : height * 0.5
+      )
+    });
   }
   summitLabels.sort((a, b) => b.tags.ele - a.tags.ele);
   const regionalPeaks = [];

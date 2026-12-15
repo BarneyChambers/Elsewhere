@@ -15,7 +15,8 @@ test('every atlas source, test, tool and supporting path has a home in the code 
     Array.from({ length: 100 }, (_, i) => i + 1)
   );
   assert.equal(new Set(ideas.map(t => t.topic)).size, 10);
-  assert.equal(ideas.filter(t => t.status === 'Visit').length, 15);
+  assert.equal(ideas.filter(t => t.status === 'Visit').length, 16);
+  assert.equal(ideas[0].card, 'Granite staircase');
   assert.equal(ideas[91].card, 'Waterbus W1');
   assert.ok(ideas[97].steps.includes('game/src/ghost.js'));
 });
