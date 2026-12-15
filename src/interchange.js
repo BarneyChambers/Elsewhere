@@ -153,6 +153,9 @@ function planStops(w, t, m, f, d, clear) {
         : '';
     stops.push({
       ...best,
+      // The atlas travel target is the pavement in front of the lift,
+      // not the centre of the solid shaft.
+      entry: add(best.entry, best.u, 1.76),
       name: name + suffix,
       platform: best.ground + 7.75,
       concourse: best.half ? best.ground - 6.25 : null
@@ -253,7 +256,8 @@ function makeStation(w, features, route, stop, i) {
     const street = place(x, 6.25 * z),
       foyer = place(x, 3.9 * z),
       y = w.groundAt(...street);
-    const levels = [{ level: 0, p: street, y }];
+    const apron = add(street, u, 1.76);
+    const levels = [{ level: 0, p: apron, y: w.groundAt(...apron) }];
     if (upper) levels.push({ level: 1, p: foyer, y: platform });
     if (half) levels.push({ level: -1, p: foyer, y: concourse });
     const level = levels
@@ -373,7 +377,8 @@ function beamService(w, t, m, { f, d }) {
         u = unit(sub(along(f.p, k + 0.25), along(f.p, k - 0.25)));
       for (const side of [1, -1]) {
         const p = add(beam, normal(u), side * 5.85);
-        if (!clear(p, 1.55)) continue;
+        if (!clear(p, 1.55) || features.some(g => g.transit.kind === 'lift' && dist2(g.p[0], p) < 4 ** 2))
+          continue;
         features.push(
           point(
             id + '/column/' + n++,

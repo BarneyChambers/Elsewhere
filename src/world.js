@@ -978,7 +978,7 @@ export class World {
         for (const f of cityLevels(this, t, b, z)) {
           append(f, opts.walkAccess ? Math.max(15, z) : z);
           if (z >= 16 && ['lift', 'column', 'pier'].includes(f.transit.kind) && inside(f.p[0], pad(b, 4))) {
-            reservations.push([f.p[0], f.transit.kind === 'lift' ? 2.35 : 1.25]);
+            reservations.push([f.p[0], f.transit.kind === 'lift' ? 3.4 : 1.25]);
           }
         }
       }

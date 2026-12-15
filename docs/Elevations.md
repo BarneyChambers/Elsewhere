@@ -1,4 +1,6 @@
-# From street level to the upper garden
+# City levels
+
+## From street level to the upper garden
 
 Open **Places → City levels** in the standalone map or in the game atlas. On `Halcyon`, choose **64 Yorkbridge Road**. The section crosses two separate floor plates, an internal flight and an outdoor stair. The dashed line follows the graded ground before the foundations are levelled.
 
@@ -9,6 +11,16 @@ Open **Places → City levels** in the standalone map or in the game atlas. On `
 | Garden, another 7 risers up | 3.06 m |
 
 In Elsewhere 3D, choose **Travel here** from the atlas and walk inside. The two doors operate separately. You can walk up the internal flight, through the upper door and out to the herb beds. The garden has a retaining wall and handrails. Its access is private, so a public walking route will not take a shortcut through the house.
+
+## Ride across Northwick
+
+On `Halcyon`, **Places → City levels → Wickhaven** centres the map on the first stop of S1. The turquoise line follows Clevemere Road. Select a station to see the platform and underground hall in section. Distances in the stop list follow the beam. Select another stop to visit its street entrance.
+
+The dashed purple paths pass under the road. At Wickhaven, lift A serves all three levels. B and C lead to the ends of the arcade. D opens across the street. In Elsewhere 3D, use **E** at a lift, choose **S1 platform** at A and press **E** again to board. The line calls at John Drive, Old Avenue and Spring Street on the way to Clevemere.
+
+**Chapel Way · Upper** leads to a one-way through lane. It climbs 6.15 m above the avenue on an 82 m ramp and returns to street level after crossing several side streets. Amber arrows mark its direction. Cars on the surface can pass under the main span.
+
+The layout varies by city. A suitable avenue needs room to turn, a dry approach and enough clear kerb for supports. Passages need a straight stretch with a buried roof. An upper road also needs a second long avenue outside the old centre. The generator omits an unsuitable structure rather than forcing it through an obstruction.
 
 ## Use the same levels in a game
 
@@ -32,6 +44,30 @@ if (house) {
 - Explicit `structure` records carry a start height and, for a slope, a second height and two world coordinates. `structureAt(structure, p)` interpolates against those original endpoints even after a crop. A split house also exposes `splitFloor(split, p)`. The game models stair treads visually and uses a continuous walking surface between landings.
 - A legacy bridge or tunnel with only a stacking order has an **estimated** clearance. Check `profile.estimated` before using that value. A layer number alone does not establish a surveyed height or a separate playable deck.
 - A qualifying house needs a sustained uphill plot, a dry legal approach, a rectangular footprint, a long enough rear garden and no tenant or party wall. Both rooms and the garden are selected from the same complete block. The seed tour samples a bounded set of hillside settlements and can return no examples.
+
+## Route between levels
+
+`world.cityLevels()` returns the complete public network of the home metropolis. Supply another metropolitan town to survey that city. At street zooms, `query` includes the features touching the requested bounds. For a surface-only planning pass use `{ baseStreets: true }`. The default map, game and exports use the complete network.
+
+```js
+import { createWorld, route } from './src/index.js';
+
+const city = createWorld('Halcyon');
+const network = city.cityLevels();
+const hall = network.find(f => f.transit.kind === 'arcade');
+const door = network.find(f => f.stationId === hall.transit.station && f.transit.code === 'D');
+const walk = route(city, door.p[0], hall.p[0], {
+  mode: 'walk',
+  startLevel: 0,
+  endLevel: -1,
+  buffer: 180
+});
+console.log(walk.ways, walk.metres);
+```
+
+Level 0 is the default for both ends. Use −1 for a concourse or +1 for a platform or upper lane. The beam is on its own rail level. Only explicit transfer points and ramp ends connect different floors. The routing graph and OSM exporter both use `levelAt(feature, point)` to distinguish vertices at the same horizontal position. Cropped ways retain the original street joins and elevation survey. Legacy bridge layers still connect to their original approach roads.
+
+The lift paths represent travel between two landings. Their length includes the rise. The walking time estimate uses the usual walking pace and excludes waiting for a lift or train.
 
 ## Keep the two checkouts aligned
 

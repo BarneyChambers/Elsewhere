@@ -33,7 +33,7 @@ Open **Elsewhere.html** in a browser. The file contains the engine, viewer, back
 | **P** → Explore → Countries & capitals | Search by country, capital or language, then visit the city. |
 | **P** → Explore → Landmarks | Visit a palace, observation tower, official residence, museum, opera house or memorial. |
 | **P** → Explore → Neighbourhoods | Compare older streets, planned avenues, terraced housing and garden suburbs. |
-| **P** → Explore → City levels | [Step through a hillside house](docs/Elevations.md) from the street door to its raised garden. |
+| **P** → Explore → City levels | [Visit a hillside house, a suspended railway and an upper road](docs/Elevations.md). Inspect the section or jump to another station. |
 | **Select a river** | Drag the water-level chart or use the arrow keys to follow the channel and inspect its width. |
 | **P** → Biomes | Visit a landscape and look for changes in farms, forests and settlements. |
 | **P** → Nearby | Search for cafés, bakeries or pharmacies. Pick a result to inspect the generated feature. |
