@@ -62,6 +62,15 @@ test('a rehearsal writes nothing and a divergent game origin blocks both pushes'
   t.after(() => rmSync(dir, { force: true, recursive: true, maxRetries: 3 }));
   const src = init(dir, 'Atlas checkout', 'elsewhere-atlas'),
     game = init(dir, 'Game checkout', 'elsewhere-3d');
+  const manifest =
+    '## File guide\n### Project\nTest project.\n- **Project** [config](package.json) [map](CODEMAP.md)';
+  const gameMap = manifest + ' [gitlink](Elsewhere) [modules](.gitmodules)';
+  function map(dir, text) {
+    writeFileSync(join(dir, 'CODEMAP.md'), text + '\n');
+    git(dir, 'add', 'CODEMAP.md');
+    git(dir, 'commit', '-m', 'Update code map');
+  }
+  map(src, manifest);
   const publish = (checkout, name) => {
     const remote = join(dir, name);
     git(dir, 'clone', '--bare', checkout, remote);
@@ -70,13 +79,20 @@ test('a rehearsal writes nothing and a divergent game origin blocks both pushes'
   };
   const remote = publish(src, 'atlas.git');
   git(game, '-c', 'protocol.file.allow=always', 'submodule', 'add', remote, 'Elsewhere');
-  git(game, 'commit', '-m', 'Pin');
+  map(game, gameMap);
   const gameRemote = publish(game, 'game.git');
   const head = dir => git(dir, 'rev-parse', 'HEAD');
   const before = [head(remote), head(gameRemote)];
-  git(src, 'commit', '--allow-empty', '-m', 'Paired change');
+  map(src, '[3D adapter](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/adapter.js)\n' + manifest);
   pair(src, game, { stage: true });
   git(game, 'commit', '-m', 'Advance');
+  assert.throws(() => publishPair(src, game, { push: true }), /Broken atlas links to game: adapter.js/);
+  writeFileSync(join(game, 'adapter.js'), 'export const adapter = 1;');
+  git(game, 'add', 'adapter.js');
+  git(game, 'commit', '-m', 'New adapter');
+  assert.throws(() => publishPair(src, game, { push: true }), /Unmapped file adapter.js/);
+  assert.deepEqual([head(remote), head(gameRemote)], before);
+  map(game, gameMap + '\n- **Source** [adapter](adapter.js)');
   publishPair(src, game);
   assert.deepEqual([head(remote), head(gameRemote)], before);
   const next = publishPair(src, game, { push: true });

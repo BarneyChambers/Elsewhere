@@ -3,6 +3,7 @@
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { clean, git, pair, partnerPath } from './pair.mjs';
+import { checkMaps, scanMap } from './codemap.mjs';
 
 function repository(url) {
   if (!url || /[\r\n]/.test(url)) throw Error('Expected a single origin URL.');
@@ -45,6 +46,9 @@ function send({ dir, id, ref }, dry) {
 export function publishPair(source, game, { push = false } = {}) {
   const ids = pair(source, game);
   clean(game);
+  // Check both manifests against the two clean indexes before contacting
+  // either origin. A renamed adapter can also invalidate an atlas route.
+  checkMaps(scanMap(source), scanMap(game));
   const atlas = destination(source, ids.id),
     client = destination(game, ids.gameId);
   const submodule = join(game, 'Elsewhere');

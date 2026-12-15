@@ -1,6 +1,6 @@
 # Elsewhere and Elsewhere 3D ship together
 
-Start with [the code map](CODEMAP.md) and the [3D map](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/CODEMAP.md). Keep both current when adding, removing or moving code or changing a route. After staging the intended files, run `node tools/codemap.mjs` here and `pnpm codemap` in the game to check the complete inventory and cross-repository links.
+Start with [the code map](CODEMAP.md), [the geography index](docs/Feature-map.md) and the [3D map](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/CODEMAP.md). Keep both current when adding, removing or moving code or changing a route. After staging the intended files, run `node tools/codemap.mjs` here and `pnpm codemap` in the game to check both inventories. The paired publisher also verifies the inventories and their cross-links before contacting either origin.
 
 This is a standing project requirement. Treat every Elsewhere update as a paired change with [Elsewhere 3D](https://github.com/BarneyChambers/Elsewhere-3D). The game's `Elsewhere` submodule is the only source for both its world worker and embedded atlas. Never maintain a second generator.
 
