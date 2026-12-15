@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { syncIdentity } from './identity.mjs';
 
 const here = fileURLToPath(new URL('../', import.meta.url));
-function git(cwd, ...args) {
+export function git(cwd, ...args) {
   return execFileSync('git', args, {
     cwd,
     windowsHide: true,
@@ -20,7 +20,7 @@ function project(dir, name) {
   if (!existsSync(join(dir, '.git')) || JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).name !== name)
     throw Error('Expected an existing ' + name + ' checkout at ' + dir);
 }
-function clean(dir) {
+export function clean(dir) {
   if (git(dir, 'status', '--porcelain', '--untracked-files=normal'))
     throw Error('Uncommitted changes in ' + dir + '. Keep local edits safe and review them before pairing.');
 }
@@ -59,7 +59,7 @@ export function pair(source, partner, { stage = false, link = false, online = fa
   );
   clean(source);
   clean(atlas);
-  if (source === here) syncIdentity(undefined, true);
+  if (realpathSync(source) === realpathSync(here)) syncIdentity(undefined, true);
   if (stage) {
     if (index !== committed && index !== id)
       throw Error('A different submodule revision is staged. Review it first.');
@@ -108,15 +108,18 @@ export function pair(source, partner, { stage = false, link = false, online = fa
   }
   return { id, gameId };
 }
+export function partnerPath(source, path) {
+  const game = path || git(source, 'config', '--default', '', '--get', 'elsewhere.game');
+  if (!game) throw Error('Supply the Elsewhere 3D path once with --link.');
+  return resolve(game);
+}
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   try {
     const args = process.argv.slice(2),
       paths = args.filter(a => !a.startsWith('--'));
     if (paths.length > 1 || args.some(a => a.startsWith('--') && !['--stage', '--remote', '--link'].includes(a)))
       throw Error('Usage: node tools/pair.mjs [path-to-3D] [--link] [--stage | --remote]');
-    const game = paths[0] || git(here, 'config', '--default', '', '--get', 'elsewhere.game');
-    if (!game) throw Error('Supply the Elsewhere 3D path once with --link.');
-    pair(here, resolve(game), {
+    pair(here, partnerPath(here, paths[0]), {
       stage: args.includes('--stage'),
       link: args.includes('--link'),
       online: args.includes('--remote')

@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pair } from '../tools/pair.mjs';
+import { publishPair } from '../tools/publish-pair.mjs';
 
 const git = (cwd, ...args) =>
   execFileSync(
@@ -54,4 +55,40 @@ test('a pinned pair advances only the gitlink, refuses local changes, and checks
   assert.equal(git(game, 'status', '--porcelain'), '?? other.txt');
   git(game, 'remote', 'set-url', 'origin', src);
   assert.throws(() => pair(src, game, { online: true }), /Origin HEAD differs/);
+});
+
+test('a rehearsal writes nothing and a divergent game origin blocks both pushes', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'elsewhere-release-'));
+  t.after(() => rmSync(dir, { force: true, recursive: true, maxRetries: 3 }));
+  const src = init(dir, 'Atlas checkout', 'elsewhere-atlas'),
+    game = init(dir, 'Game checkout', 'elsewhere-3d');
+  const publish = (checkout, name) => {
+    const remote = join(dir, name);
+    git(dir, 'clone', '--bare', checkout, remote);
+    git(checkout, 'remote', 'add', 'origin', remote);
+    return remote;
+  };
+  const remote = publish(src, 'atlas.git');
+  git(game, '-c', 'protocol.file.allow=always', 'submodule', 'add', remote, 'Elsewhere');
+  git(game, 'commit', '-m', 'Pin');
+  const gameRemote = publish(game, 'game.git');
+  const head = dir => git(dir, 'rev-parse', 'HEAD');
+  const before = [head(remote), head(gameRemote)];
+  git(src, 'commit', '--allow-empty', '-m', 'Paired change');
+  pair(src, game, { stage: true });
+  git(game, 'commit', '-m', 'Advance');
+  publishPair(src, game);
+  assert.deepEqual([head(remote), head(gameRemote)], before);
+  const next = publishPair(src, game, { push: true });
+  assert.deepEqual([head(remote), head(gameRemote)], [next.id, next.gameId]);
+  // A second developer lands a different client change before our retry.
+  const other = join(dir, 'Other');
+  git(dir, 'clone', gameRemote, other);
+  git(other, 'commit', '--allow-empty', '-m', 'Other client work');
+  git(other, 'push', 'origin', 'main');
+  git(src, 'commit', '--allow-empty', '-m', 'More geography');
+  pair(src, game, { stage: true });
+  git(game, 'commit', '-m', 'New pin');
+  assert.throws(() => publishPair(src, game, { push: true }), /not an ancestor/);
+  assert.deepEqual([head(remote), head(gameRemote)], [next.id, head(other)]);
 });

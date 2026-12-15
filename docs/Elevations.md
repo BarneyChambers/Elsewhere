@@ -80,6 +80,16 @@ node tools/pair.mjs
 
 After building, testing and committing a generator change, run `node tools/pair.mjs --stage`. It checks the source and submodule for edits, requires a fast-forward, and stages only the gitlink. The game can now build and test against that exact revision before you commit it with the 3D changes. A normal linked game build rejects a different pin. The check works offline.
 
-Run `node tools/pair.mjs` again after committing both. When publishing, push Elsewhere first, then the game. Verify with `node tools/pair.mjs --remote`. The command compares each local commit to the default branch of its origin and checks the submodule's origin too. No pairing command publishes changes. Two repositories have independent branch updates, so a remote check describes the state when it runs.
+Run `node tools/pair.mjs` again after committing both. Use the paired release command in the source checkout once the two builds and test suites pass.
+
+```sh
+node tools/publish-pair.mjs
+node tools/publish-pair.mjs --push
+node tools/pair.mjs --remote
+```
+
+The first command rehearses both pushes with no remote updates. The second repeats those checks, then sends the exact reviewed commits in order, source first. It verifies both remote default branches and the origin configured for the game's submodule. The last command repeats that read-only comparison whenever you need it.
+
+Git cannot update two independent origins atomically. If a push races with another change, integrate that work and repeat verification before retrying. The command refuses divergent branches and never forces an update.
 
 Keep matching HTML builds for older portable JSON saves. A different generator digest can represent different geography, even at a familiar address.

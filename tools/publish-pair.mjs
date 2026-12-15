@@ -1,0 +1,94 @@
+// Publish only reviewed commits. The default invocation is a rehearsal.
+// Independent Git origins cannot participate in one atomic ref update.
+import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { clean, git, pair, partnerPath } from './pair.mjs';
+
+function repository(url) {
+  if (!url || /[\r\n]/.test(url)) throw Error('Expected a single origin URL.');
+  return url
+    .replaceAll('\\', '/')
+    .replace(/^git@github\.com:/, 'https://github.com/')
+    .replace(/(?:\.git)?\/?$/, '');
+}
+function destination(dir, id) {
+  const repo = repository(git(dir, 'remote', 'get-url', '--all', 'origin'));
+  const push = repository(git(dir, 'remote', 'get-url', '--push', '--all', 'origin'));
+  if (
+    repo !== push ||
+    git(dir, 'config', '--bool', '--default', 'false', '--get', 'remote.origin.mirror') === 'true'
+  )
+    throw Error('An explicit matching, non-mirror push destination is required in ' + dir);
+  const head = git(dir, 'ls-remote', '--exit-code', '--symref', 'origin', 'HEAD');
+  const ref = head.match(/^ref: (refs\/heads\/\S+)\s+HEAD$/m)?.[1];
+  const before = head.match(/^([a-f0-9]{40,64})\s+HEAD$/m)?.[1];
+  if (!ref || !before) throw Error('Cannot determine the default branch of ' + dir);
+  if (before !== id) {
+    try {
+      git(dir, 'merge-base', '--is-ancestor', before, id);
+    } catch {
+      throw Error('The remote default branch is not an ancestor. Fetch and integrate it in ' + dir);
+    }
+  }
+  return { dir, repo, id, ref, before };
+}
+
+function send({ dir, id, ref }, dry) {
+  const args = ['push', '--porcelain', '--no-follow-tags', '--recurse-submodules=no'];
+  if (dry) args.push('--dry-run');
+  // Explicit object IDs keep a moved local branch out of the release.
+  // A concurrent change on either remote must still pass Git's normal
+  // fast-forward check. Never rewrite history to repair a partial push.
+  console.log(git(dir, ...args, 'origin', id + ':' + ref));
+}
+
+export function publishPair(source, game, { push = false } = {}) {
+  const ids = pair(source, game);
+  clean(game);
+  const atlas = destination(source, ids.id),
+    client = destination(game, ids.gameId);
+  const submodule = join(game, 'Elsewhere');
+  const pinnedURL = git(game, 'config', '--file', '.gitmodules', '--get', 'submodule.Elsewhere.url');
+  if (
+    repository(pinnedURL) !== atlas.repo ||
+    repository(git(submodule, 'remote', 'get-url', 'origin')) !== atlas.repo
+  )
+    throw Error('The committed Elsewhere URL and its checkout must point to the source origin.');
+  if (atlas.repo === client.repo) throw Error('The atlas and 3D game must use distinct origins.');
+  // In particular a rejected game update must stop the source push.
+  send(atlas, true);
+  send(client, true);
+  if (!push) {
+    console.log('Both pushes passed the rehearsal. No remote branch was changed.');
+    return ids;
+  }
+  for (const item of [atlas, client]) {
+    clean(item.dir);
+    if (git(item.dir, 'rev-parse', 'HEAD') !== item.id)
+      throw Error('Checkout moved during rehearsal. Review again.');
+  }
+  send(atlas, false);
+  try {
+    send(client, false);
+    return pair(source, game, { online: true });
+  } catch (e) {
+    throw Error(
+      'Elsewhere push completed. The published pair is unverified. Check both origins, integrate changes and retry. ' +
+        e.message
+    );
+  }
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  try {
+    const here = fileURLToPath(new URL('../', import.meta.url)),
+      args = process.argv.slice(2);
+    const paths = args.filter(a => !a.startsWith('--'));
+    if (paths.length > 1 || args.some(a => a.startsWith('--') && a !== '--push'))
+      throw Error('Usage: node tools/publish-pair.mjs [path-to-3D] [--push]');
+    publishPair(here, partnerPath(here, paths[0]), { push: args.includes('--push') });
+  } catch (e) {
+    console.error(e.message);
+    process.exitCode = 1;
+  }
+}
