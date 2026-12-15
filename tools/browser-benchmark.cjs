@@ -1,10 +1,10 @@
 // Optional browser benchmark. Requires Playwright and Chrome.
-// node tools/browser-benchmark.cjs [screenshot-prefix] [width] [height] [seed] [zoom] [x] [y]
+// node tools/browser-benchmark.cjs [screenshot-prefix] [width] [height] [seed] [zoom] [x] [y] [--revisit]
 // Each request ends two animation frames after delivery. The second frame
 // follows viewer paint. Only the first measurement includes opening the file.
 const {chromium}=require('playwright'),{pathToFileURL}=require('node:url'),path=require('node:path');
 (async()=>{
- const [,,dest='',W='1440',H='930',seed='Halcyon',Z='14.25',X='-188466',Y='293757']=process.argv;
+ const [,,dest='',W='1440',H='930',seed='Halcyon',Z='14.25',X='-188466',Y='293757']=process.argv.filter(v=>v!=='--revisit');
  const file=path.resolve(__dirname,'../Elsewhere.html');
  const errors=[];
  const b=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'chrome',headless:true});
@@ -38,6 +38,22 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url'),path=
     await p.mouse.move(W*.55-140,H*.6,{steps:12});await p.mouse.up();await settle(n+1);
   }
   if(dest)await p.screenshot({path:dest+'-pan.png'});
-  const result=await p.evaluate(()=>({preview:metrics.preview,first:Math.round(metrics.requests[0]?.ready),requests:metrics.requests.map(q=>({features:q.n,workerMs:Math.round(q.reply-q.start),paintMs:Math.round(q.ready-q.reply),totalMs:Math.round(q.ready-q.start),heapMiB:q.heap})),tasks:metrics.tasks}));if(errors.length)throw Error(errors.join('\n'));console.log(JSON.stringify({seed,width:+W,height:+H,z:+Z,x:+X,y:+Y,...result},null,2));
+  const revisits=[]
+  if(process.argv.includes('--revisit')){
+    for(const key of ['ArrowRight','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','ArrowLeft']){
+      revisits.push(await p.evaluate(async key=>{
+        const old=location.hash,start=performance.now(),before=metrics.requests.length
+        window.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}))
+        const next=()=>new Promise(resolve=>requestAnimationFrame(resolve))
+        while(location.hash===old || document.querySelector('#map').getAttribute('aria-busy')!=='false'){
+          await next()
+          if(performance.now()-start>60000)throw Error('Pan did not settle')
+        }
+        await next()
+        return {key,totalMs:Math.round(performance.now()-start),requests:metrics.requests.length-before}
+      },key))
+    }
+  }
+  const result=await p.evaluate(()=>({preview:metrics.preview,first:Math.round(metrics.requests[0]?.ready),requests:metrics.requests.map(q=>({features:q.n,workerMs:Math.round(q.reply-q.start),paintMs:Math.round(q.ready-q.reply),totalMs:Math.round(q.ready-q.start),heapMiB:q.heap})),tasks:metrics.tasks}));if(errors.length)throw Error(errors.join('\n'));console.log(JSON.stringify({seed,width:+W,height:+H,z:+Z,x:+X,y:+Y,...result,...(revisits.length?{revisits}:{})},null,2));
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

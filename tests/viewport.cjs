@@ -17,7 +17,8 @@ const path = require('node:path');
     });
     page.on('download', d => downloads.push(d.suggestedFilename()));
     await page.addInitScript(() => {
-      const status = (window.framesTest = { previews: 0, finished: [], paused: true, homes: [] });
+      Object.defineProperty(navigator, 'deviceMemory', { value: 8 });
+      const status = (window.framesTest = { previews: 0, issued: 0, finished: [], paused: true, homes: [] });
       window.Worker = class extends Worker {
         constructor(...args) {
           super(...args);
@@ -31,7 +32,7 @@ const path = require('node:path');
                 m = 100000 / 2 ** cam.z;
               const rect = document.querySelector('#map').getBoundingClientRect();
               status.homes = [];
-              for (let i = 0, k = 0; i < d.length && status.homes.length < 60; i += d[i], k += 9) {
+              for (let i = 0, k = 0; i < d.length && status.homes.length < 60; i += d[i], k += props.length / houses.count) {
                 if (d[i] !== 13 || !props[k + 7]) continue;
                 const x = (0.5 * (d[i + 5] + d[i + 9]) - cam.x) / m + rect.x + rect.width / 2;
                 const y = (0.5 * (d[i + 6] + d[i + 10]) - cam.y) / m + rect.y + rect.height / 2;
@@ -45,6 +46,7 @@ const path = require('node:path');
         }
         postMessage(...args) {
           if (args[0].cmd === 'map') {
+            status.issued++;
             this.issued = structuredClone(args[0]);
             if (status.paused) {
               status.ready = () => {
@@ -94,6 +96,16 @@ const path = require('node:path');
     await waitForFrame(2);
     const pan = await colourCount();
     assert.ok(pan > 1500);
+    const secondURL = page.url();
+    await key('ArrowLeft');
+    await page.waitForFunction(() => location.hash.includes('&x=-188466.00&'));
+    await frames();
+    assert.equal(await colourCount(), cold);
+    await key('ArrowRight');
+    await page.waitForFunction(url => location.href === url, secondURL);
+    await frames();
+    assert.equal(await colourCount(), pan);
+    assert.equal(await page.evaluate(() => framesTest.issued), 2, 'Both reversals restored the original frames');
     await button('Layers');
     const box = page.locator('input[name=buildings]');
     await box.uncheck();
@@ -117,7 +129,9 @@ const path = require('node:path');
       await key('Escape');
     }
     assert.ok(selected, 'Clickable address in packed frame');
-    assert.match(await page.locator('#tags').textContent(), /addr:housenumber/);
+    const labels = await page.locator('#tags').textContent();
+    assert.match(labels, /addr:housenumber/);
+    assert.ok(labels.includes(selected.number));
     await key('Escape');
     await button('Export');
     await page.locator('#format').selectOption('png');
@@ -142,7 +156,7 @@ const path = require('node:path');
     assert.equal(await page.evaluate(() => framesTest.previews), 1);
     assert.deepEqual(errors, []);
     console.log(
-      'Preview export blocked, layer and house checks passed, complete PNG saved, camera jump settled correctly.'
+      'Preview guard, cached reversals, layers, house selection, PNG and camera jump passed.'
     );
   } finally {
     await browser.close();

@@ -64,6 +64,7 @@ const core = [
   'path'
 ]
   .map(n => code('src/' + n + '.js'))
+  .concat(code('app/frame-data.js'))
   .join('\n');
 const engine = vendor + '\n;\n' + core;
 const render = code('src/style.js') + '\nconst C=colors;\n' + code('src/render.js');

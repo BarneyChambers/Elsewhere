@@ -66,6 +66,7 @@ const defaultLayers = {
   labels: true
 };
 const layers = { ...defaultLayers };
+const recentMaps = new RecentMaps((navigator.deviceMemory <= 4 ? 24 : 80) * 1024 ** 2);
 let worldProgress = null;
 const reduced = window.matchMedia('(prefers-reduced-motion:reduce)').matches;
 const ratio = () => Math.min(window.devicePixelRatio || 1, 2);
@@ -135,8 +136,9 @@ let cursor = null,
   updateTimer,
   noticeTimer,
   spinTimer,
-  saveId,
-  readyFonts = false;
+  saveId;
+// Start generation immediately. Glyphs and symbols only gate drawing.
+let readyFonts;
 const workersURL = URL.createObjectURL(new Blob([workerSource], { type: 'text/javascript' }));
 const worldAt = ([u, v]) => [
   state.x + (u - map.clientWidth / 2) * metersPerPixel(state.z),
@@ -460,13 +462,32 @@ function rasterize(q) {
   } else q.base = null;
   renderMap(g, fs, cam, options);
   q.canvas = canvas;
+  q.scale = r;
   return q;
+}
+function showMap(next) {
+  extraShot = shot ? { cam: shot.cam, canvas: shot.canvas } : null;
+  recentMaps.put(shot);
+  shot = next;
+  requestPaint();
+  if (active === 'places') refreshPlaces();
+}
+function stopMapRequest() {
+  latest = null;
+  if (pending) pending.obsolete = true;
+  clearTimeout(spinTimer);
+  $('progress').hidden = true;
+  map.setAttribute('aria-busy', 'false');
 }
 function schedule(ms = 56, force = false) {
   clearTimeout(updateTimer);
+  // A completed nearby view can be restored without the normal drag debounce.
+  const tolerance = metersPerPixel(state.z) * 1e-5;
+  if (ms && recentMaps.frames.some(({ frame: { cam } }) => cam.z === state.z &&
+      Math.abs(cam.x - state.x) <= tolerance && Math.abs(cam.y - state.y) <= tolerance)) ms = 0;
   updateTimer = setTimeout(() => {
     writeLink();
-    if (!readyFonts || !worker) return;
+    if (!worker) return;
     const w = map.clientWidth,
       h = map.clientHeight,
       z = state.z,
@@ -481,6 +502,7 @@ function schedule(ms = 56, force = false) {
       !shot.preview &&
       Math.abs(shot.cam.z - z) < 0.012 &&
       Math.floor(shot.cam.z) === Math.floor(z) &&
+      shot.scale === ratio() &&
       shot.cam.w >= cam.w &&
       shot.cam.h >= cam.h &&
       Math.abs(shot.cam.x - state.x) < m * border * 0.43 &&
@@ -488,9 +510,14 @@ function schedule(ms = 56, force = false) {
     ) {
       // A drag can reverse before the worker responds. Keep the current
       // raster and discard the dependent request as well as its successor.
-      latest = null;
-      if (pending) pending.obsolete = true;
+      stopMapRequest();
       if (active === 'places' && nearbyRows.length) refreshPlaces();
+      return;
+    }
+    const cached = recentMaps.take(cam, ratio(), m * 1e-5);
+    if (cached) {
+      stopMapRequest();
+      showMap(cached);
       return;
     }
     const bounds = centerBox([cam.x, cam.y], (cam.w / 2 + 80) * m, (cam.h / 2 + 80) * m);
@@ -527,7 +554,8 @@ function loadNext() {
   spinTimer = setTimeout(() => ($('progress').hidden = false), 180);
   // At wide zooms the relief raster can take as long as all the features.
   // Start both in the page's origin so the offline file works in Chrome too.
-  if (pending.z < 14 && terrainWorker !== null && navigator.hardwareConcurrency >= 4) {
+  if (shot && !shot.preview && shot.cam.z === pending.z) pending.base = shot.id;
+  if (terrainWorker !== null && navigator.hardwareConcurrency >= 4) {
     try {
       if (!terrainWorker) {
         const helper = new Worker(workersURL, { name: 'Elsewhere terrain' });
@@ -566,7 +594,9 @@ function createWorker() {
     $('progress').hidden = true;
     console.error(e);
   };
-  worker.onmessage = ({ data: q }) => {
+  worker.onmessage = async ({ data: q, target }) => {
+    if (q.cmd === 'map' || q.cmd === 'preview') await readyFonts;
+    if (target !== worker) return;
     if (q.seed !== state.seed) return;
     if (q.error) {
       console.error(q.stack);
@@ -577,20 +607,28 @@ function createWorker() {
         finishRequest();
         return;
       }
-      if (!q.error) {
-        shot = rasterize({ cam: pending.cam, fs: q.payload.fs, preview: true });
-        requestPaint();
-      }
       pending.cmd = 'map';
       worker.postMessage(pending);
+      if (!q.error) {
+        shot = rasterize({ cam: pending.cam, ...q.payload, preview: true });
+        requestPaint();
+      }
       return;
     }
     if (q.cmd === 'map' && q.id === pending?.id) {
       if (!q.error && stillVisible(pending)) {
-        extraShot = shot ? { cam: shot.cam, canvas: shot.canvas } : null;
-        shot = rasterize({ cam: pending.cam, ...q.payload });
-        requestPaint();
-        if (active === 'places') refreshPlaces();
+        if (q.payload.base != null) {
+          // An intervening jump can discard the base shot. Retry from
+          // scratch rather than resolving references to another camera.
+          if (q.payload.base !== shot?.id) {
+            delete pending.base;
+            worker.postMessage(pending);
+            return;
+          }
+          resolveMapPatch(shot.fs, q.payload.fs);
+          delete q.payload.base;
+        }
+        showMap(rasterize({ id: q.id, cam: pending.cam, ...q.payload }));
       }
       finishRequest();
     }
@@ -635,8 +673,10 @@ function focusMap(x, y, z) {
     shot &&
     (!inside([x, y], centerBox([shot.cam.x, shot.cam.y], shot.cam.w * metersPerPixel(shot.cam.z))) ||
       Math.abs(shot.cam.z - z) > 2.4)
-  )
+  ) {
+    recentMaps.put(shot);
     shot = extraShot = null;
+  }
   requestPaint();
   schedule(0, true);
 }
@@ -648,6 +688,7 @@ function loadSeed(seed, reset = true, progress) {
   state.seed = next;
   $('seed').value = state.seed;
   $('apply').hidden = true;
+  recentMaps.clear();
   lookupWorld = new World(state.seed, { cacheScale: 0.3 });
   document.title = lookupWorld.home.name + ' · Elsewhere';
   shot = extraShot = null;
@@ -1419,6 +1460,7 @@ function buildToggles() {
   }
 }
 function refreshLayers() {
+  recentMaps.clear();
   extraShot = null;
   if (shot) rasterize(shot);
   requestPaint();
@@ -1601,7 +1643,7 @@ function saveMap() {
     if (
       !shot ||
       shot.preview ||
-      pending ||
+      (pending && !pending.obsolete) ||
       latest ||
       Math.abs(cam.z - state.z) > 0.012 ||
       Math.floor(cam.z) !== Math.floor(state.z) ||
@@ -1894,16 +1936,11 @@ async function startViewer() {
     fileError(failure);
   }
   resize();
-  Promise.all([
+  readyFonts = Promise.all([
     document.fonts.load('14px "Noto Sans"', 'Mā港町春节नमस्ते বাংলা العربية اردو Русский'),
     document.fonts.load('600 16px "Noto Sans"'),
     loadSymbols()
-  ])
-    .catch(console.warn)
-    .finally(() => {
-      readyFonts = true;
-      schedule(0, true);
-    });
+  ]).catch(console.warn);
 }
 startViewer();
 function clearNearby() {
