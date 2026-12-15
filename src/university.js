@@ -443,7 +443,7 @@ function universityPlan(w, t, plot, ring) {
   );
   for (const sign of [-1, 1]) {
     const x = sign * 40;
-    path(
+    const arcade = path(
       'arcade' + sign,
       [
         [x, -49],
@@ -454,6 +454,14 @@ function universityPlan(w, t, plot, ring) {
       'arcade',
       { covered: 'arcade', name: (sign < 0 ? 'Library' : 'Science') + ' Arcade' }
     );
+    // Put each crossing in the middle of an arch. Both sides of the roof
+    // use this survey, even when they fall in different streamed sectors.
+    const piers = [];
+    for (let i = 0; i < 18; i++) {
+      const p = lerp(arcade.p[0], arcade.p[2], (i + 0.5) / 18);
+      piers.push({ p, eaves: w.groundAt(...p) + 4.55 });
+    }
+    arcade.campus.canopy = { piers, rise: 0.83, width: 4.9 * scale };
   }
   for (const x of [-149, -83, 83])
     path(
@@ -503,10 +511,13 @@ function universityPlan(w, t, plot, ring) {
     );
 
   const variant = r.int(0, 2);
-  college('senate', 'Senate House', 'senate', 0, 77, 48, 22, 3, [0, 49], [0, 66], {
+  const senate = college('senate', 'Senate House', 'senate', 0, 77, 48, 22, 3, [0, 49], [0, 66], {
     office: 'educational_institution',
-    'building:material': 'stone'
+    'building:material': 'stone',
+    'roof:shape': 'flat'
   });
+  const roof = senate.structure.start + Number(senate.tags.height);
+  senate.campus.clock = { base: roof, top: roof + 19.56 * scale };
   college('library', 'University Library', 'library', -61, 0, 20, 54, 4, [-40, 0], [-51, 0], {
     amenity: 'library',
     access: 'yes'

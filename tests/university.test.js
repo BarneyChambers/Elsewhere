@@ -21,6 +21,17 @@ test('inland and coastal campuses reserve real urban blocks with dry, four-sided
       assert.ok(site.grounds.some(f => f.tags.sport === 'soccer'));
       assert.equal(site.grounds.filter(f => f.tags.sport === 'tennis').length, 2);
       assert.equal(site.gates.length, 4);
+      const senate = site.buildings.find(f => f.campus.role === 'senate');
+      assert.equal(senate.campus.clock.base, senate.structure.start + Number(senate.tags.height));
+      assert.ok(senate.campus.clock.top > senate.campus.clock.base + 14);
+      const arcades = site.paths.filter(f => f.campus.canopy);
+      assert.equal(arcades.length, 2);
+      for (const arcade of arcades) {
+        for (const { p, eaves } of arcade.campus.canopy.piers) {
+          assert.equal(eaves, world.groundAt(...p) + 4.55);
+          assert.ok(arcade.p.every(junction => dist(junction, p) > 2));
+        }
+      }
       assert.ok(site.gardens.length >= 2);
       assert.ok(length(site.track.p) > 900);
       assert.deepEqual(site.track.p.at(-1), site.track.p[0]);

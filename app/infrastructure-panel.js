@@ -83,7 +83,12 @@ function inspectUniversity(f) {
   const role = f.campus.kind;
   $('picked').textContent = selected?.tags.name || f.tags.name || site.name;
   $('kind').textContent = selected
-    ? site.name + ' · Building ' + selected.tags.ref
+    ? site.name +
+      ' · Building ' +
+      selected.tags.ref +
+      (selected.campus.clock
+        ? ' · Clock tower ' + (selected.campus.clock.top - selected.structure.start).toFixed(1) + ' m'
+        : '')
     : role === 'campus'
       ? 'University campus · ' + gates.length + ' entrances'
       : site.name + ' · ' + categoryLabel(role);
@@ -93,6 +98,7 @@ function inspectUniversity(f) {
     ['Gates', gates.length]
   ];
   if (role === 'circuit') summary[0] = ['Circuit', measure(length(site.track.p))];
+  if (role === 'arcade') summary[0] = ['Bays', f.campus.canopy.piers.length - 1];
   if (selected)
     summary.splice(
       0,
