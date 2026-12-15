@@ -73,6 +73,9 @@ const searchAliases = {
   park: 'parks|green space',
   school: 'schools|education',
   university: 'universities|college|colleges|campus|campuses|university campus|university campuses',
+  dam: 'dams|hydroelectric dams|hydroelectric dam',
+  reservoir: 'reservoirs',
+  turbine_hall: 'turbine halls|turbine hall|hydroelectric station|hydroelectric stations|hydropower',
   container_port: 'container ports|container port|freight port|freight ports|container terminal',
   dormitory: 'dormitories|student residence|student residences|student housing',
   hospital: 'hospitals',
@@ -258,6 +261,7 @@ export function nearby(world, origin, query = '', options = {}) {
       if (f.site && !f.landmark && !f.campus) continue;
       const type =
         f.landmark ||
+        (f.hydro && { dam: 'dam', pool: 'reservoir', hall: 'turbine_hall' }[f.hydro.kind]) ||
         (f.port?.kind === 'port' && 'container_port') ||
         t.shop ||
         (t.amenity === 'ferry_terminal' && t.ferry === 'no' ? 'landing_stage' : t.amenity) ||
@@ -271,7 +275,7 @@ export function nearby(world, origin, query = '', options = {}) {
               ? 'military'
               : null) ||
         (t.railway === 'station' ? 'station' : t.leisure === 'park' ? 'park' : null);
-      if (!type || f.kind === 'line' || seen.has(f.id)) continue;
+      if (!type || (f.kind === 'line' && type !== 'dam') || seen.has(f.id)) continue;
       if (
         category === 'shop'
           ? !t.shop
@@ -285,7 +289,13 @@ export function nearby(world, origin, query = '', options = {}) {
                 !searchText(t.cuisine).split(';').includes(term)
       )
         continue;
-      const p = f.campus?.door || f.focus || (f.kind === 'point' ? f.p[0] : centroid(f.p));
+      const p =
+        f.hydro?.door ||
+        f.hydro?.c ||
+        (f.hydro && f.centre) ||
+        f.campus?.door ||
+        f.focus ||
+        (f.kind === 'point' ? f.p[0] : centroid(f.p));
       const d2 = dist2(p, origin);
       if (!Number.isFinite(d2) || d2 > r * r) continue;
       if (open && !open(t)) continue;

@@ -1,5 +1,6 @@
 import { distributaryAt, distributaryProfile, sedimentCoast, depositAt } from './sediment.js';
 import { karstProfile, karstWater, karstHeight, karstAt } from './karst.js';
+import { damForReach, damAt, impoundProfile, impoundTerrain, poolWater } from './hydropower.js';
 // A directed catchment graph in a rotated, perturbed lattice. Each junction
 // chooses one lower neighbour. The world has no global extent to flood-fill,
 // so upstream contributions are integrated over a bounded drainage distance.
@@ -650,7 +651,9 @@ function tributaryPlan(w, n) {
   return w.brooks.get(n.key, () => {
     const { box, peers } = tributaryDomain(w, n);
     const streams = mainRivers(w, pad(box, 200), 12);
-    const sources = streams.filter(f => f.kind === 'line' && !f.tags.intermittent).map(f => riverProfile(w, f.id));
+    const sources = streams
+      .filter(f => f.kind === 'line' && !f.tags.intermittent)
+      .map(f => naturalProfile(w, f.id));
     if (!sources.length) return indexTributaries([]);
     return indexTributaries(
       makeTributaries(
@@ -924,7 +927,9 @@ function brookProfile(w, id) {
   };
 }
 
-export function riverProfile(w, id) {
+// Tributary planning, road alignment and dam surveys must all start with
+// the same unmodified catchment, in any query order.
+export function naturalProfile(w, id) {
   if (typeof id === 'string' && id.startsWith('delta/')) return distributaryProfile(w, id);
   if (typeof id === 'string' && id.startsWith('karst/')) return karstProfile(w, id);
   if (typeof id === 'string' && id.startsWith('brook/')) return brookProfile(w, id);
@@ -956,6 +961,29 @@ export function riverProfile(w, id) {
     fall: points[0].elevation - points.at(-1).elevation,
     points
   };
+}
+// Reject low-gradient reaches before constructing their fine bank survey.
+// This path also serves single-reach profile requests outside the viewport.
+export function candidateReach(w, id) {
+  const key = typeof id === 'string' && /^river\/(-?\d{1,8})\/(-?\d{1,8})$/.exec(id);
+  if (!key) return;
+  const n = junction(w, Number(key[1]), Number(key[2]));
+  if (n.stem || n.shore < 0) return;
+  const q = downstream(w, n);
+  if (!q || q.shore < 0 || !downstream(w, q)) return;
+  const runoff = volume(w, n);
+  if (runoff < 1 || seasonalFlow(n, false, runoff)) return;
+  const course = watercourse(w, n);
+  if (course.end < 1) return;
+  const drop = waterLevel(w, n) - waterLevel(w, q);
+  if (drop < course.length * 0.003 || drop > course.length * 0.124) return;
+  return { runoff, name: streamName(w, n), seed: n.s };
+}
+export function riverProfile(w, id) {
+  const profile = naturalProfile(w, id);
+  if (!profile || !profile.id.startsWith('river/')) return profile;
+  const dam = damForReach(w, profile.id, profile);
+  return dam ? impoundProfile(dam, profile) : profile;
 }
 // Physical routing is over complete reaches. A tributary may have met
 // the coast before arriving at its nominal neighbour in the catchment grid.
@@ -1050,6 +1078,7 @@ export function traceRiver(w, id, { limit = 128, spacing = 0 } = {}) {
           samples.length &&
           q !== to &&
           !q.waterfall &&
+          !q.dam &&
           !joins?.has(i) &&
           distance - samples.at(-1).metres < spacing
         )
@@ -1069,6 +1098,7 @@ export function traceRiver(w, id, { limit = 128, spacing = 0 } = {}) {
       runoff: state.runoff,
       ...(distributaries && { distributaries }),
       ...(current.tidal && { tidal: true }),
+      ...(current.dam && { dam: current.dam }),
       ...(current.underground && { underground: true }),
       from: from.p,
       to: to.p,
@@ -1233,15 +1263,19 @@ function sampleWater(w, x, y, ground, margin = bankMargin) {
 // For floodplain planning, extend the bank search without changing the
 // shorter watercourseAt contract or the terrain used for a road profile.
 export function valleyWater(w, x, y) {
-  const local = karstWater(w, x, y, 430) || distributaryAt(w, x, y, 460);
+  const local = poolWater(w, x, y, 430) || karstWater(w, x, y, 430) || distributaryAt(w, x, y, 460);
   return local ? { ...local, intermittent: false } : sampleWater(w, x, y, null, 1450);
 }
 export function watercourseAt(w, x, y) {
   if (!Number.isFinite(x) || !Number.isFinite(y)) throw new TypeError('Expected world coordinates');
-  return karstWater(w, x, y) || distributaryAt(w, x, y) || sampleWater(w, x, y, null);
+  return poolWater(w, x, y) || karstWater(w, x, y) || distributaryAt(w, x, y) || sampleWater(w, x, y, null);
 }
 export function terrainAt(w, x, y) {
   const t = basinTerrain(w, x, y);
+  if (!t.ocean) {
+    const dam = damAt(w, x, y);
+    if (dam) return impoundTerrain(dam, x, y, t);
+  }
   if (t.ocean) {
     const arm = distributaryAt(w, x, y, 0);
     if (arm) return { ...t, ocean: false, water: 'river', name: arm.name, tidal: true };

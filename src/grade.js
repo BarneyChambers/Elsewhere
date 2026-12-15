@@ -1,4 +1,5 @@
 import { karstDetail } from './karst.js';
+import { hydroGround } from './hydropower.js';
 import { clamp, mix, dist, dist2, centerBox, centroid, lerp, sub, dot, normal, length } from './math.js';
 import { findSites } from './network.js';
 import { waterfront } from './coast.js';
@@ -106,11 +107,11 @@ export class BuiltGround {
     this.samples.clear();
   }
   height(x, z) {
-    return karstDetail(this.w, x, z, gradeSpline(this.fine, x, z, gradeStep));
+    return hydroGround(this.w, x, z, karstDetail(this.w, x, z, gradeSpline(this.fine, x, z, gradeStep)));
   }
   floor(f, ids, ...constraints) {
     if (f.split) return f.split.front - floorFinish;
-    if ((f.port || f.campus) && f.structure) return f.structure.start - floorFinish;
+    if ((f.port || f.campus || f.hydro) && f.structure) return f.structure.start - floorFinish;
     const c = centroid(f.p),
       h = this.height(...c, ...constraints);
     const door = ids?.get(f.id + '/door')?.p[0] ?? (/\/lot\d+-\d+$/.test(f.id) ? lerp(f.p[0], f.p[1], 0.5) : null);

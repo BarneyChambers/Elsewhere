@@ -92,6 +92,18 @@ const assert = require('node:assert/strict');
       await loc('#station-stops button').filter({ hasText: 'University Circuit' }).click();
       await open('University Circuit');
       assert.equal(params(page).has('gate'), false);
+      await page.goto(camera + '&tour=infrastructure&feature=hydro%2F5%2F3');
+      await open('Yorkhead Dam');
+      assert.match(await loc('#architectural-facts').innerText(), /14.2 m/);
+      assert.equal(await loc('#station-stops button').count(), 6);
+      await loc('#station-stops button').filter({ hasText: 'Yorkhead Reservoir' }).click();
+      await open('Yorkhead Reservoir');
+      assert.match(await loc('#architectural-facts').innerText(), /34.6 ha/);
+      await loc('#station-stops button').filter({ hasText: 'Yorkhead Turbine Hall' }).click();
+      await open('Yorkhead Turbine Hall');
+      await page.reload();
+      await open('Yorkhead Turbine Hall');
+      assert.ok(await loc('#station-stops').evaluate(list => list.scrollWidth <= list.clientWidth));
       // A missing ID keeps the original camera and allows ordinary map use.
       await page.goto(delta + '-unknown');
       await page.waitForFunction(() => !location.hash.includes('feature='));

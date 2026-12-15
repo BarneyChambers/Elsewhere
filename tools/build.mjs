@@ -17,7 +17,7 @@ const code = p =>
 const vendor = ['delaunator.min', 'clipper']
   .map(n => read('vendor/' + n + '.js').replace(/^\/\/# sourceMappingURL=.*$/gm, ''))
   .join('\n;\n');
-const core = [
+const coreFiles = [
   'revision',
   'math',
   'geometry',
@@ -31,6 +31,7 @@ const core = [
   'drainage',
   'karst',
   'sediment',
+  'hydropower',
   'landscape',
   'terrain',
   'growth',
@@ -69,7 +70,17 @@ const core = [
   'saves',
   'export',
   'path'
-]
+];
+// A native import can work in tests while its module is absent from both
+// offline clients. Check dependencies before stripping the import lines.
+for (const name of [...coreFiles, 'render']) {
+  const js = read('src/' + name + '.js');
+  for (const [, file] of js.matchAll(/^import\s+(?:[^;'"]*?from\s+)?['"]\.\/([^'"]+)\.js['"]/gm)) {
+    if (!coreFiles.includes(file) && !(name === 'render' && file === 'style'))
+      throw new Error('Missing offline dependency ' + file + '.js imported by ' + name + '.js');
+  }
+}
+const core = coreFiles
   .map(n => code('src/' + n + '.js'))
   .concat(code('app/frame-data.js'))
   .join('\n');

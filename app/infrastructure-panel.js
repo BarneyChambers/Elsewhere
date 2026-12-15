@@ -293,3 +293,167 @@ function inspectFreight(f) {
   );
   facilityLinks(f, 'port', port.name, facts);
 }
+
+function inspectHydro(f) {
+  const site = lookupWorld.damsIn(centerBox(f.p[0], 1)).find(s => s.id === f.hydro.id);
+  if (!site) return;
+  const { high, low, crest, head, rows, metres, parts, dam, surface } = site;
+  const profile = lookupWorld.riverProfile(site.source);
+  const canvas = $('elevation');
+  canvas.width = 1200;
+  canvas.height = 600;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(2, 2);
+  ctx.lineJoin = 'round';
+  ctx.fillStyle = '#f2efe3';
+  ctx.fillRect(0, 0, 600, 300);
+  // Longitudinal section along the actual reach, with the original
+  // valley profile under the reservoir. Both axes use measured distances.
+  const datum = profile.points[site.k].metres;
+  const X = m => 28 + ((m - datum + metres) * 355) / metres;
+  const Y = h => 102 + ((high - h) * 109) / head;
+  const ink = '#103f4d',
+    water = '#318397',
+    stone = '#76837c',
+    accent = '#ac4c28';
+  const path = (ps, fill, stroke, width = 1.5) => {
+    ctx.beginPath();
+    ctx.moveTo(...ps[0]);
+    for (const p of ps.slice(1)) ctx.lineTo(...p);
+    if (fill) {
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+    if (stroke) {
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = width;
+      ctx.stroke();
+    }
+  };
+  const label = (text, x, y, align = 'left', size = 19, color = ink) => {
+    ctx.fillStyle = color;
+    ctx.textAlign = align;
+    ctx.font = '600 ' + size + 'px "Noto Sans", sans-serif';
+    ctx.fillText(text, x, y);
+  };
+  const bed = rows.map((r, i) => [X(profile.points[site.k - i].metres), Y(r.level)]).reverse();
+  const tail = profile.points
+    .slice(site.k + 1)
+    .map(p => [X(p.metres), Y(p.elevation)])
+    .filter(p => p[0] <= 602);
+  const waterline = [[28, Y(high)], [383, Y(high)], ...tail];
+  path(
+    [
+      ...waterline,
+      ...waterline
+        .slice()
+        .reverse()
+        .map(([x, y]) => [x, y + 10])
+    ],
+    '#7dc3ce'
+  );
+  path([[28, 102], [383, 102], ...bed.slice().reverse()], '#7dc3ce');
+  path([...bed, ...tail, [602, 300], [28, 300]], '#d6d1b3', stone);
+  path(waterline, null, water, 3);
+  const top = Y(crest);
+  path(
+    [
+      [377, top],
+      [390, top],
+      [406, 215],
+      [375, 215]
+    ],
+    '#aeb3ab',
+    ink,
+    2
+  );
+  ctx.fillStyle = ink;
+  ctx.fillRect(370, top - 3, 29, 6);
+  path(
+    [
+      [366, 104],
+      [390, 111],
+      [404, 184],
+      [410, 206],
+      [420, 211]
+    ],
+    null,
+    '#5098af',
+    6
+  );
+  path(
+    [
+      [192, 105],
+      [192, 211],
+      [366, 211]
+    ],
+    null,
+    accent,
+    2
+  );
+  for (const [y, d] of [
+    [105, 1],
+    [211, -1]
+  ])
+    path(
+      [
+        [186, y + 8 * d],
+        [192, y],
+        [198, y + 8 * d]
+      ],
+      null,
+      accent,
+      2
+    );
+  label(head.toFixed(1) + ' m', 178, 166, 'right', 22, accent);
+  label('head', 178, 189, 'right', 18, accent);
+  label('Reservoir', 28, 48);
+  label(high.toFixed(1) + ' m', 28, 87, 'left', 24, water);
+  label('Crest', 414, 46);
+  label(crest.toFixed(1) + ' m', 414, 74, 'left', 21);
+  label('Tail water', 424, 164);
+  label(low.toFixed(1) + ' m', 424, 193, 'left', 23, water);
+  ctx.fillStyle = ink;
+  ctx.fillRect(0, 253, 600, 47);
+  label((metres / 1000).toFixed(2) + ' km impounded', 23, 284, 'left', 18, '#fbf9e8');
+  label((surface / 10000).toFixed(1) + ' ha', 577, 284, 'right', 18, '#fbf9e8');
+  canvas.setAttribute(
+    'aria-label',
+    dam.tags.name +
+      ' holds the reservoir at ' +
+      high.toFixed(1) +
+      ' metres, ' +
+      head.toFixed(1) +
+      ' metres above the river downstream.'
+  );
+  const kind = f.hydro.kind;
+  const pipes = parts.filter(q => q.hydro.kind === 'penstock').length;
+  $('picked').textContent =
+    f.tags.name ||
+    (kind === 'penstock'
+      ? 'Penstock ' + f.tags.ref
+      : kind === 'door'
+        ? 'Turbine hall entrance'
+        : 'Station approach');
+  $('kind').textContent = 'Hydroelectric power · ' + (profile.name || 'Upland river');
+  const facts =
+    kind === 'pool'
+      ? [
+          ['Surface', (surface / 10000).toFixed(1) + ' ha'],
+          ['Length', measure(metres)],
+          ['Water level', high.toFixed(1) + ' m']
+        ]
+      : kind === 'approach' || kind === 'crest' || kind === 'dam'
+        ? [
+            ['Crest length', measure(site.left + site.right)],
+            ['Road grade', (site.approach.hydro.grade * 100).toFixed(1) + '%'],
+            ['Head', head.toFixed(1) + ' m']
+          ]
+        : [
+            ['Penstocks', pipes],
+            ['Hall floor', site.hall.structure.start.toFixed(1) + ' m'],
+            ['Head', head.toFixed(1) + ' m']
+          ];
+  facilityLinks(f, 'hydro', dam.tags.name, facts);
+}

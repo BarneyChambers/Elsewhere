@@ -450,6 +450,8 @@ function texture(ctx, cls, sx, sy) {
 // a business marker from the building that contains it.
 function enabledOnMap(f, layers) {
   const t = f.tags;
+  if (f.hydro && (t.water || t.waterway || t.man_made)) return layers.waterways !== false;
+  if (f.hydro && t.power && !t.building) return layers.land !== false;
   if (f.port && f.kind === 'area')
     return t.building || f.port.kind === 'shed' ? layers.buildings !== false : layers.land !== false;
   if (f.delta) return f.kind === 'area' ? layers.land !== false : layers.waterways !== false;
@@ -499,6 +501,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
     marineAreas = [],
     marine = [],
     quayRoads = [],
+    hydroWorks = [],
     dockCargo = [],
     cranes = [],
     subways = [],
@@ -567,6 +570,10 @@ export function renderMap(ctx, features, camera, opts = {}) {
   for (const f of features) {
     if (!hits(keep, f.box) || !enabledOnMap(f, layers)) continue;
     const t = f.tags;
+    if (f.hydro) {
+      hydroWorks.push(f);
+      if (['grid', 'intake', 'dam', 'penstock', 'spillway', 'outlet'].includes(f.hydro.kind)) continue;
+    }
     if (f.delta) {
       sediment.push(f);
       continue;
@@ -997,6 +1004,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
   }
   if (sediment.length) drawSediment(ctx, sediment, project, px, z, false);
   if (karst.length) drawKarst(ctx, karst, project, px, z);
+  if (hydroWorks.length) drawPowerStation(ctx, hydroWorks, project, px, z);
   if (layers.land !== false) stroke(hedges, '#91b783', Math.max(1.1, px * 1.2));
   function tracks(fs) {
     if (!fs?.length || z < 8 || layers.roads === false) return;
@@ -1318,6 +1326,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
       karst,
       transit,
       dockCargo,
+      hydroWorks,
       placeLabels: opts.placeLabels,
       world: opts.world,
       zebras,
@@ -1340,6 +1349,60 @@ export function renderMap(ctx, features, camera, opts = {}) {
       h,
       layers
     });
+  ctx.restore();
+}
+// Lay out the dam before the road on its crest. The spillway and the
+// return channel run right through to the river polygon below the dam.
+function drawPowerStation(ctx, fs, project, px, z) {
+  ctx.save();
+  ctx.lineCap = 'butt';
+  function trace(ps, ink, w, fill) {
+    ctx.beginPath();
+    ctx.moveTo(...project(ps[0]));
+    for (const p of ps.slice(1)) ctx.lineTo(...project(p));
+    if (fill) {
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+    ctx.lineWidth = w;
+    ctx.strokeStyle = ink;
+    ctx.stroke();
+  }
+  for (const f of fs) {
+    const { kind, u, v, c } = f.hydro;
+    if (kind === 'grid') {
+      trace(f.p, '#695d50', 1, '#e7dfcd');
+      for (const x of [-9, 0, 9]) {
+        const p = add(c, u, x);
+        trace(rectangle(p, u, 6, 17), '#555853', 0.85, '#879994');
+        if (z >= 16) for (const d of [-1, 1]) trace([add(p, v, d * 9), add(p, v, d * 17)], '#85603d', 1.4);
+      }
+    } else if (kind === 'intake') trace(rectangle(f.p[0], u, 22, 8), '#3a5e63', 1.2, '#ffe8ae');
+    else if (kind === 'penstock') {
+      trace(f.p, '#425a60', Math.max(2.4, 3.9 * px));
+      trace(f.p, '#a3c4c5', Math.max(0.95, 2.4 * px));
+    } else if (kind === 'spillway' || kind === 'outlet') {
+      const width = Math.max(2, Number(f.tags.width) * px);
+      trace(f.p, '#809699', width + 2.1);
+      trace(f.p, '#72b7cf', width);
+      if (z >= 15 && kind === 'spillway') {
+        for (const x of [-3, 3]) trace([add(f.p[1], u, x), add(f.p[2], u, x)], '#edeae1', Math.max(1.3, px));
+        for (const y of [13, 21, 29])
+          trace([add(add(c, v, y), u, -7), add(add(c, v, y + 3), u, 0), add(add(c, v, y), u, 7)], '#fff', 1);
+      }
+    }
+  }
+  for (const f of fs)
+    if (f.hydro.kind === 'dam') {
+      const { v } = f.hydro;
+      trace(f.p, '#465652', Math.max(4.8, 14 * px));
+      trace(f.p, '#c6baaa', Math.max(2, 11.7 * px));
+      if (z >= 14)
+        for (const p of [f.p[0], f.p.at(-1)]) {
+          trace([add(p, v, 8), add(p, v, -8)], '#56605f', Math.max(1.8, px * 3));
+        }
+    }
   ctx.restore();
 }
 // The sea sheet owns the waterline. Draw the measured marsh, levee
@@ -1820,6 +1883,7 @@ function drawLabels(
     karst,
     transit,
     dockCargo,
+    hydroWorks,
     placeLabels,
     world,
     zebras,
@@ -1883,6 +1947,39 @@ function drawLabels(
   }
   for (const stripe of zebras) reserve(...stripe);
   if (layers.labels === false) return drawDirections(ctx, roads, px, project, w, h, reserve);
+  for (const f of hydroWorks) {
+    const k = f.hydro.kind;
+    if (
+      k !== 'dam' &&
+      !(k === 'pool' && z >= 12) &&
+      !(['grid', 'hall', 'spillway', 'outlet'].includes(k) && z >= 16)
+    )
+      continue;
+    const origin =
+      k === 'dam'
+        ? f.hydro.c
+        : k === 'pool'
+          ? centroid(f.p)
+          : k === 'spillway'
+            ? f.p[2]
+            : k === 'outlet'
+              ? f.p[1]
+              : centroid(f.p);
+    const [x, py] = project(origin);
+    const y = py + (k === 'dam' ? -19 : 0);
+    const name = k === 'spillway' ? 'Spillway' : k === 'outlet' ? 'Tailrace' : f.tags.name;
+    ctx.font = '600 12px "Noto Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const w = ctx.measureText(name).width + 12;
+    if (!reserve(x, y, w, 20, 3)) continue;
+    if (k === 'dam') {
+      ctx.fillStyle = '#365358';
+      ctx.fillRect(x - w / 2, y - 10, w, 20);
+      ctx.fillStyle = '#fff9e9';
+      ctx.fillText(name, x, y);
+    } else label(name, x, y, k === 'pool' || k === 'spillway' || k === 'outlet' ? '#146784' : '#54493c');
+  }
   for (const f of dockCargo) {
     const a = f.port;
     if (a.kind !== 'berth' && a.kind !== 'port') continue;

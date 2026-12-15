@@ -1,4 +1,5 @@
 import { sedimentCoast, coastalDestinations, depositAt, distributaryAt } from './sediment.js';
+import { damsIn, findHydroStation, hydroDestinations } from './hydropower.js';
 import { workingPort, portDestinations } from './port.js';
 import { universityDestinations } from './university.js';
 import { karstIn, karstDestinations, karstAt } from './karst.js';
@@ -147,6 +148,8 @@ export class World {
       hillCorridors: 16,
       atlasRoads: 1200,
       hydro: 950,
+      impoundments: 840,
+      powerAreas: 384,
       brooks: 110,
       atlasSheets: 1440,
       atlasChannels: 2300,
@@ -163,6 +166,7 @@ export class World {
   clear() {
     this.grade.clear();
     this._limestoneCell = null;
+    this._hydroCell = null;
     for (const v of Object.values(this)) if (v instanceof LRU) v.clear();
   }
   get home() {
@@ -258,6 +262,23 @@ export class World {
   riverProfile(id) {
     return riverProfile(this, id);
   }
+  hydroStation() {
+    if (this._powerStation === undefined) this._powerStation = findHydroStation(this);
+    return this._powerStation;
+  }
+  damsIn(b) {
+    if (
+      !Array.isArray(b) ||
+      b.length !== 4 ||
+      !b.every(Number.isFinite) ||
+      b[0] > b[2] ||
+      b[1] > b[3] ||
+      Math.max(b[2] - b[0], b[3] - b[1]) > 630000 ||
+      b.some(x => Math.abs(x) > 2 ** 40)
+    )
+      throw new RangeError('Invalid dam window');
+    return damsIn(this, b);
+  }
   watercourseAt(x, y) {
     return watercourseAt(this, x, y);
   }
@@ -351,12 +372,20 @@ export class World {
     const towns = [this.home, ...coastalPlaces(this).filter(t => t.metro)];
     this._infrastructure ??= [
       ...portDestinations(this.containerPort()),
-      ...towns.flatMap(t => universityDestinations(this.university(t)))
+      ...towns.flatMap(t => universityDestinations(this.university(t))),
+      ...hydroDestinations(this.hydroStation())
     ];
-    if (origin && !towns.some(t => dist(t.p, origin) < 44000)) {
-      const near = findSites(this, centerBox(origin, 42500), 0).filter(t => t.metro);
-      if (near.length)
-        return [...near.flatMap(t => universityDestinations(this.university(t))), ...this._infrastructure];
+    if (origin) {
+      const near = towns.some(t => dist(t.p, origin) < 44000)
+        ? []
+        : findSites(this, centerBox(origin, 42500), 0).filter(t => t.metro);
+      const power = damsIn(this, centerBox(origin, 1700)).filter(s => s.id !== this.hydroStation()?.id);
+      if (near.length || power.length)
+        return [
+          ...near.flatMap(t => universityDestinations(this.university(t))),
+          ...power.flatMap(hydroDestinations),
+          ...this._infrastructure
+        ];
     }
     return this._infrastructure;
   }
@@ -626,6 +655,7 @@ export class World {
         !(
           f.landmark ||
           f.port?.kind === 'port' ||
+          (f.hydro && ['dam', 'pool', 'hall'].includes(f.hydro.kind)) ||
           f.campus?.kind === 'building' ||
           t.amenity ||
           t.shop ||
@@ -649,6 +679,7 @@ export class World {
           !t.man_made &&
           t.natural !== 'peak' &&
           !f.karst &&
+          !f.hydro &&
           !f.delta &&
           t.waterway !== 'waterfall' &&
           t.highway !== 'turning_circle'
@@ -754,6 +785,8 @@ export class World {
       for (const f of borders) append(f);
     }
     for (const f of waters) append(f);
+    const schemes = z >= 10 ? damsIn(this, pad(b, 2100)) : [];
+    for (const s of schemes) for (const f of s.parts) append(f);
     if (z >= 10 && !opts.roadsOnly && !opts.poisOnly)
       for (const f of sedimentCoast(this)?.features || []) if (f.kind !== 'line') append(f);
     if (z >= 12 && !opts.roadsOnly && !opts.poisOnly)
@@ -887,6 +920,7 @@ export class World {
         .concat(
           waters.filter(f => (f.tags.waterway || f.surface === 'basin') && hits(f.box, corridorBox) && relevant(f))
         );
+      for (const s of schemes) constraints.push(s.pool, s.works);
       // A curved waterfront may run between the analytic samples used to
       // site the district. Reserve the same coast polygons used by the map.
       if (access) for (const box of neighbourhoods) constraints.push(...sheets(this, box, 14, 'sea'));
@@ -923,6 +957,7 @@ export class World {
             'map',
             yards
           );
+        for (const s of schemes) yards.push(s.pool, s.works);
         for (const f of cultivatedLand(this, rural, z, towns, trunks, waters, sites, yards)) {
           if (fixtures && f.kind === 'line' && f.tags.highway) fixtures.paths.push(f);
           append(f);

@@ -23,3 +23,12 @@ On the same seed, Millham has a different campus inland from the port. Each univ
 - `world.university()` returns the starting city's campus or `null`. Supply a metropolitan town to query another city. `world.universityAt(p)` finds the campus containing a point.
 - `campusWalk(site, building, gate)` follows the same footways as the inspector, ending at a surveyed door. Omit the gate for the main entrance. Use the regular `route` API for journeys from town.
 - `world.infrastructureDestinations(origin)` includes the starting and port cities, plus universities near a distant map position. Nearby search also recognises campuses, student housing, libraries and container ports.
+
+## Hydroelectric dams
+
+Choose **Halcyon → Places → Infrastructure → Yorkhead Dam**. The dam holds a 34.6 ha reservoir on a perennial reach. The crest is 311 m long. The graph shows the water level upstream, the former valley profile and the 14.2 m drop to the tail water. Use the six stop links to see the intake side, three spillway gates, turbine hall, switchyard and the open return channel.
+
+- `world.hydroStation()` finds a representative installation or returns `null`. `world.damsIn([west,north,east,south])` returns the complete schemes whose surveyed bounds meet a local window. Search nearby for `dams`, `reservoirs` or `hydropower`.
+- The dam site must avoid transport corridors, settlements, other river reaches and tributaries. Each bank is traced to the first suitable contour. The upstream water surface is level and the service road and station apron have their own grades. The approach road forms a local route down to the hall and has no guaranteed connection to the intercity network.
+- `world.riverProfile(site.source)` retains the original endpoints, length and total fall. The water rises behind the dam. The two sides of the drop survive coarse `traceRiver` sampling. Runoff is a relative catchment measure. The simulation holds a fixed reservoir level and does not estimate electricity output or seasonal storage.
+- `site.parts` contains all shared map features. The entrance, power station road, crest, footpaths, penstocks, spillway and tailrace carry elevations in metres above the world datum.

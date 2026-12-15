@@ -1452,10 +1452,8 @@ function inspectFeature(f, back = null, selection = null) {
       : null;
   const profile = river || (hillside && hillside.max - hillside.min >= 15 ? hillside : null);
   const aviation = inspectAirport(f);
-  $('inspect').classList.toggle(
-    'has-facts',
-    landmark || !!split || !!profile || aviation || !!transit || !!f.karst || !!f.delta || !!f.port || !!f.campus
-  );
+  const illustrated = !!(landmark || split || transit || f.karst || f.delta || f.port || f.campus || f.hydro);
+  $('inspect').classList.toggle('has-facts', illustrated || !!profile || aviation);
   $('tag-group').hidden = false;
   showSurvey(profile, selection, f);
   const nation = f.tags.place === 'country' && f.capital;
@@ -1478,11 +1476,14 @@ function inspectFeature(f, back = null, selection = null) {
                 measure(river.metres) +
                 ' section'
               : description + ' · generated feature';
-  $('illustration').hidden = !landmark && !split && !transit && !f.karst && !f.delta && !f.port && !f.campus;
+  $('illustration').hidden = !illustrated;
   $('tag-group').open = !landmark && !profile && !aviation && !split && !transit;
   if (f.campus) {
     $('tag-group').open = false;
     inspectUniversity(f);
+  } else if (f.hydro) {
+    $('tag-group').open = false;
+    inspectHydro(f);
   } else if (f.port) {
     $('tag-group').open = false;
     inspectFreight(f);
