@@ -1,6 +1,30 @@
 // Runs in a Blob-backed dedicated worker even from a double-clicked HTML file.
 let workerWorld, awaitingTerrain, sentFrame, previewRaster;
 
+// Keep Places short, but make every stop and branch on its diagrams
+// addressable. These small records refer to complete, unclipped features.
+function linkedTour(w, cmd) {
+  const rows = [...(cmd === 'levels' ? w.levelDestinations() : w.landformDestinations())];
+  const known = new Set(rows.map(a => a.feature.id));
+  const related = (feature, p, z) => {
+    if (!known.has(feature.id)) rows.push({ related: true, feature, p, z });
+  };
+  if (cmd === 'levels') {
+    for (const f of w.cityLevels())
+      if (f.transit.kind === 'station') related(f, f.transit.entry, 18.8);
+  } else {
+    const tower = rows.find(a => a.feature.karst);
+    const valley = tower && karstAt(w, ...tower.p);
+    for (const f of valley?.features || []) if (f.karst.stream) related(f, f.p[0], 18);
+    const coast = sedimentCoast(w);
+    if (coast) {
+      for (const f of coast.arms) related(f, f.p[Math.floor(f.p.length * 0.68)], 14.1);
+      for (const { land, barrier } of coast.deposits) related(land, land.focus, barrier ? 15.7 : 15);
+    }
+  }
+  return rows;
+}
+
 // Each camera gets a private channel. A late raster from an obsolete job
 // cannot substitute for a different seed or zoom. Keep a serial fallback for
 // a closed port, a failed helper or a browser without worker support.
@@ -58,10 +82,8 @@ self.onmessage = async ({ data: q, ports }) => {
       payload = workerWorld.landmarks(...q.origin);
     } else if (q.cmd === 'climbs') {
       payload = workerWorld.mountainRoads();
-    } else if (q.cmd === 'landforms') {
-      payload = workerWorld.landformDestinations();
-    } else if (q.cmd === 'levels') {
-      payload = workerWorld.levelDestinations();
+    } else if (q.cmd === 'landforms' || q.cmd === 'levels') {
+      payload = linkedTour(workerWorld, q.cmd);
     } else if (q.cmd === 'wilderness') {
       payload = workerWorld.wildernessDestinations();
     } else if (q.cmd === 'districts') {

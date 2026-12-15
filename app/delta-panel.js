@@ -125,6 +125,7 @@ function inspectDelta(f) {
     button.append(el('span', null, name), el('small', null, hint));
     if (g.id === f.id) button.setAttribute('aria-current', 'location');
     button.onclick = () => {
+      if (visitRelatedPlace(g.id)) return;
       const back = $('return-results').onclick;
       const lift = map.clientWidth <= 710 ? map.clientHeight * 0.24 * metersPerPixel(z) : 0;
       jumpTo(p[0], p[1] + lift, z);

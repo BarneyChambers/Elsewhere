@@ -1,5 +1,9 @@
 # City levels
 
+In **Places → City levels** or **Places → Landforms**, select a result and copy the view link. Opening it in the standalone atlas restores the diagram and the selected place. Follow another stop, spring or branch to share that location. **Back to results** returns to the tour. Close the panel before copying to share only the camera.
+
+The link includes the seed, camera, tour name and the generated feature ID. Each viewer checks the ID against its own world and frames the location for the screen. If an ID no longer exists, the viewer uses the saved camera.
+
 ## From street level to the upper garden
 
 Open **Places → City levels** in the standalone map or in the game atlas. On `Halcyon`, choose **64 Yorkbridge Road**. The section crosses two separate floor plates, an internal flight and an outdoor stair. The dashed line follows the graded ground before the foundations are levelled.

@@ -1,6 +1,6 @@
 # Landforms
 
-Open **Places → Landforms** in Elsewhere or in the 3D game's world atlas. The same seed always leads to the same places.
+Open **Places → Landforms** in Elsewhere or in the 3D game's world atlas. The same seed always leads to the same places. In the standalone map, [copy a place link](Elevations.md#city-levels) to reopen the diagram at a particular spring, channel or island.
 
 ## Limestone karst
 

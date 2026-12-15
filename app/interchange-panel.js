@@ -147,7 +147,9 @@ function inspectInterchange(f) {
       const button = el('button');
       button.append(el('span', null, s.name), el('small', null, measure(s.at - stops[0].at)));
       if (s.id === data.station) button.setAttribute('aria-current', 'location');
-      button.onclick = () => jumpTo(...s.entry, 18.8);
+      button.onclick = () => {
+        if (!visitRelatedPlace(s.id)) jumpTo(...s.entry, 18.8);
+      };
       list.append(button);
     }
   }

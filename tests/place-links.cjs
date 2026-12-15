@@ -1,0 +1,86 @@
+// Offline integration check for the seed, camera, place lookup and Back button.
+const { chromium } = require('playwright');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const assert = require('node:assert/strict');
+
+(async () => {
+  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome' });
+  const base = pathToFileURL(path.resolve(__dirname, '../Elsewhere.html')).href;
+  const camera = base + '#seed=Halcyon&x=4180.36&y=136240.56&z=12.6';
+  const delta = camera + '&tour=landforms&feature=delta%2F-7%2F-1';
+  const station =
+    base + '#seed=Halcyon&x=-1919.38&y=1156.97&z=18&tour=levels&feature=p0/0/0/metro/suspended/stop/0';
+  const params = page => new URLSearchParams(new URL(page.url()).hash.slice(1));
+  try {
+    for (const [width, height] of [
+      [1340, 850],
+      [390, 844]
+    ]) {
+      const page = await browser.newPage({ viewport: { width, height }, hasTouch: width < 600, offline: true });
+      const errors = [];
+      page.setDefaultTimeout(30000);
+      page.on('pageerror', e => errors.push(e.message));
+      const loc = s => page.locator(s);
+      const open = async title => {
+        await loc('#inspect').filter({ hasText: title }).waitFor();
+        await loc('#map[aria-busy="false"]').waitFor();
+        assert.equal(await loc('#picked').textContent(), title);
+        assert.equal(await loc('#illustration').isVisible(), true);
+      };
+      await page.goto(delta);
+      await open('Brierwood Delta');
+      assert.equal(params(page).get('feature'), 'delta/-7/-1');
+      await loc('#station-stops button').filter({ hasText: 'Branch A' }).click();
+      await open('Brierwood · A');
+      assert.equal(params(page).get('feature'), 'delta/-7/-1/A');
+      await page.reload();
+      await open('Brierwood · A');
+      await loc('#return-results').click();
+      assert.equal(params(page).has('tour'), false);
+      await loc('#search').fill('Brookfield Pinnacle');
+      await loc('#place-list button.place').first().click();
+      await open('Brookfield Pinnacle');
+      assert.equal(params(page).get('tour'), 'landforms');
+      assert.equal(params(page).get('feature'), 'karst/7/-7/tower0');
+      const shared = page.url();
+      await loc('#return-results').click();
+      assert.equal(await loc('#search').inputValue(), 'Brookfield Pinnacle');
+      await page.goto(shared);
+      await open('Brookfield Pinnacle');
+      await loc('#station-stops button').filter({ hasText: 'Head spring' }).click();
+      assert.match(params(page).get('feature'), /\/source$/);
+      await page.reload();
+      await loc('#station-stops [aria-current="location"]').filter({ hasText: 'Head spring' }).waitFor();
+      await page.goto(station);
+      await open('Wickhaven');
+      assert.equal(params(page).get('tour'), 'levels');
+      assert.equal(+params(page).get('y') > 1157, width <= 710);
+      await loc('#station-stops button').filter({ hasText: 'Clevemere' }).click();
+      await open('Clevemere');
+      await page.reload();
+      await open('Clevemere');
+      await loc('#inspect .close').click();
+      assert.equal(params(page).has('feature'), false);
+      // A missing ID keeps the original camera and allows ordinary map use.
+      await page.goto(delta + '-unknown');
+      await page.waitForFunction(() => !location.hash.includes('feature='));
+      assert.equal(await loc('#inspect').isVisible(), false);
+      assert.equal(+params(page).get('x'), 4180.36);
+      // A queued survey must never take over a new map or another list.
+      await page.goto(station);
+      await page.goto(camera + '&tour=export&feature=lake');
+      await loc('#map[aria-busy="false"]').waitFor();
+      assert.equal(await loc('#inspect').isVisible(), false);
+      assert.equal(params(page).has('tour'), false);
+      assert.deepEqual(errors, []);
+      await page.close();
+      console.log('Place links verified at ' + width + ' pixels.');
+    }
+  } finally {
+    await browser.close();
+  }
+})().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});

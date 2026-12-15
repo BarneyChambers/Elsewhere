@@ -44,7 +44,9 @@ function inspectKarst(f) {
       const button = el('button');
       button.append(el('span', null, names[g.karst.kind]), el('small', null, g.tags.ele + ' m'));
       if (g.id === f.id) button.setAttribute('aria-current', 'location');
-      button.onclick = () => jumpTo(...g.p[0], 18);
+      button.onclick = () => {
+        if (!visitRelatedPlace(g.id)) jumpTo(...g.p[0], 18);
+      };
       nav.append(button);
     }
   } else {

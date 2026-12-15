@@ -70,10 +70,17 @@ const recentMaps = new RecentMaps((navigator.deviceMemory <= 4 ? 24 : 80) * 1024
 let worldProgress = null;
 const reduced = window.matchMedia('(prefers-reduced-motion:reduce)').matches;
 const ratio = () => Math.min(window.devicePixelRatio || 1, 2);
-let cameraHash;
+let cameraHash, requestedPlace, tourLink;
 function readLink() {
   cameraHash = location.hash;
   const params = new URLSearchParams(cameraHash.slice(1));
+  // Only restore a place that the world worker finds in a known tour.
+  // The URL never supplies a worker command or a feature to render.
+  const tour = params.get('tour');
+  const feature = params.get('feature');
+  requestedPlace =
+    (tour === 'levels' || tour === 'landforms') && feature && feature.length <= 200 ? { tour, feature } : null;
+  tourLink = null;
   if (params.get('seed')) state.seed = params.get('seed').slice(0, 80);
   for (const k of ['x', 'y', 'z']) if (params.has(k) && Number.isFinite(+params.get(k))) state[k] = +params.get(k);
   state.x = clamp(state.x, -(2 ** 39), 2 ** 39);
@@ -90,6 +97,10 @@ function writeLink() {
     y: state.y.toFixed(2),
     z: state.z.toFixed(2)
   });
+  if (tourLink) {
+    params.set('tour', tourLink.tour);
+    params.set('feature', tourLink.feature);
+  }
   const hash = '#' + params.toString();
   if (hash === cameraHash) return;
   try {
@@ -638,6 +649,13 @@ function createWorker() {
     }
     if (q.cmd === tourKind && tourRows === 'loading' && q.id === tourId && active === 'places') {
       tourRows = q.payload || [];
+      if (tourLink) {
+        const place = tourRows.find(a => a.feature.id === tourLink.feature);
+        if (place) return visitTourPlace(place);
+        closePanel();
+        notify('This place is unavailable. Showing the saved map view.');
+        return;
+      }
       refreshPlaces();
     }
     if (q.cmd === 'airport' && q.id === airRequest && active === 'inspect') showAirport(q.payload);
@@ -704,6 +722,11 @@ function loadSeed(seed, reset = true, progress) {
     schedule(0, true);
     requestPaint();
   }
+  if (!reset && requestedPlace) {
+    panel('places');
+    startTour(requestedPlace.tour, requestedPlace);
+  }
+  requestedPlace = null;
 }
 function randomize() {
   const n = crypto.getRandomValues(new Uint32Array(2));
@@ -767,7 +790,13 @@ function zoomTo(z, at = [map.clientWidth / 2, map.clientHeight / 2]) {
   }
   frame();
 }
+function forgetTourLink() {
+  if (!tourLink) return;
+  tourLink = null;
+  writeLink();
+}
 function closePanel() {
+  forgetTourLink();
   if (active === 'places') clearNearby();
   if (active) $(active).hidden = true;
   active = '';
@@ -838,6 +867,42 @@ function nameOf(f) {
         'Feature'
     )
   );
+}
+function startTour(cmd, target = null) {
+  tourKind = cmd;
+  tourLink = target;
+  placeMode = 'explore';
+  $('search').value = '';
+  tourRows = 'loading';
+  worker.postMessage({ cmd, seed: state.seed, id: ++tourId, origin: [state.x, state.y] });
+  refreshPlaces();
+  $('places').scrollTop = 0;
+}
+function visitTourPlace(site) {
+  const rows = tourRows,
+    query = $('search').value,
+    tour = tourKind,
+    { p, z } = site;
+  // Reframe for the receiving device. A phone's inspector covers the bottom half.
+  const lift = map.clientWidth <= 710 ? map.clientHeight * 0.24 * metersPerPixel(z) : 0;
+  jumpTo(p[0], p[1] + lift, z);
+  inspectFeature(site.feature, () => {
+    panel('places');
+    placeMode = 'explore';
+    tourKind = tour;
+    tourRows = rows;
+    $('search').value = query;
+    refreshPlaces();
+  });
+  tourLink = { tour, feature: site.feature.id };
+  writeLink();
+}
+function visitRelatedPlace(id) {
+  if (!tourLink || !Array.isArray(tourRows)) return false;
+  const site = tourRows.find(a => a.feature.id === id);
+  if (!site) return false;
+  visitTourPlace(site);
+  return true;
 }
 function refreshPlaces() {
   const q = searchText($('search').value),
@@ -915,36 +980,13 @@ function refreshPlaces() {
         );
       };
     } else if (site?.tour) {
-      btn.onclick = () => {
-        const rows = tourRows,
-          query = $('search').value;
-        // On a phone the inspector covers the bottom half of the map.
-        const lift = map.clientWidth <= 710 ? map.clientHeight * 0.24 * metersPerPixel(z) : 0;
-        jumpTo(p[0], p[1] + lift, z);
-        inspectFeature(site.feature, () => {
-          panel('places');
-          placeMode = 'explore';
-          tourKind = site.tour;
-          tourRows = rows;
-          $('search').value = query;
-          refreshPlaces();
-        });
-      };
+      btn.onclick = () => visitTourPlace(site);
     } else if (site) {
       btn.classList.add('landmark-entry');
       btn.dataset.kind = site.type;
       btn.onclick = () => visitLandmark(site);
     } else btn.onclick = () => jumpTo(...p, z);
     list.append(btn);
-  }
-  function startTour(cmd) {
-    tourKind = cmd;
-    placeMode = 'explore';
-    $('search').value = '';
-    tourRows = 'loading';
-    worker.postMessage({ cmd, seed: state.seed, id: ++tourId, origin: [state.x, state.y] });
-    refreshPlaces();
-    $('places').scrollTop = 0;
   }
   function wildernessButton() {
     const button = el('button', 'small wide', 'Wilderness');
@@ -1143,6 +1185,7 @@ function refreshPlaces() {
       if (levelTour || landformTour) {
         let lastGroup;
         for (const a of tourRows) {
+          if (a.related) continue;
           if (
             q &&
             !searchText(
@@ -1907,6 +1950,7 @@ $('language').onclick = () => {
 };
 for (const button of all('[data-mode]'))
   button.onclick = () => {
+    forgetTourLink();
     landmarkRows = tourRows = null;
     landmarkId++;
     tourId++;
