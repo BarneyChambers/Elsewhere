@@ -10,6 +10,10 @@ For pans at the same zoom, the worker can refer to an unchanged feature by its i
 
 ### Measured results
 
+At zooms 14 and 15, blocks in the display cache now share a dictionary of repeated building fields. The worker assigns the public packet indices in the same visible order as before. When the last block using a string leaves the cache, its slot can be reused. Large, mostly empty tables are compacted after packing the viewport. The memory limit includes the dictionary.
+
+In 26 alternating pairs against `eeddb9e`, panning over 74,082 buildings in Halcyon at 1,440 × 820 took a median of 130 ms per worker reply, down from 153 ms. The change was faster in 21 pairs. These measurements cover a warm area from request to receipt, excluding paint. Continuous travel into new areas had no consistent improvement. A separate comparison of this dictionary change across five base revisions matched 478 worker responses and 5,820 exported features. The generator ID changes with this update.
+
 Using the same generated records in Chrome, a dense Halcyon view at zoom 14.25 with 74,299 packed buildings at 1,440 × 820 took 265.5 ms to submit before the changes and 27.1 ms afterwards. Through full RGBA readback the median fell from 292.7 to 52.4 ms, a 5.58× improvement. These are medians of eight alternating pairs after warmup. Other zooms varied from 1.2× at 17.25 to 3.65× at 15.25 for submission. Software canvas comparisons matched 123,611,008 pixels exactly over 44 draws. Hardware antialiasing can vary between runs.
 
 The following measurements include the worker and viewer. They compare eight alternating Chrome runs per version against `0de7873` at 1,440 × 930, centred on X −188466 and Y 293757, zoom 14.25. The pan result includes three 140 px drags per run. Repeat visits cover the next five arrow presses after stepping onto new ground. Host load varied, so the table reports both pooled medians and the median of paired ratios.

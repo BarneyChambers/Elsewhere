@@ -45,7 +45,7 @@ function compactBlock(block, town, corridors, w) {
   }
   const rest = develop(block, town, corridors, 15, w, lot);
   const data = new Float64Array(values);
-  return { rest, data, attributes, weight: data.byteLength + attributes.length * 10 + rest.length * 740 + 384 };
+  return { rest, data, attributes, weight: data.byteLength + attributes.length * 4 + rest.length * 740 + 384 };
 }
 
 // Bound estimated retained bytes as well as block count. A block of sheds and
@@ -53,11 +53,15 @@ function compactBlock(block, town, corridors, w) {
 export class DisplayCache extends LRU {
   constructor(scale) {
     super(Math.ceil(30000 * scale));
-    this.bytes = 0;
+    this.dictionary = new Map();
+    this.clear();
     this.max = Math.round(144 * 1024 * 1024 * scale);
   }
   clear() {
     super.clear();
+    this.dictionary.clear();
+    this.slots = [null];
+    this.free = 0;
     this.bytes = 0;
   }
   read(block, town, corridors, w) {
@@ -66,6 +70,26 @@ export class DisplayCache extends LRU {
     else {
       value = compactBlock(block, town, corridors, w);
       this.bytes += value.weight;
+      // Store each field once across the resident blocks. Zero means absent.
+      // Empty slots link to the next free index, never to an evicted string.
+      const fields = value.attributes;
+      if (fields.length) value.attributes = new Uint32Array(fields.length);
+      for (let i = 0; i < fields.length; i++) {
+        const s = fields[i];
+        if (s === undefined) continue;
+        let item = this.dictionary.get(s);
+        if (!item) {
+          const index = this.free || this.slots.length;
+          if (this.free) this.free = this.slots[index];
+          const bytes = 128 + (typeof s === 'string' ? 2 * s.length : 0);
+          item = { index, value: s, refs: 0, bytes };
+          this.slots[index] = item;
+          this.dictionary.set(s, item);
+          this.bytes += bytes;
+        }
+        item.refs++;
+        value.attributes[i] = item.index;
+      }
     }
     this.map.set(block.id, value);
     return value;
@@ -75,12 +99,39 @@ export class DisplayCache extends LRU {
     // it is about to reuse just because the scan starts at the same edge.
     while (this.map.size > 1 && (this.bytes > this.max || this.map.size > this.cap)) {
       const id = this.map.keys().next().value;
-      this.bytes -= this.map.get(id).weight;
+      const block = this.map.get(id);
+      this.bytes -= block.weight;
+      for (const index of block.attributes) {
+        if (!index) continue;
+        const item = this.slots[index];
+        if (--item.refs === 0) {
+          this.dictionary.delete(item.value);
+          this.slots[index] = this.free;
+          this.free = index;
+          this.bytes -= item.bytes;
+        }
+      }
       this.map.delete(id);
+    }
+    // A single oversize export must not leave a large, mostly vacant table
+    // attached to every future viewport. Only resident blocks need remapping.
+    if (this.slots.length > 4096 && this.slots.length > 4 * this.dictionary.size) {
+      const slots = [null];
+      for (const item of this.dictionary.values()) {
+        item.index = slots.length;
+        slots.push(item);
+      }
+      for (const { attributes } of this.map.values()) {
+        for (let i = 0; i < attributes.length; i++) {
+          if (attributes[i]) attributes[i] = this.slots[attributes[i]].index;
+        }
+      }
+      this.slots = slots;
+      this.free = 0;
     }
   }
 }
-function packBlocks(blocks, b) {
+function packBlocks(blocks, b, slots) {
   let numbers = 0,
     fields = 0;
   for (const block of blocks) {
@@ -89,7 +140,10 @@ function packBlocks(blocks, b) {
   }
   if (!fields) return null;
   const strings = [undefined],
-    dictionary = new Map([[undefined, 0]]);
+    lookup = new Uint32Array(slots.length);
+  // Assign viewport IDs in visible order, even after cropping or eviction.
+  // Store ID + 1 so zero is unseen and the first string remains undefined.
+  lookup[0] = 1;
   const data = new Float64Array(numbers),
     props = new Uint32Array(fields);
   let cursor = 0,
@@ -101,14 +155,9 @@ function packBlocks(blocks, b) {
       const end = i + d[i];
       for (let n = i; n < end; n++) data[cursor++] = d[n];
       for (let j = k; j < k + ATTRS; j++) {
-        const s = attr[j];
-        let id = dictionary.get(s);
-        if (id === undefined) {
-          id = strings.length;
-          dictionary.set(s, id);
-          strings.push(s);
-        }
-        props[pos++] = id;
+        const key = attr[j];
+        const id = lookup[key] || (lookup[key] = strings.push(slots[key].value));
+        props[pos++] = id - 1;
       }
     }
   }
@@ -153,9 +202,12 @@ export function* streetMatches(batch, test) {
 export function displayQuery(w, b, z) {
   const blocks = z >= 14 && z < 16 ? [] : null;
   const junctionRoads = z >= 10 && z < 12 ? new Set() : null;
-  let fs;
+  let fs,
+    houses = null;
   try {
     fs = w.query(b, z, { display: true, compact: blocks, junctionRoads });
+    // Materialise the packet before trim can release field IDs.
+    if (blocks) houses = packBlocks(blocks, b, w.displayBlocks.slots);
   } finally {
     if (blocks) w.displayBlocks.trim();
   }
@@ -169,7 +221,7 @@ export function displayQuery(w, b, z) {
       return p.length >= 2 ? { ...f, p } : f;
     });
   }
-  return { fs, houses: blocks ? packBlocks(blocks, b) : null };
+  return { fs, houses };
 }
 export function displayRelief(w, b, z) {
   return terrainRaster(w, b, z, seaMask(w, Math.floor(z)));

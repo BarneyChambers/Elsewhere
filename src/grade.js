@@ -1,3 +1,4 @@
+import { coastalCeiling } from './geography.js';
 import { karstDetail } from './karst.js';
 import { hydroGround } from './hydropower.js';
 import { polderGround } from './lowlands.js';
@@ -11,6 +12,7 @@ export const quayDatum = 2.45;
 // so a footprint or street does not change at a query or sector boundary.
 const gradeStep = 16,
   gradeField = 512,
+  coastStep = 128,
   gradeRegion = 4096;
 const gradeEase = x => clamp(x) ** 2 * (3 - 2 * clamp(x));
 function gradeBlend(a, b, c, d, t) {
@@ -39,6 +41,9 @@ export class BuiltGround {
     this.sites = new Map();
     this.broad = new Map();
     this.samples = new Map();
+    this.shelf = new Map();
+    this.coast = (x, z) =>
+      gradeCache(this.shelf, x + ':' + z, 2048, () => Math.max(0, coastalCeiling(w, x * coastStep, z * coastStep)));
     this.coarse = (x, z) =>
       gradeCache(this.broad, x + ':' + z, 768, () => w.terrainAt(x * gradeField, z * gradeField).elevation);
     this.fine = (x, z) =>
@@ -52,12 +57,13 @@ export class BuiltGround {
       const nearby = findSites(this.w, centerBox(c, 8900));
       const cities = findSites(this.w, centerBox(c, 43200), 0);
       const places = nearby.filter(s => s.t !== 0).concat(cities);
+      // The headland towns supply a radius without a separate development extent.
       return places
-        .filter(s => dist(c, s.p) < s.extent + gradeRegion * 0.71 + 1700)
+        .filter(s => dist(c, s.p) < (s.extent ?? s.r) + gradeRegion * 0.71 + 1700)
         .map(s => ({
           p: s.p,
           h: this.w.terrainAt(...s.p).elevation,
-          r: s.extent,
+          r: s.extent ?? s.r,
           mean: gradeSpline(this.coarse, ...s.p, gradeField),
           port: !!s.coast,
           quays:
@@ -74,6 +80,7 @@ export class BuiltGround {
     if (t.ocean || h <= 0) return 0;
     let gradeLimit = Infinity;
     let weight = 0,
+      coast = 0,
       value = 0;
     for (const s of this.towns(x, z)) {
       const d = Math.hypot(x - s.p[0], z - s.p[1]);
@@ -96,16 +103,28 @@ export class BuiltGround {
       const street = s.h + (local - s.mean) * slope + (h - s.h) * 0.038;
       value += Math.max(0, street) * k;
       weight += k;
+      if (s.port) coast += k;
     }
     if (!weight) return h;
     const grade = mix(h, value / weight, Math.min(1, weight));
-    return Math.min(gradeLimit, h < 18 ? mix(h, grade, gradeEase(h / 18)) : grade);
+    let ground = h < 18 ? mix(h, grade, gradeEase(h / 18)) : grade;
+    if (coast) {
+      // The last few metres of elevation can span just one city block.
+      // Use the broad rise of the shore instead of treating those metres
+      // as a blend factor for the entire difference to the town centre.
+      const rise = gradeSpline(this.coast, x, z, coastStep);
+      const limit = quayDatum + Math.max(0, rise - 12) * 0.25;
+      const approach = mix(h, Math.min(limit, value / weight), Math.min(1, weight));
+      ground = mix(ground, approach, coast / weight);
+    }
+    return Math.min(gradeLimit, ground);
   }
 
   clear() {
     this.sites.clear();
     this.broad.clear();
     this.samples.clear();
+    this.shelf.clear();
   }
   height(x, z) {
     return polderGround(
