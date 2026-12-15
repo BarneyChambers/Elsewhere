@@ -14,6 +14,7 @@ import {
   clamp,
   segDist2,
   length,
+  noise,
   roll
 } from './math.js';
 import { heritagePlan } from './heritage.js';
@@ -344,7 +345,7 @@ export function abbeyOnRock(valley, sample) {
     const h = f.structure.heights;
     return n + Math.hypot(length(f.p), h ? h[0] - h.at(-1) : 0);
   }, 0);
-  const box = pad(bounds(shape(16, end / 2, 123, end + 88)), 5);
+  const box = pad(bounds(shape(16, end / 2, 123, end + 88)), 34);
   const claim = polygon(id + '/claim', shape(16, end / 2, 123, end + 88), {});
   Object.assign(site, {
     close,
@@ -393,12 +394,23 @@ export function cutAbbeyLedges(site, x, y, h) {
     b = dx * v[0] + dy * v[1];
   const platform = (x, y, w, d, fall) => 1 - abbeyEase(Math.max(Math.abs(a - x) - w, Math.abs(b - y) - d) / fall);
   h = mix(h, summit, platform(0, 0, 29.6, 23.4, 8));
-  if (a > 26 && b < 31) {
+  if (a > 26 && b < 58 && a < 107 && b > -50) {
+    // The side chapel occupies a narrow second spur. Flute the outer
+    // rock along weathered joints and round its shoulders. Only the
+    // bearing surface directly beneath the paved terrace is rectangular.
+    const da = Math.max(0, Math.abs(a - 66) - 8.83);
+    const db = Math.max(0, Math.abs(b - 3.95) - 16.74);
+    const r = Math.hypot(da, db);
+    const seam = Math.abs(noise(site.rock + 17, x / 7, y / 14));
+    const ribs = noise(site.rock + 128, x / 17, y / 22);
+    const shoulder = mix(7, 23 + 6 * ribs - 6 * seam, abbeyEase((a - 57) / 9));
+    const fall = abbeyEase(r / shoulder);
+    const ribsHeight = (8 * ribs - 12 * seam + Math.sin(r * 2)) * (1 - fall) * abbeyEase(r / 4);
+    h = mix(ledge, h, fall) + ribsHeight;
     if (a > 50 && a < 58.5 && b > 4) {
-      const cleft = abbeyEase((b - 4) / 6) * Math.sin((Math.PI * (a - 50)) / 8.5);
+      const cleft = abbeyEase((b - 4) / 6) * (1 - abbeyEase((b - 20) / 18)) * Math.sin((Math.PI * (a - 50)) / 8.5);
       h = mix(h, Math.min(h, ledge - 19), cleft);
     }
-    h = mix(h, ledge, platform(66, 3.95, 8.83, 16.74, 7));
     if (a >= 28 && a <= 56) {
       const cap = mix(summit, ledge, clamp((a - 28) / 22)) - 0.91 * abbeyEase((a - 28) / 2);
       const high = mix(cap, Math.min(h, cap), 0.19);
