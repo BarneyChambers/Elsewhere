@@ -2,6 +2,27 @@
 
 The worker generates the world. The main thread keeps a painted map under the pointer while the next area loads. The most expensive request is often a dense city just as individual buildings appear. Both a street close-up and a wider regional view can be much cheaper.
 
+## Map drawing and repeat visits
+
+The viewer builds short canvas paths, joins them before painting, and keeps a screen-space index for label placement and junctions. Generation can run while fonts and symbols load. The map worker and relief worker share the terrain preview for the detailed pass. They fall back to serial generation when the second worker is unavailable.
+
+For pans at the same zoom, the worker can refer to an unchanged feature by its index in the previous frame. Each patch names that frame. A missing reference triggers a complete request. The viewer also keeps up to three finished views for repeat visits within an estimated 80 MiB budget, reduced to 24 MiB on devices reporting 4 GB or less. Changing the seed or layers clears those views. Restoring a frame restores selection data as well as the canvas. Exports still use complete geometry. None of these changes alters the world generator ID.
+
+### Measured results
+
+Using the same generated records in Chrome, a dense Halcyon view at zoom 14.25 with 74,299 packed buildings at 1,440 × 820 took 265.5 ms to submit before the changes and 27.1 ms afterwards. Through full RGBA readback the median fell from 292.7 to 52.4 ms, a 5.58× improvement. These are medians of eight alternating pairs after warmup. Other zooms varied from 1.2× at 17.25 to 3.65× at 15.25 for submission. Software canvas comparisons matched 123,611,008 pixels exactly over 44 draws. Hardware antialiasing can vary between runs.
+
+The following measurements include the worker and viewer. They compare eight alternating Chrome runs per version against `0de7873` at 1,440 × 930, centred on X −188466 and Y 293757, zoom 14.25. The pan result includes three 140 px drags per run. Repeat visits cover the next five arrow presses after stepping onto new ground. Host load varied, so the table reports both pooled medians and the median of paired ratios.
+
+| Interaction | Earlier median | Current median | Paired speedup |
+| --- | ---: | ---: | ---: |
+| Open file to first full map | 3,203 ms | 2,924 ms | 1.13× |
+| Paint after first detailed reply | 351 ms | 81 ms | 4.60× |
+| Pan from dispatch through paint | 402 ms | 272 ms | 1.75× |
+| Return to a cached view from key press | 282 ms | 19 ms | 14.45× |
+
+First visits still pay for parcel generation. Opening a new map or exploring untouched ground benefits less from the cache. For the browser test, build with `node tools/build.mjs`, then run `node tools/browser-benchmark.cjs --revisit` with Playwright and Chrome available. The last five visits should issue no map requests if the views fit the device budget. `tests/viewport.cjs` checks the returned pixels, hit testing, layer changes, selection and image export.
+
 ## Airport layouts and ground access
 
 The [passenger layout comparison](Aviation.md#passenger-airports-in-500-worlds) alternated the old and new generator on 12 fresh seeds and 12 seeds selected for unusual fields. Each run generated starting facilities and then queried 160 km and 500 km squares on the same World. Times are medians in milliseconds during development. Each paired change compares the same seed before aggregating. It need not equal the difference between the two group medians.

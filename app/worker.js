@@ -1,5 +1,5 @@
 // Runs in a Blob-backed dedicated worker even from a double-clicked HTML file.
-let workerWorld, awaitingTerrain;
+let workerWorld, awaitingTerrain, sentFrame, previewRaster;
 
 // Each camera gets a private channel. A late raster from an obsolete job
 // cannot substitute for a different seed or zoom. Keep a serial fallback for
@@ -25,14 +25,32 @@ self.onmessage = async ({ data: q, ports }) => {
       if (awaitingTerrain?.id === q.id) awaitingTerrain.cancel();
       return;
     }
-    if (!workerWorld || workerWorld.seed !== q.seed) workerWorld = new World(q.seed, { cacheScale: 0.82 });
+    if (!workerWorld || workerWorld.seed !== q.seed) {
+      workerWorld = new World(q.seed, { cacheScale: 0.82 });
+      sentFrame = previewRaster = null;
+    }
     let payload;
     if (q.cmd === 'preview') {
-      payload = { fs: workerWorld.query(q.bounds, 12, { display: true }) };
+      const world = workerWorld;
+      const fs = world.query(q.bounds, 12, { display: true });
+      const terrain = ports.length ? await receiveTerrain(ports[0], q) : null;
+      const relief = terrain || displayRelief(world, q.bounds, q.z);
+      // Preview and detail use the same camera. Retain a private typed
+      // array until the full request, so we pay for terrain just once.
+      previewRaster = { id: q.id, relief: { ...relief, data: relief.data.slice() } };
+      payload = { fs, relief };
     } else if (q.cmd === 'map') {
       const world = workerWorld;
       payload = displayQuery(world, q.bounds, q.z);
-      const relief = ports.length ? await receiveTerrain(ports[0], q) : null;
+      const fs = payload.fs;
+      if (sentFrame && q.base === sentFrame.id) {
+        payload.fs = mapPatch(sentFrame.fs, fs);
+        payload.base = sentFrame.id;
+      }
+      sentFrame = { id: q.id, fs };
+      const relief = ports.length ? await receiveTerrain(ports[0], q)
+        : previewRaster?.id === q.id ? previewRaster.relief : null;
+      previewRaster = null;
       payload.relief = relief || displayRelief(world, q.bounds, q.z);
     } else if (q.cmd === 'terrain') {
       payload = { relief: displayRelief(workerWorld, q.bounds, q.z) };

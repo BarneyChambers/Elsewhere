@@ -191,6 +191,8 @@ function surveyAt(p) {
   panel('inspect');
   const site = lookupWorld.contextAt(...p);
   picked = point('survey', p, {});
+  // A survey replaces the previously inspected feature, including its tags.
+  $('tags').replaceChildren();
   $('inspect').scrollTop = 0;
   $('inspect').classList.remove('has-facts');
   $('picked').textContent = site.water ? word(site.water) : site.name;
