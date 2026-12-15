@@ -1,3 +1,4 @@
+import { depositAt } from './sediment.js';
 import { motorwayLayout, motorwayFork, terminalBend, motorwayTerminal } from './express.js';
 import { Heap } from './path.js';
 import { climatePoint } from './relief.js';
@@ -168,7 +169,7 @@ function makeSite(w, t, i, j) {
     if (!metro && t < 2 && roll(s, 408) < 0.82) coast = coastNear(w, p, t === 0 ? 17500 : 5550);
     if (coast) p = add(coast.shore, coast.u, -Math.min(t === 0 ? 388 : 156, r * 0.22));
     const terrain = land(w, ...p);
-    if (terrain < (coast ? 0.0001 : 0.014)) return null;
+    if (terrain < (coast ? 0.0001 : 0.014) || (coast && depositAt(w, ...p))) return null;
     if (metro && terrain < 0.235) return null;
     if (dist2(p, [0, 0]) > 75000 ** 2) {
       // Retain established capital and regional routes. A market town

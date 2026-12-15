@@ -33,7 +33,7 @@ Open **Elsewhere.html** in a browser. The file contains the engine, viewer, back
 | **P** → Explore → Countries & capitals | Search by country, capital or language, then visit the city. |
 | **P** → Explore → Landmarks | Visit a palace, observation tower, official residence, museum, opera house or memorial. |
 | **P** → Explore → Neighbourhoods | Compare older streets, planned avenues, terraced housing and garden suburbs. |
-| **P** → Explore → Landforms | [Follow a disappearing stream](docs/Landforms.md) from its head spring through a limestone tower and back into daylight. |
+| **P** → Explore → Landforms | [Follow a disappearing stream or visit a delta](docs/Landforms.md). Find a spring, trace one of the tidal outlets and explore the sand islands beyond the lagoon. |
 | **P** → Explore → City levels | [Visit a hillside house, a suspended railway and an upper road](docs/Elevations.md). Inspect the section or jump to another station. |
 | **Select a river** | Drag the water-level chart or use the arrow keys to follow the channel and inspect its width. |
 | **P** → Biomes | Visit a landscape and look for changes in farms, forests and settlements. |

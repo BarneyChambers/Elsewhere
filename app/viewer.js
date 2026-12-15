@@ -1272,7 +1272,7 @@ function hitTest(p) {
     if (
       t.entrance ||
       ((!layers.boundaries || layers.languages) && (t.place === 'country' || t.place === 'state' || t.boundary)) ||
-      (t.place && (!layers.labels || shot.placeLabels)) ||
+      (t.place && !f.delta && (!layers.labels || shot.placeLabels)) ||
       (f.landmark && !layers.pois && (!layers.buildings || f.kind === 'point')) ||
       (t.building && !layers.buildings) ||
       ((t.landuse || t.leisure || t.natural === 'wood' || t.boundary === 'protected_area') && !layers.land)
@@ -1286,7 +1286,9 @@ function hitTest(p) {
     } else if (f.kind === 'line') {
       for (let i = 1; i < f.p.length; i++) {
         const ds = segDist2(p, f.p[i - 1], f.p[i]);
-        if (ds <= (m * 5.7) ** 2) score = Math.min(score, 13 + Math.sqrt(ds) / m);
+        const half = f.delta ? f.width / 2 : 0;
+        if (ds <= Math.max(m * 5.7, half) ** 2)
+          score = Math.min(score, 13 + Math.sqrt(ds) / Math.max(m, half / 5.7));
       }
     } else if (contains(p, f.p) && !f.holes?.some(h => contains(p, h))) {
       score = f.landmark ? 7 : t.building ? 11 : 30 + Math.log(Math.max(1, Math.abs(area(f.p))));
@@ -1348,7 +1350,7 @@ function inspectFeature(f, back = null, selection = null) {
   const aviation = inspectAirport(f);
   $('inspect').classList.toggle(
     'has-facts',
-    landmark || !!split || !!profile || aviation || !!transit || !!f.karst
+    landmark || !!split || !!profile || aviation || !!transit || !!f.karst || !!f.delta
   );
   $('tag-group').hidden = false;
   showSurvey(profile, selection, f);
@@ -1372,9 +1374,12 @@ function inspectFeature(f, back = null, selection = null) {
                 measure(river.metres) +
                 ' section'
               : description + ' · generated feature';
-  $('illustration').hidden = !landmark && !split && !transit && !f.karst;
+  $('illustration').hidden = !landmark && !split && !transit && !f.karst && !f.delta;
   $('tag-group').open = !landmark && !profile && !aviation && !split && !transit;
-  if (f.karst) {
+  if (f.delta) {
+    $('tag-group').open = false;
+    inspectDelta(f);
+  } else if (f.karst) {
     $('tag-group').open = false;
     inspectKarst(f);
   } else if (transit) {

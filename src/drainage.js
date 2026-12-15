@@ -1,3 +1,4 @@
+import { distributaryAt, distributaryProfile, sedimentCoast, depositAt } from './sediment.js';
 import { karstProfile, karstWater, karstHeight, karstAt } from './karst.js';
 // A directed catchment graph in a rotated, perturbed lattice. Each junction
 // chooses one lower neighbour. The world has no global extent to flood-fill,
@@ -32,7 +33,7 @@ import {
   polygon,
   smooth
 } from './math.js';
-import { continentalField, coastalWater } from './geography.js';
+import { basinField, coastalWater } from './geography.js';
 import { climatePoint, naturalTerrain } from './relief.js';
 import { languageAt, bisectRegion } from './languages.js';
 import { placeName } from './names.js';
@@ -98,7 +99,7 @@ function outlet(w) {
         const cost = Math.hypot(a, b) + Math.abs(a) * 0.18;
         if (cost >= best) continue;
         const p = at(a, 2 + b);
-        if (continentalField(w, ...p) < -0.028) {
+        if (basinField(w, ...p) < -0.028) {
           target = [a, 2 + b];
           best = cost;
         }
@@ -122,7 +123,7 @@ function outlet(w) {
       i = next.i;
       j = next.j;
       path.push([i, j]);
-      if (continentalField(w, ...next.p) < 0) break;
+      if (basinField(w, ...next.p) < 0) break;
     }
   }
   for (let k = 0; k < path.length; k++) {
@@ -142,7 +143,7 @@ function junction(w, i, j) {
     const s = catchmentSeed(w, i, j),
       p = station(w, i, j, s),
       [x, y] = p;
-    const shore = continentalField(w, x, y);
+    const shore = basinField(w, x, y);
     const stem = Math.abs(i) <= 32 && j >= -2 && j <= 34 ? outlet(w).get(key) : undefined;
     if (shore < 0) return { i, j, key, p, s, shore, head: -1e7, runoff: 0, stem, to: null };
     const a = climatePoint(w, x, y, {});
@@ -382,13 +383,13 @@ function watercourse(w, n) {
     while (k < steps) {
       const prev = k;
       k = Math.min(steps, k + (shore < 0.016 ? 1 : shore < 0.035 ? 4 : shore < 0.102 ? 15 : 39));
-      shore = continentalField(w, ...pos(k / steps));
+      shore = basinField(w, ...pos(k / steps));
       if (shore >= 0) continue;
       let lo = prev / steps,
         hi = k / steps;
       for (let j = 0; j < 15; j++) {
         const mid = (lo + hi) / 2;
-        if (continentalField(w, ...pos(mid)) < 0) hi = mid;
+        if (basinField(w, ...pos(mid)) < 0) hi = mid;
         else lo = mid;
       }
       end = hi;
@@ -453,6 +454,51 @@ function stillWater(w, n, q) {
   if (seasonalFlow(n, true, q)) tags.intermittent = 'yes';
   return polygon('basin/' + n.i + '/' + n.j, p, tags, { surface: 'basin', centre: n.p, radius: size * 1.37 });
 }
+// The regional basin ends at the bedrock shore. Its sediment apron is
+// downstream of that survey and must never move the contributing nodes.
+export function* riverOutlets(w) {
+  outlet(w);
+  function mouth(n) {
+    if (n.shore < 0 || n.shore > 0.3) return;
+    const dest = downstream(w, n);
+    if (!dest || dest.shore >= 0) return;
+    const flux = volume(w, n);
+    if (flux < 2.4 || seasonalFlow(n, false, flux)) return;
+    const course = watercourse(w, n);
+    // Meanders can meet a headland before a nominal tributary reaches
+    // this node. Require an actual perennial supply from the interior.
+    if (course.end * course.length < 140 || !incomingReaches(w, n).length) return;
+    const p = course.pos(course.end);
+    if (dist(p, w.earth.bay.p) < 57700 || dist(p, w.earth.head.p) < 35800) return;
+    const from = course.pos(course.end - 119 / course.length);
+    return {
+      p,
+      u: unit(sub(p, from)),
+      width: course.width(course.end),
+      runoff: flux,
+      id: 'river/' + n.i + '/' + n.j,
+      name: streamName(w, n),
+      seed: n.s
+    };
+  }
+  for (const ij of w.basin.trunk) {
+    const f = mouth(junction(w, ...ij));
+    if (f) yield f;
+  }
+  // Many rivers end in narrow inlets. Try real outflows into wider
+  // shelves in the surrounding region, favouring greater discharge.
+  for (let d = 3; d <= 44; d++) {
+    const candidates = [];
+    for (let a = -d; a <= d; a++)
+      for (const b of Math.abs(a) === d ? Array.from({ length: 2 * d + 1 }, (_, k) => k - d) : [-d, d]) {
+        const n = junction(w, a, b);
+        if (n.stem) continue;
+        const f = mouth(n);
+        if (f) candidates.push(f);
+      }
+    yield* candidates.sort((a, b) => b.runoff - a.runoff);
+  }
+}
 function reach(w, n, step) {
   const q = volume(w, n),
     sink = !downstream(w, n);
@@ -476,11 +522,13 @@ function reach(w, n, step) {
   const next = downstream(w, n);
   const drainsTo =
     end < 1 || next.shore < 0 ? null : (downstream(w, next) ? 'river/' : 'basin/') + next.i + '/' + next.j;
+  const fan = !drainsTo && step <= 90 ? sedimentCoast(w) : null;
   const river = line(id, p, tags, {
     width: mainWidth,
     widths: ws,
     ends: [normal(from), normal(to)],
-    drainsTo,
+    drainsTo: fan?.source === id ? fan.main.id : drainsTo,
+    ...(fan?.source === id && { distributaries: fan.arms.map(f => f.id) }),
     runoff: q
   });
   if (step > 90 || tags.intermittent) return [river];
@@ -866,6 +914,7 @@ function brookProfile(w, id) {
 }
 
 export function riverProfile(w, id) {
+  if (typeof id === 'string' && id.startsWith('delta/')) return distributaryProfile(w, id);
   if (typeof id === 'string' && id.startsWith('karst/')) return karstProfile(w, id);
   if (typeof id === 'string' && id.startsWith('brook/')) return brookProfile(w, id);
   const match = typeof id === 'string' && /^river\/(-?\d{1,8})\/(-?\d{1,8})(?:\/banks)?$/.exec(id);
@@ -891,6 +940,7 @@ export function riverProfile(w, id) {
     name: river.tags.name,
     intermittent: !!river.tags.intermittent,
     drainsTo: river.drainsTo,
+    ...(river.distributaries && { distributaries: river.distributaries.slice() }),
     metres,
     fall: points[0].elevation - points.at(-1).elevation,
     points
@@ -912,6 +962,10 @@ const reachId = n => 'river/' + n.i + '/' + n.j;
 // Fine branches meet other branches at a junction, or meet a surveyed
 // vertex partway down a larger river. Preserve that entry on the itinerary.
 function traceState(w, id) {
+  if (id.startsWith('delta/')) {
+    const arm = distributaryProfile(w, id);
+    return { upstream: arm.upstream, runoff: arm.runoff };
+  }
   if (id.startsWith('karst/')) return { upstream: karstProfile(w, id).upstream, runoff: 1 };
   if (id.startsWith('brook/')) {
     const { feeders, f } = brookRecord(w, id);
@@ -964,7 +1018,10 @@ export function traceRiver(w, id, { limit = 128, spacing = 0 } = {}) {
   for (let k = 0; k < limit; k++) {
     const current = currentId === selected.id ? selected : riverProfile(w, currentId);
     if (!current) break;
-    const { id, name, points, drainsTo, intermittent, water } = current;
+    const { id, name, points, intermittent, water, distributaries } = current;
+    // All arms start at the surveyed mouth. Follow an explicitly chosen
+    // branch, otherwise use the outlet carrying the largest flow.
+    const drainsTo = distributaries?.includes(selected.id) ? selected.id : current.drainsTo;
     const from = points[startIndex],
       to = points.at(-1);
     const previous = sections.at(-1);
@@ -999,6 +1056,8 @@ export function traceRiver(w, id, { limit = 128, spacing = 0 } = {}) {
       tributaries,
       ...(laterals.length ? { laterals } : {}),
       runoff: state.runoff,
+      ...(distributaries && { distributaries }),
+      ...(current.tidal && { tidal: true }),
       ...(current.underground && { underground: true }),
       from: from.p,
       to: to.p,
@@ -1013,6 +1072,7 @@ export function traceRiver(w, id, { limit = 128, spacing = 0 } = {}) {
     if (
       !drainsTo?.startsWith('river/') &&
       !drainsTo?.startsWith('brook/') &&
+      !drainsTo?.startsWith('delta/') &&
       !(drainsTo?.startsWith('karst/') && !drainsTo.endsWith('/sink'))
     )
       break;
@@ -1038,7 +1098,7 @@ export function traceRiver(w, id, { limit = 128, spacing = 0 } = {}) {
           : null;
   return {
     selected: selected.id,
-    basinId: outlet === 'limit' ? null : last.drainsTo || last.id,
+    basinId: outlet === 'limit' ? null : last.tidal ? sedimentCoast(w).source : last.drainsTo || last.id,
     receiver,
     source: sections[0].id,
     headwater,
@@ -1055,6 +1115,8 @@ export function traceRiver(w, id, { limit = 128, spacing = 0 } = {}) {
 // runoff. Near a channel, use the actual valley even at a cell boundary.
 // The terminal reach identifies a coastal outlet or a closed lake.
 export function drainageBasin(w, p, channel) {
+  if (channel?.id.startsWith('delta/'))
+    return { id: sedimentCoast(w).source, first: channel.id, outlet: 'coast', mapped: true };
   if (channel?.id.startsWith('karst/'))
     return { id: channel.id.replace(/[^/]+$/, 'sink'), first: channel.id, outlet: 'sinkhole', mapped: true };
   let node = null;
@@ -1160,16 +1222,22 @@ function sampleWater(w, x, y, ground, margin = bankMargin) {
 // For floodplain planning, extend the bank search without changing the
 // shorter watercourseAt contract or the terrain used for a road profile.
 export function valleyWater(w, x, y) {
-  const local = karstWater(w, x, y, 430);
+  const local = karstWater(w, x, y, 430) || distributaryAt(w, x, y, 460);
   return local ? { ...local, intermittent: false } : sampleWater(w, x, y, null, 1450);
 }
 export function watercourseAt(w, x, y) {
   if (!Number.isFinite(x) || !Number.isFinite(y)) throw new TypeError('Expected world coordinates');
-  return karstWater(w, x, y) || sampleWater(w, x, y, null);
+  return karstWater(w, x, y) || distributaryAt(w, x, y) || sampleWater(w, x, y, null);
 }
 export function terrainAt(w, x, y) {
   const t = basinTerrain(w, x, y);
+  if (t.ocean) {
+    const arm = distributaryAt(w, x, y, 0);
+    if (arm) return { ...t, ocean: false, water: 'river', name: arm.name, tidal: true };
+  }
   if (!t.water && !t.ocean) {
+    const coast = depositAt(w, x, y);
+    if (coast) return { ...t, ...coast };
     const k = karstAt(w, x, y);
     if (k) t.elevation = Math.round(karstHeight(k, x, y, t.elevation, t));
   }

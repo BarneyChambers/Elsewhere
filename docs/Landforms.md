@@ -29,3 +29,27 @@ if (cave) {
 ```
 
 `w.landformDestinations()` returns the complete Places list. Tours are bounded searches and can be empty. Regular queries, exports and relief tiles work independently of opening a tour. Each waterway retains its full bed survey after clipping. `w.watercourseAt` describes the nearest **open** water within bank range. `w.traceRiver` also follows buried sections. A closed karst catchment has outlet `sinkhole` and receiver `aquifer`.
+
+## River deltas and barrier islands
+
+Choose **Brierwood Delta** in `Halcyon`. The Brierwood splits into six tidal channels at the old shoreline. The plan in the inspector faces downstream, with the headwaters to the left and open water to the right. The arrows on the map show the same channels in their true orientation.
+
+1. Pick **Branch D** and choose **Follow full river**. Start at the headwaters and trace the flow through the marsh. Try another letter to take a different path from the same mouth.
+2. Choose a marsh island. The light green strip is the higher ground. Tidal cuts break into the lower salt marsh along the flanks.
+3. Visit the lagoon, then **Brierwood Sands 2**. Behind the beach, a dune ridge rises several metres above the surrounding sea. Gaps between the three sand islands connect the lagoon to open water.
+
+The regional survey selects one suitable river mouth on a wide shelf in the founding region. It requires a connected upstream catchment and enough open water for the new coastline. Each branch receives a fraction of the river's discharge. The survey uses a common mean sea level, without a simulated tidal cycle. The same cross sections cut holes in the sea, limit terrain heights and determine the ground cover in both clients.
+
+```js
+const visits = w.coastalDestinations();
+const main = visits.find(s => s.feature.delta.kind === 'branch');
+if (main) {
+  const mouth = w.riverProfile(main.feature.delta.source);
+  for (const id of mouth.distributaries) {
+    const branch = w.riverProfile(id);
+    console.log(branch.name, branch.runoff, w.traceRiver(id).metres);
+  }
+}
+```
+
+Tracing the parent follows the branch with the largest share. Selecting a branch preserves that choice. The shared upstream reach remains the basin identifier for all of the outlets. Crops and vector exports retain the tidal channel tags.

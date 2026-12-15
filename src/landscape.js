@@ -65,9 +65,10 @@ function landSystem(rock, env, height, slope, coast, channel) {
               : drainage < 0.38
                 ? 'clay'
                 : 'loam';
-  const freshWater = Math.max(clamp(1 - water / 1450) * runoff, clamp((wet - 0.16) / 0.67) * 0.62);
+  const supply = channel?.tidal ? 0 : runoff;
+  const freshWater = Math.max(clamp(1 - water / 1450) * supply, clamp((wet - 0.16) / 0.67) * 0.62);
   const growing = clamp((heat - 0.178) / 0.25) * clamp((2530 - height) / 1250) * depth;
-  const irrigable = clamp(1 - water / 1150) * clamp(1 - rise / 18) * runoff;
+  const irrigable = clamp(1 - water / 1150) * clamp(1 - rise / 18) * supply;
   const moisture = clamp((wet + 0.24 * irrigable - 0.18) / 0.4);
   const crops =
     growing *
@@ -138,8 +139,8 @@ export function contextAt(w, x, y) {
       access: 0,
       isolation: 0,
       resources: {
-        freshWater: water === 'ocean' ? 0 : channel?.intermittent ? 0.38 : 1,
-        marine: water === 'ocean' ? 1 : 0,
+        freshWater: water === 'ocean' || ground.tidal ? 0 : channel?.intermittent ? 0.38 : 1,
+        marine: water === 'ocean' || ground.tidal ? 1 : 0,
         crops: 0,
         pasture: 0,
         timber: 0,
@@ -156,12 +157,20 @@ export function contextAt(w, x, y) {
   const env = habitatAt(w, x, y);
   const rock = ground.karst ? 'limestone' : parentMaterial(w, x, y, ground.elevation);
   const system = landSystem(rock, env, ground.elevation, slope, coast, channel);
+  if (ground.delta) {
+    const sandy = ground.landform === 'barrier island';
+    system.soil = sandy ? 'sandy' : 'alluvial';
+    system.drainage = sandy ? 0.92 : 0.16;
+    system.irrigable = 0;
+    Object.assign(system.resources, { crops: 0, timber: 0, stone: 0, pasture: 0 });
+  }
   const relative = ground.elevation - (h(-510, 0) + h(510, 0) + h(0, -510) + h(0, 510)) / 4;
-  const landform = ground.karst || landShape(ground.elevation, slope, relative, coast, channel, system);
+  const landform =
+    ground.landform || ground.karst || landShape(ground.elevation, slope, relative, coast, channel, system);
   return {
     ...common,
     landform,
-    cover: ground.exposed ? 'bare_rock' : env.natural || 'open',
+    cover: ground.cover || (ground.exposed ? 'bare_rock' : env.natural || 'open'),
     slope,
     aspect,
     coast,

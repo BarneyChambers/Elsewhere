@@ -445,6 +445,7 @@ function texture(ctx, cls, sx, sy) {
 // a business marker from the building that contains it.
 function enabledOnMap(f, layers) {
   const t = f.tags;
+  if (f.delta) return f.kind === 'area' ? layers.land !== false : layers.waterways !== false;
   if (f.karst)
     return f.karst.stream || t.waterway
       ? layers.waterways !== false
@@ -551,12 +552,17 @@ export function renderMap(ctx, features, camera, opts = {}) {
   }
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  const karst = [],
+  const sediment = [],
+    karst = [],
     terraces = [],
     transit = [];
   for (const f of features) {
     if (!hits(keep, f.box) || !enabledOnMap(f, layers)) continue;
     const t = f.tags;
+    if (f.delta) {
+      sediment.push(f);
+      continue;
+    }
     if (f.karst && t.natural !== 'peak') {
       karst.push(f);
       continue;
@@ -932,6 +938,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
       [5, 3]
     );
   }
+  if (sediment.length) drawSediment(ctx, sediment, project, px, z, false);
   if (karst.length) drawKarst(ctx, karst, project, px, z);
   if (layers.land !== false) stroke(hedges, '#91b783', Math.max(1.1, px * 1.2));
   function tracks(fs) {
@@ -1091,6 +1098,9 @@ export function renderMap(ctx, features, camera, opts = {}) {
       } else stroke(list, '#896182ab', z < 9 ? 0.85 : 1.16, [5, 3]);
     }
   paint(sea, 'water');
+  // Branches pass through the sea sheets. The marsh bands sit below the
+  // sheets so that the actual shore clips them, the channels above.
+  if (sediment.length) drawSediment(ctx, sediment, project, px, z, true);
   for (const f of waterLanes) {
     const main = f.tags.aeroway === 'runway',
       width = main ? 1.5 : 1;
@@ -1242,6 +1252,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
   if (opts.captureBase) opts.captureBase(ctx.canvas);
   if (layers.labels !== false || (z >= 16 && layers.roads !== false))
     drawLabels(ctx, {
+      sediment,
       karst,
       transit,
       placeLabels: opts.placeLabels,
@@ -1266,6 +1277,81 @@ export function renderMap(ctx, features, camera, opts = {}) {
       h,
       layers
     });
+  ctx.restore();
+}
+// The sea sheet owns the waterline. Draw the measured marsh, levee
+// and dune bands within it, then the brackish channels and flow arrows.
+function drawSediment(ctx, fs, project, px, z, channels) {
+  const colors = {
+    marsh: ['#99c6a9', '#65a590'],
+    levee: ['#bfd88c', '#94c184'],
+    barrier: ['#ffedb5', '#ddc991'],
+    dune: ['#ead295', '#d5b97b']
+  };
+  ctx.save();
+  for (const f of fs) {
+    if (f.kind === 'point') continue;
+    const arm = f.kind === 'line',
+      kind = f.delta.kind;
+    if (arm !== channels) continue;
+    ctx.beginPath();
+    ctx.moveTo(...project(f.p[0]));
+    for (let j = 1; j < f.p.length; j++) ctx.lineTo(...project(f.p[j]));
+    if (arm) {
+      ctx.lineWidth = Math.max(1.6, px * f.width);
+      ctx.strokeStyle = '#4b9fb6bd';
+      ctx.stroke();
+      if (z >= 12) {
+        const k = Math.floor(f.p.length * 0.46),
+          [x, y] = project(f.p[k]),
+          [a, b] = project(f.p[k + 1]);
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(Math.atan2(b - y, a - x));
+        ctx.strokeStyle = '#f4ffff';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(-4, -3.4);
+        ctx.lineTo(1, 0);
+        ctx.lineTo(-4, 3.4);
+        ctx.stroke();
+        ctx.restore();
+      }
+    } else {
+      ctx.closePath();
+      const [base, edge] = colors[kind];
+      ctx.fillStyle = base;
+      ctx.fill();
+      ctx.lineWidth = 0.77;
+      ctx.strokeStyle = edge;
+      ctx.stroke();
+      if ((kind === 'marsh' || kind === 'dune') && z >= 14) {
+        ctx.save();
+        ctx.clip();
+        ctx.strokeStyle = kind === 'marsh' ? '#5c9273ab' : '#a589489c';
+        ctx.lineWidth = 0.96;
+        ctx.beginPath();
+        const [l, t] = project([f.box[0], f.box[1]]),
+          [r, b] = project([f.box[2], f.box[3]]);
+        const dx = Math.max(14, 17 * px),
+          dy = dx * 0.62;
+        for (let i = 1; t + i * dy < b; i++)
+          for (let j = 1; l + j * dx < r; j++) {
+            const x = l + (j + 0.5 * (i % 2)) * dx,
+              y = t + i * dy;
+            ctx.moveTo(x - 2.8, y - 2);
+            ctx.lineTo(x, y);
+            ctx.lineTo(x + 2.8, y - 2);
+            if (kind === 'marsh') {
+              ctx.moveTo(x, y);
+              ctx.lineTo(x, y - 4);
+            }
+          }
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+  }
   ctx.restore();
 }
 // Shape outlines follow the same solution hollows and fluted walls as
@@ -1560,6 +1646,7 @@ function drawDirections(ctx, roads, px, project, w, h, reserve) {
 function drawLabels(
   ctx,
   {
+    sediment,
     karst,
     transit,
     placeLabels,
@@ -1624,6 +1711,31 @@ function drawLabels(
     if (halo) ctx.strokeText(text, x, y);
     ctx.fillStyle = fill;
     ctx.fillText(text, x, y);
+  }
+  for (const f of sediment) {
+    const kind = f.delta.kind,
+      arm = kind === 'branch',
+      isle = f.kind === 'area';
+    if (!f.tags.name || (isle && z < 13.7) || (arm && z < 12)) continue;
+    const p = arm ? f.p[Math.floor(f.p.length * 0.68)] : f.focus || f.p[0];
+    const [x, y] = project(p);
+    if (!inside([x, y], view)) continue;
+    const title = arm && z < 15 ? f.delta.ref : f.tags.name;
+    textStyle(arm ? 11 : isle ? 12 : 14, arm ? 650 : 550, !arm);
+    const width = ctx.measureText(title).width;
+    if (!reserve(x, y, width, 15, 5)) continue;
+    if (arm && z < 15) {
+      ctx.beginPath();
+      ctx.arc(x, y, 8, 0, Math.PI * 2);
+      ctx.fillStyle = '#2c7893';
+      ctx.fill();
+      ctx.lineWidth = 1.3;
+      ctx.strokeStyle = '#e7f5fa';
+      ctx.stroke();
+      ctx.fillStyle = '#fff';
+      ctx.fillText(title, x, y + 0.4);
+    } else label(title, x, y, isle ? '#605c42' : '#165e80', 3.6, '#ffffffd9');
+    placeLabels?.push({ feature: f, box: centerBox([x, y], Math.max(9, width * 0.5), 9) });
   }
   for (const f of transit) {
     if (f.transit.kind !== 'station') continue;

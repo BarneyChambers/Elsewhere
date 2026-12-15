@@ -1,3 +1,4 @@
+import { sedimentCoast, coastalDestinations, depositAt, distributaryAt } from './sediment.js';
 import { karstIn, karstDestinations, karstAt } from './karst.js';
 import { hillsideHomes } from './hillside-home.js';
 import { cityLevels, interchangeTour } from './interchange.js';
@@ -269,7 +270,20 @@ export class World {
   }
   habitatAt(x, y) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) throw new TypeError('Expected world coordinates');
-    if (land(this, x, y) < 0) return { natural: 'water', biome: coastalWater(this, x, y), fertile: 0 };
+    if (land(this, x, y) < 0) {
+      if (distributaryAt(this, x, y, 0))
+        return { natural: 'water', water: 'river', biome: 'ocean', tidal: true, height: 0, fertile: 0 };
+      return { natural: 'water', biome: coastalWater(this, x, y), fertile: 0 };
+    }
+    const deposit = depositAt(this, x, y);
+    if (deposit)
+      return {
+        ...habitatAt(this, x, y),
+        natural: deposit.cover,
+        height: this.terrainAt(x, y).elevation,
+        fertile: 0,
+        cultivation: 0
+      };
     const cover = habitatAt(this, x, y),
       channel = this.watercourseAt(x, y);
     if (channel?.bankDistance <= 0)
@@ -290,7 +304,10 @@ export class World {
     return cover;
   }
   landformDestinations() {
-    return this.karstDestinations();
+    return (this._landformDestinations ??= [...this.karstDestinations(), ...this.coastalDestinations()]);
+  }
+  coastalDestinations() {
+    return (this._coastalDestinations ??= coastalDestinations(this));
   }
   karstDestinations() {
     return (this._karstDestinations ??= karstDestinations(this));
@@ -329,6 +346,7 @@ export class World {
     )
       throw new RangeError('Invalid drainage window');
     const ways = rivers(this, b, clamp(Math.floor(z), 6, 20));
+    if (z >= 10) for (const f of sedimentCoast(this)?.arms || []) if (hits(f.box, b)) ways.push(f);
     if (z >= 12) for (const k of karstIn(this, b)) for (const f of k.channels) if (hits(f.box, b)) ways.push(f);
     return ways;
   }
@@ -594,6 +612,7 @@ export class World {
           !t.man_made &&
           t.natural !== 'peak' &&
           !f.karst &&
+          !f.delta &&
           t.waterway !== 'waterfall' &&
           t.highway !== 'turning_circle'
         )
@@ -698,6 +717,8 @@ export class World {
       for (const f of borders) append(f);
     }
     for (const f of waters) append(f);
+    if (z >= 10 && !opts.roadsOnly && !opts.poisOnly)
+      for (const f of sedimentCoast(this)?.features || []) append(f);
     if (z >= 12 && !opts.roadsOnly && !opts.poisOnly)
       for (const site of karstIn(this, b)) for (const f of site.features) append(f);
     if (z >= 11 && !opts.roadsOnly && !opts.poisOnly) for (const f of waterfalls(this, b, z)) append(f);
