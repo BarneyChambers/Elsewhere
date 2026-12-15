@@ -86,6 +86,7 @@ export function clipFeatures(features, b) {
         if (f.structure) piece.structure = f.structure;
         if (f.stratum) piece.stratum = f.stratum;
         if (f.transit) piece.transit = f.transit;
+        if (f.port) piece.port = f.port;
         if (f.propertyId) piece.propertyId = f.propertyId;
         out.push(piece);
       });

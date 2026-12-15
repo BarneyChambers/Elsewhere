@@ -1,4 +1,5 @@
 import { avenueNumbering } from './addresses.js';
+import { workingPort } from './port.js';
 import { reserveLandmarks } from './landmarks.js';
 import { roadSettlements, trimLocalStreets, balanceStreetEnds } from './fringe.js';
 import { languages, languageRoads, labelled } from './languages.js';
@@ -1517,6 +1518,14 @@ export function populateMetro(
   const m = metroLayout(w, t);
   if (z <= 12 && hits(centerBox(t.p, 36000), b)) for (const f of settlementCover(w, t, m.ground, m, z)) append(f);
   const around = pad(b, 2100);
+  const port = z >= 11 && t.coast && t.port && hits(centerBox(t.p, 17000), b) ? workingPort(w, t, m) : null;
+  if (port) {
+    for (const f of port.features) {
+      if (f.tags.highway) {
+        if (z >= f.detail && hits(f.box, around)) streets.push(f);
+      } else append(f);
+    }
+  }
   if (z >= 11) {
     m.ribbon ??= roadSettlements(w, t, m.network, m.nearby);
     for (const f of m.ribbon.streets) if (hits(around, f.box)) streets.push(f);
@@ -1527,7 +1536,7 @@ export function populateMetro(
   if (z >= 12) {
     for (const f of m.stops) append(f);
     if (z >= 15) for (const f of m.buffers) append(f);
-    for (const f of m.water) {
+    for (const f of port?.water || m.water) {
       if (f.tags.natural === 'beach') continue;
       if (!f.tags.highway) append(f);
       else if ((f.tags.highway === 'footway' || f.quay) && hits(f.box, around)) streets.push(f);

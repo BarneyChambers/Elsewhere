@@ -1,6 +1,9 @@
 import { karstDetail } from './karst.js';
 import { clamp, mix, dist, dist2, centerBox, centroid, lerp, sub, dot, normal, length } from './math.js';
 import { findSites } from './network.js';
+import { waterfront } from './coast.js';
+
+export const quayDatum = 2.45;
 
 // A single continuous datum for both clients. Use globally anchored knots
 // so a footprint or street does not change at a query or sector boundary.
@@ -54,13 +57,20 @@ export class BuiltGround {
           h: this.w.terrainAt(...s.p).elevation,
           r: s.extent,
           mean: gradeSpline(this.coarse, ...s.p, gradeField),
-          port: !!s.coast
+          port: !!s.coast,
+          quays:
+            s.metro && s.port && s.coast
+              ? waterfront(this.w, s)
+                  .filter(f => f.quay && f.id.includes('/quay-access') && !f.id.endsWith('/loading'))
+                  .map(f => f.p[1])
+              : null
         }));
     });
   }
   sample(x, z, t = this.w.terrainAt(x, z)) {
     const h = t.elevation;
     if (t.ocean || h <= 0) return 0;
+    let gradeLimit = Infinity;
     let weight = 0,
       value = 0;
     for (const s of this.towns(x, z)) {
@@ -71,6 +81,12 @@ export class BuiltGround {
       const apron = s.port ? (s.r < 600 ? 720 : 1680) : clamp(s.r * 0.41, 165, 1380);
       const k = gradeEase((s.r + apron - d) / (apron + (s.port ? 0 : s.r * 0.39)));
       if (!k) continue;
+      // A high city centre must not raise the working waterfront. Set
+      // the last approach on a low apron and spread the climb inland.
+      if (s.quays && d < 14500) {
+        for (const p of s.quays)
+          gradeLimit = Math.min(gradeLimit, quayDatum + Math.max(0, Math.hypot(x - p[0], z - p[1]) - 165) * 0.062);
+      }
       const local = gradeSpline(this.coarse, x, z, gradeField);
       // Anchor a town at its actual altitude, retaining broad contours and
       // a little local relief. Avoid large gradients at the edge of a port.
@@ -81,7 +97,7 @@ export class BuiltGround {
     }
     if (!weight) return h;
     const grade = mix(h, value / weight, Math.min(1, weight));
-    return h < 18 ? mix(h, grade, gradeEase(h / 18)) : grade;
+    return Math.min(gradeLimit, h < 18 ? mix(h, grade, gradeEase(h / 18)) : grade);
   }
 
   clear() {
@@ -94,6 +110,7 @@ export class BuiltGround {
   }
   floor(f, ids, ...constraints) {
     if (f.split) return f.split.front - floorFinish;
+    if (f.port && f.structure) return f.structure.start - floorFinish;
     const c = centroid(f.p),
       h = this.height(...c, ...constraints);
     const door = ids?.get(f.id + '/door')?.p[0] ?? (/\/lot\d+-\d+$/.test(f.id) ? lerp(f.p[0], f.p[1], 0.5) : null);

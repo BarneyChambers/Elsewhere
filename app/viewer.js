@@ -79,7 +79,9 @@ function readLink() {
   const tour = params.get('tour');
   const feature = params.get('feature');
   requestedPlace =
-    (tour === 'levels' || tour === 'landforms') && feature && feature.length <= 200 ? { tour, feature } : null;
+    ['levels', 'landforms', 'infrastructure'].includes(tour) && feature && feature.length <= 200
+      ? { tour, feature }
+      : null;
   tourLink = null;
   if (params.get('seed')) state.seed = params.get('seed').slice(0, 80);
   for (const k of ['x', 'y', 'z']) if (params.has(k) && Number.isFinite(+params.get(k))) state[k] = +params.get(k);
@@ -908,6 +910,7 @@ function refreshPlaces() {
   const q = searchText($('search').value),
     list = $('place-list');
   const mountainTour = tourKind === 'climbs',
+    infrastructureTour = tourKind === 'infrastructure',
     landformTour = tourKind === 'landforms',
     levelTour = tourKind === 'levels',
     wildernessTour = tourKind === 'wilderness';
@@ -918,7 +921,7 @@ function refreshPlaces() {
       ? 'Landmark, city or type'
       : landformTour
         ? 'Landform or river'
-        : levelTour
+        : levelTour || infrastructureTour
           ? 'Place or structure'
           : wildernessTour
             ? 'Peak or landscape'
@@ -1116,15 +1119,17 @@ function refreshPlaces() {
       'button',
       'small wide',
       loading
-        ? landformTour
-          ? 'Finding landforms…'
-          : levelTour
-            ? 'Surveying levels…'
-            : wildernessTour
-              ? 'Finding remote forests…'
-              : mountainTour
-                ? 'Finding passes…'
-                : 'Finding streets…'
+        ? infrastructureTour
+          ? 'Finding facilities…'
+          : landformTour
+            ? 'Finding landforms…'
+            : levelTour
+              ? 'Surveying levels…'
+              : wildernessTour
+                ? 'Finding remote forests…'
+                : mountainTour
+                  ? 'Finding passes…'
+                  : 'Finding streets…'
         : open
           ? 'Back to all places'
           : 'Explore city neighbourhoods'
@@ -1177,12 +1182,16 @@ function refreshPlaces() {
       landforms.id = 'landforms-tour';
       landforms.insertAdjacentHTML('afterbegin', iconSVG('terrain', 16));
       landforms.onclick = () => startTour('landforms');
-      atlas.append(icons, tour, mountains, countries, wildernessButton(), levels, landforms);
+      const infrastructure = el('button', 'small', 'Infrastructure');
+      infrastructure.id = 'infrastructure-tour';
+      infrastructure.insertAdjacentHTML('afterbegin', iconSVG('building', 16));
+      infrastructure.onclick = () => startTour('infrastructure');
+      atlas.append(icons, tour, mountains, countries, wildernessButton(), levels, landforms, infrastructure);
       list.append(atlas);
     } else list.append(tour);
     if (open) {
       if (loading) return;
-      if (levelTour || landformTour) {
+      if (levelTour || landformTour || infrastructureTour) {
         let lastGroup;
         for (const a of tourRows) {
           if (a.related) continue;
@@ -1434,7 +1443,7 @@ function inspectFeature(f, back = null, selection = null) {
   const aviation = inspectAirport(f);
   $('inspect').classList.toggle(
     'has-facts',
-    landmark || !!split || !!profile || aviation || !!transit || !!f.karst || !!f.delta
+    landmark || !!split || !!profile || aviation || !!transit || !!f.karst || !!f.delta || !!f.port
   );
   $('tag-group').hidden = false;
   showSurvey(profile, selection, f);
@@ -1458,9 +1467,12 @@ function inspectFeature(f, back = null, selection = null) {
                 measure(river.metres) +
                 ' section'
               : description + ' · generated feature';
-  $('illustration').hidden = !landmark && !split && !transit && !f.karst && !f.delta;
+  $('illustration').hidden = !landmark && !split && !transit && !f.karst && !f.delta && !f.port;
   $('tag-group').open = !landmark && !profile && !aviation && !split && !transit;
-  if (f.delta) {
+  if (f.port) {
+    $('tag-group').open = false;
+    inspectFreight(f);
+  } else if (f.delta) {
     $('tag-group').open = false;
     inspectDelta(f);
   } else if (f.karst) {

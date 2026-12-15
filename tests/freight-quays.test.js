@@ -29,7 +29,11 @@ for (const seed of ['Survey-df32731b', 'Halcyon', 'deck-79']) {
     const docks = waterfront(w, t).filter(f => f.kind === 'area' && f.tags.man_made === 'pier');
     const sea = sheets(w, box, 14, 'sea').filter(f => f.surface === 'sea');
     const wet = p => sea.some(f => contains(p, f.p) && !f.holes?.some(h => contains(p, h)));
-    const roads = detail.filter(f => f.kind === 'line' && f.tags.highway && f.tags.access !== 'private');
+    // The short public walk to customs belongs to the deck. It must not
+    // count as the mainland street to which the private gate connects.
+    const roads = detail.filter(
+      f => f.kind === 'line' && f.tags.highway && f.tags.access !== 'private' && f.port?.kind !== 'walk'
+    );
     const buildings = detail.filter(f => f.tags.building);
     assert.equal(docks.length, 6);
     if (seed === 'Survey-df32731b') {
@@ -48,7 +52,10 @@ for (const seed of ['Survey-df32731b', 'Halcyon', 'deck-79']) {
       assert.ok(dist(joint, tip) > 75 && dist(start, joint) < 185);
       assert.ok(Math.abs(area(deck.p)) > 10000);
       assert.ok(roads.some(f => f.p.some((p, k) => k && segDist2(start, p, f.p[k - 1]) < 1e-6)));
-      assert.ok(!buildings.some(f => hits(deck.box, f.box) && ringsIntersect(deck.p, f.p)));
+      // Only the berth's own customs and transit buildings may be here.
+      const occupants = buildings.filter(f => hits(deck.box, f.box) && ringsIntersect(deck.p, f.p));
+      assert.deepEqual(occupants.map(f => f.port?.kind).sort(), ['office', 'warehouse']);
+      assert.ok(occupants.every(f => f.port.deck === deck.id && f.p.every(p => contains(p, deck.p))));
       assert.ok(!buildings.some(f => hits(link.box, f.box) && crosses(link, f.p)));
       assert.ok(!roads.some(f => hits(deck.box, f.box) && crosses(f, deck.p)));
       assert.ok(!docks.some(f => f !== deck && hits(f.box, deck.box) && ringsIntersect(f.p, deck.p)));

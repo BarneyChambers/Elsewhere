@@ -1,4 +1,5 @@
 import { sedimentCoast, coastalDestinations, depositAt, distributaryAt } from './sediment.js';
+import { workingPort, portDestinations } from './port.js';
 import { karstIn, karstDestinations, karstAt } from './karst.js';
 import { hillsideHomes } from './hillside-home.js';
 import { cityLevels, interchangeTour } from './interchange.js';
@@ -326,6 +327,12 @@ export class World {
   }
   cityLevels(town = this.home) {
     return cityLevels(this, town);
+  }
+  containerPort(town = coastalPlaces(this).find(t => t.metro && t.port)) {
+    return town?.metro && town.coast ? workingPort(this, town, metroLayout(this, town)) : null;
+  }
+  infrastructureDestinations() {
+    return (this._infrastructure ??= portDestinations(this.containerPort()));
   }
   roadProfile(road) {
     return roadRelief(this, road);

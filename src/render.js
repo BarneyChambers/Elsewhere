@@ -1,7 +1,10 @@
 import { karstContours } from './karst.js';
+import { cargoStacks, cargoPalette } from './port.js';
 // A fast, client-side interpretation of selected Carto layers. For the complete
 // stylesheets and the production renderer use the separate carto/ export path.
 import {
+  add,
+  rectangle,
   pad,
   hits,
   inside,
@@ -445,6 +448,8 @@ function texture(ctx, cls, sx, sy) {
 // a business marker from the building that contains it.
 function enabledOnMap(f, layers) {
   const t = f.tags;
+  if (f.port && f.kind === 'area')
+    return t.building || f.port.kind === 'shed' ? layers.buildings !== false : layers.land !== false;
   if (f.delta) return f.kind === 'area' ? layers.land !== false : layers.waterways !== false;
   if (f.karst)
     return f.karst.stream || t.waterway
@@ -492,6 +497,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
     marineAreas = [],
     marine = [],
     quayRoads = [],
+    dockCargo = [],
     cranes = [],
     subways = [],
     places = [],
@@ -569,6 +575,10 @@ export function renderMap(ctx, features, camera, opts = {}) {
     }
     if (f.transit) {
       transit.push(f);
+      continue;
+    }
+    if (f.port && !['deck', 'crane', 'access', 'door'].includes(f.port.kind)) {
+      dockCargo.push(f);
       continue;
     }
     if (f.propertyId && f.kind === 'line') continue;
@@ -1197,7 +1207,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
       ctx.stroke();
       ctx.setLineDash([]);
     }
-    if (t.name && !f.id.includes('/piece')) labels.push(f);
+    if (!f.port && t.name && !f.id.includes('/piece')) labels.push(f);
   }
   // Ferries cross the water fills but arrive underneath piers and terminals.
   if (layers.roads !== false && z >= 8) stroke(ferries, '#397bab', z < 11 ? 1.1 : 1.65, [5, 3]);
@@ -1229,6 +1239,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
   }
   for (const f of terraces) drawSplitPlan(ctx, f.split, project, px, layers);
   if (transit.length) drawCityLevels(ctx, transit, project, px, z);
+  if (dockCargo.length) drawFreight(ctx, dockCargo, project, px, z);
   for (const f of cranes) drawQuayCrane(ctx, project(f.p[0]), z);
   if (z >= 16 && layers.land !== false) {
     const size = clamp(1.87 * px, 1.55, 14.5);
@@ -1299,6 +1310,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
       sediment,
       karst,
       transit,
+      dockCargo,
       placeLabels: opts.placeLabels,
       world: opts.world,
       zebras,
@@ -1608,6 +1620,68 @@ function drawSplitPlan(ctx, s, project, px, layers) {
   }
   ctx.restore();
 }
+function drawFreight(ctx, fs, project, px, z) {
+  ctx.save();
+  const trace = ps => {
+    ctx.beginPath();
+    ctx.moveTo(...project(ps[0]));
+    for (let i = 1; i < ps.length; i++) ctx.lineTo(...project(ps[i]));
+  };
+  const fill = (ps, colour, outline) => {
+    trace(ps);
+    ctx.closePath();
+    ctx.fillStyle = colour;
+    ctx.fill();
+    if (!outline) return;
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  };
+  function stroke(ps, colour, w, dash = []) {
+    trace(ps);
+    ctx.setLineDash(dash);
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = w;
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  for (const f of fs) {
+    const a = f.port;
+    if (a.kind === 'stack') {
+      if (z < 17) {
+        fill(f.p, ['#b57765', '#5e909e', '#659689', '#cc9f68'][hash(f.id) % 4]);
+      } else {
+        fill(f.p, '#babcb7');
+        for (const cell of cargoStacks(f)) {
+          const colour = cargoPalette[(cell.paint + cell.tiers - 1) % cargoPalette.length];
+          fill(rectangle(cell.p, cell.u, 12, 2.44), colour);
+        }
+      }
+    } else if (a.kind === 'ship') {
+      fill(f.p, '#536974', '#304953');
+      const { centre, u, across, metres } = a;
+      for (const cell of cargoStacks(f)) {
+        const colour = cargoPalette[(cell.paint + cell.tiers - 1) % cargoPalette.length];
+        fill(rectangle(cell.p, cell.u, 12, 2.44), colour);
+      }
+      fill(rectangle(add(centre, u, -0.405 * metres), u, 14, 30), '#fff8df');
+    } else if (a.kind === 'bore') {
+      stroke(f.p, '#f8f6ec', 3);
+      stroke(f.p, '#646077', 1.55, [6, 5]);
+    } else if (a.kind === 'siding') {
+      stroke(f.p, '#625d5b', Math.max(2, 2.55 * px));
+      stroke(f.p, '#faf7ed', Math.max(0.8, 1.48 * px), [6, 4]);
+    } else if (a.kind === 'lane' || a.kind === 'walk') {
+      const walk = a.kind === 'walk';
+      stroke(f.p, walk ? '#fff7e3' : '#a9a69e', Math.max(1.7, (walk ? 3.25 : 7.7) * px));
+      stroke(f.p, walk ? '#bd6746' : '#faf9f3', walk ? 1.15 : Math.max(1, 6 * px), walk ? [2, 2] : []);
+    } else if (f.tags.building || a.kind === 'shed') {
+      fill(f.p, a.kind === 'office' ? '#d8a577' : '#bfbbc7', '#736b76');
+    }
+  }
+  ctx.restore();
+}
+
 function drawQuayCrane(ctx, [x, y], z) {
   const s = clamp(0.64 + (z - 14) * 0.145, 0.64, 1.36);
   ctx.save();
@@ -1738,6 +1812,7 @@ function drawLabels(
     sediment,
     karst,
     transit,
+    dockCargo,
     placeLabels,
     world,
     zebras,
@@ -1801,6 +1876,23 @@ function drawLabels(
   }
   for (const stripe of zebras) reserve(...stripe);
   if (layers.labels === false) return drawDirections(ctx, roads, px, project, w, h, reserve);
+  for (const f of dockCargo) {
+    const a = f.port;
+    if (a.kind !== 'berth' && a.kind !== 'port') continue;
+    if (a.kind === 'port' && z < 13) continue;
+    const [x, py] = project(f.p[0]);
+    const y = py - (a.kind === 'port' ? 26 : 0);
+    const label = a.kind === 'berth' ? a.code : f.tags.name;
+    ctx.font = '600 12px "Noto Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const w = ctx.measureText(label).width + 12;
+    if (!reserve(x, y, w, 20, 3)) continue;
+    ctx.fillStyle = '#18445a';
+    ctx.fillRect(x - w / 2, y - 10, w, 20);
+    ctx.fillStyle = '#fff9e9';
+    ctx.fillText(label, x, y);
+  }
   function label(text, x, y, fill, halo = 2.5, background = '#ffffffc7') {
     ctx.lineWidth = halo;
     ctx.strokeStyle = background;

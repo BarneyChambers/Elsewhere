@@ -1,0 +1,15 @@
+# Infrastructure
+
+Open **Places → Explore → Infrastructure**. Select a place to open its plan. The link in the address bar remembers the seed, the camera and the selection. Choose another stop on the plan's list or return to the filtered results.
+
+## Container port
+
+Try **Halcyon → Millham Container Port**. Each code in the plan refers to a real quay. B1 is beside the Millham Trader. Zoom in to see the container rows, public access to customs, private loading roads and the two tracks beside the rail transfer shed. The 7.5 km spur reaches an intermediate vertex of the Ridgeington Line. The dashed section runs underground. The connection carries freight only.
+
+The six quays in this seed hold 6,024 containers. The ship has a separate manifest. The count shown on a stack is the total across all tiers. The map uses the colour of the top box. Elsewhere 3D reads the same columns and paint order. The ship is moored and the stock is fixed for the seed.
+
+- `world.containerPort()` returns the coastal metropolis's fitted quays, customs offices, warehouses, stacks, rail equipment and mooring. Sites without a safe berth or a suitable rail connection omit that equipment.
+- `world.infrastructureDestinations()` returns named stops and camera positions. Each stop references its atlas feature.
+- `cargoStacks(feature)` expands a yard or vessel into container columns. Each records the position, orientation, tier count and first colour index in `cargoPalette`. Clipping the footprint leaves the original layout intact.
+- The sea below the deck remains at datum. The approach joins the surveyed ground to the 2.45 m quay. Customs and warehouse floors have the same finish allowance as other buildings. The freight tunnel carries a longitudinal survey and shares rail nodes only at its ends.
+- The normal GeoJSON and OSM exports include the terminal, private service roads, crane positions, buildings, tracks, stack footprints and stock counts. The individual boxes in a stack are graphical detail.
