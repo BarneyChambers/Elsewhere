@@ -135,14 +135,15 @@ function karstRamp(t) {
 // The same irregular radial field describes the vertical walls, their
 // exported outcrop polygon and the contours in the atlas.
 function outcropRadius(f, a) {
-  return (
-    f.radius *
-    (1 + 0.092 * Math.sin(3 * a + f.phase) + 0.06 * Math.sin(5 * a - f.phase) + 0.035 * Math.cos(9 * a + f.phase))
-  );
+  const p = f.phase;
+  const flutes = 0.092 * Math.sin(3 * a + p) + 0.06 * Math.sin(5 * a - p) + 0.035 * Math.cos(9 * a + p);
+  if (f.rise < 0) return f.radius * (1 + flutes);
+  const joints = 0.128 * Math.cos(2 * a - p) + 0.048 * Math.sin(7 * a + 2 * p) + 0.026 * Math.cos(16 * a - p);
+  return f.radius * clamp(1 + flutes + joints, 0.68, 1.32);
 }
 function outcropRing(f, k) {
-  return Array.from({ length: 54 }, (_, i) => {
-    const a = (i * TAU) / 54,
+  return Array.from({ length: 90 }, (_, i) => {
+    const a = (i * TAU) / 90,
       r = outcropRadius(f, a) * k;
     return [f.p[0] + r * Math.cos(a), f.p[1] + r * Math.sin(a) * f.ratio];
   });
@@ -267,7 +268,11 @@ function carveKarst(site) {
         tower
           ? { ...rock, natural: 'bare_rock' }
           : { ...rock, natural: 'sinkhole', sinkhole: 'doline', depth: String(-f.rise) },
-        { detail: 12, karst: { ...profile, kind: kind + '-rim' } }
+        {
+          detail: 12,
+          ...(tower && { holes: [outcropRing(f, 0.32).reverse()] }),
+          karst: { ...profile, kind: kind + '-rim' }
+        }
       )
     );
     const elevation = Math.round(karstHeight(site, ...f.p, level));
@@ -336,13 +341,26 @@ export function karstHeight(site, x, y, base, ground) {
   for (const f of site.shapes) {
     const a = x - f.p[0],
       b = (y - f.p[1]) / f.ratio;
-    if (Math.abs(a) > f.radius * 1.2 || Math.abs(b) > f.radius * 1.2) continue;
+    if (Math.abs(a) > f.radius * 1.33 || Math.abs(b) > f.radius * 1.33) continue;
     const d = Math.hypot(a, b) / outcropRadius(f, Math.atan2(b, a));
     if (d >= 1) continue;
     if (f.rise > 0) {
-      const wall = 1 - karstRamp((d - 0.4) / 0.36);
-      h += f.rise * (wall * 0.69 + 0.31 * karstRamp(1 - d));
-      if (d < 0.83) form = 'tower';
+      // Vertical joints weather into flutes. Vary the shoulder at the
+      // scale of one buttress, then add short ledges in the exposed beds.
+      const angle = Math.atan2(b, a),
+        shoulder = 0.386 + 0.066 * Math.sin(2 * angle - f.phase) + 0.046 * Math.sin(4 * angle + f.phase);
+      const wall = 1 - karstRamp((d - shoulder) / (0.74 - shoulder));
+      const crest = 1 - karstRamp((d - 0.12) / 0.68);
+      const weather = karstRamp((1 - d) / 0.34) * karstRamp(d / 0.25);
+      const fissure = Math.abs(noise(site.seed + 613, x / 17, y / 17));
+      const cut = weather * (3.6 * noise(site.seed + 614, x / 34, y / 29) - fissure * 4.7);
+      const rise = f.rise * (wall * 0.68 + crest * 0.16 + karstRamp(1 - d) * 0.16);
+      const ledge = weather * Math.sin((rise + cut) * 0.62 + f.phase) * 1.16;
+      h += rise + cut + ledge;
+      if (d < 0.83) {
+        form = 'tower';
+        if (ground && d >= 0.32) ground.exposed = true;
+      }
     } else {
       h += f.rise * karstRamp(1 - d);
       form = 'doline';
@@ -359,13 +377,15 @@ export function karstHeight(site, x, y, base, ground) {
   if (ground && radius < 1030) ground.karst = form;
   return mix(h, base, karstRamp((radius - 990) / (karstRadius - 990)));
 }
-// The 16 m built-ground spline smooths out very narrow beds. Re-seat
-// the water and its first bank on their exact surveyed gradient.
-export function karstBed(w, x, y, h) {
-  const channel = karstWater(w, x, y, 16);
-  if (!channel) return h;
-  const d = Math.max(0, channel.bankDistance);
-  return mix(channel.elevation + d * 0.14, h, karstRamp(d / 16));
+// The built-ground spline cannot resolve the narrow beds and rock
+// flutes. Restore their continuous analytic surface in the unbuilt core,
+// returning to the spline before reaching the regional blend.
+export function karstDetail(w, x, y, h) {
+  const site = karstAt(w, x, y);
+  if (!site) return h;
+  const d = Math.hypot(x - site.p[0], y - site.p[1]);
+  if (d >= 990) return h;
+  return mix(karstHeight(site, x, y, h), h, karstRamp((d - 939) / 51));
 }
 export function karstProfile(w, id) {
   const match = /^karst\/(-?\d{1,8})\/(-?\d{1,8})\/(head|cave|tail)$/.exec(id);

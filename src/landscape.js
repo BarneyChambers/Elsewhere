@@ -161,7 +161,7 @@ export function contextAt(w, x, y) {
   return {
     ...common,
     landform,
-    cover: ground.karst === 'tower' ? 'bare_rock' : env.natural || 'open',
+    cover: ground.exposed ? 'bare_rock' : env.natural || 'open',
     slope,
     aspect,
     coast,

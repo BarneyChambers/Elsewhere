@@ -18,7 +18,9 @@ test('wet limestone hosts coherent tower fields and negatively carved dry doline
     );
     const [k] = karstIn(w, centerBox(rows[0].p, 2));
     assert.equal(parentMaterial(w, ...k.p, k.level), 'limestone');
-    assert.equal(w.habitatAt(...k.shapes[0].p).natural, 'bare_rock');
+    const main = k.features.find(f => f.karst.kind === 'tower-rim');
+    assert.ok(main.holes?.length);
+    assert.equal(w.habitatAt(...karstContours(main)[1][4]).natural, 'bare_rock');
     assert.ok(k.shapes.filter(f => f.rise > 0).length >= 6);
     const fs = w.query(centerBox(k.p, 1050), 19);
     assert.ok(!fs.some(f => f.tags.building));

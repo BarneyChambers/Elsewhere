@@ -1,4 +1,4 @@
-import { karstBed } from './karst.js';
+import { karstDetail } from './karst.js';
 import { clamp, mix, dist, dist2, centerBox, centroid, lerp, sub, dot, normal, length } from './math.js';
 import { findSites } from './network.js';
 
@@ -90,7 +90,7 @@ export class BuiltGround {
     this.samples.clear();
   }
   height(x, z) {
-    return karstBed(this.w, x, z, gradeSpline(this.fine, x, z, gradeStep));
+    return karstDetail(this.w, x, z, gradeSpline(this.fine, x, z, gradeStep));
   }
   floor(f, ids, ...constraints) {
     if (f.split) return f.split.front - floorFinish;

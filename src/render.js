@@ -1293,7 +1293,15 @@ function drawKarst(ctx, fs, project, px, z) {
     wash.addColorStop(0, tower ? '#f8f5e1e6' : '#687a5f90');
     wash.addColorStop(1, tower ? '#8c9091db' : '#e8e6c198');
     ctx.fillStyle = wash;
-    ctx.fill();
+    if (tower && f.holes) {
+      for (const ring of f.holes) {
+        ctx.moveTo(...project(ring[0]));
+        for (let i = 1; i < ring.length; i++) ctx.lineTo(...project(ring[i]));
+        ctx.closePath();
+      }
+    }
+    ctx.fill('evenodd');
+    path(f.p, true);
     stroke(tower ? '#79796c' : '#84764f', z < 14 ? 0.65 : 1.1);
     if (z < 13) continue;
     const rings = karstContours(f);

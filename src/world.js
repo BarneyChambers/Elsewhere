@@ -284,8 +284,7 @@ export class World {
       };
     if (karstAt(this, x, y)) {
       const t = this.terrainAt(x, y);
-      if (t.karst === 'tower')
-        return { ...cover, natural: 'bare_rock', fertile: 0, cultivation: 0, height: t.elevation };
+      if (t.exposed) return { ...cover, natural: 'bare_rock', fertile: 0, cultivation: 0, height: t.elevation };
       if (t.karst) return { ...cover, height: t.elevation };
     }
     return cover;
