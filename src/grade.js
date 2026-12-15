@@ -1,4 +1,4 @@
-import { clamp, mix, dist, centerBox, centroid, lerp, sub, dot, normal, length } from './math.js';
+import { clamp, mix, dist, dist2, centerBox, centroid, lerp, sub, dot, normal, length } from './math.js';
 import { findSites } from './network.js';
 
 // A single continuous datum for both clients. Use globally anchored knots
@@ -134,6 +134,26 @@ export function builtFeature(f) {
 // cannot put its new start back at the bottom of the original flight.
 export function structureAt(structure, p, ground) {
   if (!structure) return ground;
+  // An elevated street or a guideway can bend many times. Retain its
+  // original survey even when the displayed feature is a short fragment.
+  if (structure.path) {
+    const { path, heights } = structure;
+    let best = Infinity,
+      y = heights[0];
+    for (let i = 1; i < path.length; i++) {
+      const a = path[i - 1],
+        b = path[i],
+        axis = sub(b, a);
+      const t = clamp(dot(sub(p, a), axis) / (dot(axis, axis) || 1));
+      const d = dist2(p, lerp(a, b, t));
+      if (d < best) {
+        best = d;
+        y = mix(heights[i - 1], heights[i], t);
+        if (d < 1e-12) break;
+      }
+    }
+    return y;
+  }
   if (structure.end == null) return structure.start;
   const axis = sub(structure.b, structure.a);
   const t = clamp(dot(sub(p, structure.a), axis) / (dot(axis, axis) || 1));

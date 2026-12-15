@@ -1149,11 +1149,13 @@ body.clean #scale {
   padding: 0 6px;
   gap: 5px;
 }
-#wilderness-tour, #levels-tour {
+#wilderness-tour,
+#levels-tour {
   background: #e4f1ea;
   color: #225b48;
 }
-#wilderness-tour:hover, #levels-tour:hover {
+#wilderness-tour:hover,
+#levels-tour:hover {
   background: #d3eade;
 }
 #mountain-tour {
@@ -1488,6 +1490,41 @@ body.clean #scale {
 #architectural-facts b {
   font-size: 14px;
   font-weight: 620;
+}
+#station-stops:not([hidden]) {
+  display: grid;
+  gap: 1px;
+  padding-bottom: 9px;
+}
+#station-stops button {
+  text-align: left;
+  display: grid;
+  grid-template-columns: 12px 1fr auto;
+  align-items: center;
+  gap: 9px;
+  border: none;
+  min-height: 32px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  background: transparent;
+}
+#station-stops button::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 100%;
+  border: 2px solid #087574;
+}
+#station-stops button[aria-current],
+#station-stops button:hover {
+  background: #e6f4ed;
+}
+#station-stops button[aria-current]::before {
+  background: #087574;
+}
+#station-stops button small {
+  font-variant-numeric: tabular-nums;
 }
 #tag-group summary {
   display: none;

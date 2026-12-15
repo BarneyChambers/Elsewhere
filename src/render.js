@@ -444,6 +444,7 @@ function texture(ctx, cls, sx, sy) {
 // a business marker from the building that contains it.
 function enabledOnMap(f, layers) {
   const t = f.tags;
+  if (f.transit) return layers.roads !== false;
   if (layers.waterways === false && (t.waterway || t.water === 'river')) return false;
   if (f.kind === 'line') {
     if (t.highway || t.railway || t.aeroway || t['disused:aeroway'] || t.route === 'ferry')
@@ -545,10 +546,15 @@ export function renderMap(ctx, features, camera, opts = {}) {
   }
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  const terraces = [];
+  const terraces = [],
+    transit = [];
   for (const f of features) {
     if (!hits(keep, f.box) || !enabledOnMap(f, layers)) continue;
     const t = f.tags;
+    if (f.transit) {
+      transit.push(f);
+      continue;
+    }
     if (f.propertyId && f.kind === 'line') continue;
     if (f.split && z >= 16 && layers.buildings !== false) terraces.push(f);
     if ((t.aeroway || t['disused:aeroway']) && f.kind === 'line') {
@@ -1157,6 +1163,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
     }
   }
   for (const f of terraces) drawSplitPlan(ctx, f.split, project, px, layers);
+  if (transit.length) drawCityLevels(ctx, transit, project, px, z);
   for (const f of cranes) drawQuayCrane(ctx, project(f.p[0]), z);
   if (z >= 16 && layers.land !== false) {
     const size = clamp(1.87 * px, 1.55, 14.5);
@@ -1224,6 +1231,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
   if (opts.captureBase) opts.captureBase(ctx.canvas);
   if (layers.labels !== false || (z >= 16 && layers.roads !== false))
     drawLabels(ctx, {
+      transit,
       placeLabels: opts.placeLabels,
       world: opts.world,
       zebras,
@@ -1248,6 +1256,107 @@ export function renderMap(ctx, features, camera, opts = {}) {
     });
   ctx.restore();
 }
+// Draw the deck edges and platforms in metres. Use a dashed line for a
+// buried passage so that the road through the same space remains legible.
+function drawCityLevels(ctx, fs, project, px, z) {
+  const blue = '#076974',
+    amber = '#ad551d',
+    purple = '#6a5092';
+  ctx.save();
+  const trace = f => {
+    ctx.beginPath();
+    for (const [i, p] of f.p.entries()) {
+      const [x, y] = project(p);
+      if (i) ctx.lineTo(x, y);
+      else ctx.moveTo(x, y);
+    }
+  };
+  const stroke = (c, w, dash = []) => {
+    ctx.strokeStyle = c;
+    ctx.lineWidth = w;
+    ctx.setLineDash(dash);
+    ctx.stroke();
+  };
+  for (const f of fs) {
+    const k = f.transit.kind;
+    if (k === 'viaduct') {
+      trace(f);
+      const width = Math.max(4, px * 3.9);
+      stroke('#5f5045', width + 2);
+      stroke('#f7d2a1', width);
+      stroke(amber, 1.1, [5, 7]);
+      for (let d = 35; d < f.transit.metres - 6; d += Math.max(53, 96 / px)) {
+        const p = project(along(f.p, d)),
+          q = project(along(f.p, d + 1));
+        ctx.save();
+        ctx.translate(...p);
+        ctx.rotate(Math.atan2(q[1] - p[1], q[0] - p[0]));
+        ctx.beginPath();
+        ctx.moveTo(-3, -3);
+        ctx.lineTo(2, 0);
+        ctx.lineTo(-3, 3);
+        stroke(amber, 2);
+        ctx.restore();
+      }
+    } else if (k === 'platform') {
+      trace(f);
+      ctx.closePath();
+      ctx.fillStyle = '#d0eee8';
+      ctx.fill();
+      stroke(blue, 1.35);
+    }
+  }
+  for (const f of fs) {
+    const k = f.transit.kind;
+    if (k === 'guideway') {
+      trace(f);
+      const width = clamp(px * 1.45, 2.4, 8);
+      stroke('#ffffff', width + 2.5);
+      stroke(blue, width);
+      if (z >= 16) stroke('#a8ede3', 1.25, [8, 7]);
+    } else if (k === 'arcade' || k === 'cross' || (k === 'transfer' && f.stratum.level === -1)) {
+      trace(f);
+      stroke('#fffcf4', 4.3);
+      stroke(purple, 2.3, [4, 5]);
+    }
+  }
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'bold 10px "Noto Sans", sans-serif';
+  for (const f of fs) {
+    const k = f.transit.kind;
+    if (f.kind !== 'point') continue;
+    const [x, y] = project(f.p[0]);
+    if (k === 'station') {
+      const r = z >= 15 ? 7 : z >= 13 ? 4.5 : 3;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, 2 * Math.PI);
+      ctx.fillStyle = '#fffdf4';
+      ctx.fill();
+      stroke(blue, 2.4);
+      if (z >= 15) {
+        ctx.fillStyle = blue;
+        ctx.fillText('S', x, y + 0.5);
+      }
+    } else if (k === 'lift' && z >= 17) {
+      const r = z >= 18 ? 6.7 : 4;
+      ctx.fillStyle = purple;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+      ctx.beginPath();
+      ctx.rect(x - r, y - r, r * 2, r * 2);
+      stroke('#fff', 1.5);
+      if (z >= 18) {
+        ctx.fillStyle = '#fff';
+        ctx.fillText(f.transit.code, x, y + 0.4);
+      }
+    } else if ((k === 'column' || k === 'pier') && z >= 18) {
+      ctx.fillStyle = k === 'column' ? blue : amber;
+      ctx.fillRect(x - 1.6, y - 1.6, 3.2, 3.2);
+    }
+  }
+  ctx.restore();
+}
+
 // Draw both roof planes and the flight up to the planted terrace in the
 // same local frame as the builder. Keep the private stair off public roads.
 function drawSplitPlan(ctx, s, project, px, layers) {
@@ -1358,6 +1467,7 @@ function drawDirections(ctx, roads, px, project, w, h, reserve) {
 function drawLabels(
   ctx,
   {
+    transit,
     placeLabels,
     world,
     zebras,
@@ -1420,6 +1530,15 @@ function drawLabels(
     if (halo) ctx.strokeText(text, x, y);
     ctx.fillStyle = fill;
     ctx.fillText(text, x, y);
+  }
+  for (const f of transit) {
+    if (f.transit.kind !== 'station') continue;
+    const [x, y] = project(f.p[0]),
+      name = f.tags.name;
+    reserve(x, y, 14, 14, 2);
+    textStyle(z >= 16 ? 13 : 11, 650);
+    const ww = ctx.measureText(name).width;
+    if (reserve(x, y - 21, ww, 14, 2)) label(name, x, y - 21, '#065961', 3.2, '#fffffff2');
   }
   const labelledPlaces = new Map();
   // Mark only verified inland candidates. Projected offsets alone can

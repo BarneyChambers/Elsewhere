@@ -1277,6 +1277,7 @@ function hitTest(p) {
     } else if (contains(p, f.p) && !f.holes?.some(h => contains(p, h))) {
       score = f.landmark ? 7 : t.building ? 11 : 30 + Math.log(Math.max(1, Math.abs(area(f.p))));
     }
+    if (f.transit && f.kind === 'line' && !['access', 'transfer', 'boarding'].includes(f.transit.kind)) score -= 2;
     if (score < best) {
       best = score;
       found = f;
@@ -1293,6 +1294,7 @@ function selectFeature(p) {
     return;
   }
   const parent =
+    (['column', 'pier'].includes(f.transit?.kind) && shot.fs.find(q => q.id === f.transit.route)) ||
     (f.propertyId && shot.fs.find(q => q.id === f.propertyId && q.split)) ||
     (f.site && shot.fs.find(q => q.id === f.site && q.landmark));
   inspectFeature(parent || f, null, p);
@@ -1314,6 +1316,9 @@ function inspectFeature(f, back = null, selection = null) {
         : 'Point';
   const landmark = Boolean(f.landmark);
   const split = f.split;
+  const transit = f.transit && !['column', 'pier'].includes(f.transit.kind) ? f.transit : null;
+  $('station-stops').hidden = true;
+  $('station-stops').replaceChildren();
   $('inspect').scrollTop = 0;
   const river = f.tags.waterway || f.tags.water === 'river' ? lookupWorld.riverProfile(f.id) : null;
   const hillside =
@@ -1326,7 +1331,7 @@ function inspectFeature(f, back = null, selection = null) {
       : null;
   const profile = river || (hillside && hillside.max - hillside.min >= 15 ? hillside : null);
   const aviation = inspectAirport(f);
-  $('inspect').classList.toggle('has-facts', landmark || !!split || !!profile || aviation);
+  $('inspect').classList.toggle('has-facts', landmark || !!split || !!profile || aviation || !!transit);
   $('tag-group').hidden = false;
   showSurvey(profile, selection, f);
   const nation = f.tags.place === 'country' && f.capital;
@@ -1349,9 +1354,11 @@ function inspectFeature(f, back = null, selection = null) {
                 measure(river.metres) +
                 ' section'
               : description + ' · generated feature';
-  $('illustration').hidden = !landmark && !split;
-  $('tag-group').open = !landmark && !profile && !aviation && !split;
-  if (landmark || split) {
+  $('illustration').hidden = !landmark && !split && !transit;
+  $('tag-group').open = !landmark && !profile && !aviation && !split && !transit;
+  if (transit) {
+    inspectInterchange(f);
+  } else if (landmark || split) {
     if (split) {
       $('kind').textContent = 'Split-level home · ' + description + ' footprint';
       drawSplitSection($('elevation'), f, lookupWorld);
@@ -1395,6 +1402,7 @@ function inspectFeature(f, back = null, selection = null) {
     }
     const pos =
       riverPoint ||
+      f.focus ||
       f.design?.centre ||
       (f.kind === 'point' ? f.p[0] : f.kind === 'area' ? centroid(f.p) : along(f.p, length(f.p) / 2));
     jumpTo(

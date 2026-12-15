@@ -1,5 +1,6 @@
 import { key, dist, dist2, pad, bounds, nearest } from './math.js';
-import { motorwayConflict, nodeLines } from './topology.js';
+import { levelAt, motorwayConflict, nodeLines } from './topology.js';
+import { structureAt } from './grade.js';
 
 export class Heap {
   constructor() {
@@ -43,8 +44,9 @@ export function roadGraph(features, { mode = 'drive', noded = false } = {}) {
       f.kind === 'line' &&
       f.tags.highway &&
       (walk
-        ? !['motorway', 'motorway_link'].includes(f.tags.highway)
-        : !['cycleway', 'path', 'footway', 'steps', 'track'].includes(f.tags.highway)) &&
+        ? f.tags.foot !== 'no' && !['motorway', 'motorway_link'].includes(f.tags.highway)
+        : f.tags.motor_vehicle !== 'no' &&
+          !['cycleway', 'path', 'footway', 'steps', 'track', 'elevator'].includes(f.tags.highway)) &&
       f.tags.access !== 'private'
   );
   const ways = noded ? usable : nodeLines(usable).lines;
@@ -54,12 +56,13 @@ export function roadGraph(features, { mode = 'drive', noded = false } = {}) {
     controlled = new Map(),
     fastEdges = [];
   let slips = false;
-  function idOf(p) {
-    const k = key(p, 100);
+  function idOf(p, f) {
+    const level = levelAt(f, p);
+    const k = key(p, 100) + (level ? '/' + level : '');
     if (lookup.has(k)) return lookup.get(k);
     const id = nodes.length;
     lookup.set(k, id);
-    nodes.push({ id, p, next: [] });
+    nodes.push({ id, p, next: [], ...(level && { level }) });
     return id;
   }
   for (const f of ways) {
@@ -68,13 +71,18 @@ export function roadGraph(features, { mode = 'drive', noded = false } = {}) {
     if (motorway) controlled.set(f.id, kind);
     if (kind === 'motorway_link') slips = true;
     for (let i = 1; i < f.p.length; i++) {
-      const a = idOf(f.p[i - 1]),
-        b = idOf(f.p[i]);
+      const a = idOf(f.p[i - 1], f),
+        b = idOf(f.p[i], f);
       if (a === b) continue;
-      const len = dist(nodes[a].p, nodes[b].p);
+      const horizontal = dist(nodes[a].p, nodes[b].p);
+      const len =
+        f.structure && f.stratum
+          ? Math.hypot(horizontal, structureAt(f.structure, nodes[b].p) - structureAt(f.structure, nodes[a].p))
+          : horizontal;
       const speed = walk ? 4.8 : Number(f.tags.maxspeed) || 30;
       const one = !walk && f.tags.oneway === 'yes';
       edges.push({ a, b, metres: len, seconds: (len * 3.6) / speed, oneway: one, way: f.id });
+      if (f.stratum) edges.at(-1).level = f.stratum.level;
       if (walk && f.boarding && i === 1) edges.at(-1).boarding = true;
       if (motorway) fastEdges.push(edges.at(-1));
       nodes[a].next.push([b, len, f.id]);
@@ -112,9 +120,10 @@ function motorwayTurns(nodes, controlled, edges) {
 }
 // Split only the chosen graph segments in a local overlay. The cached graph
 // is left intact for other queries and two points on one road stay distinct.
-function snapCandidates(graph, p, limit) {
+function snapCandidates(graph, p, limit, level) {
   const candidates = [];
   for (const e of graph.edges) {
+    if ((e.level ?? 0) !== level) continue;
     const a = graph.nodes[e.a].p,
       b = graph.nodes[e.b].p;
     if (
@@ -127,7 +136,8 @@ function snapCandidates(graph, p, limit) {
     const q = nearest(p, a, b),
       d = dist2(p, q);
     if (d > limit * limit) continue;
-    candidates.push({ e, p: q, d: Math.sqrt(d), at: dist(a, q) });
+    const at = dist(a, q);
+    candidates.push({ e, p: q, d: Math.sqrt(d), at: e.level ? (at * e.metres) / (dist(a, b) || 1) : at });
     limit = Math.min(limit, Math.sqrt(d) + 28);
   }
   candidates.sort((a, b) => a.d - b.d);
@@ -220,12 +230,12 @@ function routeBetween(graph, start, end) {
   }
   return null;
 }
-export function pathfind(graph, start, end, { maxSnap = 650 } = {}) {
+export function pathfind(graph, start, end, { maxSnap = 650, startLevel = 0, endLevel = 0 } = {}) {
   if (![start, end].every(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)))
     throw new TypeError('Two finite points are required');
   if (!Number.isFinite(maxSnap) || maxSnap < 0) throw new RangeError('Expected a finite snap distance in metres');
-  const a = snapCandidates(graph, start, maxSnap),
-    b = snapCandidates(graph, end, maxSnap);
+  const a = snapCandidates(graph, start, maxSnap, startLevel),
+    b = snapCandidates(graph, end, maxSnap, endLevel);
   const options = [];
   for (const x of a) for (const y of b) options.push([x, y, x.d + y.d]);
   // Try a secondary street only if the nearest one is disconnected.
@@ -235,7 +245,12 @@ export function pathfind(graph, start, end, { maxSnap = 650 } = {}) {
   }
   return null;
 }
-export function route(world, start, end, { mode = 'drive', buffer = 1300, maxSnap = 650 } = {}) {
+export function route(
+  world,
+  start,
+  end,
+  { mode = 'drive', buffer = 1300, maxSnap = 650, startLevel = 0, endLevel = 0 } = {}
+) {
   if (!Number.isFinite(buffer) || buffer <= 0) throw new RangeError('Expected a positive search buffer');
   for (const margin of [buffer, Math.min(4200, buffer * 2.35)]) {
     const b = pad(bounds([start, end]), margin);
@@ -243,7 +258,7 @@ export function route(world, start, end, { mode = 'drive', buffer = 1300, maxSna
       world.query(b, 13, { roadsOnly: true, accessPoints: [start, end], walkAccess: mode === 'walk' }),
       { mode }
     );
-    const result = pathfind(graph, start, end, { maxSnap });
+    const result = pathfind(graph, start, end, { maxSnap, startLevel, endLevel });
     if (result) return result;
     if (margin >= 4200) break;
   }

@@ -142,6 +142,14 @@ export function physicalMainlines(lines) {
 
 // The generated subway references identify independent tunnel services.
 // Clipped sections and station nodes retain the same service reference.
+// A layer orders paint. Only a deliberately surveyed level separates
+// coincident vertices. Ordinary bridges still join their approach roads.
+export function levelAt(f, p) {
+  if (!f?.stratum) return 0;
+  if (f.stratum.street?.some(q => dist2(q, p) < 1e-8)) return 0;
+  return f.stratum.level;
+}
+
 export function subwayService(f) {
   const t = f.tags;
   if (!((t.railway === 'subway' && t.tunnel === 'yes') || (t.railway === 'station' && t.station === 'subway')))
@@ -204,6 +212,7 @@ export function nodeLines(lines, { planar = false, limit = null, spacers = [] } 
         if (!hit) continue;
         const { t, u, p } = hit;
         if (!planar) {
+          if (levelAt(f, p) !== levelAt(g.f, p)) continue;
           if (
             (f.tags.railway === 'subway' || g.f.tags.railway === 'subway') &&
             subwayService(f) !== subwayService(g.f)
@@ -248,6 +257,7 @@ export function nodeLines(lines, { planar = false, limit = null, spacers = [] } 
     const p = marker.p ? marker.p[0] : marker;
     for (const s of grid.query(pad(bounds([p]), 0.02)))
       if (segDist2(p, s.a, s.b) < 0.0001) {
+        if (levelAt(marker, p) !== levelAt(s.f, p)) continue;
         if (marker.tags?.railway === 'switch') {
           if (!s.f.tags.railway || (marker.tags.layer || '0') !== (s.f.tags.layer || '0')) continue;
         } else if (marker.tags && subwayService(marker) !== subwayService(s.f)) continue;

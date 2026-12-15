@@ -1,6 +1,6 @@
 import { booleanRings, ringExterior, pieceFeature, subtractLand } from './geometry.js';
 import { boxMid, hits, lerp, dist2, area, segDist2, line, Grid, key } from './math.js';
-import { motorwayConflict, nodeLines, subwayService } from './topology.js';
+import { levelAt, motorwayConflict, nodeLines, subwayService } from './topology.js';
 import { VERSION } from './world.js';
 
 export const ANCHOR = { lat: 50.63, lon: -30 };
@@ -84,6 +84,8 @@ export function clipFeatures(features, b) {
         if (f.terminalId) piece.terminalId = f.terminalId;
         if (f.railwayLines) piece.railwayLines = f.railwayLines;
         if (f.structure) piece.structure = f.structure;
+        if (f.stratum) piece.stratum = f.stratum;
+        if (f.transit) piece.transit = f.transit;
         if (f.propertyId) piece.propertyId = f.propertyId;
         out.push(piece);
       });
@@ -394,7 +396,8 @@ export function toOSM(bundle) {
     const a = [];
     const service = f ? subwayService(f) : '';
     for (const p of ps) {
-      const id = node(p, undefined, closed, service, f?.tags.layer);
+      const level = levelAt(f, p);
+      const id = node(p, undefined, closed, level ? 'level/' + level : service, f?.tags.layer);
       if (id !== a.at(-1)) a.push(id);
     }
     if (closed) {
@@ -442,7 +445,10 @@ export function toOSM(bundle) {
       // Underground stops still belong to their individual services.
       if (f.tags.railway === 'station' && f.tags.station !== 'subway')
         node(f.p[0], f.tags, false, 'station/' + f.id);
-      else node(f.p[0], f.tags, false, subwayService(f), f.tags.layer);
+      else {
+        const level = levelAt(f, f.p[0]);
+        node(f.p[0], f.tags, false, level ? 'level/' + level : subwayService(f), f.tags.layer);
+      }
       continue;
     }
     if (f.kind === 'line') {

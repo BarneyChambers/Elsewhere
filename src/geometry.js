@@ -89,6 +89,8 @@ export function pieceFeature(f, rings, i) {
   if (f.site) extra.site = f.site;
   if (f.split) extra.split = f.split;
   if (f.structure) extra.structure = f.structure;
+  if (f.stratum) extra.stratum = f.stratum;
+  if (f.transit) extra.transit = f.transit;
   if (f.propertyId) extra.propertyId = f.propertyId;
   return polygon(f.id + (i ? '#' + i : ''), p, f.tags, extra);
 }

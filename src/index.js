@@ -3,6 +3,7 @@ export { SAVE_SCHEMA, MAX_SAVE_BYTES, saveWorld, readWorldSave, restoreWorld } f
 export { World, createWorld, VERSION, metersPerPixel, chunkSize } from './world.js';
 export { extract, clipFeatures, toOSM, toGeoJSON, projection, ANCHOR } from './export.js';
 export { roadGraph, pathfind, route } from './path.js';
+export { levelAt } from './topology.js';
 export { renderMap, loadSymbols } from './render.js';
 export { architectureAt } from './architecture.js';
 export { builtFeature, structureAt, splitFloor } from './grade.js';

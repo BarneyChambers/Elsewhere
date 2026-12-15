@@ -1,4 +1,5 @@
 import { hillsideHomes } from './hillside-home.js';
+import { cityLevels, interchangeTour } from './interchange.js';
 import { GENERATOR_ID } from './revision.js';
 import { BuiltGround, elevationProfile, builtFeature } from './grade.js';
 import { DisplayCache } from './display.js';
@@ -287,7 +288,10 @@ export class World {
     return (this._mountainRoads ??= scenicRoads(this));
   }
   levelDestinations() {
-    return (this._levelDestinations ??= hillsideHomes(this));
+    return (this._levelDestinations ??= [...hillsideHomes(this), ...interchangeTour(this)]);
+  }
+  cityLevels(town = this.home) {
+    return cityLevels(this, town);
   }
   roadProfile(road) {
     return roadRelief(this, road);
@@ -964,6 +968,31 @@ export class World {
       if (z >= 15 && z < 16 && !opts.roadsOnly)
         for (const f of cut) busPlatforms(this, f, towns, b, corridors, append);
     } else for (const f of physicalMainlines(streets)) append(f);
+    // Add a separate vertical network after the surface plan is complete.
+    // Never turn a whole block into a road reservation for an underground
+    // hall, or use a bridge deck to choose a house's street address.
+    if (z >= 13 && !opts.baseStreets) {
+      const reservations = [];
+      for (const t of towns) {
+        if (!t.metro) continue;
+        for (const f of cityLevels(this, t, b, z)) {
+          append(f, opts.walkAccess ? Math.max(15, z) : z);
+          if (z >= 16 && ['lift', 'column', 'pier'].includes(f.transit.kind) && inside(f.p[0], pad(b, 4))) {
+            reservations.push([f.p[0], f.transit.kind === 'lift' ? 2.35 : 1.25]);
+          }
+        }
+      }
+      // Reserve the whole lift apron, including its part beyond a tile
+      // edge, before handing the same street fixtures to both clients.
+      if (reservations.length)
+        for (let i = out.length - 1; i >= 0; i--) {
+          const f = out[i],
+            t = f.tags;
+          if (f.kind !== 'point' || (t.natural !== 'tree' && t.highway !== 'street_lamp' && t.amenity !== 'bench'))
+            continue;
+          if (reservations.some(([p, r]) => dist2(p, f.p[0]) < r * r)) out.splice(i, 1);
+        }
+    }
     if (opts.elevations) {
       const index = new Map(out.map(f => [f.id, f]));
       return out.map(f => (builtFeature(f) ? { ...f, elevation: this.elevationProfile(f, index) } : f));
