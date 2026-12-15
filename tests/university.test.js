@@ -113,6 +113,14 @@ test('Northwick routes to the library door and the vehicular drop-off suit the r
   assert.equal(Math.round(p.metres), 188);
   assert.equal(Math.round(q.metres), 441);
   assert.equal(w.nearby(s.c, 'campus', { radius: 600 })[0].id, s.id);
+  const arcades = w
+    .infrastructureDestinations(s.c)
+    .filter(a => a.feature.site === s.id && a.feature.campus.canopy);
+  assert.deepEqual(
+    arcades.map(a => a.name),
+    ['Library Arcade', 'Science Arcade']
+  );
+  for (const a of arcades) assert.equal(w.universityAt(a.p).id, s.id);
   assert.equal(w.nearby(s.c, 'student housing', { radius: 600 }).length, 2);
   assert.deepEqual(w.nearby(s.c, 'University Library', { radius: 600 })[0].p, door);
 });

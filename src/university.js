@@ -809,6 +809,8 @@ export function universityDestinations(site) {
   }
   for (const f of grounds)
     row(f, f.tags.sport === 'tennis' ? 'Tennis' : 'Football', f.campus.centre, 17.6, 'terrain');
+  for (const f of site.paths)
+    if (f.campus.canopy) row(f, Math.round(length(f.p)) + ' m · Covered walk across the quad', f.p[1], 18, 'road');
   for (const g of gates) row(g.feature, g.name || 'Street entrance', g.feature.p[0], 18, 'road');
   if (site.track)
     row(
