@@ -92,6 +92,12 @@ test('every doorway and landing can be reached from the pump without routing veh
   const graph = roadGraph(fs, { mode: 'walk' }),
     car = roadGraph(fs);
   const door = s.pump.polder.door;
+  const gardens = s.parts.filter(f => f.tags.garden_type === 'residential');
+  assert.ok(gardens.length >= s.islands.length * 2);
+  for (const garden of gardens) {
+    assert.ok(pathfind(graph, door, garden.polder.centre, { maxSnap: 0.04 }));
+    assert.ok(!s.buildings.some(f => hits(garden.box, f.box) && overlaps(garden.p, f.p)));
+  }
   for (const [i, f] of s.buildings.entries()) {
     close(w.groundAt(...f.polder.door) + floorFinish, f.structure.start);
     for (const g of s.buildings.slice(i + 1))

@@ -39,6 +39,8 @@ Choose **Halcyon → Places → Infrastructure → Brierwood Polder**. This part
 
 The **Brierwood Canal Quarter** has four islands. Walk under the bridge on a towpath or follow a ramp to cross over the same canal. Open **West Gate** to see the 376 m ride to **Fish Market** on the W1 waterbus. The other two stops are **South Basin** and **Weavers Steps**.
 
+The houses along the side canals back onto shared gardens. Take a side path from North or South Steps to reach one. Wider blocks have a second row of homes along the mews. The stone quays have gaps at the slips and gangways. Each landing slopes down from the towpath to a pontoon 1.17 m above the water.
+
 - `world.lowlands()` returns the whole coastal plan when a shelf is available. Its `parts` include buildings and their doors, plots, canal centrelines with widths, bridges, moorings, gangways, a waterbus route and the working docks.
 - `world.drainageRoute(plot.id)` follows a field or ditch through the pump to sea. Its sections include the open waterways and the buried pressure pipe. The latter has a separate elevation profile. Water and tides use a fixed level.
 - `world.terrainAt` and `world.watercourseAt` distinguish reclaimed ground, drains, tidal canals and open sea. `world.elevationProfile` retains the bridge deck above both the channel and its towpaths. Waterbus berths sit on the navigable track. Their boarding points sit on the adjacent floating pier.

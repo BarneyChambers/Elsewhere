@@ -237,23 +237,7 @@ function canalStreets(s, build, r) {
           walk(key + '/path', [at(x, y), building.polder.door]);
         }
       }
-      // A run of inner courtyards keeps through paths free of vehicles.
-      for (const q of [-1, 1]) {
-        const x = q < 0 ? (x0 + mid - 19) / 2 : (mid + x1 + 19) / 2,
-          w = (x1 - x0) * 0.5 - 28;
-        if (w < 8) continue;
-        for (const v of [lo + 39, hi - 39]) {
-          if (Math.abs(v - m) < 10) continue;
-          plot(
-            blockId + '/garden' + q + '-' + v,
-            'garden',
-            block(x, d * v, w, 15),
-            { leisure: 'garden' },
-            quay,
-            14
-          );
-        }
-      }
+      islandCourts(s, build, { blockId, frontages, walk, x0, x1, mid, lo, hi, m, d, i, place, number });
     }
     // Public waterfront on the outer bank, linked to the parade by two
     // clear walks per block. A landing occupies the intervening frontage.
@@ -712,5 +696,110 @@ function canalFrontages(s, build, r) {
       at(X[0] - 21, d * 28),
       at(X[0] - 21, d * (Y + 20.5))
     ]);
+  }
+}
+
+// The through alleys connect the two ferry banks. Side houses address
+// the smaller canals and turn their backs on shared planted courtyards.
+function islandCourts(s, build, row) {
+  const { blockId, frontages, walk, x0, x1, mid, lo, hi, m, d, i, place } = row;
+  const { at, plot, block, pin } = build;
+  const { v, u, quay } = s;
+  const r = random(s.seed + 1103 + i * 11 + d);
+  let number = row.number;
+  const plant = (x, y, id) =>
+    pin(
+      blockId + '/plane/' + id,
+      'tree',
+      at(x, d * y),
+      {
+        natural: 'tree',
+        leaf_type: 'broadleaved',
+        height: r(5.1, 9.1).toFixed(1)
+      },
+      quay,
+      16
+    );
+  for (const side of [-1, 1]) {
+    const street = side < 0 ? x0 : x1;
+    const inside = mid + 12 * side;
+    const room = Math.abs(inside - street);
+    const x = offset => street - side * offset;
+    for (const bank of [-1, 1]) {
+      const key = blockId + '/yard/' + side + '/' + bank;
+      const a = bank < 0 ? lo + 26.6 : m + 7;
+      const b = bank < 0 ? m - 7 : hi - 26.6;
+      const n = Math.max(1, Math.floor((b - a) / 11.9));
+      const centre = (a + b) * 0.5;
+      const y = bank < 0 ? lo : hi;
+      for (let j = 0; j < n; j++) {
+        const z = mix(a, b, (j + 0.5) / n);
+        const ref = key + '/side/' + j;
+        const depth = r(11.9, 15.4);
+        const f = waterfrontHouse(
+          build,
+          r,
+          ref,
+          x(5.1 + depth * 0.5),
+          d * z,
+          v.map(k => -side * k),
+          (b - a) / n - 1.86,
+          depth,
+          quay,
+          place,
+          number++,
+          j === 0 && bank === side ? 'workshop' : 'home'
+        );
+        frontages.push(f);
+        walk(ref + '/walk', [at(street, d * z), f.polder.door]);
+      }
+      // Each larger block also has a row facing the pedestrian alley.
+      const deep = room > 63;
+      if (deep) {
+        const count = Math.max(2, Math.floor((b - a) / 13));
+        for (let j = 0; j < count; j++) {
+          const depth = r(11.7, 14.2);
+          const z = mix(a, b, (j + 0.5) / count);
+          const ref = key + '/alley/' + j;
+          const f = waterfrontHouse(
+            build,
+            r,
+            ref,
+            inside + side * (4.85 + depth * 0.5),
+            d * z,
+            v.map(k => side * k),
+            (b - a) / count - 1.9,
+            depth,
+            quay,
+            place + ' Mews',
+            number++,
+            'home'
+          );
+          frontages.push(f);
+          walk(ref + '/walk', [at(inside, d * z), f.polder.door]);
+        }
+      }
+      const end = room - (deep ? 21.4 : 4.75),
+        start = 22.4;
+      const span = end - start;
+      if (span > 8) {
+        const cx = x((start + end) * 0.5);
+        const depth = b - a - 1.1;
+        plot(
+          key + '/garden',
+          'garden',
+          block(cx, d * centre, span, depth),
+          { leisure: 'garden', garden_type: 'residential' },
+          quay,
+          14,
+          { u, v, centre: at(cx, d * centre), w: span, d: depth }
+        );
+        walk(key + '/path', [at(cx, d * m), at(cx, d * centre)]);
+        for (const j of [-1, 1])
+          for (const k of [-1, 1]) plant(cx + j * span * 0.29, centre + k * depth * 0.3, key + '/' + j + '-' + k);
+      }
+      // Leave the middle of the waterfront clear of trunks and crowns.
+      plant(x(3.06), y - bank * 4.31, key + '/corner');
+    }
   }
 }

@@ -535,7 +535,7 @@ function tidalSample(w, x, y) {
       // Cut a recess for the gangway. Its surveyed deck reaches the
       // unmodified towpath at 20.5 m from the channel axis.
       const deck = mix(1.17, s.quay, clamp((off - 12.56) / 7.94));
-      const cut = Math.min(h, deck - 0.19 * clamp((20.5 - off) / 1.9));
+      const cut = Math.min(h, deck - 0.19 * clamp((19.3 - off) / 1.4));
       h = mix(cut, h, lowlandEase((dx - 2.5) / 1.6));
     }
   }
