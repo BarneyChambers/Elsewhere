@@ -341,8 +341,11 @@ function basinGrade(s, x, y, h) {
   if (u >= -left && u <= right && v > 1e-6 && v < 47) {
     const slope = clamp((v - 4) / 22);
     const floor = mix(high, low, slope);
-    const side = 1 - ease((Math.abs(u) - 14) / 20);
-    const bed = mix(mix(high, h, slope), floor, side);
+    // Excavate the dry side behind the concrete face. The central three
+    // bays keep their longer spillway grade, clear of the penstocks.
+    const side = 1 - ease((Math.abs(u) - 9.2) / 3.2);
+    const foundation = mix(high, Math.min(h, low + 1.3 + Math.abs(u) * 0.019), ease((v - 1.8) / 5.3));
+    const bed = mix(foundation, floor, side);
     h = mix(bed, h, ease((v - 35) / 12));
   }
   const lip = Math.min(
@@ -390,6 +393,7 @@ function makeWorks(s) {
     return f;
   };
   const span = left + right;
+  const intakeX = clamp(Math.min(...s.rows.slice(0, 3).map(r => r.right)) - 24, 33, 84);
   const pool = emit(
     polygon(
       id + '/pool',
@@ -412,7 +416,7 @@ function makeWorks(s) {
         height: head.toFixed(2),
         material: 'concrete'
       },
-      meta('dam', crest, 11, { c, u, v, left, right, span })
+      meta('dam', crest, 11, { c, u, v, left, right, span, intakeX })
     )
   );
   const bench = low + 2.93;
@@ -420,6 +424,28 @@ function makeWorks(s) {
     turn = start + clamp(head * 4.9, 55, 175);
   const room = at(84, 73),
     door = at(84, 89);
+  // A cleared stone apron separates the retaining wall from the woodland.
+  // Keep the centre open for flowing water, including at distant zooms.
+  emit(
+    polygon(
+      id + '/apron',
+      [
+        at(-left, 0),
+        at(-left, 26),
+        at(-left * 0.5, 33),
+        at(-12, 33),
+        at(-12, 3),
+        at(12, 3),
+        at(12, 30),
+        at(58, 55),
+        at(112, 55),
+        at(right, 22),
+        at(right, 0)
+      ],
+      { natural: 'bare_rock', surface: 'rock', embankment: 'yes' },
+      { detail: 12, hydro: { ...common, kind: 'apron' } }
+    )
+  );
   const zone = emit(
     polygon(
       id + '/yard',
@@ -437,7 +463,7 @@ function makeWorks(s) {
   const crossing = emit(
     line(
       id + '/crest',
-      [at(-left, 0), c, at(right, 0), at(start, 0)],
+      [at(-left, 0), c, at(intakeX, 0), at(right, 0), at(start, 0)],
       {
         highway: 'service',
         surface: 'concrete',
@@ -550,7 +576,22 @@ function makeWorks(s) {
       }
     )
   );
-  const intakeX = clamp(Math.min(...s.rows.slice(0, 3).map(r => r.right)) - 24, 33, 84);
+  const platform = emit(
+    polygon(
+      id + '/platform',
+      rectangle(at(intakeX, -23), u, 22, 8.46),
+      { man_made: 'pier', material: 'concrete', layer: '1' },
+      meta('platform', crest, 14, { u, v })
+    )
+  );
+  const catwalk = emit(
+    line(
+      id + '/catwalk',
+      [at(intakeX, 0), at(intakeX, -18.77)],
+      { highway: 'footway', bridge: 'yes', layer: '1', surface: 'metal', width: '2.4', name: 'Intake Walk' },
+      meta('catwalk', crest, 14, { u, v })
+    )
+  );
   const intake = emit(
     point(
       id + '/intake',
@@ -604,6 +645,8 @@ function makeWorks(s) {
     grid,
     hall,
     intake,
+    platform,
+    catwalk,
     spillway,
     outlet,
     walk,
@@ -668,6 +711,7 @@ export function hydroDestinations(s) {
     'water'
   );
   row(spillway, 'Three gates above the stilling basin', spillway.p[2], 18.8, 'water');
+  row(s.catwalk, 'Footbridge from the crest to the intake', s.catwalk.p.at(-1), 18.8, 'walk');
   row(
     hall,
     s.parts.filter(f => f.hydro.kind === 'penstock').length + ' penstocks · Main entrance',

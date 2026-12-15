@@ -26,7 +26,7 @@ On the same seed, Millham has a different campus inland from the port. Each univ
 
 ## Hydroelectric dams
 
-Choose **Halcyon → Places → Infrastructure → Yorkhead Dam**. The dam holds a 34.6 ha reservoir on a perennial reach. The crest is 311 m long. The graph shows the water level upstream, the former valley profile and the 14.2 m drop to the tail water. Use the six stop links to see the intake side, three spillway gates, turbine hall, switchyard and the open return channel.
+Choose **Halcyon → Places → Infrastructure → Yorkhead Dam**. The dam holds a 34.6 ha reservoir on a perennial reach. The crest is 311 m long. The graph shows the water level upstream, the former valley profile and the 14.2 m drop to the tail water. Use the seven stop links to see the intake footbridge, three spillway gates, turbine hall, switchyard and the open return channel.
 
 - `world.hydroStation()` finds a representative installation or returns `null`. `world.damsIn([west,north,east,south])` returns the complete schemes whose surveyed bounds meet a local window. Search nearby for `dams`, `reservoirs` or `hydropower`.
 - The dam site must avoid transport corridors, settlements, other river reaches and tributaries. Each bank is traced to the first suitable contour. The upstream water surface is level and the service road and station apron have their own grades. The approach road forms a local route down to the hall and has no guaranteed connection to the intercity network.

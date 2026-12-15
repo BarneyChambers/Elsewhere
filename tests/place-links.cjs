@@ -95,7 +95,7 @@ const assert = require('node:assert/strict');
       await page.goto(camera + '&tour=infrastructure&feature=hydro%2F5%2F3');
       await open('Yorkhead Dam');
       assert.match(await loc('#architectural-facts').innerText(), /14.2 m/);
-      assert.equal(await loc('#station-stops button').count(), 6);
+      assert.equal(await loc('#station-stops button').count(), 7);
       await loc('#station-stops button').filter({ hasText: 'Yorkhead Reservoir' }).click();
       await open('Yorkhead Reservoir');
       assert.match(await loc('#architectural-facts').innerText(), /34.6 ha/);

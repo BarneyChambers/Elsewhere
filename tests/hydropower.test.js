@@ -57,7 +57,7 @@ test('the road clears the lake, descends to the yard and meets a footpath at the
   const fs = w.query(s.box, 19, { elevations: true });
   for (const f of s.parts) {
     const item = fs.find(g => g.id === f.id);
-    assert.ok(item?.elevation, f.id);
+    assert.ok(item && (item.elevation || f.hydro.kind === 'apron'), f.id);
   }
   for (const f of fs.filter(f => !f.hydro && (f.tags.building || f.tags.highway)))
     assert.ok(!f.p.some(p => contains(p, s.ring)), f.id);
@@ -69,6 +69,7 @@ test('the road clears the lake, descends to the yard and meets a footpath at the
   const start = s.crossing.p[0],
     end = s.approach.p.at(-1);
   const graph = roadGraph(fs, { mode: 'walk' });
+  assert.ok(pathfind(graph, start, s.catwalk.p.at(-1), { maxSnap: 0.05 }));
   for (const p of [s.walk.p.at(-1), door])
     assert.ok(pathfind(graph, start, p, { maxSnap: 0.05 }).metres > s.left + s.right);
   assert.ok(pathfind(roadGraph(fs), start, end, { maxSnap: 0.05 }));
@@ -80,7 +81,7 @@ test('the regional list, nearby index and exports all use the same unclipped sit
   assert.equal(w.nearby(s.c, 'hydropower')[0].id, s.hall.id);
   assert.equal(w.nearby(s.c, 'reservoirs')[0].id, s.pool.id);
   const links = w.infrastructureDestinations().filter(a => a.feature.hydro?.id === s.id);
-  assert.equal(links.length, 6);
+  assert.equal(links.length, 7);
   const cold = new World('Halcyon', { cacheScale: 0.03 });
   for (const { p, id } of links.reverse()) {
     const box = centerBox(p, 19);
