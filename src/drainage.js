@@ -1248,7 +1248,18 @@ export function terrainAt(w, x, y) {
   }
   if (!t.water && !t.ocean) {
     const coast = depositAt(w, x, y);
-    if (coast) return { ...t, ...coast };
+    if (coast) {
+      const dune = coast.landform === 'barrier island';
+      const biome = dune ? 'dunes' : coast.cover === 'wetland' ? 'wetland' : 'grass';
+      const name = dune
+        ? coast.cover === 'beach'
+          ? 'Beach'
+          : 'Dune ridge'
+        : coast.cover === 'wetland'
+          ? 'Salt marsh'
+          : 'Natural levee';
+      return { ...t, ...coast, biome, name };
+    }
     const k = karstAt(w, x, y);
     if (k) t.elevation = Math.round(karstHeight(k, x, y, t.elevation, t));
   }

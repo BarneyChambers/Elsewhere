@@ -9,6 +9,20 @@ import { sheets } from '../src/terrain.js';
 const world = new World('Halcyon');
 const shelf = sedimentCoast(world);
 
+test('coastal planning reads every branch width without fitting quays to an open channel', () => {
+  const w = new World('London');
+  const s = sedimentCoast(w);
+  const area = centerBox(s.deposits[0].land.focus, 850);
+  const streets = w.query(area, 19);
+  const arms = streets.filter(f => f.delta?.kind === 'branch');
+  assert.ok(arms.length);
+  for (const f of arms) {
+    assert.equal(f.widths.length, f.p.length);
+    assert.ok(f.widths.every(width => width === f.width));
+  }
+  assert.ok(!streets.some(f => f.bank || f.tags.building));
+});
+
 test('a real river supplies the fan and every selected distributary has a continuous upstream trace', () => {
   for (const w of [world, new World('Terra'), new World('Ember-Field'), new World('Ocean')]) {
     const s = sedimentCoast(w),
@@ -86,6 +100,11 @@ test('the same shore cuts the sea sheets and exposes the surveyed marsh and dune
       const features = w.query(centerBox(p, 80), 18);
       assert.ok(features.some(f => f.id === d.land.id));
       assert.ok(!features.some(f => f.tags.building));
+      assert.ok(!features.some(f => f.surface === 'field'));
+      assert.ok(
+        !features.some(f => f.surface === 'cover' && contains(p, f.p) && !f.holes?.some(h => contains(p, h)))
+      );
+      assert.equal(w.habitatAt(...p).biome, ground.biome);
     }
     for (const f of s.arms)
       for (const p of f.p.slice(1, -1)) {

@@ -1,6 +1,15 @@
 import { naturalCovers, coverScores } from './habitat.js';
+import { sedimentCoast } from './sediment.js';
 import { climatePoint, rangeName } from './relief.js';
-import { continentalField, pondSeed, shoreStep, shoreMarginAt, coastalBody, lakeSpan } from './geography.js';
+import {
+  basinField,
+  continentalField,
+  pondSeed,
+  shoreStep,
+  shoreMarginAt,
+  coastalBody,
+  lakeSpan
+} from './geography.js';
 import {
   roll,
   dist2,
@@ -310,6 +319,7 @@ function fieldSheet(w, x, y, step, type, occupied) {
     out = [];
   const climate = {},
     scores = [];
+  const coast = sedimentCoast(w);
   // Sample every climate value once. Winner minus runner-up is positive for
   // exactly one cover and changes sign along the common boundary.
   let cursor = 0;
@@ -318,6 +328,17 @@ function fieldSheet(w, x, y, step, type, occupied) {
       const a = (x * N + i) * step,
         b = (y * N + j) * step;
       coverScores(w, a, b, climatePoint(w, a, b, climate), scores);
+      // Tidal sediment has its own mapped vegetation bands. Never drape
+      // the mainland forest across them or the intervening seawater.
+      if (
+        coast &&
+        a >= coast.box[0] &&
+        a <= coast.box[2] &&
+        b >= coast.box[1] &&
+        b <= coast.box[3] &&
+        basinField(w, a, b) < 0
+      )
+        scores.fill(-1);
       let high = 0,
         next = 0,
         winner = -1;

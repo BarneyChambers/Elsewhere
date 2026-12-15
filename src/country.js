@@ -1,4 +1,5 @@
 import { karstIn } from './karst.js';
+import { sedimentCoast } from './sediment.js';
 import { metroOverlap } from './growth.js';
 import { subtractLand } from './geometry.js';
 import { metroFieldPlans } from './metro.js';
@@ -434,9 +435,13 @@ export function countryside(w, b, z, towns, roads, corridors, reserved, mode = '
   const tracksOnly = mode !== 'map';
   const out = [];
   const limestone = karstIn(w, pad(b, fieldReach + 3300));
+  // A field centred on a dry ridge is still cut off by tidal water.
+  // Reserve the full survey, including salt grass, for every crop.
+  const delta = sedimentCoast(w);
   const occupied = box =>
+    (delta && hits(delta.box, box) && delta.deposits.some(d => hits(d.range, box))) ||
     limestone.some(({ p }) => dist2(p, [clamp(p[0], box[0], box[2]), clamp(p[1], box[1], box[3])]) < 1090 ** 2);
-  if (limestone.length) {
+  if (limestone.length || (delta && hits(delta.box, pad(b, fieldReach + 3300)))) {
     const built = reserved;
     reserved = (ps, box) => occupied(box) || built?.(ps, box);
   }

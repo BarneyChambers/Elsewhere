@@ -92,6 +92,7 @@ function buildShelf(w, mouth, frame) {
       {
         detail: k === middle ? 4 : 10,
         width,
+        widths: path.map(() => width),
         runoff: runoff * fraction,
         drainsTo: null,
         delta: meta('branch', { ref, fraction })

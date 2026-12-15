@@ -62,7 +62,8 @@ import {
 // Use one width threshold when placing quays, choosing the dry side and
 // suppressing accidental bridges. Otherwise an intermediate-width river
 // deletes entire parent roads after their side streets have been allocated.
-const needsQuays = f => f.width > 10;
+// An exposed tidal channel has no fixed bank for a street or promenade.
+const needsQuays = f => f.width > 10 && !f.delta;
 export const collectorCutArea = 179000;
 export const landmarkCutArea = 142000;
 export const neighbourhoodParkArea = 23500;

@@ -276,14 +276,17 @@ export class World {
       return { natural: 'water', biome: coastalWater(this, x, y), fertile: 0 };
     }
     const deposit = depositAt(this, x, y);
-    if (deposit)
+    if (deposit) {
+      const t = this.terrainAt(x, y);
       return {
         ...habitatAt(this, x, y),
         natural: deposit.cover,
-        height: this.terrainAt(x, y).elevation,
+        biome: t.biome,
+        height: t.elevation,
         fertile: 0,
         cultivation: 0
       };
+    }
     const cover = habitatAt(this, x, y),
       channel = this.watercourseAt(x, y);
     if (channel?.bankDistance <= 0)
