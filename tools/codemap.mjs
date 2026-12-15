@@ -51,7 +51,13 @@ export function scanMap(dir = root) {
   const tracked = existsSync(join(dir, '.git'))
     ? git(dir, 'ls-files', '--cached', '-z').split('\0').filter(Boolean)
     : archive(dir);
-  return parseMap(readFileSync(join(dir, 'CODEMAP.md'), 'utf8'), tracked);
+  let md = readFileSync(join(dir, 'CODEMAP.md'), 'utf8');
+  // Resolve the geography guide's parent links from the atlas root.
+  if (tracked.includes('docs/Feature-map.md')) {
+    const ideas = readFileSync(join(dir, 'docs/Feature-map.md'), 'utf8');
+    md += '\n' + ideas.replaceAll('](../', '](');
+  }
+  return parseMap(md, tracked);
 }
 
 export function parseMap(md, paths) {
@@ -64,6 +70,7 @@ export function parseMap(md, paths) {
   const anchors = new Set([...md.matchAll(/^#{1,6} (.+)$/gm)].map(m => slug(m[1].trim())));
   const errors = [];
   let part = '',
+    topic = '',
     current;
   const game = all.has('Elsewhere'),
     repo = game ? 'game' : 'atlas';
@@ -86,12 +93,30 @@ export function parseMap(md, paths) {
   for (const raw of md.split(/\r?\n/)) {
     const line = raw.trim();
     const refs = links(line).map(({ label, href }) => ({ label, href, id: target(href) }));
-    if (line.startsWith('## ')) {
+    if (line.startsWith('# ')) {
+      part = '';
+      current = null;
+    } else if (line.startsWith('## ')) {
       part = line.slice(3);
       current = null;
     } else if (part === 'Routes' && line.startsWith('|') && refs.length) {
       const name = line.split('|')[1].trim();
       trails.push({ name, steps: refs.map(r => r.id) });
+    } else if (part === 'Geography index') {
+      if (line.startsWith('### ')) topic = line.slice(4);
+      if (/^\|\s*\d/.test(line)) {
+        const [, number, title, status, , , , description] = line.split('|').map(cell => cell.trim());
+        const name = number + ' · ' + title;
+        const card = description?.match(/^\*\*(.+?)\*\*\. /)?.[1];
+        const note = description?.replace(/^\*\*.+?\*\*\. /, '');
+        if (!topic || !title || !note || !['Plan', 'Visit'].includes(status) || !!card !== (status === 'Visit'))
+          errors.push('Incomplete geography entry ' + name);
+        const steps = refs.map(r => r.id);
+        for (const prefix of ['atlas/src/', 'game/src/', 'atlas/tests/', 'game/tests/']) {
+          if (!steps.some(id => id?.startsWith(prefix))) errors.push('Missing ' + prefix + ' link in ' + name);
+        }
+        trails.push({ name, topic, number: +number, status, note, card, steps });
+      }
     } else if (part === 'File guide') {
       if (line.startsWith('### ')) {
         current = { title: line.slice(4), about: '' };

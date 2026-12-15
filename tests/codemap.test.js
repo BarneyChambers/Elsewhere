@@ -9,6 +9,15 @@ test('every atlas source, test, tool and supporting path has a home in the code 
   assert.equal(files.find(f => f.path === 'docs/reviews/catalog.js').kind, 'Tools');
   assert.ok(trails.some(t => t.steps.includes('atlas/src/world.js') && t.steps.includes('game/src/ground.js')));
   assert.ok(external.includes('CODEMAP.md'));
+  const ideas = trails.filter(t => t.topic);
+  assert.deepEqual(
+    ideas.map(t => t.number),
+    Array.from({ length: 100 }, (_, i) => i + 1)
+  );
+  assert.equal(new Set(ideas.map(t => t.topic)).size, 10);
+  assert.equal(ideas.filter(t => t.status === 'Visit').length, 15);
+  assert.equal(ideas[91].card, 'Waterbus W1');
+  assert.ok(ideas[97].steps.includes('game/src/ghost.js'));
 });
 
 test('a folder covers evidence but cannot hide unlisted code, a duplicate or a broken link', () => {

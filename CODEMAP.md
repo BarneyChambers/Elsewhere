@@ -1,6 +1,6 @@
 # Elsewhere code map
 
-[File guide](#file-guide) · [Change routes](#routes) · [Paired release](#paired-release) · [3D code map](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/CODEMAP.md)
+[File guide](#file-guide) · [Change routes](#routes) · [100 geography ideas](docs/Feature-map.md) · [Paired release](#paired-release) · [3D code map](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/CODEMAP.md)
 
 Start with [World](src/world.js) for a change to places and [the viewer](app/viewer.js) for a change to how people explore them. The native entry point is [src/index.js](src/index.js). The 3D game pins this entire repository as `Elsewhere`. Its embedded viewer and its world workers share that pin.
 
@@ -79,6 +79,7 @@ Start with the public exports and World. Query features in east and south metres
 
 - **Source** [index](src/index.js) · [world](src/world.js) · [math](src/math.js) · [geometry](src/geometry.js)
 - **Tests** [world](tests/world.test.js) · [geometry.py](tests/geometry.py) · [atlas-cache](tests/atlas-cache.test.js)
+- **Docs** [Geography feature map](docs/Feature-map.md)
 
 ### Terrain and climate
 
