@@ -346,7 +346,6 @@ export class World {
     )
       throw new RangeError('Invalid drainage window');
     const ways = rivers(this, b, clamp(Math.floor(z), 6, 20));
-    if (z >= 10) for (const f of sedimentCoast(this)?.arms || []) if (hits(f.box, b)) ways.push(f);
     if (z >= 12) for (const k of karstIn(this, b)) for (const f of k.channels) if (hits(f.box, b)) ways.push(f);
     return ways;
   }
@@ -718,7 +717,7 @@ export class World {
     }
     for (const f of waters) append(f);
     if (z >= 10 && !opts.roadsOnly && !opts.poisOnly)
-      for (const f of sedimentCoast(this)?.features || []) append(f);
+      for (const f of sedimentCoast(this)?.features || []) if (f.kind !== 'line') append(f);
     if (z >= 12 && !opts.roadsOnly && !opts.poisOnly)
       for (const site of karstIn(this, b)) for (const f of site.features) append(f);
     if (z >= 11 && !opts.roadsOnly && !opts.poisOnly) for (const f of waterfalls(this, b, z)) append(f);

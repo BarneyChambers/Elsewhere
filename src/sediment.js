@@ -90,7 +90,7 @@ function buildShelf(w, mouth, frame) {
       path,
       { name: title, waterway: 'river', tidal: 'yes', distributary: 'yes', width: String(width) },
       {
-        detail: 10,
+        detail: k === middle ? 4 : 10,
         width,
         runoff: runoff * fraction,
         drainsTo: null,
@@ -253,6 +253,7 @@ function buildShelf(w, mouth, frame) {
     box,
     span,
     source: mouth.id,
+    rank: mouth.rank,
     runoff,
     arms,
     main: arms[middle],

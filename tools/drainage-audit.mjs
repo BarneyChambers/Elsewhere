@@ -75,7 +75,12 @@ export function auditDrainage(w, b, zoom = 12) {
       node = byId.get(node.drainsTo);
     }
     if (node) stats.loops++;
-    if (f.p.slice(0, -1).some(p => continentalField(w, ...p) < 0)) stats.inSea++;
+    // Estuarine reaches intentionally enter tidal water. Their entire
+    // course must still be a surveyed river, clear of the new islands.
+    if (f.delta?.kind === 'branch') {
+      if (f.p.slice(1, -1).some(p => continentalField(w, ...p) >= 0 || w.terrainAt(...p).water !== 'river'))
+        stats.inSea++;
+    } else if (f.p.slice(0, -1).some(p => continentalField(w, ...p) < 0)) stats.inSea++;
   }
   stats.crossings = crossingCount(streams, false);
   for (const bank of banks) if (crossingCount([bank], true)) stats.invalidBanks++;

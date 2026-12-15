@@ -475,6 +475,7 @@ export function* riverOutlets(w) {
       p,
       u: unit(sub(p, from)),
       width: course.width(course.end),
+      rank: riverRank(w, n),
       runoff: flux,
       id: 'river/' + n.i + '/' + n.j,
       name: streamName(w, n),
@@ -522,7 +523,7 @@ function reach(w, n, step) {
   const next = downstream(w, n);
   const drainsTo =
     end < 1 || next.shore < 0 ? null : (downstream(w, next) ? 'river/' : 'basin/') + next.i + '/' + next.j;
-  const fan = !drainsTo && step <= 90 ? sedimentCoast(w) : null;
+  const fan = !drainsTo ? sedimentCoast(w) : null;
   const river = line(id, p, tags, {
     width: mainWidth,
     widths: ws,
@@ -573,6 +574,10 @@ function atlasChannel(w, i, j) {
     const f = w.hydro.get(n.i + '/' + n.j + '/1750', () => reach(w, n, 1750))[0];
     if (!f || (lines.length && lines.at(-1).drainsTo !== f.id)) break;
     lines.push(f);
+    if (f.distributaries) {
+      lines.push(sedimentCoast(w).main);
+      break;
+    }
     if (!f.drainsTo) break;
   }
   // Never cut a visible channel at the search limit or at a missing
@@ -688,6 +693,12 @@ export function waterfalls(w, b, z) {
 }
 export function rivers(w, b, z) {
   const out = mainRivers(w, b, z);
+  if (z >= 6) {
+    const fan = sedimentCoast(w);
+    if (fan && hits(fan.box, b) && z >= fan.rank) {
+      for (const arm of fan.arms) if (arm.detail <= z && hits(arm.box, b)) out.push(arm);
+    }
+  }
   if (z >= 11) for (const { f } of tributaryList(w, pad(b, 100))) if (f.detail <= z) out.push(f);
   return out;
 }
