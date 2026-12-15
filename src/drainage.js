@@ -1,3 +1,4 @@
+import { karstProfile, karstWater, karstHeight, karstAt } from './karst.js';
 // A directed catchment graph in a rotated, perturbed lattice. Each junction
 // chooses one lower neighbour. The world has no global extent to flood-fill,
 // so upstream contributions are integrated over a bounded drainage distance.
@@ -865,6 +866,7 @@ function brookProfile(w, id) {
 }
 
 export function riverProfile(w, id) {
+  if (typeof id === 'string' && id.startsWith('karst/')) return karstProfile(w, id);
   if (typeof id === 'string' && id.startsWith('brook/')) return brookProfile(w, id);
   const match = typeof id === 'string' && /^river\/(-?\d{1,8})\/(-?\d{1,8})(?:\/banks)?$/.exec(id);
   if (!match) return null;
@@ -910,6 +912,7 @@ const reachId = n => 'river/' + n.i + '/' + n.j;
 // Fine branches meet other branches at a junction, or meet a surveyed
 // vertex partway down a larger river. Preserve that entry on the itinerary.
 function traceState(w, id) {
+  if (id.startsWith('karst/')) return { upstream: karstProfile(w, id).upstream, runoff: 1 };
   if (id.startsWith('brook/')) {
     const { feeders, f } = brookRecord(w, id);
     return { upstream: feeders, runoff: f.runoff };
@@ -996,6 +999,7 @@ export function traceRiver(w, id, { limit = 128, spacing = 0 } = {}) {
       tributaries,
       ...(laterals.length ? { laterals } : {}),
       runoff: state.runoff,
+      ...(current.underground && { underground: true }),
       from: from.p,
       to: to.p,
       startLevel: from.elevation,
@@ -1006,14 +1010,32 @@ export function traceRiver(w, id, { limit = 128, spacing = 0 } = {}) {
       ...(startIndex ? { startIndex } : {})
     });
     metres += length;
-    if (!drainsTo?.startsWith('river/') && !drainsTo?.startsWith('brook/')) break;
+    if (
+      !drainsTo?.startsWith('river/') &&
+      !drainsTo?.startsWith('brook/') &&
+      !(drainsTo?.startsWith('karst/') && !drainsTo.endsWith('/sink'))
+    )
+      break;
     startIndex = current.joinIndex || 0;
     currentId = drainsTo;
   }
   if (!sections.length) return null;
   const last = sections.at(-1);
-  const outlet = !last.drainsTo ? 'coast' : last.drainsTo.startsWith('basin/') ? 'lake' : 'limit';
-  const receiver = outlet === 'coast' ? coastalWater(w, ...last.to) : outlet === 'lake' ? 'lake' : null;
+  const outlet = !last.drainsTo
+    ? 'coast'
+    : last.drainsTo.startsWith('basin/')
+      ? 'lake'
+      : last.drainsTo.endsWith('/sink')
+        ? 'sinkhole'
+        : 'limit';
+  const receiver =
+    outlet === 'coast'
+      ? coastalWater(w, ...last.to)
+      : outlet === 'lake'
+        ? 'lake'
+        : outlet === 'sinkhole'
+          ? 'aquifer'
+          : null;
   return {
     selected: selected.id,
     basinId: outlet === 'limit' ? null : last.drainsTo || last.id,
@@ -1033,6 +1055,8 @@ export function traceRiver(w, id, { limit = 128, spacing = 0 } = {}) {
 // runoff. Near a channel, use the actual valley even at a cell boundary.
 // The terminal reach identifies a coastal outlet or a closed lake.
 export function drainageBasin(w, p, channel) {
+  if (channel?.id.startsWith('karst/'))
+    return { id: channel.id.replace(/[^/]+$/, 'sink'), first: channel.id, outlet: 'sinkhole', mapped: true };
   let node = null;
   if (channel) {
     const reach = channel.id.startsWith('brook/') ? brookRecord(w, channel.id).receiver : channel.id;
@@ -1136,13 +1160,24 @@ function sampleWater(w, x, y, ground, margin = bankMargin) {
 // For floodplain planning, extend the bank search without changing the
 // shorter watercourseAt contract or the terrain used for a road profile.
 export function valleyWater(w, x, y) {
-  return sampleWater(w, x, y, null, 1450);
+  const local = karstWater(w, x, y, 430);
+  return local ? { ...local, intermittent: false } : sampleWater(w, x, y, null, 1450);
 }
 export function watercourseAt(w, x, y) {
   if (!Number.isFinite(x) || !Number.isFinite(y)) throw new TypeError('Expected world coordinates');
-  return sampleWater(w, x, y, null);
+  return karstWater(w, x, y) || sampleWater(w, x, y, null);
 }
 export function terrainAt(w, x, y) {
+  const t = basinTerrain(w, x, y);
+  if (!t.water && !t.ocean) {
+    const k = karstAt(w, x, y);
+    if (k) t.elevation = Math.round(karstHeight(k, x, y, t.elevation, t));
+  }
+  return t;
+}
+// Regional rail alignment and karst site screening use the unmodified
+// river basin. Neither can refer back to the resulting limestone terrain.
+export function basinTerrain(w, x, y) {
   const ground = naturalTerrain(w, x, y);
   if (ground.ocean || ground.biome === 'pond') return ground;
   if (ground.biome === 'lake') return { ...ground, water: 'lake' };

@@ -802,6 +802,7 @@ function refreshPlaces() {
   const q = searchText($('search').value),
     list = $('place-list');
   const mountainTour = tourKind === 'climbs',
+    landformTour = tourKind === 'landforms',
     levelTour = tourKind === 'levels',
     wildernessTour = tourKind === 'wilderness';
   const inTour = placeMode === 'explore' && (landmarkRows !== null || tourRows !== null);
@@ -809,13 +810,15 @@ function refreshPlaces() {
   $('search').placeholder = inTour
     ? landmarkRows !== null
       ? 'Landmark, city or type'
-      : levelTour
-        ? 'Place or structure'
-        : wildernessTour
-          ? 'Peak or landscape'
-          : mountainTour
-            ? 'Road name or number'
-            : 'Neighbourhood or street style'
+      : landformTour
+        ? 'Landform or river'
+        : levelTour
+          ? 'Place or structure'
+          : wildernessTour
+            ? 'Peak or landscape'
+            : mountainTour
+              ? 'Road name or number'
+              : 'Neighbourhood or street style'
     : {
         countries: 'Country, capital or language',
         languages: 'Language or region',
@@ -1030,13 +1033,15 @@ function refreshPlaces() {
       'button',
       'small wide',
       loading
-        ? levelTour
-          ? 'Surveying levels…'
-          : wildernessTour
-            ? 'Finding remote forests…'
-            : mountainTour
-              ? 'Finding passes…'
-              : 'Finding streets…'
+        ? landformTour
+          ? 'Finding landforms…'
+          : levelTour
+            ? 'Surveying levels…'
+            : wildernessTour
+              ? 'Finding remote forests…'
+              : mountainTour
+                ? 'Finding passes…'
+                : 'Finding streets…'
         : open
           ? 'Back to all places'
           : 'Explore city neighbourhoods'
@@ -1085,22 +1090,31 @@ function refreshPlaces() {
       levels.id = 'levels-tour';
       levels.insertAdjacentHTML('afterbegin', iconSVG('layers', 16));
       levels.onclick = () => startTour('levels');
-      atlas.append(icons, tour, mountains, countries, wildernessButton(), levels);
+      const landforms = el('button', 'small', 'Landforms');
+      landforms.id = 'landforms-tour';
+      landforms.insertAdjacentHTML('afterbegin', iconSVG('terrain', 16));
+      landforms.onclick = () => startTour('landforms');
+      atlas.append(icons, tour, mountains, countries, wildernessButton(), levels, landforms);
       list.append(atlas);
     } else list.append(tour);
     if (open) {
       if (loading) return;
-      if (levelTour) {
-        list.append(el('div', 'eyebrow', 'City levels'));
+      if (levelTour || landformTour) {
+        let lastGroup;
         for (const a of tourRows) {
           if (
             q &&
             !searchText(
-              [a.name, a.description, a.feature.split ? 'raised garden hillside stairs' : ''].join(' ')
+              [a.group || '', a.name, a.description, a.feature.split ? 'raised garden hillside stairs' : ''].join(
+                ' '
+              )
             ).includes(q)
           )
             continue;
-          row(a.name, a.description, a.p, a.z, a.icon, { ...a, tour: 'levels' });
+          const group = a.group || 'City levels';
+          if (group !== lastGroup) list.append(el('div', 'eyebrow', group));
+          lastGroup = group;
+          row(a.name, a.description, a.p, a.z, a.icon, { ...a, tour: tourKind });
         }
         if (!items.size)
           list.append(el('p', null, q ? 'No matching places.' : 'No suitable sites found in this sample.'));
@@ -1317,6 +1331,7 @@ function inspectFeature(f, back = null, selection = null) {
   const landmark = Boolean(f.landmark);
   const split = f.split;
   const transit = f.transit && !['column', 'pier'].includes(f.transit.kind) ? f.transit : null;
+  $('station-stops').setAttribute('aria-label', 'Monorail stops');
   $('station-stops').hidden = true;
   $('station-stops').replaceChildren();
   $('inspect').scrollTop = 0;
@@ -1331,7 +1346,10 @@ function inspectFeature(f, back = null, selection = null) {
       : null;
   const profile = river || (hillside && hillside.max - hillside.min >= 15 ? hillside : null);
   const aviation = inspectAirport(f);
-  $('inspect').classList.toggle('has-facts', landmark || !!split || !!profile || aviation || !!transit);
+  $('inspect').classList.toggle(
+    'has-facts',
+    landmark || !!split || !!profile || aviation || !!transit || !!f.karst
+  );
   $('tag-group').hidden = false;
   showSurvey(profile, selection, f);
   const nation = f.tags.place === 'country' && f.capital;
@@ -1354,9 +1372,12 @@ function inspectFeature(f, back = null, selection = null) {
                 measure(river.metres) +
                 ' section'
               : description + ' · generated feature';
-  $('illustration').hidden = !landmark && !split && !transit;
+  $('illustration').hidden = !landmark && !split && !transit && !f.karst;
   $('tag-group').open = !landmark && !profile && !aviation && !split && !transit;
-  if (transit) {
+  if (f.karst) {
+    $('tag-group').open = false;
+    inspectKarst(f);
+  } else if (transit) {
     inspectInterchange(f);
   } else if (landmark || split) {
     if (split) {

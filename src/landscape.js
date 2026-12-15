@@ -154,14 +154,14 @@ export function contextAt(w, x, y) {
   const slope = Math.hypot(gx, gy);
   const aspect = slope ? ((Math.atan2(-gx, gy) * 180) / Math.PI + 360) % 360 : null;
   const env = habitatAt(w, x, y);
-  const rock = parentMaterial(w, x, y, ground.elevation);
+  const rock = ground.karst ? 'limestone' : parentMaterial(w, x, y, ground.elevation);
   const system = landSystem(rock, env, ground.elevation, slope, coast, channel);
   const relative = ground.elevation - (h(-510, 0) + h(510, 0) + h(0, -510) + h(0, 510)) / 4;
-  const landform = landShape(ground.elevation, slope, relative, coast, channel, system);
+  const landform = ground.karst || landShape(ground.elevation, slope, relative, coast, channel, system);
   return {
     ...common,
     landform,
-    cover: env.natural || 'open',
+    cover: ground.karst === 'tower' ? 'bare_rock' : env.natural || 'open',
     slope,
     aspect,
     coast,

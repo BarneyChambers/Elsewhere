@@ -1,3 +1,4 @@
+import { karstIn } from './karst.js';
 import { metroOverlap } from './growth.js';
 import { subtractLand } from './geometry.js';
 import { metroFieldPlans } from './metro.js';
@@ -432,6 +433,13 @@ export function cultivatedLand(w, features, z, towns, roads, water, sites, yards
 export function countryside(w, b, z, towns, roads, corridors, reserved, mode = 'map', yards) {
   const tracksOnly = mode !== 'map';
   const out = [];
+  const limestone = karstIn(w, pad(b, fieldReach + 3300));
+  const occupied = box =>
+    limestone.some(({ p }) => dist2(p, [clamp(p[0], box[0], box[2]), clamp(p[1], box[1], box[3])]) < 1090 ** 2);
+  if (limestone.length) {
+    const built = reserved;
+    reserved = (ps, box) => occupied(box) || built?.(ps, box);
+  }
   const reach = z >= 13 ? pad(b, fieldReach + 240) : b,
     obstacles = new Grid(170);
   const inTown = (p, margin = 170) =>
@@ -440,7 +448,7 @@ export function countryside(w, b, z, towns, roads, corridors, reserved, mode = '
     eachCell(pad(b, 1040), 899, (i, j) => {
       const items = w.fields.get(i + '/' + j, () => fields(w, i, j));
       for (const f of items)
-        if ((!f.detail || f.detail <= z) && hits(f.box, b)) {
+        if ((!f.detail || f.detail <= z) && hits(f.box, b) && !occupied(f.box)) {
           const c = centroid(f.p);
           if (towns.some(t => t.t < 2 && dist2(c, t.p) < (t.metro ? 9580 : t.r * 0.47) ** 2)) continue;
           if (

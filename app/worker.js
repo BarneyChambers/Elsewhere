@@ -40,6 +40,8 @@ self.onmessage = async ({ data: q, ports }) => {
       payload = workerWorld.landmarks(...q.origin);
     } else if (q.cmd === 'climbs') {
       payload = workerWorld.mountainRoads();
+    } else if (q.cmd === 'landforms') {
+      payload = workerWorld.landformDestinations();
     } else if (q.cmd === 'levels') {
       payload = workerWorld.levelDestinations();
     } else if (q.cmd === 'wilderness') {

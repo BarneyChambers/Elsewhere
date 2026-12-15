@@ -228,13 +228,13 @@ input {
   height: 27px;
   border-radius: 6px;
 }
-nav {
+header nav {
   margin-left: auto;
   display: flex;
   gap: 5px;
   align-items: center;
 }
-nav button {
+header nav button {
   font-size: 13.5px;
 }
 .accent,
@@ -247,7 +247,7 @@ nav button {
 .accent[aria-expanded='true'] {
   background: #084d41;
 }
-nav .accent {
+header nav .accent {
   margin-left: 6px;
   padding: 0 16px;
 }
@@ -815,10 +815,10 @@ body.clean #scale {
     padding: 0 13px;
     gap: 12px;
   }
-  nav {
+  header nav {
     gap: 0;
   }
-  nav button {
+  header nav button {
     padding: 0 10px;
   }
   .brand span {
@@ -843,16 +843,16 @@ body.clean #scale {
   .brand svg {
     width: 28px;
   }
-  nav button span {
+  header nav button span {
     display: none;
   }
-  nav button,
-  nav .accent {
+  header nav button,
+  header nav .accent {
     padding: 0;
     width: 35px;
     height: 35px;
   }
-  nav .accent {
+  header nav .accent {
     margin-left: 2px;
   }
   #seed-form {

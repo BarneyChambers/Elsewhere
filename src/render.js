@@ -1,3 +1,4 @@
+import { karstContours } from './karst.js';
 // A fast, client-side interpretation of selected Carto layers. For the complete
 // stylesheets and the production renderer use the separate carto/ export path.
 import {
@@ -444,6 +445,10 @@ function texture(ctx, cls, sx, sy) {
 // a business marker from the building that contains it.
 function enabledOnMap(f, layers) {
   const t = f.tags;
+  if (f.karst)
+    return f.karst.stream || t.waterway
+      ? layers.waterways !== false
+      : layers.land !== false && layers.terrain !== false;
   if (f.transit) return layers.roads !== false;
   if (layers.waterways === false && (t.waterway || t.water === 'river')) return false;
   if (f.kind === 'line') {
@@ -546,11 +551,16 @@ export function renderMap(ctx, features, camera, opts = {}) {
   }
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  const terraces = [],
+  const karst = [],
+    terraces = [],
     transit = [];
   for (const f of features) {
     if (!hits(keep, f.box) || !enabledOnMap(f, layers)) continue;
     const t = f.tags;
+    if (f.karst && t.natural !== 'peak') {
+      karst.push(f);
+      continue;
+    }
     if (f.transit) {
       transit.push(f);
       continue;
@@ -922,6 +932,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
       [5, 3]
     );
   }
+  if (karst.length) drawKarst(ctx, karst, project, px, z);
   if (layers.land !== false) stroke(hedges, '#91b783', Math.max(1.1, px * 1.2));
   function tracks(fs) {
     if (!fs?.length || z < 8 || layers.roads === false) return;
@@ -1231,6 +1242,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
   if (opts.captureBase) opts.captureBase(ctx.canvas);
   if (layers.labels !== false || (z >= 16 && layers.roads !== false))
     drawLabels(ctx, {
+      karst,
       transit,
       placeLabels: opts.placeLabels,
       world: opts.world,
@@ -1254,6 +1266,79 @@ export function renderMap(ctx, features, camera, opts = {}) {
       h,
       layers
     });
+  ctx.restore();
+}
+// Shape outlines follow the same solution hollows and fluted walls as
+// the ground sampler. Inward ticks distinguish depressions from summits.
+function drawKarst(ctx, fs, project, px, z) {
+  ctx.save();
+  function path(ps, closed = false) {
+    ctx.beginPath();
+    ctx.moveTo(...project(ps[0]));
+    for (let i = 1; i < ps.length; i++) ctx.lineTo(...project(ps[i]));
+    if (closed) ctx.closePath();
+  }
+  function stroke(c, w) {
+    ctx.strokeStyle = c;
+    ctx.lineWidth = w;
+    ctx.stroke();
+  }
+  for (const f of fs) {
+    if (f.kind !== 'area') continue;
+    const tower = f.karst.kind === 'tower-rim',
+      [x, y] = project(f.karst.centre),
+      r = f.karst.radius * px;
+    path(f.p, true);
+    const wash = ctx.createLinearGradient(x - r * 0.75, y - r * 0.75, x + r * 0.68, y + r * 0.68);
+    wash.addColorStop(0, tower ? '#f8f5e1e6' : '#687a5f90');
+    wash.addColorStop(1, tower ? '#8c9091db' : '#e8e6c198');
+    ctx.fillStyle = wash;
+    ctx.fill();
+    stroke(tower ? '#79796c' : '#84764f', z < 14 ? 0.65 : 1.1);
+    if (z < 13) continue;
+    const rings = karstContours(f);
+    for (const ring of rings) {
+      path(ring, true);
+      stroke(tower ? '#70645099' : '#72593999', z < 16 ? 0.73 : 1.15);
+    }
+    ctx.beginPath();
+    for (let i = 0; i < f.p.length; i += z >= 15 ? 2 : 4) {
+      const [a, b] = project(f.p[i]),
+        [c, d] = project(rings.at(-1)[i]);
+      ctx.moveTo(a, b);
+      ctx.lineTo(a + (c - a) * 0.7, b + (d - b) * 0.7);
+    }
+    stroke(tower ? '#635949a0' : '#816743b0', 1.15);
+  }
+  for (const f of fs) {
+    if (f.kind !== 'line') continue;
+    const hidden = !!f.tags.tunnel;
+    path(f.p);
+    const width = Math.max(hidden ? 1.6 : 2, px * f.width);
+    if (hidden) ctx.setLineDash([7, 5]);
+    stroke(hidden ? '#ffffffc4' : '#438aa9', width + 1.8);
+    stroke(hidden ? '#27749d' : '#7cd1e9', width);
+    ctx.setLineDash([]);
+  }
+  for (const f of fs) {
+    if (f.kind !== 'point') continue;
+    const dry = f.karst.kind === 'doline',
+      [x, y] = project(f.p[0]),
+      size = dry ? 2 : z < 14 ? 3.3 : 6;
+    ctx.beginPath();
+    ctx.arc(x, y, size, 0, Math.PI * 2);
+    ctx.fillStyle = dry ? '#775b3c' : f.tags.natural === 'spring' ? '#2397b8' : '#164864';
+    ctx.fill();
+    stroke('#ffffffed', 1.5);
+    if (!dry && z >= 14) {
+      const k = f.tags.natural === 'spring' ? -1 : 1;
+      ctx.beginPath();
+      ctx.moveTo(x - 3, y - 1.5 * k);
+      ctx.lineTo(x, y + 2 * k);
+      ctx.lineTo(x + 3, y - 1.5 * k);
+      stroke('#fff', 1.7);
+    }
+  }
   ctx.restore();
 }
 // Draw the deck edges and platforms in metres. Use a dashed line for a
@@ -1467,6 +1552,7 @@ function drawDirections(ctx, roads, px, project, w, h, reserve) {
 function drawLabels(
   ctx,
   {
+    karst,
     transit,
     placeLabels,
     world,
@@ -1791,6 +1877,21 @@ function drawLabels(
     if ((air && z < 10.8) || !reserve(x, yy, width, sz, 3)) continue;
     label(text, x, yy, air ? '#1371ad' : former ? '#716f63' : gate ? '#485d88' : '#a14d52', 3.2, '#ffffffe8');
     if (f.aviation || gate) placeLabels?.push({ feature: f, box: centerBox([x, yy], width * 0.5, sz * 0.6) });
+  }
+  for (const f of karst) {
+    if (f.kind !== 'point' || z < 13.5) continue;
+    const [x, y] = project(f.p[0]),
+      dry = f.karst.kind === 'doline';
+    if (!inside([x, y], view) || (dry && z < 15)) continue;
+    const title = dry
+      ? '−' + f.tags.depth + ' m'
+      : { source: 'Spring', swallow: 'Swallow hole', spring: 'Resurgence', sink: 'Blind valley' }[f.karst.kind];
+    textStyle(z < 16 ? 11 : 12, 550, true);
+    const w = ctx.measureText(title).width;
+    if (reserve(x, y + 18, w + 2, 12, 3)) {
+      label(title, x, y + 18, dry ? '#775b3c' : '#035b86', 3.2, '#ffffffe8');
+      placeLabels?.push({ feature: f, box: centerBox([x, y + 18], w * 0.5, 8) });
+    }
   }
   // Keep the lip selectable even when the adjacent channel is only a hairline.
   fallLabels.sort((a, b) => b.tags.height - a.tags.height);

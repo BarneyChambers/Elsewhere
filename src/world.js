@@ -1,3 +1,4 @@
+import { karstIn, karstDestinations, karstAt } from './karst.js';
 import { hillsideHomes } from './hillside-home.js';
 import { cityLevels, interchangeTour } from './interchange.js';
 import { GENERATOR_ID } from './revision.js';
@@ -130,6 +131,7 @@ export class World {
       campuses: 84,
       relief: 420,
       formations: 26,
+      limestone: 2048,
       places: 19800,
       conurbations: 9,
       shorelines: 40,
@@ -156,6 +158,7 @@ export class World {
   }
   clear() {
     this.grade.clear();
+    this._limestoneCell = null;
     for (const v of Object.values(this)) if (v instanceof LRU) v.clear();
   }
   get home() {
@@ -279,7 +282,19 @@ export class World {
         cultivation: 0,
         isolation: 0
       };
+    if (karstAt(this, x, y)) {
+      const t = this.terrainAt(x, y);
+      if (t.karst === 'tower')
+        return { ...cover, natural: 'bare_rock', fertile: 0, cultivation: 0, height: t.elevation };
+      if (t.karst) return { ...cover, height: t.elevation };
+    }
     return cover;
+  }
+  landformDestinations() {
+    return this.karstDestinations();
+  }
+  karstDestinations() {
+    return (this._karstDestinations ??= karstDestinations(this));
   }
   wildernessDestinations() {
     return (this._wildernessDestinations ??= wildernessDestinations(this));
@@ -314,7 +329,9 @@ export class World {
       b.some(x => Math.abs(x) > 2 ** 40)
     )
       throw new RangeError('Invalid drainage window');
-    return rivers(this, b, clamp(Math.floor(z), 6, 20));
+    const ways = rivers(this, b, clamp(Math.floor(z), 6, 20));
+    if (z >= 12) for (const k of karstIn(this, b)) for (const f of k.channels) if (hits(f.box, b)) ways.push(f);
+    return ways;
   }
   nearby(origin, query, options) {
     return nearby(this, origin, query, options);
@@ -577,6 +594,7 @@ export class World {
           !t.railway &&
           !t.man_made &&
           t.natural !== 'peak' &&
+          !f.karst &&
           t.waterway !== 'waterfall' &&
           t.highway !== 'turning_circle'
         )
@@ -681,6 +699,8 @@ export class World {
       for (const f of borders) append(f);
     }
     for (const f of waters) append(f);
+    if (z >= 12 && !opts.roadsOnly && !opts.poisOnly)
+      for (const site of karstIn(this, b)) for (const f of site.features) append(f);
     if (z >= 11 && !opts.roadsOnly && !opts.poisOnly) for (const f of waterfalls(this, b, z)) append(f);
     if (z >= 8 && !opts.roadsOnly) {
       // The two small headland harbours can serve a regional port. A

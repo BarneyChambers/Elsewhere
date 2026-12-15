@@ -29,6 +29,7 @@ const core = [
   'material',
   'headwaters',
   'drainage',
+  'karst',
   'landscape',
   'terrain',
   'growth',
@@ -71,7 +72,16 @@ const core = [
 const engine = vendor + '\n;\n' + core;
 const render = code('src/style.js') + '\nconst C=colors;\n' + code('src/render.js');
 const workerApp = read('app/worker.js');
-const viewerApp = ['architecture', 'section', 'interchange-panel', 'river', 'survey', 'aviation-panel', 'viewer']
+const viewerApp = [
+  'architecture',
+  'section',
+  'interchange-panel',
+  'karst-panel',
+  'river',
+  'survey',
+  'aviation-panel',
+  'viewer'
+]
   .map(n => read('app/' + n + '.js'))
   .join('\n');
 const worker = engine + '\n' + workerApp;

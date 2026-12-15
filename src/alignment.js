@@ -1,3 +1,4 @@
+import { basinTerrain } from './drainage.js';
 // Resolve difficult links inside a finite strip around their endpoints.
 // Fixed station spacing and a seed-local offset keep adjacent queries in sync.
 import { add, sub, normal, unit, lerp, dist, simplify, smooth, clamp, noise, dot, length } from './math.js';
@@ -353,7 +354,7 @@ export function alignRail(w, points) {
   }
   // Use actual valley and lake levels for the engineering pass. Short
   // variations in the ground should not cause a new portal every few metres.
-  const ground = p.map(q => w.terrainAt(...q).elevation);
+  const ground = p.map(q => basinTerrain(w, ...q).elevation);
   const total = at.at(-1),
     end = p.length - 1;
   const surface = ground.map((h, i) => {
