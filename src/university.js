@@ -236,6 +236,26 @@ function universityCircuit(ring, gates, c, u, v, scale) {
   return points;
 }
 
+// The pillars must clear the full running path on oblique approaches.
+// On a very short connection prefer an open entrance to a blocked path.
+function universityGate(g, circuit, ring, scale) {
+  const d = dist(g.p, g.start),
+    u = unit(sub(g.start, g.p)),
+    v = normal(u),
+    main = g.kind === 'main',
+    offset = Math.min(14, d * 0.56);
+  const span = (main ? 8 : 4.7) * scale + (main ? 2.7 : 2);
+  const safe = p =>
+    contains(p, ring) && !circuit?.some((q, i) => i && segDist2(p, circuit[i - 1], q) < (1.8 * scale + 1.21) ** 2);
+  for (let step = 0; step <= d * 2; step++) {
+    const x = offset + (step % 2 ? 1 : -1) * Math.ceil(step / 2);
+    if (x < 7 || x > d - 3.5) continue;
+    const p = add(g.p, u, x);
+    if (safe(p) && safe(add(p, v, -span / 2)) && safe(add(p, v, span / 2))) return { p, u, span };
+  }
+  return { p: add(g.p, u, offset), u, span: 0 };
+}
+
 // Local +v is the main avenue, from the street to the Senate building.
 // The two covered walks and both residential doors share their junctions
 // with the open paths. Cars stop at the edge of the pedestrian precinct.
@@ -363,7 +383,7 @@ function universityPlan(w, t, plot, ring) {
   };
   for (const g of gates) {
     const main = g.kind === 'main';
-    const gate = add(g.p, unit(sub(g.start, g.p)), Math.min(14, dist(g.p, g.start) * 0.56));
+    const { p: gate, u: axis, span } = universityGate(g, circuit, ring, scale);
     const through = [g.p, gate, g.start];
     if (g.crossing) {
       through.push(g.crossing);
@@ -384,7 +404,7 @@ function universityPlan(w, t, plot, ring) {
         gate,
         { entrance: 'yes', name: gateTitles[g.kind], access: 'yes' },
         {
-          ...meta('gate', 14, { street: g.name, streetId: g.street, u: unit(sub(g.start, g.p)), main })
+          ...meta('gate', 14, { street: g.name, streetId: g.street, u: axis, main, span })
         }
       )
     );

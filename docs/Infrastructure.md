@@ -16,7 +16,7 @@ The six quays in this seed hold 6,024 containers. The ship has a separate manife
 
 ## Universities
 
-Try **Halcyon → Northwick University**. Choose the library, then change **Walk from** to **Pavilion Gate**. The orange line now follows the 439 m route through the promenade and arcade. The main gate is 186 m from the same door. Share the browser link to reopen the plan with the same walk selected.
+Try **Halcyon → Northwick University**. Choose the library, then change **Walk from** to **Pavilion Gate**. The orange line now follows the 441 m route through the promenade and arcade. The main gate is 188 m from the same door. Share the browser link to reopen the plan with the same walk selected.
 
 On the same seed, Millham has a different campus inland from the port. Each university reserves a branch of its city's normal street plan. It needs a gentle, dry site with room for a usable core, real frontages on different streets and no existing landmark. Where the setback permits, a running circuit joins the gate walks. Botanical gardens fill larger spaces between the paths and the surrounding roads.
 

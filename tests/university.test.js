@@ -3,7 +3,19 @@ import assert from 'node:assert/strict';
 import { World, roadGraph, pathfind, route, extract, toOSM, toGeoJSON, campusWalk } from '../src/index.js';
 import { coastalPlaces } from '../src/coast.js';
 import { floorFinish } from '../src/grade.js';
-import { pad, dist, area, centerBox, hits, ringsIntersect, contains, segDist2, length } from '../src/math.js';
+import {
+  pad,
+  dist,
+  area,
+  centerBox,
+  hits,
+  ringsIntersect,
+  contains,
+  segDist2,
+  length,
+  add,
+  normal
+} from '../src/math.js';
 
 const w = new World('Halcyon'),
   s = w.university();
@@ -47,6 +59,17 @@ test('inland and coastal campuses reserve real urban blocks with dry, four-sided
       const graph = roadGraph(fs, { mode: 'walk' });
       for (const g of site.gates) {
         assert.ok(site.track.p.some(p => dist(g.crossing, p) < 0.01));
+        const { span, u } = g.feature.campus;
+        assert.ok(span > 0);
+        for (const sign of [-1, 1]) {
+          const column = add(g.feature.p[0], normal(u), (sign * span) / 2);
+          assert.ok(contains(column, site.ring));
+          assert.ok(
+            site.track.p.every(
+              (p, i, ps) => !i || segDist2(column, ps[i - 1], p) > (Number(site.track.tags.width) / 2 + 1.19) ** 2
+            )
+          );
+        }
         assert.ok(
           fs.some(
             f =>
@@ -87,8 +110,8 @@ test('Northwick routes to the library door and the vehicular drop-off suit the r
       library,
       s.gates.find(a => a.kind === 'sports')
     );
-  assert.equal(Math.round(p.metres), 186);
-  assert.equal(Math.round(q.metres), 439);
+  assert.equal(Math.round(p.metres), 188);
+  assert.equal(Math.round(q.metres), 441);
   assert.equal(w.nearby(s.c, 'campus', { radius: 600 })[0].id, s.id);
   assert.equal(w.nearby(s.c, 'student housing', { radius: 600 }).length, 2);
   assert.deepEqual(w.nearby(s.c, 'University Library', { radius: 600 })[0].p, door);
