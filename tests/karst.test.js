@@ -23,9 +23,23 @@ test('wet limestone hosts coherent tower fields and negatively carved dry doline
     assert.equal(w.habitatAt(...karstContours(main)[1][4]).natural, 'bare_rock');
     assert.ok(k.shapes.filter(f => f.rise > 0).length >= 6);
     const fs = w.query(centerBox(k.p, 1050), 19);
-    assert.ok(!fs.some(f => f.tags.building));
+    // Only the six surveyed abbey buildings are allowed on an occupied
+    // satellite. The main tower and the stream remain free of development.
+    assert.deepEqual(
+      fs
+        .filter(f => f.tags.building)
+        .map(f => f.id)
+        .sort(),
+      (k.abbey?.buildings || []).map(f => f.id).sort()
+    );
     for (const f of fs) {
       if (f.kind === 'line' && (f.tags.railway || f.tags.highway)) {
+        if (f.abbey) {
+          assert.equal(f.abbey.id, k.abbey.id);
+          assert.ok(['steps', 'footway'].includes(f.tags.highway));
+          assert.ok(f.p.every(p => !w.terrainAt(...p).water));
+          continue;
+        }
         assert.ok(f.p.every((p, i) => !i || segDist2(k.p, f.p[i - 1], p) > 1050 ** 2));
       }
       if (f.karst?.kind.endsWith('-rim')) {

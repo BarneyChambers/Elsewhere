@@ -450,6 +450,10 @@ function texture(ctx, cls, sx, sy) {
 // a business marker from the building that contains it.
 function enabledOnMap(f, layers) {
   const t = f.tags;
+  if (f.abbey) {
+    if (t.building) return layers.buildings !== false;
+    if (f.kind === 'area') return layers.land !== false;
+  }
   if (f.polder) {
     if (t.waterway || ['boat', 'pipe', 'outfall'].includes(f.polder.kind)) return layers.waterways !== false;
     if (t.building) return layers.buildings !== false;
@@ -508,6 +512,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
     quayRoads = [],
     hydroWorks = [],
     reclaimed = [],
+    historicSites = [],
     dockCargo = [],
     cranes = [],
     subways = [],
@@ -576,12 +581,26 @@ export function renderMap(ctx, features, camera, opts = {}) {
   for (const f of features) {
     if (!hits(keep, f.box) || !enabledOnMap(f, layers)) continue;
     const t = f.tags;
+    if (f.abbey) {
+      historicSites.push(f);
+      if (f.kind === 'area' && !t.building) continue;
+    }
     if (f.polder) {
       reclaimed.push(f);
       if (
-        ['boat', 'pipe', 'ditch', 'drain', 'canal', 'waterbus', 'isle', 'mill', 'landing', 'town', 'quay'].includes(
-          f.polder.kind
-        )
+        [
+          'boat',
+          'pipe',
+          'ditch',
+          'drain',
+          'canal',
+          'waterbus',
+          'isle',
+          'mill',
+          'landing',
+          'town',
+          'quay'
+        ].includes(f.polder.kind)
       )
         continue;
     }
@@ -925,6 +944,10 @@ export function renderMap(ctx, features, camera, opts = {}) {
       }
       ctx.restore();
     }
+    if (cls === 'building' && historicSites.length) {
+      if (karst.length) drawKarst(ctx, karst, project, px, z);
+      drawHistoricSites(ctx, historicSites, project, px, z);
+    }
     if (cls === 'building' && airways.length) {
       ctx.save();
       ctx.lineCap = 'butt';
@@ -1018,7 +1041,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
     );
   }
   if (sediment.length) drawSediment(ctx, sediment, project, px, z, false);
-  if (karst.length) drawKarst(ctx, karst, project, px, z);
+  if (karst.length && !historicSites.length) drawKarst(ctx, karst, project, px, z);
   if (reclaimed.length) drawLowlands(ctx, reclaimed, project, px, z);
   if (hydroWorks.length) drawPowerStation(ctx, hydroWorks, project, px, z);
   if (layers.land !== false) stroke(hedges, '#91b783', Math.max(1.1, px * 1.2));
@@ -1344,6 +1367,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
       dockCargo,
       hydroWorks,
       reclaimed,
+      historicSites,
       placeLabels: opts.placeLabels,
       world: opts.world,
       zebras,
@@ -1370,6 +1394,46 @@ export function renderMap(ctx, features, camera, opts = {}) {
 }
 // The ship canal and the field drains are separate hydraulic systems.
 // Draw the blue lines first so bridges can carry a normal road casing.
+function drawHistoricSites(ctx, fs, project, px, z) {
+  ctx.save();
+  for (const f of fs) {
+    const a = f.abbey;
+    if (!a) continue;
+    const k = a.kind;
+    if (['court', 'forecourt', 'shelf', 'herbs'].includes(k)) {
+      ctx.beginPath();
+      ctx.moveTo(...project(f.p[0]));
+      for (const p of f.p.slice(1)) ctx.lineTo(...project(p));
+      ctx.closePath();
+      ctx.fillStyle = k === 'herbs' ? '#9bc47b' : '#efe5ca';
+      ctx.strokeStyle = k === 'herbs' ? '#628752' : '#937e62';
+      ctx.lineWidth = Math.max(1, px * 0.79);
+      ctx.fill();
+      ctx.stroke();
+    }
+    if (k === 'flight' || k === 'turn' || k === 'shelf-steps') {
+      ctx.strokeStyle = '#79604c';
+      ctx.lineWidth = Math.max(2, 4.14 * px);
+      ctx.beginPath();
+      ctx.moveTo(...project(f.p[0]));
+      for (const p of f.p.slice(1)) ctx.lineTo(...project(p));
+      ctx.stroke();
+      ctx.strokeStyle = '#e5c7a3';
+      ctx.lineWidth = Math.max(1, 3.19 * px);
+      ctx.stroke();
+    }
+    if (k === 'belfry' && z >= 15) {
+      const [x, y] = project(f.p[0]),
+        r = Math.max(3, 3.07 * px);
+      ctx.fillStyle = '#934b36';
+      ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
+      ctx.fillStyle = '#ffeec4';
+      ctx.fillRect(x - r * 0.42, y - r * 0.42, r * 0.84, r * 0.84);
+    }
+  }
+  ctx.restore();
+}
+
 function drawLowlands(ctx, fs, project, px, z) {
   const colors = {
     wheat: '#e3d491',
@@ -1999,6 +2063,7 @@ function drawLabels(
     dockCargo,
     hydroWorks,
     reclaimed,
+    historicSites,
     placeLabels,
     world,
     zebras,
@@ -2062,6 +2127,29 @@ function drawLabels(
   }
   for (const stripe of zebras) reserve(...stripe);
   if (layers.labels === false) return drawDirections(ctx, roads, px, project, w, h, reserve);
+  for (const f of historicSites) {
+    const kind = f.abbey?.kind;
+    if (!(
+      kind === 'close' ||
+      (kind === 'trailhead' && z >= 15) ||
+      (['guest', 'cell', 'church', 'bell', 'belfry', 'dormitory', 'refectory'].includes(kind) && z >= 18)
+    ))
+      continue;
+    const [x, base] = project(f.abbey.centre || f.p[0]);
+    const y = base - (kind === 'close' ? Math.max(20, px * 25) : 12);
+    const text = f.tags.name;
+    ctx.font = '600 12px "Noto Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const width = ctx.measureText(text).width + 12;
+    if (!reserve(x, y, width, 20, 3)) continue;
+    if (kind === 'close') {
+      ctx.fillStyle = '#86482f';
+      ctx.fillRect(x - width / 2, y - 10, width, 20);
+      ctx.fillStyle = '#fff6e4';
+      ctx.fillText(text, x, y);
+    } else label(text, x, y, '#694435');
+  }
   for (const f of reclaimed) {
     const a = f.polder;
     if (!(

@@ -110,8 +110,10 @@ test('every doorway and landing can be reached from the pump without routing veh
     assert.equal(pathfind(car, s.lane.p[2], q.stop.p[0], { maxSnap: 0.1 }), null);
   }
   assert.ok(pathfind(car, s.lane.p[2], s.breakwater.p[0], { maxSnap: 0.05 }));
-  const t = route(w, door, s.market.polder.door, { mode: 'walk', buffer: 1000 });
+  const t = route(w, door, s.market.polder.door, { mode: 'walk', buffer: 1000, maxSnap: 0.04 });
   assert.ok(t.metres > dist(door, s.market.polder.door));
+  close(t.metres, pathfind(graph, door, s.market.polder.door, { maxSnap: 0.04 }).metres);
+  assert.ok(t.snap.every(d => d < 0.001));
 });
 
 test('the waterbus makes a closed circuit in navigable water and all crossings clear the route', () => {

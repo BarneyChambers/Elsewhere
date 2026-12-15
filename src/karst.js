@@ -1,3 +1,4 @@
+import { abbeyOnRock, cutAbbeyLedges } from './abbey.js';
 // Solution geology. Only wet, inland limestone can carry one of these
 // catchments. Screen the complete envelope once, before carving the bed.
 // An alignment or a basin must never depend on the karst it displaces.
@@ -101,6 +102,7 @@ function surveyKarst(w, cell) {
     name: placeName(regionAt(w, p).k, seed)
   };
   carveKarst(site);
+  site.abbey = abbeyOnRock(site, p => karstHeight(site, ...p, level));
   return site;
 }
 function limestoneSite(w, cell) {
@@ -375,6 +377,7 @@ export function karstHeight(site, x, y, base, ground) {
     if (d < 23) form = 'valley';
   }
   if (ground && radius < 1030) ground.karst = form;
+  if (site.abbey) h = cutAbbeyLedges(site.abbey, x, y, h);
   return mix(h, base, karstRamp((radius - 990) / (karstRadius - 990)));
 }
 // The built-ground spline cannot resolve the narrow beds and rock
@@ -414,7 +417,7 @@ export function karstProfile(w, id) {
     })
   };
 }
-export function karstDestinations(w) {
+export function primaryKarst(w, withAbbey = false) {
   // Expanding square rings in world coordinates. Opening the tour never
   // creates a province or changes the order in which its neighbours win.
   for (let n = 1; n <= 64; n++)
@@ -423,43 +426,40 @@ export function karstDestinations(w) {
         if (i !== -n && i !== n - 1 && j !== -n && j !== n - 1) continue;
         const c = limestoneCell(w, i, j),
           site = c && limestoneSite(w, c);
-        if (!site) continue;
-        const rows = [];
-        function row(kind, title, description, p, z, icon = 'water') {
-          const feature = site.features.find(f => f.karst.kind === kind);
-          if (feature)
-            rows.push({
-              group: 'Limestone karst',
-              name: title,
-              description,
-              p: p || feature.p[0],
-              feature,
-              z,
-              icon
-            });
-        }
-        const tower = site.shapes[0],
-          cave = site.channels[1],
-          sink = site.shapes.find(f => f.rise < 0);
-        row(
-          'tower',
-          site.name + ' Pinnacle',
-          tower.rise + ' m of relief above the valley',
-          tower.p,
-          14.3,
-          'terrain'
-        );
-        row('swallow', 'Swallow hole', site.name + ' Beck disappears below the limestone', null, 17);
-        row(
-          'conduit',
-          'Underground river',
-          Math.round(length(cave.p)) + ' m of flooded passage',
-          cave.p[cave.p.length >> 1],
-          15.4
-        );
-        row('spring', 'Resurgence', 'Follow the water back into daylight', null, 17);
-        if (sink) row('doline', 'Dry doline', -sink.rise + ' m deep · closed depression', sink.p, 16, 'terrain');
-        return rows;
+        if (site && (!withAbbey || site.abbey)) return site;
       }
-  return [];
+  return null;
+}
+export function karstDestinations(w) {
+  const site = primaryKarst(w);
+  if (!site) return [];
+  const rows = [];
+  function row(kind, title, description, p, z, icon = 'water') {
+    const feature = site.features.find(f => f.karst.kind === kind);
+    if (feature)
+      rows.push({
+        group: 'Limestone karst',
+        name: title,
+        description,
+        p: p || feature.p[0],
+        feature,
+        z,
+        icon
+      });
+  }
+  const tower = site.shapes[0],
+    cave = site.channels[1],
+    sink = site.shapes.find(f => f.rise < 0);
+  row('tower', site.name + ' Pinnacle', tower.rise + ' m of relief above the valley', tower.p, 14.3, 'terrain');
+  row('swallow', 'Swallow hole', site.name + ' Beck disappears below the limestone', null, 17);
+  row(
+    'conduit',
+    'Underground river',
+    Math.round(length(cave.p)) + ' m of flooded passage',
+    cave.p[cave.p.length >> 1],
+    15.4
+  );
+  row('spring', 'Resurgence', 'Follow the water back into daylight', null, 17);
+  if (sink) row('doline', 'Dry doline', -sink.rise + ' m deep · closed depression', sink.p, 16, 'terrain');
+  return rows;
 }

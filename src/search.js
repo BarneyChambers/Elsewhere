@@ -75,6 +75,7 @@ const searchAliases = {
   university: 'universities|college|colleges|campus|campuses|university campus|university campuses',
   pumping_station: 'pumping stations|pump house|pump houses|drainage pump|pumps',
   polder: 'polders|reclaimed land',
+  monastery: 'monasteries|abbey|abbeys|cliff monastery|cliff monasteries',
   windmill: 'windmills|drainage mill',
   canal_district: 'canal district|canal city|canal quarter|canal cities',
   waterbus: 'water bus|water buses|waterbus|waterbuses|canal boat|canal boats',
@@ -305,6 +306,8 @@ export function nearby(world, origin, query = '', options = {}) {
       )
         continue;
       const p =
+        f.abbey?.door ||
+        f.abbey?.centre ||
         f.polder?.door ||
         (f.polder?.kind === 'waterbus' && world.lowlands().stops[0].stop.p[0]) ||
         f.hydro?.door ||

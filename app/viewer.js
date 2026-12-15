@@ -79,7 +79,7 @@ function readLink() {
   const tour = params.get('tour');
   const feature = params.get('feature');
   requestedPlace =
-    ['levels', 'landforms', 'infrastructure'].includes(tour) && feature && feature.length <= 200
+    ['levels', 'landforms', 'infrastructure', 'heritage'].includes(tour) && feature && feature.length <= 200
       ? { tour, feature }
       : null;
   if (requestedPlace?.tour === 'infrastructure' && ['court', 'sports', 'garden'].includes(params.get('gate')))
@@ -921,7 +921,7 @@ function refreshPlaces() {
   const q = searchText($('search').value),
     list = $('place-list');
   const mountainTour = tourKind === 'climbs',
-    infrastructureTour = tourKind === 'infrastructure',
+    infrastructureTour = tourKind === 'infrastructure' || tourKind === 'heritage',
     landformTour = tourKind === 'landforms',
     levelTour = tourKind === 'levels',
     wildernessTour = tourKind === 'wilderness';
@@ -1131,7 +1131,7 @@ function refreshPlaces() {
       'small wide',
       loading
         ? infrastructureTour
-          ? 'Finding facilities…'
+          ? tourKind === 'heritage' ? 'Finding historic places…' : 'Finding facilities…'
           : landformTour
             ? 'Finding landforms…'
             : levelTour
@@ -1197,7 +1197,11 @@ function refreshPlaces() {
       infrastructure.id = 'infrastructure-tour';
       infrastructure.insertAdjacentHTML('afterbegin', iconSVG('building', 16));
       infrastructure.onclick = () => startTour('infrastructure');
-      atlas.append(icons, tour, mountains, countries, wildernessButton(), levels, landforms, infrastructure);
+      const heritage = el('button', 'small', 'Heritage');
+      heritage.id = 'heritage-tour';
+      heritage.insertAdjacentHTML('afterbegin', iconSVG('building', 16));
+      heritage.onclick = () => startTour('heritage');
+      atlas.append(icons, tour, mountains, countries, wildernessButton(), levels, landforms, infrastructure, heritage);
       list.append(atlas);
     } else list.append(tour);
     if (open) {
@@ -1452,7 +1456,7 @@ function inspectFeature(f, back = null, selection = null) {
       : null;
   const profile = river || (hillside && hillside.max - hillside.min >= 15 ? hillside : null);
   const aviation = inspectAirport(f);
-  const illustrated = !!(landmark || split || transit || f.karst || f.delta || f.port || f.campus || f.hydro || f.polder);
+  const illustrated = !!(landmark || split || transit || f.karst || f.delta || f.port || f.campus || f.hydro || f.polder || f.abbey);
   $('inspect').classList.toggle('has-facts', illustrated || !!profile || aviation);
   $('tag-group').hidden = false;
   showSurvey(profile, selection, f);
@@ -1481,6 +1485,9 @@ function inspectFeature(f, back = null, selection = null) {
   if (f.campus) {
     $('tag-group').open = false;
     inspectUniversity(f);
+  } else if (f.abbey) {
+    $('tag-group').open = false;
+    inspectAbbey(f);
   } else if (f.polder) {
     $('tag-group').open = false;
     inspectLowland(f);

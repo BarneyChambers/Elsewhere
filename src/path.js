@@ -76,7 +76,7 @@ export function roadGraph(features, { mode = 'drive', noded = false } = {}) {
       if (a === b) continue;
       const horizontal = dist(nodes[a].p, nodes[b].p);
       const len =
-        f.structure && f.stratum
+        f.structure && (f.stratum || f.structure.path)
           ? Math.hypot(horizontal, structureAt(f.structure, nodes[b].p) - structureAt(f.structure, nodes[a].p))
           : horizontal;
       const speed = walk ? 4.8 : Number(f.tags.maxspeed) || 30;
@@ -136,8 +136,12 @@ function snapCandidates(graph, p, limit, level) {
     const q = nearest(p, a, b),
       d = dist2(p, q);
     if (d > limit * limit) continue;
-    const at = dist(a, q);
-    candidates.push({ e, p: q, d: Math.sqrt(d), at: e.level ? (at * e.metres) / (dist(a, b) || 1) : at });
+    // Partial legs on a steep stair or graded road need the same slope
+    // correction as a complete edge, even on the ground level.
+    const along = dist(a, q),
+      plan = dist(a, b);
+    const at = plan === e.metres ? along : (along * e.metres) / (plan || 1);
+    candidates.push({ e, p: q, d: Math.sqrt(d), at });
     limit = Math.min(limit, Math.sqrt(d) + 28);
   }
   candidates.sort((a, b) => a.d - b.d);

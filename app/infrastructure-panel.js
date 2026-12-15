@@ -47,7 +47,7 @@ function facilityPlan(outline, origin, u, v, background) {
   return { canvas, ctx, at, path, badge };
 }
 
-function facilityLinks(f, group, title, facts) {
+function facilityLinks(f, group, title, facts, tour = 'infrastructure') {
   const table = $('architectural-facts');
   table.replaceChildren();
   for (const [key, value] of facts) {
@@ -58,14 +58,17 @@ function facilityLinks(f, group, title, facts) {
   const list = $('station-stops');
   list.hidden = false;
   list.setAttribute('aria-label', title);
-  const destinations = lookupWorld.infrastructureDestinations(f.p[0]);
+  const destinations =
+    tour === 'heritage'
+      ? lookupWorld.heritageDestinations(f.p[0])
+      : lookupWorld.infrastructureDestinations(f.p[0]);
   for (const site of destinations.filter(a => a.feature[group] && a.feature[group].id === f[group].id)) {
     const button = el('button', 'facility-link');
     button.append(el('span', null, site.name), el('small', null, site.description));
     if (site.feature.id === f.id) button.setAttribute('aria-current', 'location');
     button.onclick = () => {
       if (visitRelatedPlace(site.feature.id)) return;
-      tourKind = 'infrastructure';
+      tourKind = tour;
       tourRows = destinations;
       $('search').value = '';
       visitTourPlace(site);
@@ -481,6 +484,7 @@ function inspectLowland(f) {
     'waterbus',
     'boat',
     'gangway',
+    'quay',
     'beacon',
     'garden'
   ].includes(k);

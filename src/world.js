@@ -3,7 +3,8 @@ import { damsIn, findHydroStation, hydroDestinations } from './hydropower.js';
 import { lowlandFrame, reclaimedCoast, pumpedRoute, lowlandDestinations } from './lowlands.js';
 import { workingPort, portDestinations } from './port.js';
 import { universityDestinations } from './university.js';
-import { karstIn, karstDestinations, karstAt } from './karst.js';
+import { karstIn, karstDestinations, karstAt, primaryKarst } from './karst.js';
+import { abbeyDestinations } from './abbey.js';
 import { hillsideHomes } from './hillside-home.js';
 import { cityLevels, interchangeTour } from './interchange.js';
 import { GENERATOR_ID } from './revision.js';
@@ -272,6 +273,16 @@ export class World {
   }
   lowlands() {
     return reclaimedCoast(this);
+  }
+  monastery(origin) {
+    if (origin) return karstAt(this, ...origin)?.abbey || null;
+    if (this._abbey === undefined) this._abbey = primaryKarst(this, true)?.abbey || null;
+    return this._abbey;
+  }
+  heritageDestinations(origin) {
+    const home = this.monastery();
+    const local = origin && this.monastery(origin);
+    return [...(local && local.id !== home?.id ? abbeyDestinations(local) : []), ...abbeyDestinations(home)];
   }
   damsIn(b) {
     if (
@@ -634,6 +645,9 @@ export class World {
         ? { box: pad(b, 24), paths: [], schools: [], buildings: [] }
         : null;
     function append(f, detail = z) {
+      // Route queries use the regional road zoom even when their two
+      // endpoints are on a local footpath or an individual front step.
+      if (opts.roadsOnly && z >= 13 && f?.tags.highway && (f.abbey || f.hydro || f.polder)) detail = 19;
       if (fixtures && f?.tags.building && f.kind === 'area' && hits(f.box, fixtures.box))
         fixtures.buildings.push(f);
       if (
@@ -690,6 +704,7 @@ export class World {
           !f.karst &&
           !f.hydro &&
           !f.polder &&
+          !f.abbey &&
           !f.delta &&
           t.waterway !== 'waterfall' &&
           t.highway !== 'turning_circle'
@@ -800,6 +815,13 @@ export class World {
     const frame = z >= 10 && lowlandFrame(this);
     const polder = frame && hits(frame.box, pad(b, 2600)) ? this.lowlands() : null;
     if (polder) for (const f of polder.parts) append(f);
+    const abbeys =
+      z >= 10
+        ? karstIn(this, pad(b, 1200))
+            .map(s => s.abbey)
+            .filter(Boolean)
+        : [];
+    for (const a of abbeys) if (hits(a.box, b)) for (const f of a.parts) append(f);
     if (z >= 10 && !opts.roadsOnly && !opts.poisOnly)
       for (const f of sedimentCoast(this)?.features || []) if (f.kind !== 'line') append(f);
     if (z >= 12 && !opts.roadsOnly && !opts.poisOnly)
@@ -935,6 +957,7 @@ export class World {
         );
       for (const s of schemes) constraints.push(s.pool, s.works);
       if (polder) constraints.push(polder.claim);
+      for (const a of abbeys) constraints.push(a.claim);
       // A curved waterfront may run between the analytic samples used to
       // site the district. Reserve the same coast polygons used by the map.
       if (access) for (const box of neighbourhoods) constraints.push(...sheets(this, box, 14, 'sea'));
@@ -973,10 +996,12 @@ export class World {
           );
         for (const s of schemes) yards.push(s.pool, s.works);
         if (polder) yards.push(polder.claim);
+        for (const a of abbeys) yards.push(a.claim);
         for (const f of cultivatedLand(this, rural, z, towns, trunks, waters, sites, yards)) {
           // Hedges belong to the uncut field. A reclaimed plot has a
           // ditch on its boundary and must not inherit a mainland hedge.
           if (polder && f.tags.barrier === 'hedge' && hits(polder.claim.box, f.box)) continue;
+          if (f.tags.barrier === 'hedge' && abbeys.some(a => hits(a.claim.box, f.box))) continue;
           if (fixtures && f.kind === 'line' && f.tags.highway) fixtures.paths.push(f);
           append(f);
         }
