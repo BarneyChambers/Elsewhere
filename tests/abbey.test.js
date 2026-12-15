@@ -68,6 +68,9 @@ test('a regional trip and a street-scale walk use every stair and retain their m
   assert.equal(steps, s.steps);
   for (const landing of s.landings) {
     const i = landing.abbey.index;
+    assert.equal(landing.p.length, 4);
+    close(dist(landing.p[2], landing.p[3]), 1.7);
+    if (i) close(dist(landing.p[0], landing.p[1]), 1.7);
     close(landing.structure.start, s.flightsDown[i].structure.heights[0]);
     if (i) close(landing.structure.start, s.flightsDown[i - 1].structure.heights[1]);
   }

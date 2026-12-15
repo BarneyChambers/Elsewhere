@@ -143,7 +143,11 @@ function inspectAbbey(f) {
   for (const step of flightsDown) {
     const [a, b] = step.p;
     const [high, base] = step.structure.heights;
-    trace.push([x(a), y(high)], [x(b), y(base)]);
+    trace.push(
+      ...site.landings[step.abbey.index].p.slice(0, -1).map(p => [x(p), y(high)]),
+      [x(a), y(high)],
+      [x(b), y(base)]
+    );
   }
   draw(trace, null, '#fff7e1', 7);
   draw(trace, null, sienna, 3.3);

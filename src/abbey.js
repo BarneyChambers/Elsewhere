@@ -276,13 +276,15 @@ export function abbeyOnRock(valley, sample) {
   for (let i = 0; i < count; i++) {
     const side = i % 2 ? -1 : 1;
     const y = 34 + i * pitch;
-    const a = at(-side * half, y),
-      b = at(side * half, y);
+    // Reserve a flat half-width at each corner. Otherwise a descending
+    // tread intersects the level turn at two different heights.
+    const a = at(-side * (half - 1.7), y),
+      b = at(side * (half - 1.7), y);
     const h = mix(summit, foot, (i + 1) / count);
     const landing = path(
       'turn/' + i,
       'turn',
-      i ? [previous, a] : [previous, at(-half, 28), a],
+      [previous, at(-side * half, i ? y - pitch : 28), at(-side * half, y), a],
       {
         highway: 'footway',
         width: '3.2',
@@ -311,7 +313,14 @@ export function abbeyOnRock(valley, sample) {
   });
   const footpath = walk(
     'path',
-    [previous, at((count % 2 ? 1 : -1) * half, end + 5), at(0, end + 5), at(0, end + 9), at(0, end + 26)],
+    [
+      previous,
+      at((count % 2 ? 1 : -1) * half, end),
+      at((count % 2 ? 1 : -1) * half, end + 5),
+      at(0, end + 5),
+      at(0, end + 9),
+      at(0, end + 26)
+    ],
     foot,
     'Pilgrim Way'
   );
