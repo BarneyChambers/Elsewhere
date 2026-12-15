@@ -1,5 +1,7 @@
 # Elsewhere and Elsewhere 3D ship together
 
+Start with [the code map](CODEMAP.md) and the [3D map](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/CODEMAP.md). Keep both current when adding, removing or moving code or changing a route. After staging the intended files, run `node tools/codemap.mjs` here and `pnpm codemap` in the game to check the complete inventory and cross-repository links.
+
 This is a standing project requirement. Treat every Elsewhere update as a paired change with [Elsewhere 3D](https://github.com/BarneyChambers/Elsewhere-3D). The game's `Elsewhere` submodule is the only source for both its world worker and embedded atlas. Never maintain a second generator.
 
 1. Check both working trees and the game's submodule first. Protect unrelated changes. Use the paired checkout configured in `git config --get elsewhere.game` or supply the 3D repo path to `node tools/pair.mjs`.

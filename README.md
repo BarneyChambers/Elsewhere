@@ -7,6 +7,7 @@
   <a href="#a-tour-of-the-world"><b>Gallery</b></a> &nbsp; · &nbsp;
   <a href="#how-the-layers-fit-together"><b>How it works</b></a> &nbsp; · &nbsp;
   <a href="#use-it-in-a-game"><b>Game API</b></a> &nbsp; · &nbsp;
+  <a href="CODEMAP.md"><b>Code map</b></a> &nbsp; · &nbsp;
   <a href="#export-a-district"><b>Exports</b></a> &nbsp; · &nbsp;
   <a href="docs/Readiness.md"><b>Release plan</b></a>
 </p>
