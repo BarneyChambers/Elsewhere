@@ -70,6 +70,24 @@ test('the same reclaimed land is dry below sea level in the coast survey, sea sh
   }
 });
 
+test('canal walls stop at each mouth, boat ramp and slip, with dry graded entries from the towpath', () => {
+  for (const site of [s, new World('Arden').lowlands()]) {
+    assert.ok(site.quays.length > 20);
+    for (const f of site.quays) {
+      close(f.structure.start, site.quay);
+      for (const p of f.p)
+        for (const c of site.canals)
+          assert.ok(dist(p, nearest(p, ...c.p)) >= c.width / 2 - 0.0001, f.id + ' runs into ' + c.id);
+    }
+    for (const { access } of site.stops)
+      for (let i = 0; i <= 20; i++) {
+        const p = lerp(access.p[0], access.p[1], i / 20);
+        assert.ok(!site.quays.some(q => contains(p, q.p)));
+        if (site === s) assert.ok(w.groundAt(...p) <= structureAt(access.structure, p) + 1e-6);
+      }
+  }
+});
+
 test('every doorway and landing can be reached from the pump without routing vehicles over footbridges', () => {
   const graph = roadGraph(fs, { mode: 'walk' }),
     car = roadGraph(fs);

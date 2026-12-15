@@ -279,6 +279,68 @@ function canalStreets(s, build, r) {
   });
   canalLandings(s, build, r);
   canalFrontages(s, build, r);
+  canalWalls(s, build);
+}
+
+// A level stone apron sits over each sloping bank. Survey the ends rather
+// than drawing long unbroken walls through tributaries and ferry ramps.
+function canalWalls(s, { at, plot }) {
+  const { X, Y, u, v, quay, W } = s;
+  const quays = (s.quays = []);
+  function wall(x, y, end, axis, side) {
+    const horizontal = axis === u;
+    const inland = (horizontal ? v : u).map(k => k * side);
+    const start = horizontal ? x : y;
+    const edge = metre => (horizontal ? at(metre, y) : at(x, metre));
+    // Leave a slip down to the original bank on long sections.
+    const cut = start + (end - start) * 0.32;
+    const spans =
+      end - start > 104
+        ? [
+            [start, cut - 2.4],
+            [cut + 2.4, end]
+          ]
+        : [[start, end]];
+    for (const [a, b] of spans) {
+      const p = add(edge(a), inland, 0.04);
+      const q = add(edge(b), inland, 0.04);
+      const ring = [p, q, add(q, inland, 4.86), add(p, inland, 4.86)];
+      if (side !== (horizontal ? 1 : -1)) ring.reverse();
+      quays.push(
+        plot(
+          'quay/' + quays.length,
+          'quay',
+          ring,
+          { man_made: 'quay', surface: 'paving_stones', material: 'stone' },
+          quay,
+          15,
+          { edge: [p, q], u: axis, inland }
+        )
+      );
+    }
+  }
+  for (const d of [-1, 1]) {
+    let start = 69;
+    for (let i = 0; i < X.length; i++) {
+      const x = X[i];
+      wall(start, d * 21, x - 14, u, d);
+      start = x + 14;
+      if (i) wall(X[i - 1] + 14, d * (Y - 13), x - 14, u, -d);
+      for (const side of [-1, 1]) {
+        const outer = (i === 0 && side < 0) || (i === 2 && side > 0);
+        const end = outer ? Y : Y - 17.9;
+        wall(x + side * 14, d < 0 ? -end : 25.9, d < 0 ? -25.9 : end, v, side);
+      }
+    }
+    wall(start, d * 21, W - 6, u, d);
+    const north = d * (Y + 13);
+    for (const [a, b] of [
+      [X[0] + 5.25, X[0] + 37.6],
+      [X[0] + 42.4, X[2] - 43.4],
+      [X[2] - 38.6, X[2] - 5.25]
+    ])
+      wall(a, north, b, u, d);
+  }
 }
 
 function waterfrontHouse(build, r, key, x, y, axis, w, d, h, street, number, type) {

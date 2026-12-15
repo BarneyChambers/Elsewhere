@@ -579,7 +579,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
     if (f.polder) {
       reclaimed.push(f);
       if (
-        ['boat', 'pipe', 'ditch', 'drain', 'canal', 'waterbus', 'isle', 'mill', 'landing', 'town'].includes(
+        ['boat', 'pipe', 'ditch', 'drain', 'canal', 'waterbus', 'isle', 'mill', 'landing', 'town', 'quay'].includes(
           f.polder.kind
         )
       )
@@ -1442,6 +1442,10 @@ function drawLowlands(ctx, fs, project, px, z) {
       );
     }
     if (k === 'landing') trace(f.p, '#876653', 1, '#dfba89');
+    if (k === 'quay') {
+      trace(f.p, '#b5af9c', 0.55, '#dbd5c5');
+      trace(a.edge, '#887e6b', Math.max(0.85, px * 0.51));
+    }
     if (k === 'mill') {
       const [x, y] = project(f.p[0]),
         size = clamp(7 * px, 7, 18);

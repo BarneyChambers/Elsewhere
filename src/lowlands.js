@@ -529,6 +529,15 @@ function tidalSample(w, x, y) {
     const { channel, bankDistance: d } = wet;
     const weight = channel.canal ? lowlandEase((d - 1.25) / 2.75) : lowlandEase((d - 0.26) / 4.35);
     h = mix(channel.level, h, weight);
+    const off = Math.abs(b) - s.Y;
+    if (off > 12 && off < 20.5 && channel.canal) {
+      const dx = Math.min(Math.abs(a - s.X[0] - 40), Math.abs(a - s.X[2] + 41));
+      // Cut a recess for the gangway. Its surveyed deck reaches the
+      // unmodified towpath at 20.5 m from the channel axis.
+      const deck = mix(1.17, s.quay, clamp((off - 12.56) / 7.94));
+      const cut = Math.min(h, deck - 0.19 * clamp((20.5 - off) / 1.9));
+      h = mix(cut, h, lowlandEase((dx - 2.5) / 1.6));
+    }
   }
   return { s, a, b, h, wet };
 }
