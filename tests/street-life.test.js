@@ -258,3 +258,41 @@ test('drivers wait for oncoming traffic then pass a kerbside car without clippin
   assert(car.p[0] > 25 && Math.abs(car.shift) < 0.01);
   assert(oncoming.p[0] < -25);
 });
+
+test('even a short approach to a badly parked car keeps a full body clear', () => {
+  const { sim, edges } = setup([main]);
+  const parked = { p: [0, 2.43], u: [-0.9, Math.sqrt(0.19)], curb: true };
+  const car = sim.enter(edges.find(east), 232, { speed: 6 });
+  const body = c =>
+    [
+      [1, 1],
+      [1, -1],
+      [-1, -1],
+      [-1, 1]
+    ].map(([x, y]) => add(add(c.p, c.u, x * 2.23), normal(c.u), y * 0.97));
+  for (let i = 0; i < 130; i++) {
+    tick(sim, i / 20, 0.05, { obstacles: [parked] });
+    assert(!overlaps(body(car), body(parked)));
+  }
+});
+
+test('a blocked path turns a walker back instead of walking through a prop', () => {
+  const { sim, edges } = setup([
+    road(
+      'walk',
+      [
+        [-90, 0],
+        [90, 0]
+      ],
+      { highway: 'footway' }
+    )
+  ]);
+  const person = sim.enter(edges.find(east), 87, { speed: 1.1 });
+  let closest = -100;
+  for (let i = 0; i < 170; i++) {
+    tick(sim, i / 20, 0.05, { walkable: p => p[0] < 0 });
+    closest = Math.max(closest, person.p[0]);
+  }
+  assert(closest < 0 && closest > -0.12);
+  assert(person.p[0] < -2 && person.u[0] < -0.9);
+});

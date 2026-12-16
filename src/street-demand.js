@@ -69,7 +69,7 @@ function fill(sim, ctx, edges, wanted, walk, initial) {
     }
     if (sim.travellers.some(a => dist2(a.p, p) < (walk && a.walk ? 2.4 : walk || a.walk ? 2.8 : 14) ** 2))
       continue;
-    if (ctx.obstacles?.some(o => dist2(p, o.p) < (walk ? 1.8 : 8) ** 2)) continue;
+    if (ctx.obstacles?.some(o => dist2(p, o.p) < (walk ? 1.8 : o.curb ? 14 : 8) ** 2)) continue;
     if (ctx.canPlace && !ctx.canPlace(p, e, walk ? 'walk' : 'drive')) continue;
     const speed = walk ? 1.19 : Math.min(e.limit * 0.58, (e.len - at) * 0.28);
     const c = sim.enter(e, at, { speed });

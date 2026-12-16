@@ -274,7 +274,7 @@ function directTraffic(agents) {
 // A turn can sweep across an adjacent fork even when their centre lines
 // never intersect. Check all four separating axes before committing motion.
 function overlapCar(c, b) {
-  if (c === b || b.walk) return false;
+  if (c === b || b.walk || !b.u) return false;
   const x = b.p[0] - c.p[0],
     y = b.p[1] - c.p[1];
   if (x * x + y * y > 31) return false;
@@ -332,7 +332,7 @@ function wear(sim, c, ctx) {
   c.target = 0;
   if (c.speed === 0) sim.strand(c, c.fault);
 }
-function moveTraveller(c, dt, agents) {
+function moveTraveller(c, dt, agents, ctx) {
   const old = c.speed;
   const accel = c.walk ? 1.5 : 2.25;
   c.speed = clamp(c.target, Math.max(0, old - 5 * dt), old + accel * dt);
@@ -363,7 +363,12 @@ function moveTraveller(c, dt, agents) {
     c.speed = Math.min(c.speed, c.edge.limit);
   }
   placeTraveller(c);
-  if (!c.walk && distance && agents.some(b => overlapCar(c, b))) {
+  const blocked =
+    distance &&
+    (c.walk
+      ? ctx.walkable && !ctx.walkable(c.p, c.y)
+      : agents.some(b => overlapCar(c, b)) || ctx.obstacles?.some(b => overlapCar(c, b)));
+  if (blocked) {
     if (crossing) {
       c.next = c.prev
         .slice(0, c.trips - trips - 1)
@@ -380,6 +385,7 @@ function moveTraveller(c, dt, agents) {
     c.y = y;
     c.speed = 0;
     c.waiting = 'queue';
+    if (c.walk) c.terminal = true;
     c.braking = true;
   } else c.metres += distance;
   c.stopped = c.speed < 0.18 ? c.stopped + dt : 0;
@@ -486,6 +492,6 @@ export class StreetLife {
       if (ctx.obstacles) for (const obj of ctx.obstacles) yieldTo(c, obj, this.travellers);
     }
     directTraffic(this.travellers);
-    for (const c of this.travellers) if (!c.incident) moveTraveller(c, dt, this.travellers);
+    for (const c of this.travellers) if (!c.incident) moveTraveller(c, dt, this.travellers, ctx);
   }
 }
