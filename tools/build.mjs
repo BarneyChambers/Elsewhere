@@ -65,6 +65,7 @@ const coreFiles = [
   'alignment',
   'express',
   'network',
+  'foothills',
   'grade',
   'pass-grade',
   'country-names',

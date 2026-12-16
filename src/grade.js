@@ -1,5 +1,6 @@
 import { islandSample } from './isles.js';
 import { settlementFold } from './relief.js';
+import { Foothills } from './foothills.js';
 import { coastalCeiling } from './geography.js';
 import { fallGround } from './drainage.js';
 import { canyonDetail } from './canyons.js';
@@ -45,6 +46,9 @@ function gradeSpline(fn, x, z, scale) {
 export class BuiltGround {
   constructor(w) {
     this.w = w;
+    // The game also creates a Relief subclass. Both views of one world
+    // share the same bounded control lattice.
+    this.hills = w.grade?.hills ?? new Foothills(w, gradeSpline, gradeBlend);
     this.sites = new Map();
     this.broad = new Map();
     this.samples = new Map();
@@ -107,6 +111,15 @@ export class BuiltGround {
     });
   }
   sample(x, z, t = this.w.terrainAt(x, z)) {
+    const h = this.localGrade(x, z, t);
+    if (t.island || t.ocean || t.water || t.polder || !this.w.grade) return h;
+    const gain = this.hillStrength(h);
+    return gain ? h + gain * this.hills.at(x, z) : h;
+  }
+  hillStrength(h) {
+    return gradeEase((h - 6) / 48) * (1 - gradeEase((h - 1250) / 250));
+  }
+  localGrade(x, z, t) {
     const h = t.elevation;
     if (t.island) return h;
     if (t.ocean || h <= 0) return 0;
@@ -166,6 +179,7 @@ export class BuiltGround {
   }
 
   clear() {
+    this.hills.clear();
     this.sites.clear();
     this.broad.clear();
     this.contours.clear();
@@ -179,12 +193,20 @@ export class BuiltGround {
     const h = ghostGround(this.w, x, z, this.baseHeight(x, z));
     return s ? utilityGrade(s, x, z, h) : h;
   }
-  baseHeight(x, z) {
+  // Industrial works and abandoned towns have to decide where to build
+  // before they can constrain the hills. Survey their unmodified datum.
+  sitingHeight(x, z) {
+    return this.baseHeight(x, z, (i, j) => {
+      const a = i * gradeStep, b = j * gradeStep;
+      return this.localGrade(a, b, this.w.terrainAt(a, b));
+    });
+  }
+  baseHeight(x, z, knots = this.fine) {
     const h = polderGround(
       this.w,
       x,
       z,
-      hydroGround(this.w, x, z, karstDetail(this.w, x, z, gradeSpline(this.fine, x, z, gradeStep)))
+      hydroGround(this.w, x, z, karstDetail(this.w, x, z, gradeSpline(knots, x, z, gradeStep)))
     );
     return canyonDetail(this.w, x, z, fallGround(this.w, x, z, h));
   }

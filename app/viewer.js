@@ -225,7 +225,7 @@ function updateHUD() {
       ? surface
       : surface +
         ' · ' +
-        biome.elevation +
+        (z >= 12 && !biome.water ? Math.round(lookupWorld.groundAt(...point)) : biome.elevation) +
         ' m elevation · ' +
         Math.round(biome.moisture * 100) +
         '% moisture index';

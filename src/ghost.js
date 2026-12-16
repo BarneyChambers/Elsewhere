@@ -114,8 +114,8 @@ function settleProspect(w, cell) {
       let ok = true;
       for (let z = -165; z <= 140 && ok; z += 38) for (let x = -140; x <= 140 && ok; x += 35) ok = dry(at(x, z));
       if (!ok || ![158, 196, 235, 270].every(z => dry(at(0, z)))) continue;
-      const floor = w.grade.baseHeight(...c),
-        lane = w.grade.baseHeight(...junction);
+      const floor = w.grade.sitingHeight(...c),
+        lane = w.grade.sitingHeight(...junction);
       if (Math.abs(floor - lane) > 10) continue;
       const name = placeName(regionAt(w, c).k, seed);
       const info = {
