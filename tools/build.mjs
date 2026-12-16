@@ -77,6 +77,7 @@ const coreFiles = [
   'express',
   'network',
   'countryside',
+  'foothills',
   'grade',
   'pass-grade',
   'country-names',

@@ -15,18 +15,23 @@ function siteFacts(site) {
   const score = n => String(Math.round(100 * n));
   const sheet = el('dl');
   const row = (a, b) => sheet.append(el('dt', null, a), el('dd', null, b));
-  const hill = site.water ? null : lookupWorld.hillsideAt(...site.p);
-  if (hill) site = { ...site, slope: hill.slope, aspect: hill.aspect, elevation: hill.elevation };
-  const m = site.elevation.toLocaleString('en-GB', { maximumFractionDigits: 2 }) + ' m';
+  const [x, y] = site.p;
+  const height = site.water ? site.elevation : lookupWorld.groundAt(x, y);
+  const m = height.toLocaleString('en-GB', { maximumFractionDigits: 1 }) + ' m';
   data.replaceChildren(el('h3', null, word(site.landform) + ' · ' + m));
   row('Cover', site.water ? word(site.water) : word(site.cover));
   if (!site.water) {
+    const hill = lookupWorld.hillsideAt(x, y);
+    const gx = (lookupWorld.groundAt(x + 16, y) - lookupWorld.groundAt(x - 16, y)) / 32;
+    const gy = (lookupWorld.groundAt(x, y + 16) - lookupWorld.groundAt(x, y - 16)) / 32;
+    const slope = Math.hypot(gx, gy);
+    const aspect = (Math.atan2(-gx, gy) * 180 / Math.PI + 360) % 360;
     const directions = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
     row(
-      'Slope',
-      (site.slope * 100).toFixed(1) +
+      'Ground slope',
+      (slope * 100).toFixed(1) +
         '%' +
-        (site.aspect === null ? '' : ' · ' + directions[Math.round(site.aspect / 45) % 8])
+        (slope < 0.0005 ? '' : ' · ' + directions[Math.round(aspect / 45) % 8])
     );
     if (hill) {
       row('Hillside', word(hill.position));

@@ -299,6 +299,11 @@ function reliefBlock(w, i, j, step) {
   const scale = RELIEF_SIZE * step;
   const countryside=step<183 ? w.grade?.lowlands?.raster((i*RELIEF_SIZE-.5)*step,(j*RELIEF_SIZE-.5)*step,RELIEF_SIZE,step) : null;
   const local = step < 106 ? formationsIn(w,[i*scale-step,j*scale-step,(i+1)*scale,(j+1)*scale]) : [];
+  // At street and district zooms shade the same ridges as the walking
+  // survey. Keep the cheap regional overview for continental map sheets.
+  const hills = step <= 82 ? w.grade?.hills?.raster(
+    (i * RELIEF_SIZE - 0.5) * step, (j * RELIEF_SIZE - 0.5) * step, RELIEF_SIZE, step
+  ) : null;
   const wetlands = step < 183 ? waterscapesIn(w, [i * scale - step, j * scale - step, (i + 1) * scale, (j + 1) * scale]) : [];
   const canyons =
     step < 183 ? canyonIn(w, [i * scale - step, j * scale - step, (i + 1) * scale, (j + 1) * scale]) : [];
@@ -319,6 +324,7 @@ function reliefBlock(w, i, j, step) {
         left = last;
       let h = ceiling ? taper(raw, ceiling(x, y), a.height) : raw;
       if(countryside)h+=countryside(x,y,h);
+      if (hills) h += w.grade.hillStrength(h) * hills(x + 1, y + 1);
       for (const site of sites) h = karstHeight(site, wx, wy, h);
       for (const site of canyons) h = canyonHeight(site, wx, wy, h);
       for (const site of wetlands) h = sampleWaterscape(site, wx, wy, h)?.height ?? h;

@@ -1,6 +1,7 @@
 import { islandSample } from './isles.js';
 import { Lowlands } from './countryside.js';
 import { settlementFold } from './relief.js';
+import { Foothills } from './foothills.js';
 import { coastalCeiling } from './geography.js';
 import { fallGround } from './drainage.js';
 import { canyonDetail } from './canyons.js';
@@ -55,6 +56,9 @@ export class BuiltGround {
   constructor(w) {
     this.w = w;
     this.lowlands = new Lowlands(w, gradeBlend);
+    // The game also creates a Relief subclass. Both views of one world
+    // share the same bounded control lattice.
+    this.hills = w.grade?.hills ?? new Foothills(w, gradeSpline, gradeBlend);
     this.sites = new Map();
     this.broad = new Map();
     this.samples = new Map();
@@ -119,6 +123,17 @@ export class BuiltGround {
     });
   }
   sample(x, z, t = this.w.terrainAt(x, z), rolling = true) {
+    const h = this.localGrade(x, z, t, rolling);
+    // Site selection precedes both fields. It must never ask either field
+    // to build a block while that same block is collecting its constraints.
+    if (!rolling || t.island || t.ocean || t.water || t.polder || !this.w.grade) return h;
+    const gain = this.hillStrength(h);
+    return gain ? h + gain * this.hills.at(x, z) : h;
+  }
+  hillStrength(h) {
+    return gradeEase((h - 6) / 48) * (1 - gradeEase((h - 1250) / 250));
+  }
+  localGrade(x, z, t, rolling) {
     const h = referenceElevation(t);
     if (t.island) return h;
     if (t.ocean || h <= 0) return 0;
@@ -180,6 +195,7 @@ export class BuiltGround {
 
   clear() {
     this.lowlands.clear();
+    this.hills.clear();
     this.sites.clear();
     this.broad.clear();
     this.contours.clear();
