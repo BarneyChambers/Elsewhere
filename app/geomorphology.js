@@ -220,13 +220,18 @@ function chartProfile(canvas, rows, index, mini = false) {
   const sel = rows[index];
   ctx.fillStyle = '#2a4944';
   ctx.fillText(
-    measure(dist(rows[0].p, rows.at(-1).p)) + '  ·  ' + low.toFixed(1) + '–' + high.toFixed(1) + ' m',
+    measure(rows.reduce((len, r, i) => len + (i ? dist(rows[i - 1].p, r.p) : 0), 0)) +
+      '  ·  ' +
+      low.toFixed(1) +
+      '–' +
+      high.toFixed(1) +
+      ' m',
     width * 0.5,
     height - 20
   );
   ctx.fillRect(x(index) - 1.4, top - 8, 2.8, bottom - top + 14);
   ctx.beginPath();
-  ctx.arc(x(index), y(sel.top), 10, 0, TAU);
+  ctx.arc(x(index), y(sel.inside ? sel.floor : sel.top), 10, 0, TAU);
   ctx.fillStyle = '#fff';
   ctx.fill();
   ctx.stroke();
@@ -249,6 +254,7 @@ function inspectFormation(f, selection) {
   canvas.height = 460;
   canvas.setAttribute('aria-label', word(m.name) + ' · surveyed elevation and material profile');
   let across = false,
+    follow = !!s.volume && ['passage', 'portal', 'shaft'].includes(f.formation.part),
     rows;
   const slider = el('input'),
     range = el('div', 'canyon-range'),
@@ -270,7 +276,14 @@ function inspectFormation(f, selection) {
   zoom.textContent = 'Centre on selected point';
   browse.textContent = 'Browse other formations';
   const where = el('p', 'geo-cat', m.prerequisites.join(' · '));
-  nav.append(range, output, turn, zoom, el('p', 'geo-note', m.description + ' ' + m.change), where);
+  const passage = el('button', 'facility-link');
+  passage.onclick = () => {
+    follow = !follow;
+    section();
+  };
+  nav.append(range, output, turn);
+  if (s.volume) nav.append(passage);
+  nav.append(zoom, el('p', 'geo-note', m.description + ' ' + m.change), where);
   if (window === window.parent) nav.append(link);
   else nav.append(el('p', 'geo-note', 'Centre on the selected point, then use Travel here or Play here.'));
   nav.append(browse);
@@ -281,13 +294,21 @@ function inspectFormation(f, selection) {
     chartProfile(canvas, rows, i);
     const measureAt = landformShape((x, y) => lookupWorld.groundAt(x, y), ...q.p);
     output.textContent = [
-      q.top.toFixed(1) + ' m',
+      q.top.toFixed(1) + (q.ceiling != null ? ' m surface' : ' m'),
       word(q.unit),
       word(q.material),
       (measureAt.slope * 100).toFixed(1) + '% slope',
       measureAt.shape,
       q.waterLevel != null ? 'water ' + q.waterLevel.toFixed(1) + ' m' : '',
-      q.ceiling != null ? 'roof clearance ' + (q.ceiling - q.floor).toFixed(1) + ' m' : ''
+      q.ceiling != null
+        ? 'floor ' +
+          q.floor.toFixed(1) +
+          ' m · ceiling ' +
+          q.ceiling.toFixed(1) +
+          ' m · clearance ' +
+          (q.ceiling - q.floor).toFixed(1) +
+          ' m'
+        : ''
     ]
       .filter(Boolean)
       .join(' · ');
@@ -297,14 +318,38 @@ function inspectFormation(f, selection) {
         seed: state.seed,
         x: q.p[0].toFixed(3),
         y: q.p[1].toFixed(3),
-        formation: s.id
+        formation: s.id,
+        ...(follow && {
+          alt: (q.floor + 1.86).toFixed(3),
+          yaw: (
+            (Math.atan2(
+              rows[Math.min(i + 3, rows.length - 1)].p[0] - rows[Math.max(0, i - 1)].p[0],
+              rows[Math.max(0, i - 1)].p[1] - rows[Math.min(i + 3, rows.length - 1)].p[1]
+            ) *
+              180) /
+            Math.PI
+          ).toFixed(2),
+          pitch: 3,
+          level: 1
+        })
       });
     requestPaint();
   }
   function section() {
-    rows = lookupWorld.formationSection(s.id, { samples: 161, across });
+    rows = follow
+      ? lookupWorld.formationRoute(s.id)
+      : lookupWorld.formationSection(s.id, { samples: 161, across });
+    turn.hidden = follow;
+    passage.textContent = follow ? 'Return to straight section' : 'Follow the passage floor';
+    link.textContent = follow ? 'Enter the passage in Elsewhere 3D' : 'Open this point in Elsewhere 3D';
+    slider.max = rows.length - 1;
     turn.textContent = across ? 'View along the axis' : 'View across the axis';
-    if (selection) {
+    if (follow) {
+      slider.value = selection
+        ? rows.reduce((best, r, i) => (dist(r.p, selection) < dist(rows[best].p, selection) ? i : best), 0)
+        : 0;
+      selection = null;
+    } else if (selection) {
       const [u, v] = formLocal(s, ...selection);
       slider.value = clamp(Math.round(80 + 80 * (across ? v / s.b : u / s.a)), 0, 160);
       selection = null;

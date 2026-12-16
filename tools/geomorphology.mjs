@@ -10,6 +10,23 @@ const data = name => resolve(base, 'docs/geomorphology', name);
 const load = name => JSON.parse(readFileSync(data(name), 'utf8'));
 const gds = load('gds.json');
 const graph = load('relationships.json');
+const verified = load('validation.json');
+const surveyEvidence = {
+  aeolian: [
+    'aeolian',
+    'assemblages',
+    'geomorphology',
+    'geomorphology',
+    'Static wind flux proxy. The walking mesh samples the sand surface every two metres.'
+  ],
+  vault: [
+    'rock-volume',
+    'vaults',
+    'vaults',
+    'vaults',
+    'Drained rock volume with a single interval above each floor point. No active flow or continuing growth.'
+  ]
+};
 const ranks = ['catalogued', 'modelled', 'generated', 'integrated', 'rendered', 'playable', 'validated'];
 const unique = a => [...new Set(a)];
 const contextual = {
@@ -297,6 +314,8 @@ export function registry() {
     if (!t.geometry.requirements.length && t.roles.length) t.geometry.requirements.push('surface');
   }
   priorWork(index);
+  for (const id of Object.keys(verified))
+    if (!Object.hasOwn(formationModels, id)) throw Error('Orphaned validation ' + id);
   for (const model of Object.values(formationModels)) {
     const t = index.get(model.id);
     if (!t) throw Error('Unregistered survey ' + model.id);
@@ -312,14 +331,34 @@ export function registry() {
     };
     t.associates = unique([...t.associates, ...model.associates]);
     t.change = model.change;
-    t.fidelity = 'integrated';
+    const engine = model.engine ?? model.family;
+    const [generator, suite, renderer, paired, limit] = surveyEvidence[engine];
+    const examples = verified[t.id];
+    t.fidelity = examples ? 'validated' : 'integrated';
     t.implementation = {
       ...defaultEvidence(),
-      generator: 'src/aeolian.js',
+      generator: 'src/' + generator + '.js',
       atlas: 'src/form-survey.js',
-      tests: ['tests/assemblages.test.js']
+      tests: ['tests/' + suite + '.test.js', ...(examples ? ['3D/tests/' + paired + '.test.mjs'] : [])],
+      ...(examples && { examples, renderer3d: 'src/' + renderer + '.js', physics: 'src/space.js' })
     };
-    t.limitation = 'Static survey with no time integration';
+    t.limitation = limit;
+  }
+  for (const [id, parents, shape] of [
+    ['stalactite', ['cave-chamber'], 'Roof-fed calcite pendant with narrow lower tip'],
+    ['stalagmite', ['cave-chamber'], 'Floor mound tapering up beneath a drip'],
+    ['cave-column', ['cave-chamber'], 'Continuous connected deposit at a fused contact'],
+    ['breakdown-pile', ['collapse-chamber'], 'Asymmetric talus below a breached roof'],
+    ['lava-skylight', ['lava-tube'], 'Roof loss along a cooled flow tube']
+  ]) {
+    const t = index.get(id),
+      parent = index.get(parents[0]);
+    t.processes = [id === 'breakdown-pile' || id === 'lava-skylight' ? 'roof failure' : 'drip deposition'];
+    t.prerequisites = parents;
+    t.geometry = { requirements: ['rock-volume'], morphology: shape, scale: 'local' };
+    t.fidelity = parent.fidelity === 'validated' ? 'rendered' : 'integrated';
+    t.implementation = { ...parent.implementation, dependencies: parents, examples: [], physics: null };
+    t.limitation = 'Part of the parent survey. No independent distribution or growth simulation.';
   }
   for (const id of [
     'mid-ocean-ridge',
@@ -352,6 +391,8 @@ export function registry() {
 }
 
 export function auditRegistry(all, game = null) {
+  if (!Array.isArray(all) || !all.length || all.some(t => !t || typeof t !== 'object'))
+    return ['invalid registry'];
   const issues = [],
     index = new Map(all.map(t => [t.id, t])),
     seen = new Set();
@@ -359,9 +400,39 @@ export function auditRegistry(all, game = null) {
     families = new Set(['reference', ...Object.keys(graph.families)]);
   for (const t of all) {
     const bad = reason => issues.push(t.id + ' · ' + reason);
+    const words = arr => Array.isArray(arr) && arr.every(v => typeof v === 'string' && v.trim().length > 0);
+    const ev = t.implementation;
     if (seen.has(t.id)) bad('duplicate ID');
     seen.add(t.id);
-    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(t.id) || !t.name) bad('invalid identity');
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(t.id) || !words([t.name, t.id])) bad('invalid identity');
+    if (
+      ![
+        'families',
+        'roles',
+        'environments',
+        'parents',
+        'subtypes',
+        'parts',
+        'partOf',
+        'associates',
+        'redirects',
+        'successors',
+        'predecessors',
+        'processes',
+        'prerequisites'
+      ].every(k => words(t[k])) ||
+      !words(t.geometry?.requirements) ||
+      !words(ev?.tests) ||
+      !words(ev?.dependencies) ||
+      !Array.isArray(ev?.examples) ||
+      !Array.isArray(t.source?.pages) ||
+      !words(t.source?.reading) ||
+      !words([t.source?.document]) ||
+      !['generator', 'atlas', 'renderer3d', 'physics'].every(k => ev[k] === null || words([ev[k]]))
+    ) {
+      bad('malformed evidence, taxonomy or source');
+      continue;
+    }
     if (
       !t.source ||
       (t.gds && !t.source.pages.length) ||
@@ -410,7 +481,7 @@ export function auditRegistry(all, game = null) {
     ])
       if (p) paths.add(p);
     for (const s of e.examples)
-      if (!s.seed || !Array.isArray(s.p) || s.p.length !== 2 || !s.p.every(Number.isFinite))
+      if (!words([s?.seed, s?.id]) || !Array.isArray(s.p) || s.p.length !== 2 || !s.p.every(Number.isFinite))
         bad('invalid example');
   }
   const done = new Set(),
@@ -419,12 +490,17 @@ export function auditRegistry(all, game = null) {
     if (done.has(id)) return;
     if (visiting.has(id)) return issues.push(id + ' · parent cycle');
     visiting.add(id);
-    for (const p of index.get(id)?.parents || []) visit(p);
+    const list = index.get(id)?.parents;
+    if (Array.isArray(list)) for (const p of list) visit(p);
     visiting.delete(id);
     done.add(id);
   }
   for (const t of all) visit(t.id);
   for (const path of paths) {
+    if (!/^(3D\/)?(src|tests|app)\/[A-Za-z0-9_./-]+$/.test(path) || path.includes('..')) {
+      issues.push('invalid evidence path ' + path);
+      continue;
+    }
     if (path.startsWith('3D/') && !game) continue;
     const file = path.startsWith('3D/') ? resolve(game, path.slice(3)) : resolve(base, path);
     if (!existsSync(file)) issues.push('missing evidence file ' + path);

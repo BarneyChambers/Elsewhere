@@ -1,0 +1,10 @@
+{
+  "barchan-dune": [{"seed":"Halcyon","id":"formation/-60/80/barchan-dune","p":[-589272,801322]}],
+  "parabolic-dune": [{"seed":"Halcyon","id":"formation/-47/85/parabolic-dune","p":[-465378,852586]}],
+  "transverse-dune": [{"seed":"Halcyon","id":"formation/-58/62/transverse-dune","p":[-572177,623372]}],
+  "longitudinal-dune": [{"seed":"Halcyon","id":"formation/-75/145/longitudinal-dune","p":[-741271,1450693]}],
+  "star-dune": [{"seed":"Halcyon","id":"formation/-61/46/star-dune","p":[-599816,463404]}],
+  "reversing-dune": [{"seed":"Halcyon","id":"formation/-52/77/reversing-dune","p":[-515035,768270]}],
+  "deflation-basin": [{"seed":"Halcyon","id":"formation/-53/123/deflation-basin","p":[-525088,1231460]}],
+  "yardang": [{"seed":"Halcyon","id":"formation/-88/109/yardang","p":[-873029,1088230]}]
+}

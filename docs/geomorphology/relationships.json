@@ -11,6 +11,9 @@
     "wind": ["USGS · Dunes","https://pubs.usgs.gov/gip/deserts/dunes/"],
     "dune": ["NPS · Dune types","https://home.nps.gov/grsa/learn/nature/dune-types.htm"],
     "mars": ["USGS · Modern Mars geomorphology","https://www.usgs.gov/publications/modern-mars-geomorphological-activity-driven-wind-frost-and-gravity"],
+    "passages": ["JNCC · British karst and cave development, figure 1.6","https://data.jncc.gov.uk/data/c144ac6d-f6d0-44e6-8356-62b6a9d62c96/gcr-v12-karst-and-caves-of-great-britain-c0-c1.pdf#page=22"],
+    "openings": ["NPS · Arches National Park geodiversity","https://www.nps.gov/articles/nps-geodiversity-atlas-arches-national-park-utah.htm"],
+    "conduits": ["NPS · Lava caves and tubes","https://www.nps.gov/subjects/caves/lava-caves-or-tubes.htm"],
     "solution": ["USGS · Karst aquifers","https://www.usgs.gov/mission-areas/water-resources/science/karst-aquifers"],
     "cave": ["NPS · Cave geology in depth","https://www.nps.gov/grba/planyourvisit/cave-geology-in-depth.htm"],
     "conduit": ["NPS · Mammoth Cave development","https://www.nps.gov/maca/learn/nature/how-mammoth-cave-formed.htm"],
@@ -63,13 +66,13 @@
     "karst": {
       "title": "Karst and dissolution",
       "scope": [["doline","sinkhole"],["uvala"],["polje"],["limestone-pavement","pavement-karst"],["karren","solution-groove"],["tower-karst"],["cone-karst"],["cockpit-karst"],["blind-valley"],["losing-stream"],["resurgence"],["karst-conduit"],["cave-chamber"],["phreatic-passage"],["vadose-passage"],["vertical-shaft"],["collapse-chamber"],["natural-bridge"],["cenote"],["speleothem"],["travertine"],["tufa"],["evaporite-karst"]],
-      "sources": ["solution","cave","conduit"],
-      "related": ["solution-cave","breakdown-pile","karst-window","cave-sump","cave-pool","flank-margin-cave","keyhole-passage","cave-canyon","ponor","vadose-trench","cover-collapse-sinkhole","cover-subsidence-sinkhole","solution-pan","clint","grike","rillenkarren","karrenfield","stalactite","stalagmite","cave-column","flowstone","rimstone-dam","soda-straw","helictite","gypsum-cave","salt-cave","drip-curtain"]
+      "sources": ["solution","cave","conduit","passages"],
+      "related": ["solution-cave","dry-valley","breakdown-pile","karst-window","cave-sump","cave-pool","flank-margin-cave","keyhole-passage","cave-canyon","ponor","vadose-trench","cover-collapse-sinkhole","cover-subsidence-sinkhole","solution-pan","clint","grike","rillenkarren","karrenfield","stalactite","stalagmite","cave-column","flowstone","rimstone-dam","soda-straw","helictite","gypsum-cave","salt-cave","drip-curtain"]
     },
     "volcanic": {
       "title": "Volcanic and geothermal geomorphology",
       "scope": [["shield-volcano"],["stratovolcano"],["cinder-cone"],["lava-dome"],["caldera"],["maar"],["tuff-ring"],["fissure-vent"],["flood-basalt-plateau"],["lava-field"],["lava-tube"],["volcanic-plug"],["dike","sill"],["ash-field"],["lahar"],["volcanic-neck"],["geothermal-field"],["hot-spring"],["geyser"],["fumarole"],["mud-pot"],["travertine-terrace"],["hydrothermal-alteration"]],
-      "sources": ["maar","fissure","tube","lava"],
+      "sources": ["maar","fissure","tube","lava","conduits"],
       "related": ["andesite","basalt","rhyolite","lava-lake","lava-levee","lava-skylight","lava-cascade","rootless-cone","tuff-cone","fissure-ridge","resurgent-caldera","nested-caldera","caldera-lake","ignimbrite-plateau","welded-ignimbrite","columnar-joints","volcanic-bomb","geothermal-sinter","sinter-apron","geyserite","solfatara","warm-spring","steam-vent","hot-pool","geothermal-mud-volcano","plateau-basalt","subvolcanic-intrusion","tuya"]
     },
     "coastal": {
@@ -87,8 +90,8 @@
     "hillslope": {
       "title": "Hillslope, gravitational, and weathering formations",
       "scope": [["main-scarp","minor-scarp"],["slump-block"],["debris-flow"],["talus-cone"],["scree-slope"],["rockfall-deposit"],["colluvial-fan"],["creep-terrace"],["terracettes"],["ridge"],["spur"],["saddle"],["notch"],["cliff"],["tor"],["tafoni"],["exfoliation-dome"],["weathering-pit"],["boulder"],["boulder-field","block-field"],["jointed-cliff"],["earth-pillar","hoodoo"],["differential-erosion"]],
-      "sources": ["slide","tafoni"],
-      "related": ["head-scarp","toe-bulge","landslide-dam","counter-slope-bench","rockslide","debris-tongue","runout-lobe","earthflow-lobe","block-slope","talus-apron","weathering-rind","corestone","spheroidal-weathering","honeycomb-weathering","pedestal-rock","balanced-rock","rock-arch","hoodoo-cap","fluting","exfoliation-sheet","bornhardt","koppie","stone-stripe","gnamma"]
+      "sources": ["slide","tafoni","openings"],
+      "related": ["head-scarp","toe-bulge","landslide-dam","counter-slope-bench","rockslide","debris-tongue","runout-lobe","earthflow-lobe","block-slope","talus-apron","weathering-rind","corestone","spheroidal-weathering","honeycomb-weathering","pedestal-rock","balanced-rock","stone-pillar","rock-arch","hoodoo-cap","fluting","exfoliation-sheet","bornhardt","koppie","stone-stripe","gnamma"]
     },
     "wetlands": {
       "title": "Lakes, wetlands, and hydrological basins",

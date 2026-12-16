@@ -50,3 +50,26 @@ test('coverage is derived from evidence and cannot promote a name to a playable 
   assert.ok(faults.some(f => f.includes('parent')));
   assert.ok(faults.some(f => f.includes('duplicate')));
 });
+
+import { World } from '../src/world.js';
+
+test('verified addresses replay their named model in the production generator', () => {
+  const all = registry(),
+    worlds = new Map();
+  const records = all.filter(t => t.fidelity === 'validated');
+  assert.ok(records.length >= 8);
+  for (const t of records) {
+    for (const { seed, id, p } of t.implementation.examples) {
+      if (!worlds.has(seed)) worlds.set(seed, new World(seed));
+      const w = worlds.get(seed);
+      assert.equal(w.formationAt(...p)?.id, id);
+      assert.equal(w.formation(id)?.model, t.id);
+      assert.deepEqual(w.formation(id).p, p);
+    }
+  }
+  const malformed = structuredClone(records[0]);
+  malformed.implementation.tests = null;
+  malformed.parents = {};
+  assert.ok(auditRegistry([malformed]).some(e => e.includes('malformed')));
+  assert.ok(auditRegistry([null]).length);
+});

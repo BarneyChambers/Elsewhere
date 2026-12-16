@@ -2057,9 +2057,12 @@ function drawLandformCharts(ctx,fs,project,z) {
     const part=f.formation.part;
     if (part==='extent') continue;
     ctx.beginPath();
-    if(part==='site') {
-      ctx.arc(...project(f.p[0]),3.35,0,Math.PI*2);
-      ctx.fillStyle='#784a2c';
+    if(part==='deposit'&&z<18)continue;
+    ctx.setLineDash([]);
+    if(f.kind==='point') {
+      const radius=part==='deposit'?1.45:part==='site'?3.35:4.55;
+      ctx.arc(...project(f.p[0]),radius,0,Math.PI*2);
+      ctx.fillStyle=part==='portal'?'#14283b':part==='shaft'?'#148283':part==='deposit'?'#cc995f':'#784a2c';
       ctx.strokeStyle='#fff9e8';
       ctx.lineWidth=1.6;
       ctx.fill();
@@ -2074,6 +2077,14 @@ function drawLandformCharts(ctx,fs,project,z) {
       }
       ctx.strokeStyle=wet?'#48889c':part==='contour'?'#845c36ab':'#694428';
       ctx.lineWidth=part==='contour'?(z<15?.68:1.05):1.45;
+      if(part==='passage'){
+        ctx.lineWidth=4.8;
+        ctx.strokeStyle='#fff8dfcf';
+        ctx.stroke();
+        ctx.setLineDash([5,3]);
+        ctx.lineWidth=2.6;
+        ctx.strokeStyle='#2e3a54';
+      }
     }
     ctx.stroke();
   }

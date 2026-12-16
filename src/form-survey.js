@@ -1,6 +1,7 @@
 // Vector contours in the atlas and exports are cut from the analytical
 // terrain, in the site frame, before any screen or sector clipping.
-import { TAU, line, point, polygon } from './math.js';
+import { TAU, line, point, polygon, dist } from './math.js';
+import { vaultRoute, vaultDeposits } from './rock-volume.js';
 import { formPoint } from './landform-math.js';
 import { formationModels, formationSample } from './landforms.js';
 
@@ -142,6 +143,81 @@ function chartFormation(s) {
           { 'formation:id': s.id, contour: 'elevation', ele: String(h) },
           extra('contour')
         )
+      )
+    );
+  }
+  if (s.volume) fs.push(...surveyPassage(s, extra));
+  return fs;
+}
+
+function surveyPassage(s, extra) {
+  const rows = vaultRoute(s),
+    first = rows.findIndex(r => r.inside);
+  const last = rows.findLastIndex(r => r.inside);
+  const gallery = rows.slice(first, last + 1);
+  const id = s.id;
+  const length = gallery.reduce((d, q, i) => d + (i ? dist(q.p, gallery[i - 1].p) : 0), 0);
+  const clearance = Math.min(...gallery.filter(q => q.inside).map(q => q.ceiling - q.floor));
+  const outline = { 'formation:id': id, passage: s.model, geological: s.rock };
+  const fs = [
+    line(
+      id + '/passage',
+      gallery.map(r => r.p),
+      {
+        ...outline,
+        location: 'underground',
+        layer: '-1',
+        length: length.toFixed(2),
+        min_clearance: clearance.toFixed(2),
+        'floor:profile': gallery.map(r => r.floor.toFixed(2)).join(','),
+        'ceiling:profile': gallery.map(r => (r.inside ? r.ceiling.toFixed(2) : '')).join(',')
+      },
+      extra('passage')
+    )
+  ];
+  for (const [i, r] of (s.volume.blind ? [gallery[0]] : [gallery[0], gallery.at(-1)]).entries()) {
+    fs.push(
+      point(
+        id + '/portal/' + i,
+        r.p,
+        {
+          ...outline,
+          ...(s.volume.blind ? { man_made: 'adit' } : { natural: 'cave_entrance' }),
+          ele: r.floor.toFixed(2),
+          height: (r.ceiling - r.floor).toFixed(2)
+        },
+        extra('portal')
+      )
+    );
+  }
+  for (const [i, [t]] of s.volume.windows.entries()) {
+    const u = t * s.volume.half;
+    const r = gallery.filter(q => !q.inside).sort((a, b) => Math.abs(a.u - u) - Math.abs(b.u - u))[0];
+    if (r)
+      fs.push(
+        point(
+          id + '/window/' + i,
+          r.p,
+          { ...outline, opening: s.model === 'lava-tube' ? 'skylight' : 'shaft', 'floor:ele': r.floor.toFixed(2) },
+          extra('shaft')
+        )
+      );
+  }
+  for (const d of vaultDeposits(s)) {
+    fs.push(
+      point(
+        d.id,
+        d.p,
+        {
+          ...outline,
+          location: 'underground',
+          layer: '-1',
+          speleothem: d.kind,
+          material: 'calcite',
+          min_ele: d.y0.toFixed(2),
+          max_ele: d.y1.toFixed(2)
+        },
+        { ...extra('deposit'), detail: 18 }
       )
     );
   }

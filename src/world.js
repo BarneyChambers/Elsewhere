@@ -1,5 +1,5 @@
 import { formationFeatures, formationMarker } from './form-survey.js';
-import { formationAt, formationsIn, formationById, formationSection, formationExamples } from './landforms.js';
+import { formationAt, formationsIn, formationById, formationSection, formationExamples, formationRoute, subsurfaceAt } from './landforms.js';
 import { seafloorAt } from './bathymetry.js';
 import { rockClimate } from './tectonics.js';
 import { parentMaterial } from './material.js';
@@ -304,6 +304,12 @@ export class World {
   }
   formationSection(id,options) {
     return formationSection(this,id,options);
+  }
+  formationRoute(id) {
+    return formationRoute(this,id);
+  }
+  subsurfaceAt(x,y) {
+    return subsurfaceAt(this,x,y);
   }
   formationExamples(model,options) {
     return formationExamples(this,model,options);

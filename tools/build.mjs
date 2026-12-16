@@ -37,6 +37,8 @@ const coreFiles = [
   'bathymetry',
   'landform-math',
   'aeolian',
+  'cavities',
+  'rock-volume',
   'landforms',
   'form-survey',
   'relief',

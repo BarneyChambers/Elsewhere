@@ -1,4 +1,5 @@
 export { formationModels, formationSample } from './landforms.js';
+export { vaultFaces, vaultRoute, vaultDeposits, vaultInterval, depositRadius } from './rock-volume.js';
 export { formPoint, formLocal, landformShape } from './landform-math.js';
 export { GENERATOR_ID } from './revision.js';
 export { SAVE_SCHEMA, MAX_SAVE_BYTES, saveWorld, readWorldSave, restoreWorld } from './saves.js';

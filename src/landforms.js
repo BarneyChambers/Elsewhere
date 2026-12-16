@@ -33,12 +33,14 @@ import { canyonIn } from './canyons.js';
 import { waterscapesIn } from './waterscapes.js';
 import { onIslandShelf } from './isles.js';
 import { windChoice, windForms, windRelief } from './aeolian.js';
+import { cavityModels, cavityChoice, cavitySurvey, cavityAxis } from './cavities.js';
+import { vaultRelief, vaultRoute, vaultDeposits } from './rock-volume.js';
 import { formPoint, formLocal, ramp01, fadeToGround } from './landform-math.js';
 
-export const formationModels = { ...windForms };
+export const formationModels = { ...windForms, ...cavityModels };
 const landformPitch = 9952,
   maxRadius = 1380;
-const samplers = { aeolian: windRelief };
+const samplers = { aeolian: windRelief, vault: vaultRelief };
 
 function proposalPoint(w, i, j) {
   const seed = gridHash(w.s + 164533, i, j);
@@ -79,6 +81,8 @@ function proposalAt(w, cell) {
     }
   };
   windChoice(c, offer);
+  // Where active sand is absent, inspect the bedrock for older openings.
+  if (!winner) cavityChoice(c, seed, offer);
   if (!winner) return (cell.proposal = null);
   const m = formationModels[winner],
     [length, width, rise] = m.dimensions;
@@ -150,7 +154,7 @@ function surveyFormation(w, cell, q) {
   const fall = Math.hypot(dx, dy) / (6 * r);
   if (hi - lo > r * 0.32 + 18) return null;
   const downhill = fall > 0.0001 ? unit([dx, dy]) : dir(c.strike);
-  const axis = c.wind.axis;
+  const axis = m.engine === 'vault' ? cavityAxis(c, model, downhill) : c.wind.axis;
   const side = normal(axis);
   const box = centerBox(p, Math.hypot(q.a * axis[0], q.b * side[0]), Math.hypot(q.a * axis[1], q.b * side[1]));
   const id = 'formation/' + i + '/' + j + '/' + model;
@@ -170,6 +174,10 @@ function surveyFormation(w, cell, q) {
     rock: c.rock,
     phase: TAU * roll(seed, 8)
   };
+  if (m.engine === 'vault') {
+    if ((model === 'lava-tube' && fall < 0.003) || (model === 'adit' && fall < 0.009)) return null;
+    s.volume = cavitySurvey(s, m);
+  }
   return immutableSurvey(s);
 }
 
@@ -286,7 +294,7 @@ export function formationSample(s, x, y, base) {
   const t = clamp((1 - r2) / 0.5);
   const scuff = t < 1 ? 0.91 * noise(s.seed + 802, u / 66, v / 73) : 0;
   const weight = ramp01(t + t * (1 - t) * scuff);
-  const field = samplers[s.family](s, u, v);
+  const field = samplers[formationModels[s.model].engine ?? s.family](s, u, v);
   let coverage = weight;
   if (s.family === 'aeolian') {
     const along = (x - s.p[0]) * s.downhill[0] + (y - s.p[1]) * s.downhill[1];
@@ -300,7 +308,8 @@ export function formationSample(s, x, y, base) {
   const floor = fadeToGround(base, field.level, weight);
   const waterLevel = field.waterLevel;
   const water = Number.isFinite(waterLevel) && waterLevel > floor;
-  return { ...field, floor, top: floor, weight, coverage, water, waterLevel: water ? waterLevel : null };
+  const top = field.roof == null ? floor : Math.max(floor, field.roof);
+  return { ...field, floor, top, weight, coverage, water, waterLevel: water ? waterLevel : null };
 }
 
 export function formationHeight(w, x, y, h) {
@@ -321,6 +330,7 @@ export function formationTerrain(w, x, y, t) {
     material: a.material,
     unit: a.unit,
     cover: a.cover,
+    ...(a.roof != null && { floorElevation: a.floor, ceiling: a.ceiling, roofElevation: a.top }),
     referenceElevation: t.elevation,
     elevation: Math.round(a.top),
     exposed: a.cover === 'bare_rock'
@@ -351,12 +361,37 @@ export function formationSection(w, id, { samples = 129, offset = 0, across = fa
       u,
       v,
       top,
-      floor: top,
-      ceiling: null,
+      floor: f?.ceiling > f?.floor ? f.floor : top,
+      ceiling: f?.ceiling > f?.floor ? f.ceiling : null,
       waterLevel: f?.waterLevel ?? null,
       material: f?.material ?? s.rock,
       unit: f?.unit ?? 'country-rock'
     });
   }
   return rows;
+}
+
+export function formationRoute(w, id) {
+  return vaultRoute(formationById(w, id));
+}
+
+export function subsurfaceAt(w, x, y) {
+  const s = w.formationAt(x, y);
+  if (!s?.volume) return null;
+  const q = formationSample(s, x, y, s.level);
+  if (q.ceiling == null || q.ceiling <= q.floor) return null;
+  return {
+    id: s.id,
+    model: s.model,
+    rock: s.rock,
+    unit: q.unit,
+    floor: q.floor,
+    ceiling: q.ceiling,
+    roof: q.top,
+    clearance: q.ceiling - q.floor,
+    thickness: q.top - q.ceiling,
+    deposits: vaultDeposits(s, [x, y, x, y])
+      .filter(d => Math.hypot(x - d.p[0], y - d.p[1]) <= Math.max(d.r0, d.r1))
+      .map(d => d.id)
+  };
 }
