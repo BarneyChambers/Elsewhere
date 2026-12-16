@@ -14,6 +14,8 @@ For a terrain change, check the surface and any structures above or below it. Fo
 
 The [rolling lowlands and road profiles](../docs/Elevations.md) apply across districts. The 3D terrain grid and the atlas raster both sample [the same hillside field](../src/countryside.js).
 
+For ordinary streets and homes, follow [architectural generation](../architecture/Architecture.md) from the [lot rules](../src/fabric.js) into [building geometry](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/buildings.js). Compare the [atlas checks](../tests/fabric.test.js) with the [3D seed renders](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/architecture-integration.test.mjs).
+
 ## Geography index
 
 ### Valleys and rock

@@ -1,0 +1,105 @@
+// The graph is much larger than the executable subset. Give every node an
+// explicit row. An implemented child never promotes its parent or siblings.
+import { writeFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
+import { pathToFileURL } from 'node:url';
+import { createHash } from 'node:crypto';
+import { FABRIC_VERSION, fabricCatalog, roundCatalog, fabricConcepts } from '../src/fabric.js';
+import { roofDetailCatalog } from '../src/roof-details.js';
+import { roofLifeCatalog } from '../src/roof-life.js';
+import { stairCatalog } from '../src/stair-concepts.js';
+import { masonryCatalog } from '../src/masonry.js';
+import { courtCatalog } from '../src/courts.js';
+import { rainCatalog } from '../src/rain.js';
+import { entranceCatalog } from '../src/entrance.js';
+import { readArchive, studyParcel } from './fabric-lab.mjs';
+
+const facets = {
+  ...fabricCatalog, round: roundCatalog, masonry: masonryCatalog,
+  detail: roofDetailCatalog, terrace: roofLifeCatalog, stair: stairCatalog, court: courtCatalog, rain: rainCatalog,
+  entrance: entranceCatalog
+};
+const routes = {
+  tradition: ['aat-styles#districtBays', 'architecture-integration'],
+  roof: ['aat-roofs#drawAatRoof', 'aat-roofs'],
+  wall: ['buildings#building', 'architecture-integration'],
+  cover: ['buildings#building', 'architecture-integration'],
+  type: ['buildings#building', 'architecture-integration'],
+  foundation: ['aat-foundations#footing', 'architecture-integration'],
+  structure: ['aat-facades#articulateFacade', 'aat-facades'],
+  outlet: ['aat-foundations#roofOutlet', 'architecture-integration'],
+  plan: ['aat-layouts#orientHome', 'aat-interiors'],
+  round: ['aat-round#roundFrame', 'aat-round'],
+  masonry: ['aat-masonry#masonryCourses', 'aat-masonry'],
+  court: ['aat-courts#enclosedCourt', 'aat-courts'],
+  rain: ['aat-rain#rainDetail', 'aat-rain'],
+  entrance: ['aat-entrance#entranceDetail', 'aat-entrance'],
+  detail: ['aat-roofs#drawAatRoof', 'aat-roofs'],
+  terrace: ['aat-terraces#drawTerrace', 'aat-terraces'],
+  stair: ['aat-stairs#stairGuard', 'aat-interiors']
+};
+const main = new Set(['flat', 'gabled', 'hipped', 'half-hipped', 'pyramidal']);
+function binding(facet, key) {
+  let [generator, test] = routes[facet] || routes.structure;
+  if (facet === 'roof' && main.has(key)) generator = 'buildings#building';
+  if (facet === 'tradition' && key === 'mongol') [generator, test] = routes.round;
+  if (facet === 'type' && (key === 'riad' || key === 'haveli')) [generator, test] = routes.court;
+  if (facet === 'entrance' && Object.keys(entranceCatalog).indexOf(key) < Object.keys(entranceCatalog).indexOf('frame'))
+    generator = 'aat-entrance#entranceLeaf';
+  const [file, fn] = generator.split('#');
+  return { selector: facet + '.' + key, geometry: 'src/' + file + '.js#' + fn, test: 'tests/' + test + '.test.mjs' };
+}
+
+export function coverage() {
+  const ontology = readArchive('ontology'), evidence = readArchive('evidence');
+  const bindings = new Map(), local = [];
+  for (const [facet, values] of Object.entries(facets)) {
+    for (const [key, id] of Object.entries(values)) {
+      if (id === '-') continue;
+      const route = binding(facet, key);
+      if (typeof id === 'string') {
+        local.push({ id, ...route });
+        continue;
+      }
+      const k = String(id);
+      if (!bindings.has(k)) bindings.set(k, []);
+      bindings.get(k).push(route);
+    }
+  }
+  // A witness demonstrates eligibility in the shared grammar. Attachment
+  // can still be suppressed at runtime by a neighbour, door or garage.
+  const witnesses = new Map();
+  for (let seed = 0; seed < 4096; seed++) {
+    const { design } = studyParcel(seed);
+    for (const id of fabricConcepts(design)) if (!witnesses.has(id)) witnesses.set(id, seed);
+  }
+  const rows = {}, counts = {};
+  for (const c of ontology.concepts) {
+    const generators = bindings.get(c.id) ?? [];
+    const status = generators.length ? 'implemented' : !c.selected ? 'outside-review'
+      : c.kind !== 'concept' ? 'group' : 'unimplemented';
+    const row = rows[c.id] = {
+      status, hasDefinition: !!c.definition, evidence: evidence.byAat[c.id] ?? [], generators,
+      tests: generators.length ? ['tests/fabric.test.js', 'Elsewhere-3D/tests/architecture-integration.test.mjs'] : []
+    };
+    if (generators.length) {
+      if (!c.selected) throw Error('Missing review root for ' + c.id);
+      if (witnesses.has(c.id)) row.parcelSeed = witnesses.get(c.id);
+      else if (!generators.every(g => g.selector.startsWith('stair.'))) throw Error('No grammar witness for ' + c.id);
+      row.notes = 'Architecture.md';
+    }
+    counts[status] = (counts[status] ?? 0) + 1;
+    bindings.delete(c.id);
+  }
+  if (bindings.size) throw Error('Unknown AAT identifiers ' + [...bindings.keys()].join(', '));
+  const digest = createHash('sha256').update(JSON.stringify(facets)).digest('hex');
+  return { version: FABRIC_VERSION, digest, date: ontology.source.consulted, roots: ontology.roots, counts, local, rows };
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  const path = new URL('../architecture/coverage.json.gz', import.meta.url), data = coverage();
+  if (process.argv.includes('--write')) writeFileSync(path, gzipSync(JSON.stringify(data), { level: 9 }));
+  else if (JSON.stringify(readArchive('coverage')) !== JSON.stringify(data))
+    throw Error('Stale architecture coverage. Run node tools/fabric-coverage.mjs --write and review the diff.');
+  console.log(data.counts, data.digest);
+}

@@ -91,7 +91,11 @@ export function hillsideHome(w, site, index, features) {
     );
   home.split = split;
   home.tags['building:split_level'] = 'yes';
+  // The surveyed stair and its two roof plates supersede the single shell.
+  delete home.tags['elsewhere:fabric'];
+  delete home.tags['roof:height'];
   home.tags['roof:shape'] = 'skillion';
+  if (home.tags['roof:material'] !== 'roof_tiles') home.tags['roof:material'] = 'metal';
   door.structure = { start: front };
   door.entranceFor = id;
   door.tags.level = '0';

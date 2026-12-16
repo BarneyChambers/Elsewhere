@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { World, architectureAt } from '../src/index.js';
+import { fabricDefects } from '../src/fabric.js';
 import { contains, centerBox, segDist2, area, intersection, dist2 } from '../src/math.js';
 import { displayQuery, visibleBuildings } from '../src/display.js';
 
@@ -33,13 +34,20 @@ export function defects(home, door, business) {
     roof = t['roof:shape'],
     material = t['roof:material'],
     wall = t['building:material'];
-  if (
-    !walls.has(wall) ||
-    (wall === 'concrete' && (t.building !== 'apartments' || roof !== 'flat' || +t['building:levels'] < 4))
-  )
-    failures.push('walls');
-  if (roof === 'flat' ? material !== 'concrete' : !pitched.has(roof) || !cover.has(material))
-    failures.push('cover');
+  if (t['elsewhere:fabric']) {
+    failures.push(...fabricDefects(t, home.holes));
+  } else if (home.split && t['building:split_level'] === 'yes') {
+    if (roof !== 'skillion' || !['metal', 'roof_tiles'].includes(material)) failures.push('cover');
+    if (!walls.has(wall)) failures.push('walls');
+  } else {
+    if (
+      !walls.has(wall) ||
+      (wall === 'concrete' && (t.building !== 'apartments' || roof !== 'flat' || +t['building:levels'] < 4))
+    )
+      failures.push('walls');
+    if (roof === 'flat' ? material !== 'concrete' : !pitched.has(roof) || !cover.has(material))
+      failures.push('cover');
+  }
   const { p, holes = [] } = home;
   if (
     !simple(p) ||

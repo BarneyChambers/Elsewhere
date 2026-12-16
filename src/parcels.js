@@ -1,5 +1,6 @@
 import { add, area, bounds, dist, hits, lerp, normal, pad, ringsIntersect, segDist2, Grid } from './math.js';
 import { hillsideHome } from './hillside-home.js';
+import { joinFabric } from './fabric.js';
 
 // Model the access as a strip even when a low-detail view skips drawing
 // the walk. Create vertices only when another candidate actually gets close.
@@ -84,6 +85,7 @@ export function joinTerraces(edges, taken, clear) {
           if (home.tags.building === 'detached') {
             home.tags.building = 'house';
             home.tags.house = 'terraced';
+            joinFabric(home.tags);
           }
         }
       }

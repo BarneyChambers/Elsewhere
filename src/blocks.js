@@ -1,5 +1,7 @@
 import { reserveLot, surveyPlots, joinTerraces } from './parcels.js';
 import { regionalHouse, regionalPlans, residentialMaterials } from './architecture.js';
+import { fabricContext, designLot } from './fabric.js';
+import { courtVoid } from './courts.js';
 import { frontageAddress } from './addresses.js';
 import { insetRing, booleanRings } from './geometry.js';
 import { parkCrossing } from './topology.js';
@@ -1031,6 +1033,7 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
   const fronts =
     urban && dense && kind === 'residential' && A >= 13500 && !garden && !b.roadOffset ? ps.map(() => []) : null;
   const local = kind === 'residential' ? regionalPlans(world, town, b) : null;
+  const context = fabricContext(world, town, b);
   const terraced =
     fringe < 0.47 &&
     !industry &&
@@ -1203,7 +1206,10 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
       if (style === 'rect' && w > 25 && h > 26 && !industry && lr() < 0.6) {
         holes = [rectangle(add(origin, v, h * 0.5), u, w * 0.38, h * 0.43).reverse()];
       }
-      const outline = holes ? shape : regionalHouse(local, seed, origin, u, v, w, h, terraced, shape);
+      const residentialCourt = !holes && courtVoid(context, seed, origin, u, v, w, h, terraced || !!rowEdges, tags);
+      if (residentialCourt) holes = residentialCourt;
+      const baseline = residentialCourt ? test : holes ? shape : regionalHouse(local, seed, origin, u, v, w, h, terraced, shape);
+      const outline = designLot(context, seed, tags, origin, u, v, w, h, terraced || !!rowEdges, baseline, holes);
       // A display packet can consume the ordinary lot directly. Keep more
       // complex footprints and any extended tags as regular features.
       inhabited = true;
