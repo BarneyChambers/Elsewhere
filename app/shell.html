@@ -150,6 +150,16 @@
     </div>
     <div id="description"></div>
     <button id="save" class="accent wide"><i data-icon="download"></i><span>Download</span></button>
+    <details id="trail-editor">
+      <summary>Trail packs · Elsewhere 3D</summary>
+      <p>Centre the map on each stop, then add it here. Download your trail to keep it or play it in the same world in 3D.</p>
+      <input id="trail-title" maxlength="72" aria-label="Trail title" value="My field trip">
+      <div class="row"><input id="trail-stop" maxlength="72" aria-label="Stop name" placeholder="Stop name"><button id="trail-add">Add centre</button></div>
+      <ol id="trail-stops"></ol>
+      <div class="row"><button id="trail-save">Download pack</button><button id="trail-open">Open pack</button></div>
+      <input id="trail-file" type="file" accept=".json,application/json" hidden>
+      <p id="trail-info" role="status"></p>
+    </details>
     <div id="world-files">
       <div class="row"><h3>World saves</h3><span id="world-version"></span></div>
       <p>Keep the seed, camera and layers. A portable copy includes this generator so it still works after updates.</p>

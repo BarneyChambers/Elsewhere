@@ -61,7 +61,7 @@ function siteFacts(site) {
   for (const [label, value] of fieldRows(field)) estimates.append(el('dt', null, label), el('dd', null, value));
   data.append(
     el('h3', null, 'Fieldwork · 128 m square'),
-    el('small', null, 'Estimates for outdoor beds, wild plants and fishing water where present.'),
+    el('small', null, 'Outdoor yields where accessible. Choose one material per day in each square.'),
     estimates
   );
 }

@@ -117,7 +117,7 @@ const core = coreFiles
 const engine = vendor + '\n;\n' + core;
 const render = code('src/style.js') + '\nconst C=colors;\n' + code('src/render.js');
 const workerApp = read('app/worker.js');
-const viewerApp = code('app/field-survey.js') + '\n' + [
+const viewerApp = code('app/field-survey.js') + '\n' + code('app/trail-pack.js') + '\n' + [
   'architecture',
   'section',
   'interchange-panel',

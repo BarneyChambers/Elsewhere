@@ -227,7 +227,8 @@ Choose catchments and runway sites, protect approaches and construct airstrips, 
 Start the viewer, send work to its worker and reconstruct partial frames. Render features, labels and symbols. Survey a selected feature and show a section.
 
 - **Source** [app/shell.html](app/shell.html) · [app/theme.css](app/theme.css) · [app/viewer.js](app/viewer.js) · [app/street-panel.js](app/street-panel.js) · [app/worker.js](app/worker.js) · [app/frame-data.js](app/frame-data.js) · [app/survey.js](app/survey.js) · [field survey](app/field-survey.js) · [display](src/display.js) · [render](src/render.js)
-- **Tests** [field survey](tests/field-survey.test.js)
+- **Source** [portable trail and recipe format](app/trail-pack.js)
+- **Tests** [field survey](tests/field-survey.test.js) · [trail editor and validation](tests/trail-pack.test.js)
 - **Source** [style](src/style.js)
 - **Tests** [display](tests/display.test.js) · [display-relief](tests/display-relief.test.js) · [display-slots](tests/display-slots.test.js) · [frame-data](tests/frame-data.test.js) · [overview](tests/overview.test.js) · [overview-hamlet](tests/overview-hamlet.test.js) · [overview-industry](tests/overview-industry.test.js) · [regional-park-labels](tests/regional-park-labels.test.js)
 - **Tests** [render-paths](tests/render-paths.test.js) · [rendering](tests/rendering.test.js) · [symbols](tests/symbols.test.js) · [browser.cjs](tests/browser.cjs) · [layers.cjs](tests/layers.cjs) · [map-text.cjs](tests/map-text.cjs) · [place-links.cjs](tests/place-links.cjs) · [surveys.cjs](tests/surveys.cjs)
