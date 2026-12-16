@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { World, route, islandSample, islandsIn, structureAt, levelAt, terrainRaster, roadGraph, pathfind } from '../src/index.js';
-import { area, contains, centerBox, dist, inside, sub, segDist2 } from '../src/math.js';
+import { area, contains, centerBox, dist, inside, intersection, sub, segDist2 } from '../src/math.js';
 import { continentalField } from '../src/geography.js';
 
 const w = new World('Halcyon');
@@ -96,6 +96,10 @@ test('crater spillway drains to sea, hot pools sit on the fracture and escape ne
   assert.equal(w.watercourseAt(...river.p[2]).id, river.id);
   const lava = by(s, 'lava');
   assert(lava.isle.axis.slice(1,-1).every(p => w.terrainAt(...p).bedrock === 'basalt'));
+  const folds = Array.from({length: 41}, (_,i) => s.sample(-341+i,64).flowThickness);
+  assert(folds.every(d=>d>0));
+  assert(Math.max(...folds)-Math.min(...folds)>1);
+  assert.equal(s.sample(-298,154).flowThickness,undefined);
   const fault = by(s, 'fault');
   for (const spring of roles(s, 'spring')) {
     assert(segDist2(spring.isle.centre, ...fault.p) < 1);
@@ -117,6 +121,12 @@ test('the ice bowl, hanging streams, exposed tundra and saddle have distinct mea
   assert(s.sample(x+38,z).h < s.sample(x-38,z).h);
   assert.equal(s.sample(98,-359).permafrost, true);
   assert.equal(s.sample(-30,125).canopy, 0);
+  const drain = by(s,'drain'), shelf = by(s,'ledge');
+  const crossing = intersection(...drain.p, shelf.p[1], shelf.p[2]).p;
+  assert(!w.watercourseAt(...crossing));
+  assert(w.groundAt(...crossing) > structureAt(drain.structure,crossing) + 6);
+  assert.deepEqual(drain.p[0],by(s,'beck').p.at(-1));
+  assert.deepEqual(drain.p.at(-1),by(s,'feeder/1').p[0]);
   const pass = by(s,'pass');
   assert.equal(Math.max(...pass.structure.heights),235);
   for (const [a,b] of [['pass','ledge'],['ledge','gallery'],['gallery','tunnel'],['tunnel','portal'],['refuge-path','refuge-stair']]) {

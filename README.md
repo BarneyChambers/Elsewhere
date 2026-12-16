@@ -31,6 +31,7 @@ Open **Elsewhere.html** in a browser. The file contains the engine, viewer, back
 
 | Try this | What to look for |
 | :-- | :-- |
+| **Places → Outer Isles** | Choose one of 64 numbered stops. Compare the terrain section with the structure above it, or change the tide at Windward Sound. |
 | **P** → Explore | Jump from the starting metropolis to a harbour, a peninsula or the open ocean. |
 | **P** → Explore → Countries & capitals | Search by country, capital or language, then visit the city. |
 | **P** → Explore → Landmarks | Visit a palace, observation tower, official residence, museum, opera house or memorial. |

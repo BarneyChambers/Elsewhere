@@ -1,6 +1,6 @@
 # Elsewhere code map
 
-[File guide](#file-guide) · [Change routes](#routes) · [100 geography ideas](docs/Feature-map.md) · [Paired release](#paired-release) · [3D code map](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/CODEMAP.md)
+[File guide](#file-guide) · [Change routes](#routes) · [100 geography visits](docs/Feature-map.md) · [Paired release](#paired-release) · [3D code map](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/CODEMAP.md)
 
 Start with [World](src/world.js) for a change to places and [the viewer](app/viewer.js) for a change to how people explore them. The native entry point is [src/index.js](src/index.js). The 3D game pins this entire repository as `Elsewhere`. Its embedded viewer and its world workers share that pin.
 
@@ -39,6 +39,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 
 | Change | Follow the code | Check it |
 | --- | --- | --- |
+| Survey an island crossing | [isles](src/isles.js) → [survey](src/isle-survey.js) → [grade](src/grade.js) → [island sections](app/isle-panel.js) → [3D islands](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/isles.js) | [surveys](tests/isles.test.js) · [playable levels](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/isles.test.mjs) |
 | Generate a district | [index](src/index.js) → [world](src/world.js) → [network](src/network.js) → [metro](src/metro.js) → [blocks](src/blocks.js) | [world](tests/world.test.js) · [neighbourhoods](tests/neighbourhoods.test.js) |
 | Draw a map frame | [viewer](app/viewer.js) → [worker](app/worker.js) → [display](src/display.js) → [frame-data](app/frame-data.js) → [render](src/render.js) | [frame-data](tests/frame-data.test.js) · [rendering](tests/rendering.test.js) |
 | Find a street address | [names](src/names.js) → [addresses](src/addresses.js) → [commerce](src/commerce.js) → [search](src/search.js) | [street-names](tests/street-names.test.js) · [addresses](tests/addresses.test.js) · [commerce](tests/commerce.test.js) |

@@ -67,7 +67,7 @@ export function surveyOchre(s) {
   const supply = s.r.int(22, 30), gardens = 6, demand = 3, homes = Math.floor((supply - gardens) / demand);
   s.pad(-19, 255, 181, 162, 19, 34);
   s.zone('palm-belt', 'grove', isleOval(-18, 252, 83, 61, 36, .035),
-    { landuse: 'orchard', trees: 'date_palms' }, { cover: 'grassland', moisture: .71, fertile: 1 });
+    { landuse: 'orchard', trees: 'date_palms' }, { cover: 'grassland', moisture: .71, fertile: 1, canopy: 0 });
   s.zone('spring', 'well', isleOval(-29, 237, 24, 16, 36, .08, phase),
     { natural: 'water', water: 'pond', name: 'Date Well' }, { water: 'pond', h: 18.8, depth: 3.8 },
     { y: 18.8, supply, demand, homes, gardens, unit: 'm³/day' });

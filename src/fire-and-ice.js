@@ -1,4 +1,4 @@
-import { clamp, mix, noise, TAU } from './math.js';
+import { add, clamp, intersection, mix, noise, segDist2, sub, TAU, unit } from './math.js';
 import { isleEase, isleOval, isleRect, isleRibbon } from './isle-survey.js';
 
 export function surveyCinder(s) {
@@ -38,6 +38,21 @@ export function surveyCinder(s) {
   const flow = isleRibbon(axis, [17, 47, 58, 94, 82, 68, 70, 26]);
   s.zone('lava', 'lava', flow, { natural: 'bare_rock', geological: 'lava_field', name: 'Obsidian Flow' },
     { cover: 'basalt', bedrock: 'basalt', landform: 'lava field', canopy: 0 }, { axis: axis.map(p => s.at(p)) });
+  // Compression folds cross the advancing flow. A clinker bank at
+  // each margin rises above the middle and feathers into the old slope.
+  s.modify([-500, -17, -177, 137], (x, z, t) => {
+    if (t.cover !== 'basalt' || t.water) return;
+    const p = [x, z];
+    let distance = Infinity;
+    for (let i = 0; i < flow.length; i++)
+      distance = Math.min(distance, segDist2(p, flow[i], flow[(i + 1) % flow.length]));
+    const setback = Math.sqrt(distance);
+    const fold = Math.sin(.64 * x + 2.4 * Math.sin(z * .093 + phase) + noise(291, x / 13, z / 8));
+    const levee = isleEase((16 - setback) / 11);
+    const crust = isleEase(setback / 6) * isleEase(t.margin / 18);
+    t.flowThickness = crust * (2.68 + levee * 1.9 + .72 * fold + noise(926, x * .27, z * .38));
+    t.h += t.flowThickness;
+  });
   s.pad(-117, -310, 7, 6, s.sample(-117, -310).h, 5);
   s.visit(9, 'fumarole', 'The turquoise fault', [-117, -310], [-90, -342],
     'Hot springs follow a single fracture below the rim. Each steam plume rises inside its own mineral rim.',
@@ -144,8 +159,25 @@ export function surveyRime(s) {
     const ps = [303, 225, 165, 109, 71, 0].map(d => [trough(z - sign * d * .22) + sign * d, z - sign * d * .22]);
     ps[ps.length - 1] = [melt(z), z];
     const base = 101 - z * .13;
-    s.channel('feeder/' + sign, 'Hanging Beck', ps, [209, 201, 195, 182, base + 13, base], 4,
-      { bank: 13, joins: s.id + '/trunk' });
+    const heights = [209, 201, 195, 182, base + 13, base];
+    const joins = { bank: 13, joins: s.id + '/trunk' };
+    if (sign > 0) {
+      // Keep the high road dry at the hanging tributary. Its two open
+      // ends must reach daylight beyond the shoulders at every seed.
+      ps[0][0] = Math.max(45, ps[0][0]);
+      ps[1][0] = Math.min(-9, ps[1][0]);
+      const dir = unit(sub(ps[1], ps[0]));
+      const cross = intersection(ps[0], ps[1], shelf[1], shelf[2]).p;
+      const pipe = [add(cross, dir, -13), add(cross, dir, 13)];
+      const intake = s.channel('beck', 'High Beck', [ps[0], pipe[0]], [213, 208], 4,
+        { bank: 8, joins: s.id + '/drain' });
+      const drain = s.channel('drain', 'Shelf culvert', pipe, [208, 204], 4,
+        { covered: true, source: intake.id, joins: s.id + '/feeder/1' });
+      ps[0] = pipe[1];
+      heights[0] = 204;
+      joins.source = drain.id;
+    }
+    s.channel('feeder/' + sign, 'Hanging Beck', ps, heights, 4, joins);
   }
   s.visit(21, 'tabletop', 'The high table', [285, -326], [350, -366],
     'A shallow tilt runs across the high plateau. Walk to its edge to see the abrupt break in slope.',
