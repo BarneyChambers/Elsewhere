@@ -203,8 +203,21 @@ export function massChoice(c, seed, offer) {
 const bowl = (x, y) => mound(Math.hypot(x, y));
 const scarp = (x, a, b) => ramp01((x - a) / b);
 const belt = (x, a, b, edge) => scarp(x, a - edge, edge * 2) * scarp(-x, -b - edge, edge * 2);
-const faultSlab = (x, y, mid, w, length, skew = 0.03) =>
-  windowed(x - mid + skew * y, length, 0.048) * windowed(y, w, 0.067);
+// Several joint sets bound a failure, with a narrower crown and toe.
+// The cross-section loses width as it meets the end fractures. A common
+// rounded envelope keeps the slip surface continuous even at the corners.
+function faultSlab(x, y, mid, w, length, skew = 0.03) {
+  const u = (x - mid + skew * y) / length;
+  const v = (y - 0.085 * w * u) / w;
+  const radius = Math.hypot(u, v);
+  const joint = Math.max(
+    Math.abs(u),
+    Math.abs(v),
+    Math.abs(0.664 * u + 0.679 * v),
+    Math.abs(0.574 * u - 0.723 * v)
+  );
+  return ramp01((1 - 0.58 * radius - 0.42 * joint) / 0.345);
+}
 const crest = (x, freq) => 0.5 + 0.5 * Math.cos(2 * Math.PI * x * freq);
 
 function track(s, x) {
@@ -219,12 +232,19 @@ function massKernels(s, x, y) {
   const q = s.slide,
     id = s.model;
   const path = track(s, x);
-  const y0 = y - path;
+  const vigorous = id === 'rockslide' || id === 'debris-avalanche';
+  const flow = vigorous || id === 'debris-flow' || id === 'mudflow' || id === 'earthflow';
+  const weathered = noise(s.seed + 795, x * 5.4 + 1.19, y * 4.9 + 0.84);
+  const joint = noise(s.seed + 796, 3.51 + x * 3.9, y * 5.82 - 2.3);
+  const stems = noise(s.seed + 797, x * 4.38 - 1.8, y * 2.74 + 0.93);
+  const roughness = q.age * 0.017 + 0.033;
+  const waver = 0.052 * stems + 0.032 * joint + 0.013 * weathered;
+  const y0 = (y - path - (flow ? 0.71 : 0.45) * waver) * (1 + 0.141 * joint + 0.13 * weathered);
   const sides = Math.abs(y0);
-  const e = x + q.skew * y * 0.097;
-  const crunch = noise(s.seed + 781, x * 17.6, y * 9.7);
-  const furrow = noise(s.seed + 782, x * 3.2, y * 23);
-  const head = e + 0.39 - 0.67 * y0 * y0;
+  const e = x + q.skew * y * 0.097 + roughness * (0.83 * joint + 0.56 * weathered);
+  const crunch = noise(s.seed + 781, x * (vigorous ? 8.2 : 13.9), y * 8.1);
+  const furrow = noise(s.seed + 782, x * 3.2, y * (vigorous ? 10.7 : 14.3));
+  const head = e + 0.39 - 0.82 * y0 * y0 + 0.024 * furrow;
   let cut = 0,
     put = 0,
     unit = 'inherited-slope';
@@ -260,16 +280,19 @@ function massKernels(s, x, y) {
     const single = id === 'block-glide';
     const rock = id === 'rockslide';
     const width = single ? 0.258 : 0.323;
-    const slip = e + 0.088 * y0 + 0.037 * furrow;
-    const source = single ? faultSlab(e, y0, -0.212, width, 0.214) : faultSlab(slip, y0, -0.211, width, 0.235);
-    const shear = belt(x, -0.32, 0.247, 0.07) * mound((sides - width + 0.039) / 0.051);
+    const slip = e + 0.088 * y0 + 0.019 * furrow - (rock ? 0.78 : 0.29) * y0 * y0;
+    const shearWidth = width * (1 + 0.17 * Math.sin(8.7 * e + q.skew) + 0.086 * crunch);
+    const source = single
+      ? faultSlab(e, y0, -0.212, shearWidth, 0.214)
+      : faultSlab(slip, y0, -0.211, shearWidth, 0.235);
+    const shear = belt(e, -0.32, 0.247, 0.07) * mound((sides - shearWidth + 0.039) / 0.074);
     cut = source * (0.83 - 0.31 * e) + shear * 0.19;
     if (single) {
-      put = faultSlab(e, y0, 0.219, width, 0.214) * (0.9 + 0.16 * e);
+      put = faultSlab(e, y0, 0.219, shearWidth, 0.214) * (0.9 + 0.16 * e + 0.082 * crunch);
     } else if (rock) {
       const wedge = bowl((slip - 0.198) / 0.329, (y0 + 0.035) / 0.277);
       put =
-        wedge * (1 + 0.55 * crunch + 0.36 * furrow) +
+        wedge * (1 + 0.412 * crunch + 0.267 * furrow) +
         0.54 * faultSlab(e, y0 - 0.16, 0.301, 0.127, 0.12) +
         0.37 * bowl((e - 0.389) / 0.16, (y0 + 0.187) / 0.154);
       cut *= 0.93 + 0.36 * furrow;
@@ -293,13 +316,14 @@ function massKernels(s, x, y) {
     const width = wet ? 0.092 : soil ? 0.178 : dry ? 0.258 : 0.119;
     const bowlHead = bowl((e + 0.341) / 0.219, y0 / (dry ? 0.363 : 0.276));
     const reach = belt(e, -0.32, 0.286, 0.092);
-    const axis = sides / (width * (1 + 0.201 * furrow));
+    const widthChange = 1 + 0.173 * stems + 0.087 * furrow + 0.11 * Math.cos(e * 14.3 + q.skew);
+    const axis = sides / (width * widthChange);
     const scour = mound(axis) * reach;
     const levee = mound((axis - 1.04) / 0.365) * reach;
     const neck = bowl((e - 0.109) / 0.36, y0 / width);
     const spreading = scarp(e, 0.027, 0.319);
     const radius = width * 0.86 + (wet ? 0.36 : soil ? 0.18 : dry ? 0.247 : 0.183) * spreading;
-    const snout = x - (wet ? 0.367 : soil ? 0.308 : dry ? 0.324 : 0.383) - 0.026 * crunch - 0.023 * furrow;
+    const snout = e - (wet ? 0.367 : soil ? 0.308 : dry ? 0.324 : 0.383) - 0.021 * crunch - 0.019 * furrow;
     const lobe = bowl(snout / (wet ? 0.232 : soil ? 0.265 : dry ? 0.346 : 0.199), y0 / radius);
     const toe = scarp(snout, -0.01, 0.152);
     cut = bowlHead * (dry ? 1.28 : 0.87) + scour * (soil ? 0.159 : dry ? 0.58 : 0.41);
@@ -309,7 +333,7 @@ function massKernels(s, x, y) {
         (wet
           ? 0.52 + 0.067 * furrow
           : dry
-            ? 1.11 + 0.66 * crunch + 0.36 * furrow
+            ? 1.11 + 0.379 * crunch + 0.28 * furrow
             : soil
               ? 0.82 + 0.26 * ridge
               : 0.69 + 0.7 * toe + 0.1 * crunch) +
@@ -462,7 +486,7 @@ export function massSurvey(s) {
     fine,
     baseLimit: depth * 1.73 + 5,
     skew: offset * 2,
-    bend: (roll(seed, 722) - 0.5) * (quiet ? 0.024 : angular ? 0.064 : 0.147),
+    bend: (roll(seed, 722) - 0.5) * (quiet ? 0.024 : angular ? 0.083 : 0.165),
     twist: (roll(seed, 723) - 0.5) * (angular ? 0.026 : 0.061),
     age: 0.09 + 0.86 * roll(seed, 724),
     runout: 0
@@ -556,9 +580,13 @@ export function massRelief(s, u, v) {
     deposited = q.put * g.depth * g.ratio;
   const change = deposited - eroded;
   const inCut = eroded > deposited;
-  const bedrock = inCut && !g.fine;
+  const fresh = clamp(eroded / Math.max(g.depth, 0.01));
+  const skin = clamp(0.29 + 0.139 * grit + 0.143 * noise(s.seed + 801, u / 49, v / 58) + 0.183 * g.age);
+  const breach = ramp01((fresh - skin + 0.14) / 0.315);
+  const bedrock = inCut && !g.fine && breach > 0.41;
   const relief = change + previous;
-  const base = clamp((eroded + deposited) / Math.max(0.11, g.depth * 0.26));
+  const intensity = clamp((eroded + deposited) / Math.max(0.11, g.depth * 0.71));
+  const base = ramp01(Math.sqrt(intensity)) * (0.81 + 0.19 * ramp01(0.47 + grit));
   const outcrop = face ? 0.76 * windowed(x + trace + 0.253, 0.163, 0.092) * ridge : 0;
   const active = clamp(base + outcrop);
   const old = g.age * s.climate.moisture;
@@ -573,7 +601,10 @@ export function massRelief(s, u, v) {
   m.eroded = eroded;
   m.deposited = deposited;
   m.change = change;
-  m.exposure = clamp((source ? 0.96 : quiet ? 0.48 : 0.82) + 0.142 * grit - old * (source ? 0.317 : 0.682));
+  const stripping = 0.61 + 0.24 * breach + 0.097 * outcrop;
+  m.exposure = clamp(
+    (source ? stripping : quiet ? 0.47 : g.fine ? 0.82 : 0.778) + 0.174 * grit - old * (source ? 0.238 : 0.455)
+  );
   m.coarse = sorted;
   m.moisture = clamp(s.climate.moisture + 0.22 * toe * active - 0.36 * Number(source));
   return m;

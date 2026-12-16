@@ -2,7 +2,7 @@
 // Width and susceptibility vary over a district. Every scale inherits the
 // same warped direction of strike. Analytic profiles approximate differential
 // weathering and incision, without an iterative erosion solve.
-import { clamp, noise, roll, contains, centerBox, segDist2 } from './math.js';
+import { clamp, noise, roll, contains, centerBox, segDist2, TAU } from './math.js';
 import { climatePoint } from './relief.js';
 import { landformShape } from './landform-math.js';
 import { coastalCeiling } from './geography.js';
@@ -143,10 +143,11 @@ function hillDistrict(w, u, v) {
     mask: valleyMargins(w, b, x0, y0),
     towns,
     buffers,
+    response: new Float32Array(hillCount * hillCount),
     heights: new Float64Array(hillCount * hillCount).fill(NaN)
   };
 }
-function hillControl(w, x, y, gain, zone) {
+function hillControl(w, x, y, gain, zone, k) {
   if (!gain) return 0;
   const regional = climatePoint(w, x, y, {});
   gain *= (1 - hillEase((regional.height - 545) / 624)) * hillEase((regional.wet - 0.18) / 0.21);
@@ -163,10 +164,47 @@ function hillControl(w, x, y, gain, zone) {
     clearance = Math.min(clearance, Math.hypot(Math.max(0, x0 - x, x - x1), Math.max(0, y0 - y, y - y1)));
   gain *= hillEase((clearance - 226) / 792);
   if (!gain) return 0;
+  zone.response[k] = gain * (0.87 + 0.13 * hillEase((regional.wet - 0.19) / 0.43));
   const raw = lowlandShape(w, x, y, regional.wet);
   // Thick mantles round off high local divides before interpolation.
   return gain * 77 * Math.tanh(raw / 77);
 }
+
+// Converging gullies split a spur well before the next big divide.
+// Re-use the regional strike. Vary length, curvature and incision over
+// successive spurs, then round their crests on a quarter-step lattice.
+const spurCount = 4 * hillCount,
+  spurStep = hillStep / 4;
+function spurRelief(w, x, y, gain) {
+  if (!gain) return 0;
+  const s = w.s,
+    axis = roll(s, 8331) * Math.PI,
+    c = Math.cos(axis),
+    d = Math.sin(axis);
+  const east = x * c + y * d,
+    south = y * c - x * d;
+  const rock = noise(s + 8362, east / 1490, south / 932);
+  const fold = noise(s + 8363, east / 481, south / 710);
+  const depth = (0.32 + 1.09 * hillEase(0.55 + rock * 0.76 + fold * 0.35)) * gain;
+  const arm = east + 0.37 * south + 111 * fold + 32 * noise(s + 8364, east / 229, south / 236);
+  const path =
+    south -
+    0.24 * east +
+    93 * noise(s + 8365, east / 519, south / 415) +
+    16 * noise(s + 8366, arm / 149, south / 177);
+  const spur = Math.sin(arm * 0.01461 + roll(s, 8370) * TAU);
+  const lobe = Math.sin(path * 0.0177 + roll(s, 8371) * TAU + 0.68 * spur);
+  const side = noise(s + 8367, path / 186, arm / 84);
+  const slope = 0.54 * spur + 0.46 * lobe;
+  const runnel = divideProfile(Math.sin(path * 0.0124 + arm * 0.0076 + side * 0.42 + roll(s, 8372) * TAU), 0.059);
+  const stream = (1 - runnel) ** 2;
+  const notch = stream * (1 - hillEase((slope + 0.39) * 0.91));
+  // Downslope lobes are rounder than exposed shoulders. Small ribs
+  // of country rock separate the shallow heads of adjacent hollows.
+  const rib = noise(s + 8368, (path + arm * 0.43) / 64, (arm - path * 0.43) / 106);
+  return depth * (6.7 * slope + 2.24 * side + 1.82 * rib - 3.48 * notch + 0.5);
+}
+
 function taperHills(h, rise) {
   if (!rise || h < 8 || h > 1340) return 0;
   return Math.max(-0.56 * h, rise * hillEase((h - 8) / 46) * (1 - hillEase((h - 1160) / 180)));
@@ -181,9 +219,10 @@ export class Lowlands {
     this.zones.clear();
     this.last = null;
   }
-  knot(i, j) {
-    const u = Math.floor(i / hillCount),
-      v = Math.floor(j / hillCount);
+  knot(i, j, fine = false, gate = false) {
+    const count = fine ? spurCount : hillCount;
+    const u = Math.floor(i / count),
+      v = Math.floor(j / count);
     let zone = this.last;
     if (!zone || this.u !== u || this.v !== v) {
       const key = u + ':' + v;
@@ -197,50 +236,79 @@ export class Lowlands {
       this.v = v;
       this.last = zone;
     }
-    const k = (j - v * hillCount) * hillCount + i - u * hillCount;
+    const k = (j - v * count) * count + i - u * count;
+    if (fine) {
+      const values = (zone.spurs ??= new Float32Array(spurCount * spurCount).fill(NaN));
+      if (Number.isNaN(values[k])) {
+        const a = Math.floor(i / 4),
+          b = Math.floor(j / 4);
+        const t = hillEase(i / 4 - a),
+          v = hillEase(j / 4 - b);
+        const row = j => this.knot(a, j, false, true) * (1 - t) + this.knot(a + 1, j, false, true) * t;
+        const gain = (1 - v) * row(b) + v * row(b + 1);
+        values[k] = spurRelief(this.w, i * spurStep, j * spurStep, gain);
+      }
+      return values[k];
+    }
     const heights = zone.heights;
-    if (Number.isNaN(heights[k])) heights[k] = hillControl(this.w, i * hillStep, j * hillStep, zone.mask[k], zone);
-    return heights[k];
+    if (Number.isNaN(heights[k]))
+      heights[k] = hillControl(this.w, i * hillStep, j * hillStep, zone.mask[k], zone, k);
+    return gate ? zone.response[k] : heights[k];
   }
   at(x, y, h) {
     if (h < 8 || h > 1340) return 0;
-    const a = x / hillStep,
-      b = y / hillStep,
+    return taperHills(h, this.field(x, y, hillStep, false) + this.field(x, y, spurStep, true));
+  }
+  field(x, y, cell, fine) {
+    const a = x / cell,
+      b = y / cell,
       i = Math.floor(a),
       j = Math.floor(b),
       t = a - i,
       blend = this.blend;
-    const row = k => blend(this.knot(i - 1, k), this.knot(i, k), this.knot(i + 1, k), this.knot(i + 2, k), t);
-    return taperHills(h, blend(row(j - 1), row(j), row(j + 1), row(j + 2), b - j));
+    const row = k =>
+      blend(
+        this.knot(i - 1, k, fine),
+        this.knot(i, k, fine),
+        this.knot(i + 1, k, fine),
+        this.knot(i + 2, k, fine),
+        t
+      );
+    return blend(row(j - 1), row(j), row(j + 1), row(j + 2), b - j);
   }
   // Rasterise the same separable spline horizontally once per control
   // row. A sub-metre pixel does not warrant sixteen new world lookups.
   raster(x0, y0, n, step) {
-    const offset = y0 / hillStep,
+    const main = this.rows(x0, y0, n, step, hillStep, false),
+      spurs = this.rows(x0, y0, n, step, spurStep, true);
+    return (x, y, h) => taperHills(h, main(x, y) + spurs(x, y));
+  }
+  rows(x0, y0, n, step, cell, fine) {
+    const offset = y0 / cell,
       top = Math.floor(offset) - 1;
     const width = n + 1,
-      count = Math.floor(offset + (n * step) / hillStep) - top + 3;
+      count = Math.floor(offset + (n * step) / cell) - top + 3;
     const buf = new Float64Array(count * width);
     const blend = this.blend;
     for (let k = 0; k < count; k++) {
       const j = top + k;
       for (let x = 0; x < width; x++) {
-        const phase = (x0 + x * step) / hillStep,
+        const phase = (x0 + x * step) / cell,
           i = Math.floor(phase);
         buf[k * width + x] = blend(
-          this.knot(i - 1, j),
-          this.knot(i, j),
-          this.knot(i + 1, j),
-          this.knot(i + 2, j),
+          this.knot(i - 1, j, fine),
+          this.knot(i, j, fine),
+          this.knot(i + 1, j, fine),
+          this.knot(i + 2, j, fine),
           phase - i
         );
       }
     }
-    return (x, y, h) => {
-      const phase = (y0 + (y + 1) * step) / hillStep,
+    return (x, y) => {
+      const phase = (y0 + (y + 1) * step) / cell,
         j = Math.floor(phase);
       const k = (j - top - 1) * width + x + 1;
-      return taperHills(h, blend(buf[k], buf[k + width], buf[k + 2 * width], buf[k + 3 * width], phase - j));
+      return blend(buf[k], buf[k + width], buf[k + 2 * width], buf[k + 3 * width], phase - j);
     };
   }
 }

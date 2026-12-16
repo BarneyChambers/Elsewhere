@@ -105,10 +105,13 @@ function passSurvey(w, f, limit, low = false, checkStreams = true) {
   }
   if (low ? rugged : !rugged) return null;
   const urban = p => f.tags.highway !== 'motorway' && w.grade.towns(...p).some(t => dist(t.p, p) < t.r + 120);
-  // A lowland section ending in town still owns crossings, street
-  // frontage and the two speed zones. Do not replace that connected
-  // approach with an independent rural design.
-  if (low && (urban(f.p[0]) || urban(f.p.at(-1)))) return null;
+  // Keep the original street and one segment past its last frontage.
+  // Only solve the remaining dry, rural reaches. Intermediate streets on
+  // long links are also protected by the station survey below.
+  if (low) {
+    const street = f.p.map(urban);
+    if (street.some(Boolean)) return ruralReaches(w, f, limit, street, checkStreams);
+  }
   const path = [f.p[0]],
     stations = [0],
     index = [0];
@@ -292,6 +295,43 @@ function passSections(section, plan, first, last, base) {
   return out;
 }
 
+// Split only at original, rural vertices. A street retains every bend
+// through a settlement and one complete segment beyond the last frontage.
+// Plan rivers against the whole link first so abutment IDs never depend on
+// this additional partition. The shorter calls do not recurse into town.
+function ruralReaches(w, f, limit, street, checkStreams) {
+  const reaches = [];
+  function fragment(a, b) {
+    const p = f.p.slice(a, b + 1);
+    return { ...f, id: a ? f.id + '/rural/' + a : f.id, parent: f.parent ?? f.id, p, box: bounds(p) };
+  }
+  let prev = 0;
+  for (let a = 0; a < street.length; a++) {
+    if (street[a]) continue;
+    let b = a;
+    while (b + 1 < street.length && !street[b + 1]) b++;
+    if (b > a) {
+      const part = fragment(a, b);
+      if (length(part.p) >= 350) {
+        const design = passSurvey(w, part, limit, true, false);
+        if (design) {
+          if (a > prev) reaches.push({ part: fragment(prev, a) });
+          reaches.push({ part, design });
+          prev = b;
+        }
+      }
+    }
+    a = b;
+  }
+  if (!reaches.length) return null;
+  if (checkStreams) {
+    const parts = splitBridges([f], rivers(w, f.box, 16));
+    if (parts.some(part => part.tags.bridge)) return approachPlans(w, f, parts, limit);
+  }
+  if (prev < street.length - 1) reaches.push({ part: fragment(prev, street.length - 1) });
+  return { reaches };
+}
+
 // A rolling lowland approach requires a cut only where its measured
 // stations exceed the design slope. The parent intercity link may cross
 // dozens of districts. Reuse the atlas's fixed sections and hold their ends
@@ -328,7 +368,8 @@ function approachPlans(w, f, pieces, limit) {
       continue;
     }
     if (a) reaches.push({ part: pieceOfRoad(0, a, '/approach/0') });
-    reaches.push({ part: core, design });
+    if (design.reaches) reaches.push(...design.reaches);
+    else reaches.push({ part: core, design });
     if (b < total) reaches.push({ part: pieceOfRoad(b, total, '/approach/1') });
   }
   return reaches.some(q => q.design) ? { reaches } : null;

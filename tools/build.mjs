@@ -80,6 +80,7 @@ const coreFiles = [
   'foothills',
   'grade',
   'pass-grade',
+  'road-verge',
   'country-names',
   'politics',
   'topology',

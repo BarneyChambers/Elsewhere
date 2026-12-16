@@ -20,6 +20,7 @@ import { cityLevels, interchangeTour } from './interchange.js';
 import { GENERATOR_ID } from './revision.js';
 import { BuiltGround, elevationProfile, builtFeature } from './grade.js';
 import {hillsideAt} from './countryside.js';
+import {earthworkAt} from './road-verge.js';
 import { DisplayCache } from './display.js';
 import { landmarkProgramme } from './landmarks.js';
 import { facilitiesIn, facilitiesFor, facilityReservations } from './facilities.js';
@@ -325,6 +326,9 @@ export class World {
     const ocean=continentalField(this,x,y)<0 && coastalWater(this,x,y)==='ocean';
     const rock=ocean ? 'basalt' : parentMaterial(this,x,y,c.height);
     return rockClimate(this,x,y,c,rock,ocean);
+  }
+  earthworkAt(x,y,roads) {
+    return earthworkAt(this,x,y,roads);
   }
   hillsideAt(x,y) {
     return hillsideAt(this,x,y);
@@ -1114,7 +1118,10 @@ export class World {
         for (const f of signed) {
           if (!f.tags.highway) continue;
           const source = f.source ?? f.id;
-          const original = parents.get(source) ?? source;
+          // A bridge approach can already have been partitioned into
+          // street frontage and rural grade. Its source section then
+          // has no standalone way. Keep the original corridor identity.
+          const original = f.parent ?? parents.get(source) ?? source;
           if (f.id === original) continue;
           changed.add(original);
           if (!f.tags.bridge && !f.tags.tunnel) parts.push(f);

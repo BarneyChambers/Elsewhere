@@ -39,5 +39,7 @@
   "intermontane-basin": [{"seed":"Halcyon","id":"formation/262/-84/intermontane-basin","p":[2613430,-829963]}],
   "jointed-cliff": [{"seed":"Halcyon","id":"formation/-287/191/jointed-cliff","p":[-2848002,1904365]}],
   "rockfall-deposit": [{"seed":"Halcyon","id":"formation/232/-124/rockfall-deposit","p":[2314825,-1230786]}],
-  "scree-slope": [{"seed":"Halcyon","id":"formation/-558/-57/scree-slope","p":[-5545027,-559281]}]
+  "scree-slope": [{"seed":"Halcyon","id":"formation/-558/-57/scree-slope","p":[-5545027,-559281]}],
+  "rotational-slide": [{"seed":"Halcyon","id":"formation/74/-28/rotational-slide","p":[738836,-273022]}],
+  "topple": [{"seed":"Halcyon","id":"formation/-36/635/topple","p":[-349995,6321578]}]
 }

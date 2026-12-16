@@ -198,3 +198,60 @@ test('a water crossing preserves its ramp but releases the rest of the trunk roa
   const crop = read(18).find(f => f.id === cutting.id);
   assert.deepEqual(crop.structure, cutting.structure);
 });
+
+test('rolling ground breaks short sightlines while some ordinary lowlands stay open', () => {
+  const worlds = new Map(),
+    rises = [];
+  let hidden = 0,
+    open = 0,
+    far = 0;
+  for (const [seed, x, y, e, n] of transects) {
+    if (!worlds.has(seed)) worlds.set(seed, new World(seed));
+    const w = worlds.get(seed);
+    for (const [a, b] of [
+      [e, n],
+      [-n, e]
+    ]) {
+      const h = Array.from({ length: 65 }, (_, k) => w.groundAt(x + (k - 32) * 12 * a, y + (k - 32) * 12 * b));
+      rises.push(Math.abs(h[32] - (h[24] + h[40]) * 0.5));
+      for (const sign of [1, -1]) {
+        const obscured = n => {
+          const start = h[32] + 2.5,
+            end = h[32 + sign * n] + 1.2;
+          for (let k = 1; k < n; k++) if (h[32 + sign * k] > start + ((end - start) * k) / n) return true;
+          return false;
+        };
+        if (obscured(16)) hidden++;
+        if (obscured(32)) far++;
+        else open++;
+      }
+    }
+  }
+  assert.ok(median(rises) > 0.91, 'short relief ' + median(rises));
+  assert.ok(hidden >= 12 && far >= 34 && open >= 22, [hidden, far, open].join('/'));
+});
+
+test('the rural portion of a mixed secondary link is graded without moving its town frontage', () => {
+  const w = new World('Ember-Field');
+  const p = [4502.480895020277, -41656.132694050044],
+    id = 'p0/0/-1~p1/0/-2';
+  const read = r => w.query(centerBox(p, r), 17, { roadsOnly: true }).filter(f => f.id.startsWith(id));
+  const fs = read(2550);
+  const site = w.earthworkAt(...p, fs);
+  assert.ok(site, 'a single vertex near a town must not veto kilometres of open road');
+  const rural = fs.find(f => f.id === site.id);
+  assert.equal(rural.pass.limit, 0.095);
+  const frontage = fs.find(f => f.id === id + ':41');
+  const original = transport(w, centerBox(p, 3000), 2, false).find(f => f.id === id);
+  assert.deepEqual(frontage.p, original.p.slice(41, 49));
+  assert.ok(!frontage.pass);
+  assert.deepEqual(frontage.p.at(-1), rural.p[0]);
+  const { path, heights } = rural.structure;
+  for (let i = 1; i < path.length; i++) {
+    const run = Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]);
+    assert.ok(Math.abs(heights[i] - heights[i - 1]) <= run * 0.095 + 1e-6);
+  }
+  for (const k of [0, path.length - 1]) assert.ok(Math.abs(w.groundAt(...path[k]) - heights[k]) < 0.00001);
+  w.clear();
+  assert.deepEqual(w.earthworkAt(...p, read(62)), site);
+});

@@ -19,6 +19,7 @@ export { architectureAt } from './architecture.js';
 export { FABRIC_VERSION, fabricCatalog, fabricFor, fabricConcepts, designLot } from './fabric.js';
 export { stairConcepts } from './stair-concepts.js';
 export { builtFeature, structureAt, splitFloor } from './grade.js';
+export { roadBatter, earthworkSampler, vergeReach } from './road-verge.js';
 export { landmarkKinds } from './landmarks.js';
 export { profiles } from './names.js';
 export { isOpenAt } from './commerce.js';
