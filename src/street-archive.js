@@ -27,6 +27,7 @@ function snapshotAgent(c) {
   if (c.incident) a.incident = c.incident;
   else if (c.fault) a.fault = c.fault;
   if (c.waiting) a.waiting = c.waiting;
+  if (c.reversed > 0) a.reversed = c.reversed;
   if (c.back > 0) a.back = c.back;
   if (c.rest > 0) a.rest = c.rest;
   return a;
@@ -59,6 +60,7 @@ export function validStreetSnapshot(s) {
       a.speed > 42 ||
       !count(a.trips) ||
       !station(a.metres) ||
+      (a.reversed !== undefined && (a.walk || !station(a.reversed) || a.reversed > a.metres)) ||
       !station(a.stopped) ||
       !point(a.p) ||
       !point(a.u) ||
@@ -114,6 +116,7 @@ export function restoreStreets(sim) {
     const c = sim.enter(edge, a.at, a);
     c.trips = a.trips;
     c.metres = a.metres;
+    c.reversed = a.reversed || 0;
     c.stopped = a.stopped;
     c.shift = a.shift;
     c.indicator = a.indicator;

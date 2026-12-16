@@ -24,6 +24,13 @@ const crossing = [
   ]),
   point('signal', [0, 0], { highway: 'traffic_signals' })
 ];
+const footprint = (c, length = 2.23, width = 0.97) =>
+  [
+    [1, 1],
+    [1, -1],
+    [-1, -1],
+    [-1, 1]
+  ].map(([x, y]) => add(add(c.p, c.u, x * length), normal(c.u), y * width));
 const east = e => e.u[0] > 0.99;
 const tick = (sim, time, span, ctx = {}) => {
   for (let i = 0; i < Math.round(span * 20); i++)
@@ -79,13 +86,7 @@ test('two drivers arriving together yield to the through road and clear the box 
   const side = edges.find(e => e.u[1] > 0.99 && e.to.p[1] === 0);
   const b = sim.enter(side, side.len - 35, { speed: 10, id: 'approach' });
   const a = sim.enter(through, through.len - 35, { speed: 10, id: 'through' });
-  const body = c =>
-    [
-      [1, 1],
-      [1, -1],
-      [-1, -1],
-      [-1, 1]
-    ].map(([x, y]) => add(add(c.p, c.u, x * 2.35), normal(c.u), y * 1.06));
+  const body = v => footprint(v, 2.35, 1.06);
   let first,
     yielded = false;
   for (let i = 0; i < 240; i++) {
@@ -263,16 +264,9 @@ test('even a short approach to a badly parked car keeps a full body clear', () =
   const { sim, edges } = setup([main]);
   const parked = { p: [0, 2.43], u: [-0.9, Math.sqrt(0.19)], curb: true };
   const car = sim.enter(edges.find(east), 232, { speed: 6 });
-  const body = c =>
-    [
-      [1, 1],
-      [1, -1],
-      [-1, -1],
-      [-1, 1]
-    ].map(([x, y]) => add(add(c.p, c.u, x * 2.23), normal(c.u), y * 0.97));
   for (let i = 0; i < 130; i++) {
     tick(sim, i / 20, 0.05, { obstacles: [parked] });
-    assert(!overlaps(body(car), body(parked)));
+    assert(!overlaps(footprint(car), footprint(parked)));
   }
 });
 
@@ -772,4 +766,116 @@ test('a walker turning back at a blind bend retraces the clear side of the corne
   }
   assert(closest < -0.31 && closest > -0.44);
   assert(person.p[0] < -2 && person.u[0] < -0.9);
+});
+
+test('a driver at a shallow merge lets the car across their nose go first', () => {
+  const { sim, edges } = setup([
+    main,
+    road(
+      'fork',
+      [
+        [-90, -13],
+        [0, 0]
+      ],
+      { highway: 'residential' }
+    )
+  ]);
+  const entry = edges.find(e => e.way === 'main' && east(e) && e.from.p[0] < 0);
+  const exit = edges.find(e => e.way === 'main' && east(e) && e.from === entry.to);
+  const next = edges.find(e => e.way === 'fork' && e.to === entry.to);
+  const rear = sim.enter(entry, entry.len - 17.86);
+  rear.next = [exit];
+  tick(sim, 0, 0.05);
+  assert(rear.grant);
+  const front = sim.enter(next, next.len - 12.85);
+  front.next = [exit];
+  front.shift = 0.73;
+  front.p = add(front.p, next.n, front.shift);
+  for (let i = 1; i < 300; i++) {
+    tick(sim, i / 20, 0.05);
+    assert(dist(front.p, rear.p) > 4.6);
+    assert(front.p[0] > rear.p[0]);
+  }
+  assert(front.p[0] > 20 && rear.p[0] > 10, 'the rear car must release the merge for the driver blocking its way');
+});
+
+test('two queues caught between parked cars make room from the back without losing a driver', () => {
+  const { sim, edges } = setup([
+    road(
+      'local',
+      [
+        [-240, 0],
+        [240, 0]
+      ],
+      { highway: 'residential' }
+    )
+  ]);
+  const a = edges.find(east),
+    b = edges.find(e => !east(e));
+  const row = [
+    { p: [-5.1, 2.13], u: [-Math.cos(0.05), Math.sin(0.05)], curb: true },
+    { p: [11.6, -2.2], u: [1, 0], curb: true }
+  ];
+  const place = (edge, at, shift) => {
+    const c = sim.enter(edge, at);
+    c.shift = shift;
+    c.p = add(c.p, edge.n, shift);
+    return c;
+  };
+  const left = place(a, 240, -1.92);
+  const right = place(b, 235.28, 0.69);
+  for (const d of [6.5, 13]) {
+    place(a, 240 - d, -1.88);
+    place(b, 235.28 - d, -1.58);
+  }
+  const tail = sim.travellers.at(-1);
+  let gaveSpace = false;
+  for (let i = 0; i < 1200; i++) {
+    const prior = sim.travellers.map(c => c.p);
+    tick(sim, i / 20, 0.05, { obstacles: row });
+    if (tail.p[0] > 21) gaveSpace = true;
+    for (const [j, c] of sim.travellers.entries()) {
+      assert(dist(c.p, prior[j]) < 0.8);
+      for (const v of [...row, ...sim.travellers]) {
+        if (c === v) continue;
+        assert(!overlaps(footprint(c), footprint(v)));
+      }
+    }
+  }
+  assert.equal(sim.travellers.length, 6);
+  assert(gaveSpace && left.p[0] > 24 && right.p[0] < -24);
+});
+
+test('a car can back down a street but cannot reverse into a junction across a sector seam', () => {
+  const { sim, edges } = setup([
+    road(
+      'seam',
+      [
+        [-90, 0],
+        [-2.5, 0],
+        [0, 0],
+        [90, 0]
+      ],
+      { highway: 'residential' }
+    ),
+    road('cross', [
+      [-2.5, -90],
+      [-2.5, 90]
+    ])
+  ]);
+  const entry = edges.find(e => east(e) && e.to.p[0] === -2.5);
+  const seam = edges.find(e => east(e) && e.from.p[0] === -2.5);
+  const exit = edges.find(e => east(e) && e.from.p[0] === 0);
+  assert(entry.to.junction && !exit.from.junction);
+  const car = sim.enter(exit, 0.61);
+  car.prev = [seam, entry];
+  car.trips = 2;
+  const parked = { p: [5.42, 2.18], u: [-1, 0], curb: true };
+  for (let i = 0; i < 160; i++) {
+    tick(sim, i / 20, 0.05, { obstacles: [parked] });
+    assert(car.p[0] >= 0.6, 'leave the junction clear for crossing traffic');
+    assert(!overlaps(footprint(car), footprint(parked)));
+  }
+  tick(sim, 8, 4);
+  assert(car.p[0] > 10, 'move on when the lane reopens');
 });

@@ -193,7 +193,6 @@ function directTraffic(agents) {
     if (c.grant && (c.metres >= c.grant.release || (c.stopped > 1.5 && c.metres > c.grant.release - 6.2)))
       c.grant = null;
     if (c.grant && c.stopped > 12 && c.space < 0.01 && dist2(c.p, c.grant.p) > 9 ** 2) c.grant = null;
-    if (c.grant) active.push(c.grant);
     let edge = c.edge,
       d = edge.len - c.at;
     for (const next of c.next) {
@@ -202,6 +201,24 @@ function directTraffic(agents) {
         const id = edge.control || edge.to.id,
           p = edge.to.p,
           clearance = Math.max(9, edge.clearance || 0);
+        // Two approaches can run beside one another for several metres
+        // before the merge. A reservation held by the car at the rear
+        // cannot be used until the driver in front has cleared it.
+        if (
+          c.stopped > 1.5 &&
+          d <= clearance + 0.2 &&
+          agents.some(b => {
+            if (b === c || b.walk || b.edge.to !== edge.to || b.stopped < 0.8 || dot(c.u, b.u) < 0.85)
+              return false;
+            const delta = sub(b.p, c.p);
+            const front = dot(c.u, delta);
+            return front > 2 && front < Math.min(8, d + 1) && Math.abs(cross(c.u, delta)) < 2.3;
+          })
+        ) {
+          if (c.grant?.id === id) c.grant = null;
+          limitSpeed(c, 0, d - clearance, 'queue');
+          break;
+        }
         // A neighbouring junction may be closer than the length of a
         // vehicle. Keep the original reservation until the rear is clear.
         if (c.grant && (id === c.grant.id || dist2(p, c.grant.p) < 15 ** 2)) {
@@ -225,6 +242,7 @@ function directTraffic(agents) {
       d += next.len;
       edge = next;
     }
+    if (c.grant) active.push(c.grant);
   }
   requests.sort((a, b) => b.score - a.score || (a.c.id < b.c.id ? -1 : 1));
   for (const r of requests) {
@@ -279,12 +297,16 @@ function wear(sim, c, ctx) {
 function reverseRoom(c, agents, ctx) {
   if (c.walk || c.incident || c.parked || c.stop || c.back || c.rest > 0 || c.speed > 0.1 || c.stopped < 0.8)
     return 0;
+  // Do not back into a crossing after leaving it, even when the edge
+  // boundary between the bumper and the junction is a sector seam.
   let known = c.at;
+  let crossing = c.edge.from.junction;
   for (const prev of c.prev) {
-    if (known >= 11.05) break;
+    if (crossing || known >= 15.5) break;
     known += prev.len;
+    crossing = prev.from.junction;
   }
-  let room = Math.min(10.5, known - 0.55);
+  let room = Math.min(10.5, known - (crossing ? 5 : 0.55));
   function check(b) {
     if (c === b || (c.y !== undefined && b.y !== undefined && Math.abs(c.y - b.y) > 2.8)) return;
     const x = c.p[0] - b.p[0],
@@ -296,6 +318,43 @@ function reverseRoom(c, agents, ctx) {
   for (const b of agents) check(b);
   if (ctx.obstacles) for (const b of ctx.obstacles) check(b);
   return Math.max(0, room);
+}
+// A queue on a narrow street cannot be unblocked by the leader alone.
+// Ask the next stationary driver for the space to back out, tail first.
+function allowRetreat(c, agents, ctx, depth = 0) {
+  if (depth > 5) return false;
+  let trail;
+  let gap = 10;
+  for (const v of agents) {
+    if (
+      v === c ||
+      v.walk ||
+      v.incident ||
+      v.parked ||
+      v.stop ||
+      v.speed > 0.1 ||
+      v.stopped < 1.5 ||
+      v.back ||
+      v.rest > 0 ||
+      dot(v.u, c.u) < 0.75 ||
+      (c.y !== undefined && v.y !== undefined && Math.abs(c.y - v.y) > 2.8)
+    )
+      continue;
+    const d = sub(c.p, v.p);
+    const ahead = dot(c.u, d);
+    if (ahead > 3.25 && ahead < gap && Math.abs(cross(c.u, d)) < 2.35) {
+      trail = v;
+      gap = ahead;
+    }
+  }
+  if (!trail) return false;
+  const room = reverseRoom(trail, agents, ctx);
+  if (room < 3 && allowRetreat(trail, agents, ctx, depth + 1)) return true;
+  if (room < 0.72) return false;
+  trail.back = Math.min(6.2, room);
+  trail.grant = null;
+  trail.stopped = 0;
+  return true;
 }
 function relieve(c, b, agents, ctx) {
   if (b.curb && c.stopped > 1.5 && !c.back && !(c.rest > 0)) {
@@ -326,6 +385,7 @@ function relieve(c, b, agents, ctx) {
   const score = (v, room) => (room < 0.72 ? -Infinity : room - priority(v));
   const back = score(c, aRoom) > score(b, bRoom) ? c : b;
   const room = back === c ? aRoom : bRoom;
+  if (room < 3.5 && (allowRetreat(back, agents, ctx) || allowRetreat(back === c ? b : c, agents, ctx))) return;
   if (room < 0.72) return;
   back.back = room;
   back.grant = null;
@@ -369,18 +429,20 @@ function reverseStep(c, dt, agents, ctx) {
     c.y = y;
     c.shift = shift;
     c.back = 0;
+    c.waiting = 'yield';
   } else {
+    c.waiting = 'reversing';
+    c.reversed = (c.reversed || 0) + d;
     c.trips = Math.max(0, c.trips - crossed);
     c.back -= d;
     c.metres += d;
   }
-  c.waiting = 'reversing';
   c.indicator = 2;
   c.speed = 0;
-  c.braking = false;
+  c.braking = c.waiting !== 'reversing';
   if (c.back < 0.001) {
     c.back = 0;
-    c.rest = 2.5;
+    c.rest = 3.1;
   }
 }
 function moveTraveller(c, dt, agents, ctx) {
