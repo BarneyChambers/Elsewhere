@@ -154,3 +154,47 @@ test('fresh lowland relief fades at occupied floodplains and within the surveyed
     }
   assert.ok(wet > 4);
 });
+
+test('lowland relief honours existing lease surveys and the clear spans of river bridges', () => {
+  const w = new World('Halcyon');
+  const expected = [-56194.356030755385, -31441.359977791173];
+  // A query at walking scale can be the first contact with this district.
+  w.groundAt(...expected);
+  const yard = w.utilityDistrict();
+  assert.deepEqual(yard.plots[0].start, expected);
+  assert.ok(Math.abs(w.groundAt(...yard.junction) - yard.lane) < 0.02);
+  w.clear();
+  assert.deepEqual(w.utilityDistrict().plots[0].start, expected);
+  const r = new World('Ember-Field'),
+    p = [36460.36, -3826.91];
+  for (const size of [16, 400]) {
+    const deck = r.query(centerBox(p, size), 19).find(f => f.id === 'p0/0/0~p0/1/0:143/bridge/303838');
+    assert.ok(deck?.tags.bridge);
+    assert.equal(deck.pass, undefined, 'ordinary river bridge owns its deck and approaches');
+    assert.equal(r.watercourseAt(...p)?.water, 'stream');
+  }
+});
+
+test('a water crossing preserves its ramp but releases the rest of the trunk road for grading', () => {
+  const w = new World('Ember-Field');
+  const p = [49414.955, -37259.512],
+    id = 'p0/1/-1~p0/1/0:85';
+  const read = r => w.query(centerBox(p, r), 17).filter(f => f.id.startsWith(id) && f.tags.highway === 'trunk');
+  const ways = read(520);
+  const bridge = ways.find(f => f.id === id + '/bridge/1540413');
+  const approach = ways.find(f => f.id === id + '/part/1650462/approach/0');
+  const cutting = ways.find(f => f.id === id + '/part/1650462');
+  assert.equal(bridge.tags.bridge, 'yes');
+  assert.ok(!bridge.pass && !approach.pass && cutting.pass);
+  assert.deepEqual(bridge.p.at(-1), approach.p[0]);
+  assert.deepEqual(approach.p.at(-1), cutting.p[0]);
+  const { path, heights } = cutting.structure;
+  assert.equal(heights[0], w.groundAt(...approach.p.at(-1)));
+  for (let i = 1; i < path.length; i++) {
+    const run = Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]);
+    assert.ok(Math.abs(heights[i] - heights[i - 1]) <= 0.075 * run + 1e-6);
+  }
+  w.clear();
+  const crop = read(18).find(f => f.id === cutting.id);
+  assert.deepEqual(crop.structure, cutting.structure);
+});

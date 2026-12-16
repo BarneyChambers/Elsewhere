@@ -118,7 +118,7 @@ export class BuiltGround {
         }));
     });
   }
-  sample(x, z, t = this.w.terrainAt(x, z)) {
+  sample(x, z, t = this.w.terrainAt(x, z), rolling = true) {
     const h = referenceElevation(t);
     if (t.island) return h;
     if (t.ocean || h <= 0) return 0;
@@ -157,7 +157,7 @@ export class BuiltGround {
         amplitude += k * gradeEase(s.r / 650) * (8 + 13 * edge);
       }
     }
-    const rise = weight >= 1 || t.water || t.polder ? 0 : this.lowlands.at(x, z, h);
+    const rise = !rolling || weight >= 1 || t.water || t.polder ? 0 : this.lowlands.at(x, z, h);
     if (!weight) return h + rise;
     const grade = mix(h, value / weight, Math.min(1, weight));
     let ground = h < 18 ? mix(h, grade, gradeEase(h / 18)) : grade;
@@ -193,12 +193,18 @@ export class BuiltGround {
     const h = ghostGround(this.w, x, z, this.baseHeight(x, z));
     return s ? utilityGrade(s, x, z, h) : h;
   }
-  baseHeight(x, z) {
+  // Select a lease or a company town against the prior regional datum.
+  // Only then can the lowland control field reserve its occupied apron.
+  // These few siting samples must never enter the final-height cache.
+  sitingHeight(x, z) {
+    return this.baseHeight(x, z, (i, j) => this.sample(i * gradeStep, j * gradeStep, undefined, false));
+  }
+  baseHeight(x, z, fine = this.fine) {
     const h = polderGround(
       this.w,
       x,
       z,
-      hydroGround(this.w, x, z, karstDetail(this.w, x, z, gradeSpline(this.fine, x, z, gradeStep)))
+      hydroGround(this.w, x, z, karstDetail(this.w, x, z, gradeSpline(fine, x, z, gradeStep)))
     );
     return formationHeight(this.w, x, z, canyonDetail(this.w, x, z, fallGround(this.w, x, z, h)));
   }

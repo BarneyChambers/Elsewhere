@@ -214,8 +214,8 @@ function utilitySurvey(w, cell) {
         )
       )
         continue;
-      const h = w.grade.baseHeight(...c),
-        lane = w.grade.baseHeight(...junction);
+      const h = w.grade.sitingHeight(...c),
+        lane = w.grade.sitingHeight(...junction);
       if (Math.abs(h - lane) > 8) continue;
       function dry(x, y) {
         const t = w.terrainAt(...add(add(c, u, x), v, y));

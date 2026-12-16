@@ -1,8 +1,10 @@
 // The horizontal planner preserves property frontages, exits and river crossings.
 // Design the vertical alignment once per complete link, before cropping it into
 // atlas ways. A valley can affect the approach several kilometres up the road.
-import { bounds, clamp, dist, hits, lerp, mix } from './math.js';
+import { bounds, clamp, dist, hits, lerp, mix, length, along } from './math.js';
 import { climatePoint } from './relief.js';
+import { rivers } from './drainage.js';
+import { splitBridges } from './topology.js';
 
 const passLimits = {
   motorway: 0.065,
@@ -87,7 +89,7 @@ function gradeBand(stations, ground, limit, town) {
   return bed;
 }
 
-function passSurvey(w, f, limit, low = false) {
+function passSurvey(w, f, limit, low = false, checkStreams = true) {
   // Separate whole mountain passes from shorter lowland earthworks.
   // Probe long straights too. Express roads have sparser shape points.
   let rugged = false;
@@ -145,6 +147,12 @@ function passSurvey(w, f, limit, low = false) {
   limit = Math.max(net, limit);
   if (!ground.some((h, i) => i && Math.abs(h - ground[i - 1]) > (stations[i] - stations[i - 1]) * limit))
     return null;
+  // A through crossing has its own crown, side roads, approaches and
+  // water clearance. Test the original section, never the query crop.
+  if (low && checkStreams) {
+    const pieces = splitBridges([f], rivers(w, f.box, 16));
+    if (pieces.some(part => part.tags.bridge)) return approachPlans(w, f, pieces, limit);
+  }
   const heights = gradeBand(stations, ground, limit, town);
   const delta = heights.map((h, i) => h - ground[i]);
   const works = passStructures(stations, delta);
@@ -274,6 +282,44 @@ function passSections(section, plan, first, last, base) {
 // stations exceed the design slope. The parent intercity link may cross
 // dozens of districts. Reuse the atlas's fixed sections and hold their ends
 // to the smooth ground, independent of any requesting crop.
+function approachPlans(w, f, pieces, limit) {
+  // Retain the original bridge ID and the plan view of both abutments.
+  // The floodplain may interrupt a long road cutting. Re-run the grade
+  // solve on each dry reach with both ends pinned to the actual ground.
+  const reaches = [];
+  for (const [i, piece] of pieces.entries()) {
+    const part = { ...piece, parent: f.parent ?? f.id, from: f.from, to: f.to };
+    const total = length(part.p);
+    // A bridge ramp influences the first 16 m of land. Leave another
+    // ramp length and a terrain sample for lane and shoulder blending.
+    const a = pieces[i - 1]?.tags.bridge ? 34 : 0;
+    const b = pieces[i + 1]?.tags.bridge ? total - 34 : total;
+    if (part.tags.bridge || b - a < 350) {
+      reaches.push({ part });
+      continue;
+    }
+    const chain = [0];
+    for (let k = 1; k < part.p.length; k++) chain.push(chain.at(-1) + dist(part.p[k - 1], part.p[k]));
+    function pieceOfRoad(lo, hi, suffix) {
+      const p = [lo === 0 ? part.p[0] : along(part.p, lo)];
+      for (let j = 1; j < chain.length - 1; j++)
+        if (chain[j] > lo + 0.0001 && chain[j] < hi - 0.0001) p.push(part.p[j]);
+      p.push(hi === total ? part.p.at(-1) : along(part.p, hi));
+      return { ...part, id: part.id + suffix, p, box: bounds(p) };
+    }
+    const core = pieceOfRoad(a, b, '');
+    const design = passSurvey(w, core, limit, true, false);
+    if (!design) {
+      reaches.push({ part });
+      continue;
+    }
+    if (a) reaches.push({ part: pieceOfRoad(0, a, '/approach/0') });
+    reaches.push({ part: core, design });
+    if (b < total) reaches.push({ part: pieceOfRoad(b, total, '/approach/1') });
+  }
+  return reaches.some(q => q.design) ? { reaches } : null;
+}
+
 function countryPlan(w, f) {
   if (
     !['motorway', 'trunk', 'primary', 'secondary'].includes(f.tags.highway) ||
@@ -294,13 +340,15 @@ export function profileRoad(w, f, sections) {
   const surveyed = surveyedRoad(w, f);
   if (surveyed !== f || !f?.tags?.highway || f.structure) return surveyed;
   const pieces = sections(f);
-  const plans = pieces.map(section => countryPlan(w, section));
-  if (!plans.some(Boolean)) return f;
+  const plans = pieces.flatMap(part => {
+    const design = countryPlan(w, part);
+    return design?.reaches ?? [{ part, design }];
+  });
+  if (!plans.some(q => q.design)) return f;
   const path = [],
     heights = [];
-  for (const [i, part] of pieces.entries()) {
-    const design = plans[i],
-      points = design?.path ?? part.p;
+  for (const [i, { part, design }] of plans.entries()) {
+    const points = design?.path ?? part.p;
     for (let k = i ? 1 : 0; k < points.length; k++) {
       path.push(points[k]);
       heights.push(design ? design.heights[k] : w.grade.height(...points[k]));
@@ -316,7 +364,11 @@ export function gradedSections(w, f, sections, reach) {
     return sections.flatMap(s => {
       if (!hits(s.box, reach)) return [s];
       const low = countryPlan(w, s);
-      return low ? passSections(s, low, 0, low.path.length - 1, 0) : [s];
+      if (!low) return [s];
+      const reaches = low.reaches ?? [{ part: s, design: low }];
+      return reaches.flatMap(({ part, design }) =>
+        design ? passSections(part, design, 0, design.path.length - 1, 0) : [part]
+      );
     });
   const out = [];
   let i = 0;

@@ -13,6 +13,8 @@ import { karstIn } from './karst.js';
 import { canyonIn } from './canyons.js';
 import { damsIn } from './hydropower.js';
 import { waterscapesIn } from './waterscapes.js';
+import { ghostTownsIn } from './ghost.js';
+import { utilitiesIn } from './utilities.js';
 
 function hillEase(x) {
   const s = clamp(x);
@@ -133,7 +135,9 @@ function hillDistrict(w, u, v) {
     ...karstIn(w, b),
     ...canyonIn(w, b),
     ...damsIn(w, b),
-    ...waterscapesIn(w, b)
+    ...waterscapesIn(w, b),
+    ...ghostTownsIn(w, b),
+    ...utilitiesIn(w, b)
   ].map(site => site.box);
   return {
     mask: valleyMargins(w, b, x0, y0),
