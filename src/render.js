@@ -1580,7 +1580,7 @@ function drawUtilityYards(ctx, fs, project, px, plans = false) {
   const ink = {
     settler:'#82c1d0', reservoir:'#a1b8bc', clarifier:'#80aeac', aeration:'#88afae',
     panels:'#486882', switch:'#a58e79', transformer:'#787c77', gantry:'#ad7662',
-    cell:'#a09160', dish:'#fbf9ed', glasshouse:'#a3d2c3', tunnel:'#e3f0d0', skip:'#b88258'
+    cell:'#a09160', dish:'#fbf9ed', glasshouse:'#a3d2c3', polytunnel:'#e3f0d0', skip:'#b88258'
   };
   ctx.save();
   ctx.lineJoin = 'round';
