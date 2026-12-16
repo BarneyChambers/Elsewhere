@@ -11,7 +11,8 @@ test('neighbouring surveys agree up to the 3D sector edge on both axes', () => {
   assert.deepEqual(fieldSurvey(w, [-64, 63.999]), centre);
   assert.deepEqual(fieldSurvey(w, [-64.001, 64]).centre, [-128, 128]);
   assert.deepEqual(fieldSurvey(w, [-3720890, 8773177]), {
-    centre: [-3720832, 8773120], greens: 3, growHours: 16, regrowHours: 32, stock: 3, fishHours: 4
+    centre: [-3720832, 8773120], greens: 3, growHours: 16, regrowHours: 32, stock: 3, fishHours: 4,
+    materials: { clay: 3, gravel: 2, sand: 2, rush: 2 }
   });
 });
 

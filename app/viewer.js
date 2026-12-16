@@ -723,6 +723,7 @@ function loadSeed(seed, reset = true, progress) {
   const next = seed.trim() || 'Halcyon';
   if (progress !== undefined || lookupWorld?.seed !== next) worldProgress = progress ?? null;
   fileError(null);
+  if (state.seed !== next) resetTrailEditor();
   state.seed = next;
   $('seed').value = state.seed;
   $('apply').hidden = true;
@@ -1809,9 +1810,9 @@ function download(blob, format) {
   a.download =
     'Elsewhere-' +
     name +
-    (format === 'streets' ? '-roads' : format === 'json' || format === 'html' ? '-world' : '') +
+    (format === 'trail' ? '-trail' : format === 'streets' ? '-roads' : format === 'json' || format === 'html' ? '-world' : '') +
     '.' +
-    (['game', 'streets'].includes(format) ? 'json' : format);
+    (['game', 'streets', 'trail'].includes(format) ? 'json' : format);
   document.body.append(a);
   a.click();
   a.remove();
@@ -1872,6 +1873,58 @@ $('world-file').onchange = e => {
   if (file) worldFile('open', file);
 };
 $('world-version').textContent = VERSION + ' · ' + GENERATOR_ID.slice(0, 8);
+let trailStops = [], trailRecipes = [];
+function resetTrailEditor() {
+  trailStops = [];
+  trailRecipes = [];
+  $('trail-title').value = 'My field trip';
+  $('trail-stop').value = '';
+  showTrailStops();
+}
+function showTrailStops() {
+  $('trail-stops').replaceChildren();
+  trailStops.forEach(({ title, p }, i) => {
+    const line = el('li'), controls = el('div', 'row');
+    const go = el('button', null, title), remove = el('button', null, 'Remove');
+    go.title = 'View ' + p.join(', ');
+    go.onclick = () => jumpTo(...p, 17);
+    remove.onclick = () => { trailStops.splice(i, 1); showTrailStops(); };
+    controls.append(go, remove);
+    line.append(controls);
+    $('trail-stops').append(line);
+  });
+  $('trail-add').disabled = trailStops.length >= 16;
+  $('trail-info').textContent = trailStops.length + '/16 stops · ' + trailRecipes.length + ' recipes · Download before changing seeds.';
+}
+$('trail-add').onclick = () => {
+  if (trailStops.length >= 16) return;
+  const title = $('trail-stop').value.trim() || 'Stop ' + (trailStops.length + 1);
+  trailStops.push({ title, p: [state.x, state.y].map(Math.round) });
+  $('trail-stop').value = '';
+  showTrailStops();
+};
+$('trail-save').onclick = () => {
+  try {
+    const pack = checkTrail({ format: trailFormat, seed: state.seed, generator: GENERATOR_ID,
+      title: $('trail-title').value.trim(), stops: trailStops, recipes: trailRecipes }, state.seed, GENERATOR_ID);
+    download(new Blob([JSON.stringify(pack, null, 2)], { type: 'application/json' }), 'trail');
+  } catch (e) { $('trail-info').textContent = e.message; }
+};
+$('trail-open').onclick = () => $('trail-file').click();
+$('trail-file').onchange = async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  e.target.value = '';
+  try {
+    if (file.size > trailLimit) throw Error('The trail file is too large.');
+    const pack = readTrail(await file.text(), state.seed, GENERATOR_ID);
+    $('trail-title').value = pack.title;
+    trailStops = pack.stops;
+    trailRecipes = pack.recipes;
+    showTrailStops();
+  } catch (error) { $('trail-info').textContent = error.message; }
+};
+showTrailStops();
 $('version-label').textContent = 'Elsewhere ' + VERSION + ' · local JavaScript generator';
 function saveMap() {
   const fmt = $('format').value;

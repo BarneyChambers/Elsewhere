@@ -49,7 +49,9 @@ Open **Elsewhere.html** in a browser. The file contains the engine, viewer, back
 | **E** → World saves | Save a portable HTML copy to keep this generator or reopen a JSON save in a matching build. |
 | **R** · **Home** · **M** · **E** | Roll a new seed, return to the starting city, hide the controls or export the view. |
 
-The ground survey measures the selected point. **Fieldwork** estimates the surrounding 128 m square using the same soil, vegetation and water data as Elsewhere 3D. Compare locations with the same seed and coordinates using **L** in the game. Fishing still requires reachable water and gardens need a clear outdoor site. Each survivor keeps a separate record of what has been gathered.
+The ground survey measures the selected point. **Fieldwork** estimates the surrounding 128 m square using the same soil, vegetation and water data as Elsewhere 3D. Compare locations with the same seed and coordinates using **L** in the game. Fishing still requires reachable water and gardens need a clear outdoor site. Each survivor keeps a separate record of what has been gathered. For workshop supplies, choose one of clay, gravel, sand or rushes in each square per day.
+
+**Export → Trail packs** turns up to 16 map centres into an ordered itinerary. Give each stop a name, choose **Add centre** and download the pack before changing worlds. Reopen it here to jump between stops, or take it to **J → Add-ons** in Elsewhere 3D on the same seed and generator. Recipe data survives edits to the stops. Both apps use the same [data format](app/trail-pack.js). The pack contains no executable scripts.
 
 ## A tour of the world
 
