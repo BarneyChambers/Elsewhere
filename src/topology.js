@@ -147,6 +147,14 @@ export function physicalMainlines(lines) {
 // A layer orders paint. Only a deliberately surveyed level separates
 // coincident vertices. Ordinary bridges still join their approach roads.
 export function levelAt(f, p) {
+  // Survey sections can end in the middle of a long structure. Keep the
+  // actual portals and abutments at street level, and join the rest only
+  // at the same surveyed height, even at an exact shared XY vertex.
+  if (f?.pass && !f.pass.section && f.structure?.path && (f.tags.tunnel || f.tags.bridge)) {
+    const path = f.structure.path;
+    if ((f.pass.entrance && dist2(path[0], p) < 1e-8) || (f.pass.exit && dist2(path.at(-1), p) < 1e-8)) return 0;
+    return Math.round(100 * structureAt(f.structure, p));
+  }
   if (!f?.stratum) return 0;
   // Island profiles can turn above themselves. Key junctions by surveyed
   // altitude and leave the cartographic layer available for route snapping.
@@ -632,7 +640,8 @@ function bridgeParts(f, parts, out) {
       delete tags.embankment;
     }
     const piece = line(id, subpath(f.p, cum, a, b), tags, { source: f.id, tier: f.tier });
-    if (f.pass) Object.assign(piece,{pass:f.pass,structure:f.structure,parent:f.parent,from:f.from,to:f.to});
+    if (f.pass)
+      Object.assign(piece, { pass: f.pass, structure: f.structure, parent: f.parent, from: f.from, to: f.to });
     if (f.railwayLines) piece.railwayLines = f.railwayLines;
     out.push(piece);
   };

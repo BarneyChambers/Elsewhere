@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { World } from '../src/world.js';
 import { gradedSections, surveyedRoad } from '../src/pass-grade.js';
 import { centerBox, nearest, dist, length } from '../src/math.js';
+import { StreetNetwork, streetPatch } from '../src/traffic-network.js';
+import { levelAt } from '../src/topology.js';
 import { roadGraph, pathfind } from '../src/path.js';
 import { structureAt } from '../src/grade.js';
 
@@ -138,4 +140,60 @@ test('a cropped approach carries the same portals, profile and road identity acr
   assert.ok(low);
   assert.equal(surveyedRoad(flat, low), low);
   assert.ok(roads(flat, low.id, low.p[2], 350).every(f => !f.pass));
+});
+
+test('stacked mountain tunnels never create a turn between decks, even at a clipped vertex', () => {
+  const w = new World(seed);
+  const p = [-496037.2095421805, 198616.2940324789];
+  const box = centerBox(p, 75);
+  const ways = w.query(box, 19, { roadsOnly: true }).filter(f => f.tags.highway && f.tags.tunnel);
+  assert.equal(ways.length, 2);
+  const [a, b] = ways;
+  assert.ok(Math.abs(structureAt(a.structure, p) - structureAt(b.structure, p)) > 840);
+  const graph = roadGraph(ways);
+  assert.ok(
+    graph.nodes.every(n => n.next.length <= 2),
+    'no four-way junction inside the mountain'
+  );
+  assert.notEqual(levelAt(a, p), levelAt(b, p));
+  for (const f of ways) {
+    const other = f === a ? b : a;
+    assert.ok(pathfind(graph, f.p[0], f.p.at(-1), { maxSnap: 0.01 }));
+    assert.ok(!pathfind(graph, f.p[0], other.p.at(-1), { maxSnap: 0.01 }));
+  }
+  // Owning tiles on either side of the crossing both end a lane there.
+  // Each bore must continue onto its own other half in either load order.
+  for (const order of [
+    [0, 1],
+    [1, 0]
+  ]) {
+    const net = new StreetNetwork();
+    for (const i of order) {
+      const range = i ? [p[0], box[1], box[2], box[3]] : [box[0], box[1], p[0], box[3]];
+      net.attach('side' + i, streetPatch(ways, range));
+    }
+    const crossing = [...net.nodes.values()].filter(n => dist(n.p, p) < 0.01);
+    assert.equal(crossing.length, 2);
+    for (const n of crossing) {
+      assert.equal(n.next.length, 2);
+      assert.equal(n.junction, false);
+      assert.equal(new Set(n.next.map(e => e.way)).size, 1);
+    }
+  }
+});
+
+test('an actual portal connects to daylight while artificial survey boundaries stay on the deck', () => {
+  const w = new World(seed);
+  const fs = roads(w, passes[0][1], [-499075.15, 198635.41]);
+  const tunnel = fs.find(f => f.tags.tunnel && f.pass.exit);
+  const mouth = tunnel.p.at(-1);
+  assert.equal(levelAt(tunnel, mouth), 0);
+  const corner = tunnel.p[0];
+  const near = roads(w, passes[0][1], corner);
+  const other = near.find(f => f.id !== tunnel.id && dist(f.p.at(-1), corner) < 0.001);
+  assert.ok(other.tags.tunnel);
+  assert.notEqual(levelAt(other, corner), 0);
+  assert.equal(levelAt(other, corner), levelAt(tunnel, corner));
+  const graph = roadGraph([...new Map([...fs, ...near].map(f => [f.id, f])).values()]);
+  assert.ok(pathfind(graph, other.p[0], mouth, { maxSnap: 0.01 }));
 });
