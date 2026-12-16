@@ -1529,6 +1529,25 @@ body.clean #scale {
 #station-stops button small {
   font-variant-numeric: tabular-nums;
 }
+.canyon-range {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px;
+  margin-bottom: 4px;
+  background: var(--wash);
+  color: var(--green);
+  border-radius: 7px;
+  font-size: 12px;
+}
+.canyon-range input {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  margin: 0;
+  accent-color: var(--green);
+  cursor: ew-resize;
+}
 #station-stops button.facility-link {
   grid-template-columns: 12px minmax(0, 1fr);
   gap: 1px 9px;

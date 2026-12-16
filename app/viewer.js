@@ -128,6 +128,7 @@ let lookupWorld,
   zTarget = state.z,
   active = '',
   picked = null,
+  canyonCursor = null,
   riverPoint = null,
   riverLine = null,
   routeMode = false,
@@ -356,7 +357,8 @@ function paintOverlay() {
         }
       }
     }
-    const pin = riverPoint || airportPoint;
+    if (f.canyon) paintCanyonCut(ctx, f.canyon);
+    const pin = canyonCursor || riverPoint || airportPoint;
     if (pin) {
       ctx.beginPath();
       ctx.arc(...screen(pin), 6, 0, Math.PI * 2);
@@ -809,6 +811,7 @@ function closePanel() {
   airportPoint = null;
   $('airfield').hidden = true;
   picked = null;
+  canyonCursor = null;
   riverPoint = null;
   riverLine = null;
   clearSurvey();
@@ -1401,6 +1404,14 @@ function hitTest(p) {
         if (ds <= Math.max(m * 5.7, half) ** 2)
           score = Math.min(score, 13 + Math.sqrt(ds) / Math.max(m, half / 5.7));
       }
+      // The cliff face between a rim and the channel is selectable even
+      // in a crop with neither edge. Keep paths and the river in front.
+      if (
+        f.canyon?.part === 'rim' &&
+        score === Infinity &&
+        contains(p, f.p.concat(f.canyon.axis.slice().reverse()))
+      )
+        score = 23;
     } else if (contains(p, f.p) && !f.holes?.some(h => contains(p, h))) {
       score = f.landmark ? 7 : t.building ? 11 : 30 + Math.log(Math.max(1, Math.abs(area(f.p))));
     }
@@ -1448,7 +1459,14 @@ function inspectFeature(f, back = null, selection = null) {
   $('station-stops').hidden = true;
   $('station-stops').replaceChildren();
   $('inspect').scrollTop = 0;
-  const river = f.tags.waterway || f.tags.water === 'river' ? lookupWorld.riverProfile(f.fall ? f.channel : f.id) : null;
+  const channel = f.canyon
+    ? f.canyon.channel
+    : f.fall
+      ? f.channel
+      : f.tags.waterway || f.tags.water === 'river'
+        ? f.id
+        : null;
+  const river = channel ? lookupWorld.riverProfile(channel) : null;
   const hillside =
     f.kind === 'line' &&
     ['unclassified', 'tertiary', 'secondary', 'primary', 'trunk', 'residential'].includes(f.tags.highway) &&
@@ -1459,14 +1477,17 @@ function inspectFeature(f, back = null, selection = null) {
       : null;
   const profile = river || (hillside && hillside.max - hillside.min >= 15 ? hillside : null);
   const aviation = inspectAirport(f);
-  const illustrated = !!(landmark || split || transit || f.fall || f.karst || f.delta || f.port || f.campus || f.hydro || f.polder || f.abbey || f.ghost);
+  const illustrated = !!(
+    landmark || split || transit || f.fall || f.canyon || f.karst || f.delta ||
+    f.port || f.campus || f.hydro || f.polder || f.abbey || f.ghost
+  );
   $('inspect').classList.toggle('has-facts', illustrated || !!profile || aviation);
   $('tag-group').hidden = false;
-  // Keep the local fall above the wider catchment. A label hit can be
+  // Keep the local section above the wider catchment. A label hit can be
   // hundreds of metres from its lip on the regional map.
-  if (illustrated) $('inspect').insertBefore($('illustration'), $(f.fall ? 'profile' : 'tag-group'));
+  if (illustrated) $('inspect').insertBefore($('illustration'), $(f.fall || f.canyon ? 'profile' : 'tag-group'));
   if (f.fall && (!selection || !inside(selection, f.box))) selection = f.p[0];
-  showSurvey(profile, selection, f);
+  showSurvey(profile, f.canyon?.sectionOrigin || selection, f);
   const nation = f.tags.place === 'country' && f.capital;
   $('kind').textContent =
     f.tags.amenity === 'ferry_terminal'
@@ -1510,6 +1531,9 @@ function inspectFeature(f, back = null, selection = null) {
   } else if (f.fall) {
     $('tag-group').open = false;
     inspectWaterfall(f, river);
+  } else if (f.canyon) {
+    $('tag-group').open = false;
+    inspectCanyon(f, selection);
   } else if (f.delta) {
     $('tag-group').open = false;
     inspectDelta(f);
@@ -1552,7 +1576,7 @@ function inspectFeature(f, back = null, selection = null) {
   }
   $('centre').textContent = nation
     ? 'Visit ' + nation.name
-    : profile
+    : profile || f.canyon
       ? 'Visit selected point'
       : 'Centre on feature';
   $('centre').onclick = () => {
@@ -1561,6 +1585,7 @@ function inspectFeature(f, back = null, selection = null) {
       return;
     }
     const pos =
+      canyonCursor ||
       riverPoint ||
       f.focus ||
       f.design?.centre ||

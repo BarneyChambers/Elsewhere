@@ -1,5 +1,6 @@
 import { coastalCeiling } from './geography.js';
 import { fallGround } from './drainage.js';
+import { canyonDetail } from './canyons.js';
 import { karstDetail } from './karst.js';
 import { hydroGround } from './hydropower.js';
 import { polderGround } from './lowlands.js';
@@ -140,7 +141,7 @@ export class BuiltGround {
       z,
       hydroGround(this.w, x, z, karstDetail(this.w, x, z, gradeSpline(this.fine, x, z, gradeStep)))
     );
-    return fallGround(this.w, x, z, h);
+    return canyonDetail(this.w, x, z, fallGround(this.w, x, z, h));
   }
   floor(f, ids, ...constraints) {
     if (f.split) return f.split.front - floorFinish;

@@ -2,6 +2,16 @@
 
 Open **Places → Landforms** in Elsewhere or in the 3D game's world atlas. The same seed always leads to the same places. In the standalone map, [copy a place link](Elevations.md#city-levels) to reopen the diagram at a particular spring, channel or island.
 
+## Slot canyons and grand river gorges
+
+In Halcyon, open **Niederstadt Narrows**. The floor is only 5.8 m wide at the survey line. Move the slider from A to B to compare the two rims and the dry stream bed between them. The hiking trail follows one side of the wash for about a kilometre. Its stream is marked seasonal and stays dry in this release. The sandstone walls have a different profile from the limestone narrows in Jacaranda.
+
+At **Banyu Raya Gorge**, compare the high overlook, the middle terrace on the far side and the bank. The higher rim is 291 m above the river. The cross-section runs across the valley. The river survey runs downstream along the original channel. The geology preserves that channel's water levels, banks and destination.
+
+For a visit on foot, open **Postcards → Canyons** in Elsewhere 3D. Each shelf and bank has a separate start. There is no marked descent down the gorge cliffs.
+
+The tour searches for eligible sites in each seed. It can return fewer stops when the search area has no suitable reach. Both clients use the same signed distances, water levels and wall profiles. The game adds the fluted wall surfaces and scree.
+
 ## Limestone karst
 
 Start with **Brookfield Pinnacle** in `Halcyon`. The stream section follows Brookfield Beck from left to right, downstream. Its blue line shows the height of the water along the entire course. The filled area above it is solid ground. Follow the links in the panel to see where the water sinks or reappears.

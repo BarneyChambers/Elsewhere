@@ -4,6 +4,7 @@ import { lowlandFrame, reclaimedCoast, pumpedRoute, lowlandDestinations } from '
 import { workingPort, portDestinations } from './port.js';
 import { universityDestinations } from './university.js';
 import { karstIn, karstDestinations, karstAt, primaryKarst } from './karst.js';
+import { canyonIn, canyonDestinations, canyonAt, primaryCanyon } from './canyons.js';
 import { abbeyDestinations } from './abbey.js';
 import { ghostAt, ghostTownsIn, primaryGhostTown, ghostDestinations } from './ghost.js';
 import { hillsideHomes } from './hillside-home.js';
@@ -151,6 +152,7 @@ export class World {
       formations: 26,
       ghosts: 192,
       limestone: 2048,
+      canyonCells: 2048,
       places: 19800,
       conurbations: 9,
       shorelines: 40,
@@ -180,6 +182,7 @@ export class World {
   clear() {
     this.grade.clear();
     this._limestoneCell = null;
+    this._canyonCell = null;
     this._ghostCell = null;
     this._hydroCell = null;
     for (const v of Object.values(this)) if (v instanceof LRU) v.clear();
@@ -366,6 +369,17 @@ export class World {
         cultivation: 0,
         isolation: 0
       };
+    if (canyonAt(this, x, y)) {
+      const t = this.terrainAt(x, y);
+      if (t.canyon)
+        return {
+          ...cover,
+          height: t.elevation,
+          natural: t.exposed ? 'bare_rock' : cover.natural,
+          fertile: 0,
+          cultivation: 0
+        };
+    }
     if (karstAt(this, x, y)) {
       const t = this.terrainAt(x, y);
       if (t.exposed) return { ...cover, natural: 'bare_rock', fertile: 0, cultivation: 0, height: t.elevation };
@@ -377,11 +391,21 @@ export class World {
     return (this._landformDestinations ??= [
       ...this.karstDestinations(),
       ...this.coastalDestinations(),
-      ...this.waterfallDestinations()
+      ...this.waterfallDestinations(),
+      ...this.canyonDestinations()
     ]);
   }
   waterfallDestinations() {
     return (this._waterfallDestinations ??= waterfallDestinations(this));
+  }
+  canyon(kind) {
+    if (kind !== 'slot' && kind !== 'gorge') return null;
+    const sites = (this._canyons ??= {});
+    if (sites[kind] === undefined) sites[kind] = primaryCanyon(this, kind);
+    return sites[kind];
+  }
+  canyonDestinations() {
+    return (this._canyonDestinations ??= canyonDestinations(this));
   }
   coastalDestinations() {
     return (this._coastalDestinations ??= coastalDestinations(this));
@@ -735,6 +759,7 @@ export class World {
           !t.man_made &&
           t.natural !== 'peak' &&
           !f.karst &&
+          !f.canyon &&
           !f.hydro &&
           !f.polder &&
           !f.abbey &&
@@ -863,6 +888,9 @@ export class World {
     if (z >= 12 && !opts.roadsOnly && !opts.poisOnly)
       for (const site of karstIn(this, b)) for (const f of site.features) append(f);
     if (z >= 11 && !opts.roadsOnly && !opts.poisOnly) for (const f of waterfalls(this, b, z)) append(f);
+    if (z >= 10 && !opts.roadsOnly)
+      for (const site of canyonIn(this, b))
+        if (z >= (site.kind === 'slot' ? 12 : 10)) for (const f of site.features) append(f);
     if (z >= 8 && !opts.roadsOnly) {
       // The two small headland harbours can serve a regional port. A
       // search cropped to either deck needs the same full sailing horizon.

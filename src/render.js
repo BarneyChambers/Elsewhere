@@ -451,6 +451,13 @@ function texture(ctx, cls, sx, sy) {
 // a business marker from the building that contains it.
 function enabledOnMap(f, layers) {
   const t = f.tags;
+  if (f.canyon) {
+    const { part } = f.canyon;
+    if (f.kind === 'point' && layers.pois === false) return false;
+    if (part === 'wash' || part === 'bank') return layers.waterways !== false;
+    if (part === 'trail') return layers.roads !== false;
+    return layers.land !== false && layers.terrain !== false;
+  }
   if (f.abbey || f.ghost) {
     if (t.building) return layers.buildings !== false;
     if (f.kind === 'area') return layers.land !== false;
@@ -576,12 +583,17 @@ export function renderMap(ctx, features, camera, opts = {}) {
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   const sediment = [],
+    canyons = [],
     karst = [],
     terraces = [],
     transit = [];
   for (const f of features) {
     if (!hits(keep, f.box) || !enabledOnMap(f, layers)) continue;
     const t = f.tags;
+    if (f.canyon) {
+      canyons.push(f);
+      continue;
+    }
     if (f.abbey) {
       historicSites.push(f);
       if (f.kind === 'area' && !t.building) continue;
@@ -934,6 +946,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
     if (count) flush();
   }
   for (const cls of order) {
+    if (cls === 'water' && canyons.length) drawCanyonWalls(ctx, canyons, project, px);
     if (cls === 'water' && reserves.length) {
       ctx.save();
       ctx.setLineDash([5, 3]);
@@ -1047,6 +1060,23 @@ export function renderMap(ctx, features, camera, opts = {}) {
   }
   if (z >= 16) {
     for (const f of fallLabels) if (f.fall) drawWaterfall(ctx, f, project, px);
+  }
+  if (canyons.length) {
+    const washes = canyons.filter(f => f.canyon.part === 'wash'),
+      trails = canyons.filter(f => f.kind === 'line' && f.canyon.part === 'trail');
+    stroke(washes, '#137a9e', clamp(px * 0.78, 1.7, 3.3), [5, 4]);
+    stroke(trails, '#fff1db', 3.5);
+    stroke(trails, '#8c4b2e', 1.9, [3, 3]);
+    for (const f of canyons) {
+      if (f.kind !== 'point') continue;
+      ctx.beginPath();
+      ctx.arc(...project(f.p[0]), z < 14 ? 3.4 : 4.6, 0, Math.PI * 2);
+      ctx.fillStyle = f.canyon.part === 'bank' ? '#166382' : '#7a3b1d';
+      ctx.fill();
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = '#fff9f0';
+      ctx.stroke();
+    }
   }
   if (sediment.length) drawSediment(ctx, sediment, project, px, z, false);
   if (karst.length && !historicSites.length) drawKarst(ctx, karst, project, px, z);
@@ -1370,6 +1400,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
   if (layers.labels !== false || (z >= 16 && layers.roads !== false))
     drawLabels(ctx, {
       sediment,
+      canyons,
       karst,
       transit,
       dockCargo,
@@ -1398,6 +1429,69 @@ export function renderMap(ctx, features, camera, opts = {}) {
       h,
       layers
     });
+  ctx.restore();
+}
+// Draw entire bank ribbons before the channel fill. Rims and centreline
+// are sampled at matching stations, including beyond the viewport.
+function drawCanyonWalls(ctx, features, project, px) {
+  ctx.save();
+  const line = (ps, colour, width) => {
+    ctx.beginPath();
+    ctx.moveTo(...ps[0]);
+    for (let i = 1; i < ps.length; i++) ctx.lineTo(...ps[i]);
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = width;
+    ctx.stroke();
+  };
+  for (const f of features) {
+    const a = f.canyon;
+    if (a.part !== 'rim') continue;
+    const rim = f.p.map(project),
+      axis = a.axis.map(project);
+    const slot = a.kind === 'slot',
+      sandy = a.rock === 'sandstone';
+    const floor = axis.map((p, i) => lerp(p, rim[i], clamp((px * a.widths[i]) / (2 * dist(p, rim[i])))));
+    const step = t => floor.map((p, i) => lerp(p, rim[i], t));
+    const fill = (outer, inner, color) => {
+      ctx.beginPath();
+      ctx.moveTo(...outer[0]);
+      for (let i = 1; i < outer.length; i++) ctx.lineTo(...outer[i]);
+      for (let i = inner.length - 1; i >= 0; i--) ctx.lineTo(...inner[i]);
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+    };
+    fill(rim, axis, sandy ? '#f7d099' : '#e3d5b3');
+    fill(rim, floor, sandy ? '#ad6240' : '#8a7865');
+    const shoulder = step(slot ? 0.61 : 0.82);
+    fill(rim, shoulder, sandy ? '#edb17a' : '#c9b89d');
+    if (!slot) {
+      const terrace = step(0.43),
+        lower = step(0.19);
+      fill(step(0.66), terrace, sandy ? '#df995e' : '#b59a78');
+      fill(terrace, lower, sandy ? '#c98258' : '#a78f76');
+      fill(lower, step(0.08), '#f2d6a76e');
+      line(terrace, '#6a4c37a8', 1.25);
+      line(lower, '#6243367a', 0.9);
+    }
+    if (a.side < 0) fill(rim, floor, '#54322529');
+    line(shoulder, '#60432f89', 0.85);
+    line(rim, '#80573d', 1.2);
+    // Short inward cliff ticks, spaced in screen pixels.
+    ctx.beginPath();
+    let previous = rim[0];
+    for (let i = 1; i < rim.length; i++) {
+      if (dist(previous, rim[i]) < 8) continue;
+      previous = rim[i];
+      const reach = dist(previous, floor[i]);
+      if (reach < 5) continue;
+      ctx.moveTo(...previous);
+      ctx.lineTo(...lerp(previous, floor[i], Math.min(0.32, 8 / reach)));
+    }
+    ctx.strokeStyle = '#6c432eaf';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
   ctx.restore();
 }
 // The pool is a surveyed water polygon. Paint only the changing width of
@@ -2199,6 +2293,7 @@ function drawLabels(
   ctx,
   {
     sediment,
+    canyons,
     karst,
     transit,
     dockCargo,
@@ -2373,6 +2468,30 @@ function drawLabels(
     if (halo) ctx.strokeText(text, x, y);
     ctx.fillStyle = fill;
     ctx.fillText(text, x, y);
+  }
+  const overlooks = canyons.filter(f => f.kind === 'point');
+  for (const f of overlooks) reserve(...project(f.p[0]), 14, 14);
+  for (const f of overlooks) {
+    const { name, kind, sectionAxis } = f.canyon,
+      title = f.tags.name,
+      main = title === name;
+    if (!main && z < (kind === 'slot' ? 16.3 : 13.2)) continue;
+    const [x, y] = project(f.p[0]);
+    if (!inside([x, y], [0, 0, w, h])) continue;
+    textStyle(main ? 14 : 12, main ? 650 : 550, main);
+    const width = ctx.measureText(title).width;
+    // Place text clear of the A–B transect shown by the inspector.
+    const nx = sectionAxis[1],
+      ny = -sectionAxis[0],
+      gap = (Math.abs(nx) * width) / 2 + Math.abs(ny) * 8 + 13;
+    for (const d of [gap, -gap]) {
+      const u = x + d * nx,
+        v = y + d * ny;
+      if (!reserve(u, v, width, 15, 4)) continue;
+      label(title, u, v, '#69371e', 3.5, '#fffdf3ed');
+      placeLabels?.push({ feature: f, box: centerBox([u, v], width / 2, 9) });
+      break;
+    }
   }
   for (const f of sediment) {
     const kind = f.delta.kind,

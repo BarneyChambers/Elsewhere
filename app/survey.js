@@ -59,7 +59,7 @@ function siteFacts(site) {
 
 // Leave the inspector and toolbar clear of the selected line. The narrow
 // layout docks the inspector along the lower edge of the viewport.
-function frameRiver(path) {
+function frameRiver(path, maxZoom = 15, padding = 0) {
   const [x0, y0, x1, y1] = bounds(path);
   const width = map.clientWidth,
     height = map.clientHeight;
@@ -70,9 +70,9 @@ function frameRiver(path) {
     right = small ? 12 : box.width + 37,
     bottom = small ? box.height + 33 : 48;
   const scale = Math.max(
-    100000 / 2 ** 15,
-    (x1 - x0) / Math.max(70, width - left - right),
-    (y1 - y0) / Math.max(70, height - top - bottom)
+    100000 / 2 ** maxZoom,
+    (x1 - x0) / Math.max(70, width - left - right - 2 * padding),
+    (y1 - y0) / Math.max(70, height - top - bottom - 2 * padding)
   );
   focusMap(
     (x0 + x1 + (right - left) * scale) / 2,
@@ -88,6 +88,7 @@ function showSurvey(profile, selection, f) {
   $('ground-data').replaceChildren();
   function observe() {
     const target =
+      canyonCursor ||
       riverPoint ||
       selection ||
       f.focus ||
@@ -98,6 +99,7 @@ function showSurvey(profile, selection, f) {
     if (ground.open) observe();
   };
   const marker = p => {
+    canyonCursor = null;
     riverPoint = p;
     // The profile can be scrubbed rapidly. Measure the ground on release.
     requestPaint();
@@ -148,12 +150,13 @@ function showSurvey(profile, selection, f) {
     if (riverLine) {
       riverLine = null;
       showHeightProfile(profile, origin.point, marker);
+      canyonCursor = origin.canyon;
       activeRange(false);
       $('kind').textContent = previousKind;
       focusMap(...origin.camera);
     } else {
       previousKind = $('kind').textContent;
-      origin = { point: riverPoint, camera: [state.x, state.y, state.z] };
+      origin = { point: riverPoint, canyon: canyonCursor, camera: [state.x, state.y, state.z] };
       const trace = (itinerary ??= lookupWorld.traceRiver(profile.id, { spacing: 132 }));
       if (!trace) {
         notify('This section has no mapped continuation.');

@@ -155,8 +155,12 @@ export function contextAt(w, x, y) {
   const slope = Math.hypot(gx, gy);
   const aspect = slope ? ((Math.atan2(-gx, gy) * 180) / Math.PI + 360) % 360 : null;
   const env = habitatAt(w, x, y);
-  const rock = ground.karst ? 'limestone' : parentMaterial(w, x, y, ground.elevation);
+  const rock = ground.bedrock || (ground.karst ? 'limestone' : parentMaterial(w, x, y, ground.elevation));
   const system = landSystem(rock, env, ground.elevation, slope, coast, channel);
+  if (ground.canyon) {
+    system.irrigable = 0;
+    Object.assign(system.resources, { crops: 0, pasture: 0 });
+  }
   if (ground.delta) {
     const sandy = ground.landform === 'barrier island';
     system.soil = sandy ? 'sandy' : 'alluvial';

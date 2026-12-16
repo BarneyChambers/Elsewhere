@@ -1,5 +1,6 @@
 import { distributaryAt, distributaryProfile, sedimentCoast, depositAt } from './sediment.js';
 import { karstProfile, karstWater, karstHeight, karstAt } from './karst.js';
+import { canyonAt, canyonHeight, canyonSample } from './canyons.js';
 import { damForReach, damAt, impoundProfile, impoundTerrain, poolWater } from './hydropower.js';
 import { polderTerrain, polderWater } from './lowlands.js';
 // A directed catchment graph in a rotated, perturbed lattice. Each junction
@@ -1361,6 +1362,15 @@ export function terrainAt(w, x, y) {
     }
     const k = karstAt(w, x, y);
     if (k) t.elevation = Math.round(karstHeight(k, x, y, t.elevation, t));
+    const gorge = canyonAt(w, x, y);
+    const section = gorge && canyonSample(gorge, x, y);
+    if (section) {
+      t.elevation = Math.round(canyonHeight(gorge, x, y, t.elevation));
+      t.canyon = gorge.kind;
+      t.landform = gorge.kind === 'slot' ? 'slot canyon' : 'river gorge';
+      t.bedrock = gorge.rock;
+      t.exposed = section.weight > 0.5 && Math.abs(section.lateral) > section.width * 0.5;
+    }
   }
   return t;
 }
