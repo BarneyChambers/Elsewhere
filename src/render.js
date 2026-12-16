@@ -451,6 +451,13 @@ function texture(ctx, cls, sx, sy) {
 // a business marker from the building that contains it.
 function enabledOnMap(f, layers) {
   const t = f.tags;
+  if (f.isle) {
+    if (t.place) return layers.labels !== false;
+    if (t.highway || t.railway || t.aerialway || t['area:highway']) return layers.roads !== false;
+    if (t.building || t.entrance) return layers.buildings !== false;
+    if (t.water || t.waterway || t.natural === 'water') return layers.waterways !== false;
+    return f.kind === 'point' ? layers.pois !== false : layers.land !== false;
+  }
   if (f.waterscape) {
     if (f.kind === 'point') return layers.pois !== false;
     if (t.waterway || t.natural === 'water' || t.natural === 'bay') return layers.waterways !== false;
@@ -635,7 +642,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
   }
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  const sediment = [],
+  const islandRecords = [], sediment = [],
     surveys = [],
     canyons = [],
     karst = [],
@@ -644,6 +651,10 @@ export function renderMap(ctx, features, camera, opts = {}) {
   for (const f of features) {
     if (!hits(keep, f.box) || !enabledOnMap(f, layers)) continue;
     const t = f.tags;
+    if (f.isle) {
+      islandRecords.push(f);
+      continue;
+    }
     if (f.waterscape) {
       surveys.push(f);
       continue;
@@ -1393,6 +1404,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
       stroke(quayRoads, paint.color, paint.w - 2 * paint.edge);
     }
   }
+  if (islandRecords.length) drawIslands(ctx, islandRecords, project, px, z, layers);
   for (const f of terraces) drawSplitPlan(ctx, f.split, project, px, layers);
   if (transit.length) drawCityLevels(ctx, transit, project, px, z);
   if (dockCargo.length) drawFreight(ctx, dockCargo, project, px, z);
@@ -3321,4 +3333,105 @@ function drawLabels(
       if (reserve(x, y, text.length * 5.9, 9, 2.25)) label(text, x, y, '#666', 2.2, '#fff9');
     }
   }
+}
+
+// Survey colours for the Outer Isles. Draw submerged cuts and ground works
+// before the carried levels. Keep points and names above every deck.
+function drawIslands(ctx, fs, project, px, z, layers) {
+  const fills = {
+    stack: '#928b78', hall: '#d5bca9', deck: '#e6decd', tidal: '#84c0bfad', fill: '#d6d0bd',
+    crater: '#7abaca', lava: '#706364b5', spring: '#49bcb5', hazard: '#ea633a36',
+    cirque: '#d8ebf2ac', plateau: '#d8dfa458', scar: '#c89069a3', debris: '#c1a489b9', tundra: '#aac2b6a6',
+    fan: '#d8ac71b0', grove: '#7db188', well: '#65b6c9', quarry: '#c5aea38a', crop: '#cacc88',
+    apron: '#cfcdc7', hospital: '#f3dbdc', stadium: '#dbcdc0', pitch: '#86bb89', minster: '#eadbc2',
+    refinery: '#e1c8c3', steelworks: '#d7c3bb', logistics: '#d7c7ca', source: '#80bbcc',
+    farmyard: '#e9d7b8', paddock: '#b3cc96'
+  };
+  const rail = { M2: '#c1800e', T3: '#218665', A5: '#5364ba', F1: '#9b4539', C4: '#963e73' };
+  const contour = { fault: '#ae4b37', dune: '#c4944e', scarp: '#866650', rim: '#855a49',
+    gully: '#a46835', ridge: '#8e715f', siding: '#656465', wall: '#806a5a', pipe: '#8e706a' };
+  const rank = f => f.kind === 'point' ? 25 : f.isle.role === 'service' ? 20 :
+    f.kind === 'area' && !f.tags.building && f.isle.role !== 'deck' ? -20 :
+    4 * Number(f.tags.layer || 0) + (f.kind === 'area' ? (f.tags.building ? 2 : 0) : 1);
+  const labels = [], used = [];
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  const stroke = (colour, width, dash = []) => {
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = width;
+    ctx.setLineDash(dash);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  };
+  for (const f of fs.slice().sort((a, b) => rank(a) - rank(b))) {
+    const t = f.tags, r = f.isle.role, width = Math.max(1.5, px * (f.isle.width || 1));
+    const buried = t.tunnel || +t.layer < 0;
+    const ink = '#584e46', dash = buried ? [5, 4] : [];
+    ctx.beginPath();
+    ctx.moveTo(...project(f.p[0]));
+    for (let i = 1; i < f.p.length; i++) ctx.lineTo(...project(f.p[i]));
+    if (f.kind === 'area') {
+      ctx.closePath();
+      ctx.fillStyle = buried ? '#b1a7b6bd' : fills[r] || '#dccbb1';
+      ctx.fill();
+      stroke(r === 'hazard' ? '#bd4a2c' : t.water ? '#5895a6' : r === 'crop' ? '#808a55' : '#7464549c',
+        r === 'hazard' ? 1.8 : .87, r === 'hazard' ? [6, 4] : dash);
+    } else if (f.kind === 'line') {
+      if (r === 'service') {
+        stroke('#fffff8', 4.3);
+        stroke(rail[t.ref] || '#62567c', 2.8, t.aerialway ? [8, 3] : []);
+        for (const j of f.isle.towers) {
+          ctx.fillStyle = '#56344c';
+          const [x, y] = project(f.p[j]);
+          ctx.fillRect(x - 2, y - 2, 4, 4);
+        }
+      } else if (t.highway) {
+        const foot = t.highway === 'footway' || t.highway === 'steps';
+        stroke(buried ? '#736279' : t.bridge ? '#7d6c57' : '#a4937f', width + (t.bridge ? 2.4 : 1.4), dash);
+        stroke(r === 'arch' ? '#b5987b' : buried ? '#dad1da' : foot ? '#fff3d2' : '#fffffd', width, dash);
+        if (r === 'stairs') stroke('#bf673d', width, [1.3, 3]);
+        else if (foot && !buried) stroke('#ca7657', 1.24, [2.1, 3.1]);
+      } else if (r === 'channel') stroke('#418eb5', width, dash);
+      else stroke(t.barrier === 'hedge' ? '#577e46' : contour[r] || ink,
+        r === 'wall' ? Math.max(1.7, px * .75) : 1.42, r === 'fault' || r === 'gully' ? [5, 3] : []);
+    } else if (r !== 'island') {
+      const [x, y] = project(f.p[0]), stop = r === 'station', view = r === 'visit';
+      const size = view ? z < 14 ? 3 : 6 : stop ? 5 : r === 'tank' ? Math.max(3, px * (f.isle.radius || 6)) : 2.25;
+      ctx.moveTo(x + size, y);
+      ctx.arc(x, y, size, 0, Math.PI * 2);
+      ctx.fillStyle = view ? '#ad462d' : stop ? rail[t.ref] || '#455890' :
+        ['palm','cypress','orchard'].includes(r) ? '#578454' : r === 'door' ? '#385f54' : '#89786f';
+      ctx.fill();
+      stroke('#fffcf3', view || stop ? 1.9 : .75);
+      if (view && z >= 14) {
+        ctx.fillStyle = 'white';
+        ctx.fillRect(x - 1.4, y - 1.4, 2.8, 2.8);
+      }
+    }
+    if (layers.labels === false || !t.name) continue;
+    const big = r === 'island' && z >= 11 && z < 15;
+    const main = r === 'visit' && z >= 14 || r === 'station' && z >= 15;
+    if (big || main || z >= 17 && (r === 'hall' || r === 'road') || z >= 14 && ['crater','source','lava','quarry'].includes(r)) {
+      const pos = f.kind === 'area' ? centroid(f.p) : f.kind === 'line' ? along(f.p, length(f.p) / 2) : f.p[0];
+      const [x, y] = project(pos);
+      labels.push({ x, y: y - (f.kind === 'point' ? 17 : 0), main, big,
+        text: (r === 'station' ? t.ref + ' · ' : '') + t.name, role: r });
+    }
+  }
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'center';
+  for (const a of labels.sort((a,b) => Number(b.big) - Number(a.big) || Number(b.main) - Number(a.main))) {
+    ctx.font = (a.big ? 'bold 15' : a.main ? '600 12' : '11') + 'px "Noto Sans", sans-serif';
+    const half = ctx.measureText(a.text).width / 2 + 5;
+    const b = [a.x - half, a.y - 9, a.x + half, a.y + 9];
+    if (used.some(q => hits(q, b))) continue;
+    used.push(b);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#fffff2e8';
+    ctx.strokeText(a.text, a.x, a.y);
+    ctx.fillStyle = a.role === 'visit' ? '#843924' : a.role === 'station' ? '#383568' : '#374740';
+    ctx.fillText(a.text, a.x, a.y);
+  }
+  ctx.restore();
 }

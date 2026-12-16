@@ -19,3 +19,4 @@ export { languages, languageList, languageRegions, LANGUAGE_SCALE } from './lang
 export { cargoStacks, cargoPalette } from './port.js';
 export { quayDatum } from './grade.js';
 export { campusWalk } from './university.js';
+export { islandSample, islandDestinations, islandsIn, onIslandShelf } from './isles.js';

@@ -1,3 +1,4 @@
+import { islandSample } from './isles.js';
 import { coastalCeiling } from './geography.js';
 import { fallGround } from './drainage.js';
 import { canyonDetail } from './canyons.js';
@@ -83,6 +84,7 @@ export class BuiltGround {
   }
   sample(x, z, t = this.w.terrainAt(x, z)) {
     const h = t.elevation;
+    if (t.island) return h;
     if (t.ocean || h <= 0) return 0;
     let gradeLimit = Infinity;
     let weight = 0,
@@ -133,6 +135,8 @@ export class BuiltGround {
     this.shelf.clear();
   }
   height(x, z) {
+    const island = islandSample(this.w, x, z);
+    if (island) return island.h;
     const s = utilityAt(this.w, x, z);
     const h = ghostGround(this.w, x, z, this.baseHeight(x, z));
     return s ? utilityGrade(s, x, z, h) : h;
@@ -148,7 +152,7 @@ export class BuiltGround {
   }
   floor(f, ids, ...constraints) {
     if (f.split) return f.split.front - floorFinish;
-    if ((f.port || f.campus || f.hydro || f.polder || f.abbey || f.ghost) && f.structure)
+    if ((f.isle || f.port || f.campus || f.hydro || f.polder || f.abbey || f.ghost) && f.structure)
       return f.structure.start - floorFinish;
     const c = centroid(f.p),
       h = this.height(...c, ...constraints);

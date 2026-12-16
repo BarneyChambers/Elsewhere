@@ -1,3 +1,4 @@
+import { islandAt, islandChain } from './isles.js';
 import { fjordMargin } from './fjord.js';
 import { tidalMargin } from './tidelands.js';
 import { sedimentMargin } from './sediment.js';
@@ -54,7 +55,7 @@ export function makeGeography(s) {
   head.w = r(4680, 6140);
   head.h = r(3590, 5170);
   head.slope = r(-0.14, 0.14);
-  return { base, ocean, cape, bay, head };
+  return { base, ocean, cape, bay, head, isles: islandChain(s, ocean) };
 }
 export function capeAxis(c, y) {
   const t = y / c.len;
@@ -288,6 +289,11 @@ function continentalSample(w, x, y, thresholdOnly, terrain = false, limit = Infi
 }
 // Apply the same shoreline to altitude, sea polygons and point queries.
 function surveyedMargin(w, x, y, raw, height = false) {
+  const site = islandAt(w, x, y);
+  if (site) {
+    const margin = site.coast(x - site.o[0], y - site.o[1]);
+    return height ? margin : margin / 35000;
+  }
   const coast = reclaimedMargin(w, x, y, sedimentMargin(w, x, y, raw, height), height);
   return fjordMargin(w, x, y, tidalMargin(w, x, y, coast, height), height);
 }

@@ -79,7 +79,7 @@ function readLink() {
   const tour = params.get('tour');
   const feature = params.get('feature');
   requestedPlace =
-    ['levels', 'landforms', 'infrastructure', 'heritage'].includes(tour) && feature && feature.length <= 200
+    ['levels', 'landforms', 'infrastructure', 'heritage', 'isles'].includes(tour) && feature && feature.length <= 200
       ? { tour, feature }
       : null;
   if (requestedPlace?.tour === 'infrastructure' && ['court', 'sports', 'garden'].includes(params.get('gate')))
@@ -359,6 +359,16 @@ function paintOverlay() {
     }
     if (f.waterscape && surveyStage && layers.waterways !== false)
       drawWaterscapes(ctx, shot.fs.filter(q => q.waterscape?.id === f.waterscape.id && enabledOnMap(q, layers)), screen, 1 / metersPerPixel(state.z), surveyStage);
+    if (f.isle?.number === 58 && layers.waterways !== false) {
+      for (const band of shot.fs) {
+        if (band.isle?.role !== 'tidal' || surveyStage < band.isle.inundation) continue;
+        ctx.beginPath();
+        for (const p of band.p) ctx.lineTo(...screen(p));
+        ctx.closePath();
+        ctx.fillStyle = '#3989b1d9';
+        ctx.fill();
+      }
+    }
     if (f.canyon) paintCanyonCut(ctx, f.canyon);
     const pin = canyonCursor || riverPoint || airportPoint;
     if (pin) {
@@ -926,7 +936,7 @@ function refreshPlaces() {
   const q = searchText($('search').value),
     list = $('place-list');
   const mountainTour = tourKind === 'climbs',
-    infrastructureTour = tourKind === 'infrastructure' || tourKind === 'heritage',
+    infrastructureTour = tourKind === 'infrastructure' || tourKind === 'heritage' || tourKind === 'isles',
     landformTour = tourKind === 'landforms',
     levelTour = tourKind === 'levels',
     wildernessTour = tourKind === 'wilderness';
@@ -1136,7 +1146,7 @@ function refreshPlaces() {
       'small wide',
       loading
         ? infrastructureTour
-          ? tourKind === 'heritage' ? 'Finding historic places…' : 'Finding facilities…'
+          ? tourKind === 'isles' ? 'Charting the Outer Isles…' : tourKind === 'heritage' ? 'Finding historic places…' : 'Finding facilities…'
           : landformTour
             ? 'Finding landforms…'
             : levelTour
@@ -1206,7 +1216,11 @@ function refreshPlaces() {
       heritage.id = 'heritage-tour';
       heritage.insertAdjacentHTML('afterbegin', iconSVG('building', 16));
       heritage.onclick = () => startTour('heritage');
-      atlas.append(icons, tour, mountains, countries, wildernessButton(), levels, landforms, infrastructure, heritage);
+      const isles = el('button', 'small wide', 'Outer Isles');
+      isles.id = 'isles-tour';
+      isles.insertAdjacentHTML('afterbegin', iconSVG('terrain', 16));
+      isles.onclick = () => startTour('isles');
+      atlas.append(icons, tour, mountains, countries, wildernessButton(), levels, landforms, infrastructure, heritage, isles);
       list.append(atlas);
     } else list.append(tour);
     if (open) {
@@ -1218,7 +1232,7 @@ function refreshPlaces() {
           if (
             q &&
             !searchText(
-              [a.group || '', a.name, a.description, a.feature.split ? 'raised garden hillside stairs' : ''].join(
+              [a.group || '', a.name, a.description, a.feature.isle?.hint, a.feature.isle?.number?.toString().padStart(3, '0'), a.feature.split ? 'raised garden hillside stairs' : ''].join(
                 ' '
               )
             ).includes(q)
@@ -1402,7 +1416,7 @@ function hitTest(p) {
     } else if (f.kind === 'line') {
       for (let i = 1; i < f.p.length; i++) {
         const ds = segDist2(p, f.p[i - 1], f.p[i]);
-        const half = f.delta ? f.width / 2 : 0;
+        const half = f.delta ? f.width / 2 : (f.isle?.width ?? 0) / 2;
         if (ds <= Math.max(m * 5.7, half) ** 2)
           score = Math.min(score, 13 + Math.sqrt(ds) / Math.max(m, half / 5.7));
       }
@@ -1468,9 +1482,9 @@ function inspectFeature(f, back = null, selection = null) {
       : f.tags.waterway || f.tags.water === 'river'
         ? f.id
         : null;
-  const river = channel ? lookupWorld.riverProfile(channel) : null;
+  const river = channel && !f.isle ? lookupWorld.riverProfile(channel) : null;
   const hillside =
-    f.kind === 'line' &&
+    !f.isle && f.kind === 'line' &&
     ['unclassified', 'tertiary', 'secondary', 'primary', 'trunk', 'residential'].includes(f.tags.highway) &&
     length(f.p) > 120 &&
     !f.tags.tunnel &&
@@ -1481,7 +1495,7 @@ function inspectFeature(f, back = null, selection = null) {
   const aviation = inspectAirport(f);
   const illustrated = !!(
     landmark || split || transit || f.fall || f.canyon || f.waterscape || f.karst || f.delta ||
-    f.port || f.campus || f.hydro || f.polder || f.abbey || f.ghost || f.yard
+    f.isle || f.port || f.campus || f.hydro || f.polder || f.abbey || f.ghost || f.yard
   );
   $('inspect').classList.toggle('has-facts', illustrated || !!profile || aviation);
   $('tag-group').hidden = false;
@@ -1512,7 +1526,10 @@ function inspectFeature(f, back = null, selection = null) {
               : description + ' · generated feature';
   $('illustration').hidden = !illustrated;
   $('tag-group').open = !landmark && !profile && !aviation && !split && !transit;
-  if (f.campus) {
+  if (f.isle) {
+    $('tag-group').open = false;
+    inspectIsland(f);
+  } else if (f.campus) {
     $('tag-group').open = false;
     inspectUniversity(f);
   } else if (f.yard) {

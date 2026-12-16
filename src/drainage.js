@@ -1,3 +1,4 @@
+import { islandSample, islandTerrain } from './isles.js';
 import { surveyedTerrain } from './waterscapes.js';
 import { distributaryAt, distributaryProfile, sedimentCoast, depositAt } from './sediment.js';
 import { karstProfile, karstWater, karstHeight, karstAt } from './karst.js';
@@ -1331,12 +1332,16 @@ export function valleyWater(w, x, y) {
 }
 export function watercourseAt(w, x, y) {
   if (!Number.isFinite(x) || !Number.isFinite(y)) throw new TypeError('Expected world coordinates');
+  const island = islandSample(w, x, y);
+  if (island) return island.channel ? {
+    id: island.channel, water: island.water, elevation: island.h, bankDistance: island.bankDistance ?? 0
+  } : null;
   const pumped = polderWater(w, x, y);
   if (pumped) return pumped;
   return poolWater(w, x, y) || karstWater(w, x, y) || distributaryAt(w, x, y) || sampleWater(w, x, y, null);
 }
 export function terrainAt(w, x, y) {
-  return surveyedTerrain(w, x, y, surfaceTerrain(w, x, y));
+  return islandTerrain(w, x, y) ?? surveyedTerrain(w, x, y, surfaceTerrain(w, x, y));
 }
 function surfaceTerrain(w, x, y) {
   const t = basinTerrain(w, x, y);

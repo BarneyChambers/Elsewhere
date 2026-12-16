@@ -1,3 +1,4 @@
+import { islandAt } from './isles.js';
 import { naturalCovers, coverScores } from './habitat.js';
 import { waterscapeAt } from './waterscapes.js';
 import { sedimentCoast } from './sediment.js';
@@ -582,6 +583,32 @@ function maritimeLimit(w, sea, i, j, step) {
   }
   return out;
 }
+// The continental shore grid is wider than an entire wave-cut pillar.
+// Refine only the affected cells, on a shared, world-aligned lattice. A
+// neighbouring request at the same zoom gets identical IDs and endpoints.
+function islandSheets(w, b, step, x, y, out) {
+  const size = step * 32;
+  const span = step === shoreStep ? 200 : step === 100 ? 400 : 1600;
+  const n = step === shoreStep ? 100 : step === 100 ? 80 : step === 400 ? 80 : 40;
+  const left = x * size, top = y * size;
+  const box = [Math.max(left, b[0]), Math.max(top, b[1]), Math.min(left + size, b[2]), Math.min(top + size, b[3])];
+  eachCell(box, span, (i, j) => {
+    if (i * span >= left + size || j * span >= top + size) return;
+    const id = 'sea/isles/' + step + '/' + i + '/' + j;
+    const list = w.sheets.get(id, () => {
+      const a = i * span, c = j * span, tags = { natural: 'water', water: 'sea' };
+      if (!w.earth.isles.sites.some(s => hits(s.box, [a, c, a + span, c + span])))
+        return [polygon(id + '/0', [[a,c], [a+span,c], [a+span,c+span], [a,c+span]], tags, { surface: 'sea' })];
+      const rings = contour(i, j, n, span / n, (u, v) => {
+        const site = islandAt(w, u, v);
+        return site ? -site.coast(u - site.o[0], v - site.o[1]) : span;
+      });
+      return contourAreas(rings, id, span / n * .015, tags, 'sea');
+    });
+    for (const f of list) if (hits(f.box, b)) out.push(f);
+  });
+}
+
 export function sheets(w, b, z, mode = null, atlas, maritime = false) {
   const step = shoreSpacing(z);
   // A view of an ocean can span a thousand simple polygons. Keep these
@@ -601,6 +628,10 @@ export function sheets(w, b, z, mode = null, atlas, maritime = false) {
       occupied.get(k).push(site);
     }
   eachCell(b, size, (x, y) => {
+    if (z >= 8 && w.earth?.isles && hits(w.earth.isles.box, [x*size, y*size, (x+1)*size, (y+1)*size])) {
+      if (layers.includes('sea')) islandSheets(w, b, step, x, y, out);
+      return;
+    }
     for (const t of layers) {
       const id = t + x + '/' + y + '/' + step;
       let list = cache.get(id, () => fieldSheet(w, x, y, step, t));

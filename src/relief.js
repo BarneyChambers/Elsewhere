@@ -1,3 +1,4 @@
+import { islandSample } from './isles.js';
 import { karstHeight, karstIn } from './karst.js';
 import { waterscapesIn, sampleWaterscape } from './waterscapes.js';
 import { canyonHeight, canyonIn } from './canyons.js';
@@ -290,6 +291,11 @@ function reliefBlock(w, i, j, step) {
       for (const site of sites) h = karstHeight(site, wx, wy, h);
       for (const site of canyons) h = canyonHeight(site, wx, wy, h);
       for (const site of wetlands) h = sampleWaterscape(site, wx, wy, h)?.height ?? h;
+      const island = islandSample(w, wx, wy);
+      if (island) {
+        h = island.h;
+        a.biome = island.water && island.water !== 'sea' ? 'lake' : island.biome;
+      }
       heights[x + 1] = h;
       last = h;
       if (x < 0 || y < 0) continue;

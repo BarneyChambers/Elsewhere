@@ -1,3 +1,4 @@
+import { structureAt } from './grade.js';
 import {
   contains,
   lerp,
@@ -146,6 +147,9 @@ export function physicalMainlines(lines) {
 // coincident vertices. Ordinary bridges still join their approach roads.
 export function levelAt(f, p) {
   if (!f?.stratum) return 0;
+  // Island profiles can turn above themselves. Key junctions by surveyed
+  // altitude and leave the cartographic layer available for route snapping.
+  if (f.isle && f.structure) return Math.round(100 * structureAt(f.structure, p));
   if (f.stratum.street?.some(q => dist2(q, p) < 1e-8)) return 0;
   return f.stratum.level;
 }
@@ -157,6 +161,7 @@ export function subwayService(f) {
   return 'subway/' + (t.layer || '-2') + '/' + (t.ref || f.parent || f.id.split(/[:#]|\/stop/)[0]);
 }
 function crosses(f, g) {
+  if (f.isle && g.isle && f.tags.highway && g.tags.highway) return true;
   if ((f.tags.tunnel === 'yes' || g.tags.tunnel === 'yes') && (f.tags.layer || '0') !== (g.tags.layer || '0'))
     return false;
   if (f.tags.aeroway || g.tags.aeroway) return !!(f.tags.aeroway && g.tags.aeroway);

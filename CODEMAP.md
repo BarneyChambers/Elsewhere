@@ -30,7 +30,7 @@ flowchart LR
 
 - [World and geometry](#world-and-geometry) · [Terrain and climate](#terrain-and-climate) · [Rivers and coasts](#rivers-and-coasts) · [Karst and heritage](#karst-and-heritage) · [Water engineering](#water-engineering)
 - [Settlement growth](#settlement-growth) · [Names and local life](#names-and-local-life) · [Blocks and buildings](#blocks-and-buildings) · [Street levels](#street-levels) · [Roads and rail](#roads-and-rail)
-- [Ports and campuses](#ports-and-campuses) · [Airfields](#airfields) · [Interactive atlas](#interactive-atlas) · [Saves and exports](#saves-and-exports) · [Release and pairing](#release-and-pairing)
+- [Outer Isles](#outer-isles) · [Ports and campuses](#ports-and-campuses) · [Airfields](#airfields) · [Interactive atlas](#interactive-atlas) · [Saves and exports](#saves-and-exports) · [Release and pairing](#release-and-pairing)
 - [Review and benchmarks](#review-and-benchmarks) · [Geometry libraries and fonts](#geometry-libraries-and-fonts)
 
 ## Routes
@@ -72,6 +72,14 @@ The interactive map is built in the game checkout by [the paired indexer](https:
 ## File guide
 
 Each file has one home below. A link to a folder includes its supporting files. Open the offline code map to search individual paths, definitions and test names.
+
+### Outer Isles
+
+Survey a seeded chain of eight islands, sample a cut or a fill, and compare route levels across a tunnel, a rail platform or a working harbour. Select an island stop to see its cross-section.
+
+- **Source** [chain](src/isles.js) · [survey](src/isle-survey.js) · [rail](src/isle-rail.js) · [section](app/isle-panel.js)
+- **Source** [Windward](src/windward.js) · [Cinder and Rime](src/fire-and-ice.js) · [Ochre and Reed](src/catchments.js) · [High Vine](src/vine.js) · [Meridian](src/meridian.js) · [Foundry Reach](src/foundry.js)
+- **Tests** [isles](tests/isles.test.js)
 
 ### Floodplains and tidal surveys
 

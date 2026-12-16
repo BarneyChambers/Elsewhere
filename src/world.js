@@ -1,3 +1,4 @@
+import { islandAt, islandsIn, islandSample, islandDestinations, onIslandShelf } from './isles.js';
 import { sedimentCoast, coastalDestinations, depositAt, distributaryAt } from './sediment.js';
 import { damsIn, findHydroStation, hydroDestinations } from './hydropower.js';
 import { lowlandFrame, reclaimedCoast, pumpedRoute, lowlandDestinations } from './lowlands.js';
@@ -197,6 +198,8 @@ export class World {
     return site(this, 0, 0, 0);
   }
   region(x, y) {
+    const island = islandAt(this, x, y);
+    if (island) return island.name;
     if (dist2([x, y], this.earth.bay.p) < 35500 ** 2) return 'Pacific coast';
     if (dist2([x, y], this.earth.ocean.p) < 1400000 ** 2) return 'Open ocean';
     return profiles[regionAt(this, [x, y]).k].name;
@@ -306,6 +309,9 @@ export class World {
     if (this._ghostTown === undefined) this._ghostTown = primaryGhostTown(this);
     return this._ghostTown;
   }
+  islandDestinations() {
+    return islandDestinations(this);
+  }
   heritageDestinations(origin) {
     const home = this.monastery();
     const local = origin && this.monastery(origin);
@@ -351,6 +357,11 @@ export class World {
   }
   habitatAt(x, y) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) throw new TypeError('Expected world coordinates');
+    const island = islandSample(this, x, y);
+    if (island) return {
+      natural: island.cover, water: island.water, biome: island.biome, height: island.h,
+      fertile: island.fertile ?? 0, cultivation: island.cultivation ?? 0, island: island.island
+    };
     if (waterscapeAt(this, x, y)) {
       const t = this.terrainAt(x, y);
       if (t.waterscape) return { natural: t.cover, water: t.water, biome: t.biome, height: t.elevation, fertile: 0, cultivation: 0 };
@@ -516,7 +527,9 @@ export class World {
       b.some(x => Math.abs(x) > 2 ** 40)
     )
       throw new RangeError('Invalid drainage window');
-    const ways = rivers(this, b, clamp(Math.floor(z), 6, 20));
+    const ways = onIslandShelf(this, b) ? [] : rivers(this, b, clamp(Math.floor(z), 6, 20));
+    for (const s of islandsIn(this, b))
+      for (const f of s.features) if (f.tags.waterway && hits(f.box, b)) ways.push(f);
     if (z >= 12) for (const k of karstIn(this, b)) for (const f of k.channels) if (hits(f.box, b)) ways.push(f);
     if (z >= 12) for (const s of waterscapesIn(this, b))
       for (const f of s.features) if (f.tags.waterway && hits(f.box, b)) ways.push(f);
@@ -736,7 +749,7 @@ export class World {
     function append(f, detail = z) {
       // Route queries use the regional road zoom even when their two
       // endpoints are on a local footpath or an individual front step.
-      if (opts.roadsOnly && z >= 13 && f?.tags.highway && (f.abbey || f.yard || f.ghost || f.hydro || f.polder)) detail = 19;
+      if (opts.roadsOnly && z >= 13 && f?.tags.highway && (f.isle || f.abbey || f.yard || f.ghost || f.hydro || f.polder)) detail = 19;
       if (fixtures && f?.tags.building && f.kind === 'area' && hits(f.box, fixtures.box))
         fixtures.buildings.push(f);
       if (
@@ -787,6 +800,7 @@ export class World {
           z < 15 &&
           f.kind === 'point' &&
           !f.landmark &&
+          !f.isle &&
           t.highway !== 'motorway_junction' &&
           !t.place &&
           !t.railway &&
@@ -826,6 +840,18 @@ export class World {
         });
         out.push({ ...f, tags, countryId, countryName, provinceId });
       } else out.push(f);
+    }
+    function finish() {
+      if (!opts.elevations) return out;
+      const index = new Map(out.map(f => [f.id, f]));
+      return out.map(f => builtFeature(f) ? { ...f, elevation: world.elevationProfile(f, index) } : f);
+    }
+    if (z >= 8) {
+      for (const site of islandsIn(this, b)) for (const f of site.features) append(f);
+      if (onIslandShelf(this, b)) {
+        if (!opts.roadsOnly && !opts.poisOnly) for (const f of sheets(this, b, z, 'sea')) append(f);
+        return finish();
+      }
     }
     const e = this.earth;
     if (z <= 8) {
@@ -1259,10 +1285,6 @@ export class World {
           if (reservations.some(([p, r]) => dist2(p, f.p[0]) < r * r)) out.splice(i, 1);
         }
     }
-    if (opts.elevations) {
-      const index = new Map(out.map(f => [f.id, f]));
-      return out.map(f => (builtFeature(f) ? { ...f, elevation: this.elevationProfile(f, index) } : f));
-    }
-    return out;
+    return finish();
   }
 }

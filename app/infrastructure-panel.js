@@ -59,10 +59,10 @@ function facilityLinks(f, group, title, facts, tour = 'infrastructure') {
   list.hidden = false;
   list.setAttribute('aria-label', title);
   const destinations =
-    tour === 'heritage'
+    tour === 'isles' ? lookupWorld.islandDestinations() : tour === 'heritage'
       ? lookupWorld.heritageDestinations(f.p[0])
       : lookupWorld.infrastructureDestinations(f.p[0]);
-  for (const site of destinations.filter(a => a.feature[group] && a.feature[group].id === f[group].id)) {
+  for (const site of destinations.filter(a => a.feature[group] && (group === 'isle' ? a.feature.isle.site === f.isle.site : a.feature[group].id === f[group].id))) {
     const button = el('button', 'facility-link');
     button.append(el('span', null, site.name), el('small', null, site.description));
     if (site.feature.id === f.id) button.setAttribute('aria-current', 'location');
