@@ -981,11 +981,16 @@ function riversideCut(f, ends, plan, blocks, edges, members) {
   const near = (p, margin) =>
     edges.some(g => segDist2(p, g.a, g.b) < (Math.max(g.f.widths[g.i], g.f.widths[g.i - 1]) * 0.5 + margin) ** 2);
   const span = length(f.p);
-  if (span < 38 || span > 480 || !near(first, 15) || !near(last, 15)) return;
+  if (span < 38) return;
+  const tip = near(first, 0) ? first : near(last, 0) ? last : null;
+  const partial = tip && members.length === 1 && f.p.length === 2 && !near(tip === first ? last : first, 6);
   const samples = Math.ceil(span / 6);
-  let immersed = 0;
-  for (let j = 0; j <= samples; j++) if (near(along(f.p, (span * j) / samples), 0)) immersed++;
-  if (immersed < 0.55 * (samples + 1)) return;
+  if (!partial) {
+    if (span > 480 || !near(first, 15) || !near(last, 15)) return;
+    let immersed = 0;
+    for (let j = 0; j <= samples; j++) if (near(along(f.p, (span * j) / samples), 0)) immersed++;
+    if (immersed < 0.55 * (samples + 1)) return;
+  }
   const streams = [...new Set(edges.map(g => g.f))];
   const bridges = ways => (ways.length ? splitBridges(ways, streams, null, []).filter(g => g.tags.bridge) : []);
   const decks = bridges(ends);
@@ -996,7 +1001,7 @@ function riversideCut(f, ends, plan, blocks, edges, members) {
   };
   const a = parentEdge(ends[0], first),
     b = parentEdge(ends[1], last);
-  if (!a || !b) return;
+  if (!a || !b || (partial && !onDeck(tip, decks))) return;
   const children = [];
   for (const g of plan)
     if (!members.includes(g) && hits(g.box, f.box))
@@ -1005,6 +1010,10 @@ function riversideCut(f, ends, plan, blocks, edges, members) {
           const u = f.p[i - 1],
             v = f.p[i];
           if (segDist2(p, u, v) > 1e-6) continue;
+          // Independent cuts on opposite sides of a crossing can meet at
+          // the same coordinate. They may need to join opposite banks.
+          if (partial && (dist(p, tip === first ? last : first) < 0.001 || (dist(p, tip) < 0.001 && p !== tip)))
+            continue;
           if (dist(p, first) < 2 || dist(p, last) < 2) return;
           children.push({ g, p, u, v, t: dist(p, u) / dist(u, v) });
           break;
@@ -1018,56 +1027,83 @@ function riversideCut(f, ends, plan, blocks, edges, members) {
     if (!at || edge.some(v => dist(v, at) < 4) || onDeck(at, decks)) return;
     return at;
   };
-  for (let distance = 14; distance <= 42; distance += 2)
-    for (const d of [-distance, distance]) {
-      const u = shifted(a, first, d),
-        v = shifted(b, last, d);
-      if (!u || !v) continue;
-      const path = f.p.map(p => (p === first ? u : p === last ? v : add(p, side, d)));
-      const len = length(path);
-      if (len < span * 0.6 || len > span * 1.45) continue;
-      let clear = true;
-      for (let j = 0; j <= samples; j++)
-        if (near(along(path, (len * j) / samples), 6)) {
-          clear = false;
-          break;
+  // Retain dry frontage beyond the first usable side-street junction.
+  // Using a subdivision vertex as the bend keeps both rings incident on
+  // the new alignment without inserting a spurious lot or access road.
+  const hinges = partial
+    ? [
+        ...new Set(
+          children
+            .map(c => dist(c.p, tip))
+            .filter(d => d > 45)
+            .concat(span)
+        )
+      ].sort((u, v) => u - v)
+    : [span];
+  for (const reach of hinges) {
+    const hinge = partial && reach < span ? lerp(tip, tip === first ? last : first, reach / span) : null;
+    if (hinge && near(hinge, 6)) continue;
+    for (let distance = 14; distance <= 42; distance += 2)
+      for (const d of [-distance, distance]) {
+        const u = partial && tip === last ? first : shifted(a, first, d);
+        const v = partial && tip === first ? last : shifted(b, last, d);
+        if (!u || !v) continue;
+        const path = f.p.map(p => (p === first ? u : p === last ? v : add(p, side, d)));
+        const len = length(path);
+        if (len < span * 0.6 || len > span * 1.45) continue;
+        const check = hinge ? [tip === first ? u : v, hinge] : path;
+        const checkLen = length(check),
+          n = Math.ceil(checkLen / 4);
+        let clear = true;
+        for (let j = 0; j <= n; j++)
+          if (near(along(check, (checkLen * j) / n), 6)) {
+            clear = false;
+            break;
+          }
+        if (!clear) continue;
+        const move = new Map(f.p.map((p, i) => [p, path[i]]));
+        for (const child of children) {
+          if (!hinge) move.set(child.p, lerp(move.get(child.u), move.get(child.v), child.t));
+          else {
+            const t = dist(child.p, tip) / reach;
+            move.set(child.p, t >= 1 ? child.p : lerp(move.get(tip), hinge, t));
+          }
         }
-      if (!clear) continue;
-      const move = new Map(f.p.map((p, i) => [p, path[i]]));
-      for (const child of children) move.set(child.p, lerp(move.get(child.u), move.get(child.v), child.t));
-      const replace = p => move.get(p) || p;
-      const attached = children.map(({ g }) => ({ ...g, p: g.p.map(replace) }));
-      const crossings = bridges(attached);
-      if (children.some(c => onDeck(move.get(c.p), crossings))) continue;
-      if (
-        affected.some(bl => {
-          const ps = bl.ps.map(replace);
-          if (area(ps) < Math.max(315, bl.A * 0.28)) return true;
-          // Never move a junction past an earlier side road or form a bow tie.
-          return ps.some((p, i) =>
-            ps.some(
-              (q, j) =>
-                j > i + 1 &&
-                (i > 0 || j < ps.length - 1) &&
-                intersection(p, ps[(i + 1) % ps.length], q, ps[(j + 1) % ps.length])
-            )
-          );
-        })
-      )
-        continue;
-      for (const g of [...members, ...children.map(c => c.g)]) {
-        g.p = g.p.map(replace);
-        g.box = bounds(g.p);
-        if (g.turningHead) g.turningHead = replace(g.turningHead);
+        const replace = p => move.get(p) || p;
+        const attached = children.map(({ g }) => ({ ...g, p: g.p.map(replace) }));
+        const crossings = bridges(attached);
+        if (children.some(c => onDeck(move.get(c.p), crossings))) continue;
+        if (
+          affected.some(bl => {
+            const ps = bl.ps.map(replace);
+            if (area(ps) < Math.max(315, bl.A * 0.28)) return true;
+            // Never move a junction past an earlier side road or form a bow tie.
+            return ps.some((p, i) =>
+              ps.some(
+                (q, j) =>
+                  j > i + 1 &&
+                  (i > 0 || j < ps.length - 1) &&
+                  intersection(p, ps[(i + 1) % ps.length], q, ps[(j + 1) % ps.length])
+              )
+            );
+          })
+        )
+          continue;
+        for (const g of [...members, ...children.map(c => c.g)]) {
+          g.p = g.p.map(replace);
+          if (hinge && g === f) g.p.splice(1, 0, hinge);
+          g.box = bounds(g.p);
+          if (g.turningHead) g.turningHead = replace(g.turningHead);
+        }
+        for (const bl of affected) {
+          bl.ps = bl.ps.map(replace);
+          bl.box = bounds(bl.ps);
+          bl.A = area(bl.ps);
+          bl.c = centroid(bl.ps);
+        }
+        return;
       }
-      for (const bl of affected) {
-        bl.ps = bl.ps.map(replace);
-        bl.box = bounds(bl.ps);
-        bl.A = area(bl.ps);
-        bl.c = centroid(bl.ps);
-      }
-      return;
-    }
+  }
 }
 function fitRiverStreets(plan, blocks, parents, wet, box) {
   const streams = wet
@@ -1284,6 +1320,18 @@ function neighbourhoodIndustry(w, t, district, blocks, hub, model, subdivision) 
         continue;
     }
     if (subdivision.basins.some(f => hits(f.box, b.box) && overlaps(b.ps, f.p))) continue;
+    // The overview omits local junctions. As on the coast, reserve plots
+    // incident on a small stream for the detailed, bank-fitted street plan.
+    if (
+      subdivision.wet.test(
+        pad(b.box, 16),
+        g =>
+          g.f.width > 3 &&
+          g.f.width <= 17 &&
+          b.ps.some(p => segDist2(p, g.a, g.b) < (Math.max(g.f.widths[g.i], g.f.widths[g.i - 1]) / 2 + 1) ** 2)
+      )
+    )
+      continue;
     b.kind = 'industrial';
     centres.add(centerBox(b.c, 0), b);
     sites.push(b);

@@ -79,3 +79,36 @@ test('a turning head and its pedestrian continuation stay together on the bank',
     route(w, street.p[0], walk.p.at(-1), { mode: 'walk', maxSnap: 0.02, buffer: 140 })?.ways.includes(walk.id)
   );
 });
+
+test('both long frontages turn on dry land before the bridge on улица Леснское', () => {
+  const w = new World('Audit-85e371d7'),
+    centre = [-14168.207284, 323966.399675];
+  const fs = w.query(centerBox(centre, 325), 18);
+  const a = bankStreet(fs, 'bay/ward/y~bbaab/s', 'river/-3/18');
+  const b = bankStreet(fs, 'bay/ward/y~bbaaabb/s', 'river/-3/18');
+  const [near, deck, far] = fs.filter(f => f.source === 'bay/ward/y~bbaa/s');
+  assert.equal(deck.tags.bridge, 'yes');
+  assert.ok(length(deck.p) < 28);
+  for (const p of [a.p.at(-1), b.p[0]]) {
+    assert.ok(dist(p, centre) > 13);
+    assert([near, far].some(g => segDist2(p, g.p[0], g.p.at(-1)) < 1e-6));
+    for (const r of [3, 150]) {
+      const data = extract(w, centerBox(p, r), { zoom: 18 });
+      const arms = data.features.filter(
+        f => f.tags.highway && !f.tags.bridge && f.p.some(q => dist(p, q) < 0.005)
+      );
+      assert(arms.length >= 2);
+      assert(toOSM(data).includes('улица Леснское'));
+    }
+  }
+  for (const mode of ['walk', 'drive']) {
+    const trip = route(w, along(a.p, length(a.p) - 140), along(b.p, 110), { mode, maxSnap: 0.05, buffer: 240 });
+    assert(trip && trip.metres < 340);
+    assert(trip.ways.includes(a.id) && trip.ways.includes(b.id) && trip.ways.includes(deck.id));
+  }
+  w.clear();
+  for (const street of [a, b]) {
+    const narrow = w.query(centerBox(centre, 30), 14, { roadsOnly: true });
+    assert.deepEqual(narrow.find(f => f.id === street.id)?.p, street.p);
+  }
+});

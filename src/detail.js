@@ -73,7 +73,30 @@ function vergeClearances(features, box) {
   }
   return index;
 }
-function vergePoint(corridors, f, a, q, t, side, setback, shifts, paths, tree = false) {
+// The whole boarding path must clear the neighbouring street reservation.
+// Stop at the pavement where one exists, otherwise use the host street.
+function blockedPlatform(p, end, host, corridors) {
+  const box = bounds([p, end]);
+  return corridors.test(box, ({ f, a, b, w, buffer }) => {
+    const t = f?.tags;
+    if (
+      !t?.highway ||
+      t.bridge ||
+      t.tunnel ||
+      f.id === host.id ||
+      f.id === host.source ||
+      f.id === host.parent ||
+      !hits(box, buffer) ||
+      ['footway', 'path', 'cycleway'].includes(t.highway)
+    )
+      return false;
+    return (
+      intersection(p, end, a, b) ||
+      Math.min(segDist2(p, a, b), segDist2(end, a, b), segDist2(a, p, end), segDist2(b, p, end)) < w * w
+    );
+  });
+}
+function vergePoint(corridors, f, a, q, t, side, setback, shifts, paths, tree = false, blocked) {
   const d = dist(a, q);
   if (d < 1) return;
   const offset = normal(unit(sub(q, a)));
@@ -83,6 +106,7 @@ function vergePoint(corridors, f, a, q, t, side, setback, shifts, paths, tree = 
     if (at <= 0 || at >= 1) continue;
     const p = add(lerp(a, q, at), offset, edge);
     if (!clearVerge(p, corridors)) continue;
+    if (blocked?.(p)) continue;
     if (paths?.test([p[0], p[1], p[0], p[1]], g => segDist2(p, g.a, g.b) < (tree ? g.tree : g.lamp))) continue;
     return p;
   }
@@ -101,9 +125,26 @@ export function busPlatforms(w, f, towns, box, corridors, append, sidewalks) {
     if (!hits(bounds([a, q]), near)) continue;
     const s = hash(key(a) + 'bus', w.s);
     if (roll(s, 1) > Math.min(0.54, dist(a, q) / 633)) continue;
-    const p =
-      vergePoint(corridors, f, a, q, 0.45, 1, 0.25, platformShifts) ||
-      vergePoint(corridors, f, a, q, 0.45, -1, 0.25, platformShifts);
+    const walks = sidewalks?.[i] || [];
+    // At stop-only zoom, reproduce the same short section of pavement.
+    if (sidewalks === undefined && pavementDistrict(f, towns)?.t < 2 && f.tags.foot !== 'no') {
+      for (const side of [-1, 1]) {
+        if (pavementKind(hash(f.id, w.s), side) !== 'footway') continue;
+        const edge = offset(f.p, (rightOfWay(f) - 1.45) * side);
+        if (pavedSegment(towns, edge[i - 1], edge[i])) walks.push([edge[i - 1], edge[i]]);
+      }
+    }
+    let end;
+    const blocked = p => {
+      end = nearest(p, a, q);
+      for (const [u, v] of walks) {
+        const hit = intersection(p, end, u, v);
+        if (hit) end = hit.p;
+      }
+      return blockedPlatform(p, end, f, corridors);
+    };
+    const trySide = side => vergePoint(corridors, f, a, q, 0.45, side, 0.25, platformShifts, null, false, blocked);
+    const p = trySide(1) || trySide(-1);
     if (!p || !towns.some(t => dist2(t.p, p) < (t.metro ? 22700 : t.r * 0.93) ** 2)) continue;
     const id = 'stop/' + key(p);
     append(
@@ -119,11 +160,6 @@ export function busPlatforms(w, f, towns, box, corridors, append, sidewalks) {
     // pavement. Where the pavement is implicit, use its street instead.
     if (sidewalks === undefined || f.tags.foot === 'no' || ['private', 'customers', 'no'].includes(f.tags.access))
       continue;
-    let end = nearest(p, a, q);
-    for (const [u, v] of sidewalks?.[i] || []) {
-      const hit = intersection(p, end, u, v);
-      if (hit) end = hit.p;
-    }
     if (dist2(p, end) < 0.01) continue;
     append(
       line(
@@ -647,6 +683,46 @@ function deckPavements(w, deck, before, after, towns, out) {
     );
   }
 }
+// Short opposing T arms on one uninterrupted carriageway share a single
+// controller. Keep both real junction vertices for turns and extraction.
+// Exclude through crossings, split carriageways and adjacent parallel exits.
+function signalSite(way, other, p, id) {
+  if (rank[way.tags.highway] < rank[other.tags.highway]) [way, other] = [other, way];
+  if (way.tags.oneway || other.tags.oneway || way.tags.tunnel || other.tags.tunnel) return;
+  const path = other.p,
+    from = dist2(p, path[0]) < 0.01,
+    to = dist2(p, path.at(-1)) < 0.01;
+  if (!from && !to) return;
+  return { id, p, way, arm: unit(sub(from ? path[1] : path.at(-2), p)) };
+}
+function jointSignals(candidates, box, out) {
+  const hosts = new Map();
+  for (const c of candidates) {
+    if (!c.way) continue;
+    if (!hosts.has(c.way)) hosts.set(c.way, []);
+    hosts.get(c.way).push(c);
+  }
+  for (const list of hosts.values()) {
+    for (const a of list) {
+      let d = 8 ** 2;
+      for (const b of list) {
+        const gap = dist2(a.p, b.p);
+        if (gap >= d || gap < 0.09 || dot(a.arm, b.arm) > -0.95) continue;
+        if (Math.abs(dot(unit(sub(a.p, b.p)), a.arm)) > 0.59) continue;
+        d = gap;
+        a.next = b;
+      }
+    }
+  }
+  for (const a of candidates) {
+    if (!inside(a.p, box)) continue;
+    const b = a.next?.next === a && a.next;
+    if (b && a.id > b.id) continue;
+    const data = { detail: 16 };
+    if (b) data.controls = [a.p, b.p];
+    out.push(point('light/' + a.id, a.p, { highway: 'traffic_signals' }, data));
+  }
+}
 export function streetDetails(
   w,
   roads,
@@ -662,6 +738,8 @@ export function streetDetails(
     grid = new Grid(120),
     corners = new Map(),
     cornerBox = pad(box, 5),
+    signals = [],
+    signalBox = pad(box, 16),
     seen = new Set();
   function corner(f, path, node, p) {
     if (
@@ -734,11 +812,11 @@ export function streetDetails(
         q = f.p[i],
         b = bounds([a, q]),
         l = dist(a, q);
-      if (!hits(pad(b, 11), box) || l < 1) continue;
+      if (!hits(b, signalBox) || l < 1) continue;
       for (const g of grid.query(b)) {
         if (g.f === f || (!major && rank[g.f.tags.highway] < 2) || !hits(g.b, b)) continue;
         const hit = intersection(a, q, g.a, g.q);
-        if (!hit || !inside(hit.p, box)) continue;
+        if (!hit || !inside(hit.p, signalBox)) continue;
         const id = key(hit.p, 20),
           seed = hash(id, w.s);
         if (seen.has(id)) continue;
@@ -746,7 +824,7 @@ export function streetDetails(
         const other = rank[g.f.tags.highway],
           priority = rank[h] + other;
         if (priority >= 6 || (priority >= 4 && roll(seed, 51) < 0.38)) {
-          out.push(point('light/' + id, hit.p, { highway: 'traffic_signals' }, { detail: 16 }));
+          signals.push(signalSite(f, g.f, hit.p, id) || { id, p: hit.p });
         }
       }
       grid.add(b, { f, b, a, q });
@@ -776,6 +854,7 @@ export function streetDetails(
       if (fixtures && z >= 18 && l >= 38) verges.push({ f, a, q, i, major, n: Math.floor(l / 38) });
     }
   }
+  jointSignals(signals, box, out);
   if (fixtures?.schools?.length) schoolCrossings(fixtures, grid, box, out);
   for (const tips of corners.values()) {
     if (tips.length < 2) continue;

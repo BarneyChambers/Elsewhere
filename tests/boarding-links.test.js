@@ -71,7 +71,9 @@ test('OSM shares each platform node with its walk and the walk end with a public
 test('a second corridor joins an explicit pavement to an implicit street at walking zoom', () => {
   const other = new World('Survey-db9ebe01');
   const fs = other.query(centerBox([298804.16, -27695.88], 650), 18);
-  const [a, b] = ['stop/298414130,-27388925', 'stop/298804982,-27698078'].map(id =>
+  // The original waiting pad overlapped Avenue de Ronart. The replacement
+  // stays on the pavement of the same host and uses the same walking graph.
+  const [a, b] = ['stop/298403132,-27389126', 'stop/298804982,-27698078'].map(id =>
     fs.find(f => f.boarding === id)
   );
   assert.ok(length(a.p) < 2 && length(b.p) > 3);

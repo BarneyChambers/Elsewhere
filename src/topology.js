@@ -1,3 +1,4 @@
+import { driveable } from './traffic-rules.js';
 import { structureAt } from './grade.js';
 import {
   contains,
@@ -555,7 +556,53 @@ export function splitBridges(roads, rivers, limit = null, motorways = null) {
     }
     bridgeParts(f, spans.get(f), out);
   }
-  return out;
+  return sharedDecks(out);
+}
+
+// A radial link may begin on the middle vertex of a crossing, almost
+// parallel to the street already on it. Reuse the longer through deck.
+// Do this before noding so the map, both routers and XML have one way.
+// Only a two-way spur with the same physical junction and a coincident
+// landing qualifies. Separate carriageways and stacked roads stay distinct.
+function sharedDecks(parts) {
+  const anchors = new Map(),
+    edits = new Map();
+  for (const f of parts) {
+    if (!f.source || !f.tags.bridge || !driveable(f.tags) || f.tags.oneway || f.tags.access || f.p.length < 3)
+      continue;
+    for (const i of new Set([1, f.p.length - 2])) {
+      const k = key(f.p[i]);
+      if (!anchors.has(k)) anchors.set(k, []);
+      anchors.get(k).push({ f, i });
+    }
+  }
+  if (!anchors.size) return parts;
+  for (let j = 0; j < parts.length; j++) {
+    const f = parts[j];
+    if (!f.source || !f.tags.bridge || !driveable(f.tags) || f.tags.oneway || f.tags.access || f.p.length !== 2)
+      continue;
+    for (const end of [0, 1]) {
+      const a = f.p[end],
+        b = f.p[1 - end];
+      const at = j + (end ? -1 : 1),
+        approach = parts[at];
+      if (approach?.source !== f.source || approach.tags.bridge || parts[j + (end ? 1 : -1)]?.source === f.source)
+        continue;
+      if (dist2(a, b) < 8 ** 2) continue;
+      for (const { f: host, i } of anchors.get(key(a)) || []) {
+        if (host.tags.layer !== f.tags.layer || host.source === f.source) continue;
+        const landing = [0, host.p.length - 1].find(k => Math.abs(i - k) === 1 && dist2(b, host.p[k]) < 1);
+        if (landing === undefined) continue;
+        const p = (edits.get(at) || approach).p.slice();
+        p[end ? p.length - 1 : 0] = host.p[landing];
+        edits.set(at, { ...approach, p, box: bounds(p) });
+        edits.set(j, null);
+        break;
+      }
+      if (edits.has(j)) break;
+    }
+  }
+  return edits.size ? parts.map((f, j) => (edits.has(j) ? edits.get(j) : f)).filter(Boolean) : parts;
 }
 
 // Park links run straight between a gate and the central path junction.

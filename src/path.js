@@ -1,5 +1,6 @@
 import { key, dist, dist2, pad, bounds, nearest } from './math.js';
 import { levelAt, motorwayConflict, nodeLines } from './topology.js';
+import { driveable, direction } from './traffic-rules.js';
 import { structureAt } from './grade.js';
 
 export class Heap {
@@ -39,16 +40,17 @@ export class Heap {
 }
 export function roadGraph(features, { mode = 'drive', noded = false } = {}) {
   const walk = mode === 'walk';
-  const usable = features.filter(
-    f =>
-      f.kind === 'line' &&
-      f.tags.highway &&
-      (walk
-        ? f.tags.foot !== 'no' && !['motorway', 'motorway_link'].includes(f.tags.highway)
-        : f.tags.motor_vehicle !== 'no' &&
-          !['cycleway', 'path', 'footway', 'steps', 'track', 'elevator'].includes(f.tags.highway)) &&
-      f.tags.access !== 'private'
-  );
+  const usable = features.filter(f => {
+    const t = f.tags;
+    if (f.kind !== 'line' || !t.highway) return false;
+    if (!walk) return driveable(t);
+    return (
+      t.foot !== 'no' &&
+      t.access !== 'private' &&
+      (t.access !== 'no' || t.foot === 'yes') &&
+      !['motorway', 'motorway_link'].includes(t.highway)
+    );
+  });
   const ways = noded ? usable : nodeLines(usable).lines;
   const nodes = [],
     lookup = new Map(),
@@ -70,9 +72,10 @@ export function roadGraph(features, { mode = 'drive', noded = false } = {}) {
       motorway = kind === 'motorway' || kind === 'motorway_link';
     if (motorway) controlled.set(f.id, kind);
     if (kind === 'motorway_link') slips = true;
+    const dir = walk ? 0 : direction(f.tags);
     for (let i = 1; i < f.p.length; i++) {
-      const a = idOf(f.p[i - 1], f),
-        b = idOf(f.p[i], f);
+      const a = idOf(f.p[dir < 0 ? i : i - 1], f),
+        b = idOf(f.p[dir < 0 ? i - 1 : i], f);
       if (a === b) continue;
       const horizontal = dist(nodes[a].p, nodes[b].p);
       const len =
@@ -80,7 +83,7 @@ export function roadGraph(features, { mode = 'drive', noded = false } = {}) {
           ? Math.hypot(horizontal, structureAt(f.structure, nodes[b].p) - structureAt(f.structure, nodes[a].p))
           : horizontal;
       const speed = walk ? 4.8 : Number(f.tags.maxspeed) || 30;
-      const one = !walk && f.tags.oneway === 'yes';
+      const one = dir !== 0;
       edges.push({ a, b, metres: len, seconds: (len * 3.6) / speed, oneway: one, way: f.id });
       if (f.stratum) edges.at(-1).level = f.stratum.level;
       if (walk && f.boarding && i === 1) edges.at(-1).boarding = true;

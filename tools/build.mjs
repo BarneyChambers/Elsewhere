@@ -93,6 +93,7 @@ const coreFiles = [
   'world',
   'saves',
   'export',
+  'traffic-rules',
   'path'
 ];
 // A native import can work in tests while its module is absent from both

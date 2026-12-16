@@ -374,7 +374,10 @@ export function balanceStreetEnds(plan, approaches) {
     );
   };
   const choices = plan.filter(
-    f => f.tags.oneway === 'yes' && ['residential', 'living_street'].includes(f.tags.highway) && usable(f)
+    f =>
+      (f.tags.oneway === 'yes' || (f.turningHead && length(f.p) < 15)) &&
+      ['residential', 'living_street'].includes(f.tags.highway) &&
+      usable(f)
   );
   if (!choices.length) return;
   const limit = pad(bounds(choices.flatMap(f => [f.p[0], f.p.at(-1)])), 0.01);
@@ -393,9 +396,27 @@ export function balanceStreetEnds(plan, approaches) {
       return dist2(p, departure ? g.b : g.a) > 0.000001;
     });
   }
+  // A shore cut can leave less than a turning circle's diameter between
+  // two footpaths. Check the entire stub for an intervening vehicle junction.
+  for (const f of choices) {
+    if (!f.turningHead || length(f.p) >= 15) continue;
+    const joined = f.p.some(
+      (b, i) =>
+        i &&
+        grid.test(pad(bounds([f.p[i - 1], b]), 0.01), g => {
+          if (g.f.id === f.id || (g.f.tags.layer || '0') !== (f.tags.layer || '0')) return false;
+          const a = f.p[i - 1];
+          return intersection(a, b, g.a, g.b) || segDist2(a, g.a, g.b) < 1e-6 || segDist2(b, g.a, g.b) < 1e-6;
+        })
+    );
+    if (joined) continue;
+    f.tags = { highway: 'footway', surface: f.tags.surface, ...(f.tags.name && { name: f.tags.name }) };
+    delete f.turningHead;
+  }
   // The first repair also supplies the missing direction for the other
   // arms. Prefer the shortest local street and retain every valid one-way.
   for (const f of choices.sort((a, b) => length(a.p) - length(b.p))) {
+    if (f.tags.oneway !== 'yes') continue;
     if (connected(f, f.p[0], false) && connected(f, f.p.at(-1), true)) continue;
     f.tags = { ...f.tags };
     delete f.tags.oneway;
