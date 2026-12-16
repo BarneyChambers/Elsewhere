@@ -84,6 +84,23 @@ export function surveyRime(s) {
   const table = (x, z) => Math.hypot((x - 285) / 180, (z + 324) / 154);
   const xRidge = z => 361 + 38 * Math.sin(z / 94 + phase);
   const scar = [[-4, 67], [42, 64], [34, 99], [-19, 141], [-86, 170], [-119, 148], [-67, 133], [-23, 93]];
+  // The ledge follows a spur with a downhill (western) shoulder, not a
+  // vertical trench. Model it before the road is cut so its gallery opens
+  // onto the valley. The intervening spur still covers the tunnel bore.
+  const shelf = [[73, 92], [27, 39], [6, -24], [-18, -68], [-11, -119], [-11, -185],
+    [-11, -284], [-11, -318], [14, -339]];
+  const levels = [222, 218, 215, 213, 211, 209, 206, 205, 205];
+  function shoulder(x, z, h, rough) {
+    if (z < -399 || z > 152 || x < -135 || x > 190) return h;
+    let i = 1;
+    while (i < shelf.length - 1 && z < shelf[i][1]) i++;
+    const a = shelf[i - 1], b = shelf[i], t = clamp((z - a[1]) / (b[1] - a[1]));
+    const dx = x - mix(a[0], b[0], t), y = mix(levels[i - 1], levels[i], t);
+    const slope = y + .83 * dx + .91 * rough + 5 * Math.sin(z / 44 + phase);
+    const edge = isleEase((115 - Math.abs(dx)) / 61) * isleEase((152 - z) / 60) * isleEase((z + 399) / 60);
+    const spur = isleEase((-z - 176) / 36) * isleEase((z + 295) / 36);
+    return mix(h, slope, edge * (1 - spur));
+  }
   s.relief = (x, z) => {
     const rough = noise(302, x / 33, z / 27) * 4.5 + noise(403, x / 11, z / 9);
     const axis = trough(z), dx = x - axis, end = Math.min(0, z + 292) * .86;
@@ -94,7 +111,7 @@ export function surveyRime(s) {
       const dy = Math.abs(z + 81 - side * 155 + dx * .22);
       if (side * dx > 0) h = Math.min(h, 179 + Math.abs(dx) * .099 + 90 * isleEase(dy / 90));
     }
-    if (x < 30) h = Math.min(h, ice + rough * .39);
+    h = mix(h, Math.min(h, ice + rough * .39), isleEase((63 - x) / 66));
     const r = table(x, z);
     h = mix(h, 361 + (x - 285) * .009 + .22 * rough, isleEase((1.14 - r) / .21));
     // A resistant bed dips gently westwards and breaks sharply on the east.
@@ -102,7 +119,8 @@ export function surveyRime(s) {
     h += 92 * isleEase(1 - Math.abs(offset) / (offset < 0 ? 146 : 36)) * isleEase((z + 175) / 119);
     const pass = Math.hypot((x - 107) / 126, (z - 251) / 83);
     h = mix(h, 235 + (x - 107) ** 2 * .005 - (z - 251) ** 2 * .0011, isleEase(1.42 - pass));
-    const frozen = z < -249 && x < -80 && radial < 192;
+    h = shoulder(x, z, h, rough);
+    const frozen = z < -249 + rough * 4 + 9 * Math.sin(x / 18) && x < -80 && radial < 192 + 2 * rough;
     const exposure = clamp(.53 + .4 * Math.sin(x / 48) + .12 * rough);
     const temperature = clamp(.33 - h / 1200 - exposure * .08);
     const tundra = !frozen && temperature < .16 && z < -130;
@@ -161,17 +179,30 @@ export function surveyRime(s) {
   s.visit(51, 'shelfroad', 'On the shelf', [27, 39], [6, -24],
     'The west verge rests on a retaining wall while the uphill side cuts into the face. The edge follows every bend.',
     'Follow the barrier towards the covered gallery.', 16.4);
-  const shelf = [[73, 92], [27, 39], [6, -24], [-18, -68], [-11, -119]];
-  const levels = [222, 218, 215, 213, 211];
   s.parking('shelf', 66, 99, 222, [1, 0], true);
   s.parking('summit', -23, -303, 205.44, [0, 1], true);
-  s.street('ledge', 'Shelf Road', shelf, levels, 8, { cut: 7, role: 'shelf' });
+  s.street('ledge', 'Shelf Road', shelf.slice(0, 5), levels.slice(0, 5), 8, { cut: 7, role: 'shelf' });
   s.visit(59, 'snowshed', 'Under the snow shed', [-12, -111], [-11, -171],
     'A row of piers holds up an avalanche gallery. The open side gives way to a tunnel through the next spur.',
     'Walk the covered road to the northern portal.', 16.3);
-  s.street('gallery', 'Snow Shed', [[-11, -119], [-11, -185]], [211, 209], 8, { role: 'gallery', cut: 7 });
-  s.street('tunnel', 'Rime Tunnel', [[-11, -185], [-11, -284]], [209, 206], 8, { role: 'tunnel', cut: 5, layer: -1 });
-  s.street('portal', 'Summit Road', [[-11, -284], [-11, -318], [14, -339]], [206, 205, 205], 8, { cut: 10 });
+  s.street('gallery', 'Snow Shed', shelf.slice(4, 6), levels.slice(4, 6), 8, { role: 'gallery', cut: 7 });
+  s.street('tunnel', 'Rime Tunnel', shelf.slice(5, 7), levels.slice(5, 7), 8, { role: 'tunnel', cut: 5, layer: -1 });
+  s.street('portal', 'Summit Road', shelf.slice(6), levels.slice(6), 8, { cut: 10 });
+  // Preserve both strata in the tile survey. The road has a separate
+  // formation level below the spur. The top is the default ground for
+  // the atlas, distant relief and a walker crossing above the tunnel.
+  const crown = [[-11, -185], [-11, -195], [-11, -216], [-11, -242], [-11, -267], [-11, -284]];
+  const roof = [216, 222, 244, 251, 227, 213];
+  s.line('spur', 'crown', crown, { natural: 'bare_rock', name: 'Rime Spur', width: '20' },
+    { y: roof, width: 20, lid: true, bore: s.id + '/tunnel' }, 14);
+  s.modify([-21, -284, -1, -185], (x, z, t) => {
+    if (x < -21 || x > -1 || z < -284 || z > -185) return;
+    let i = 1;
+    while (z < crown[i][1]) i++;
+    const along = (z - crown[0][1]) / (crown.at(-1)[1] - crown[0][1]);
+    t.excavation = Math.abs(x + 11) <= 4.5 ? mix(levels[5], levels[6], along) : t.h;
+    t.h = mix(roof[i - 1], roof[i], (z - crown[i - 1][1]) / (crown[i][1] - crown[i - 1][1]));
+  });
   s.visit(35, 'ledge', 'The ledge doors', [12, -284], [36, -319],
     'Three houses face a single narrow ledge cut into the mountainside. Short paths meet each doorway at the same altitude.',
     'Head east from the portal and follow the doors north.', 17);

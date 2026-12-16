@@ -69,9 +69,9 @@ export function surveyMeridian(s) {
       j ? [5, 12] : [12, 5], 9, { cut: 3, layer: -1, role: 'ramp' });
     s.street('bore/' + i, 'Underpark ' + (i ? 'South' : 'East'), ps.slice(1, -1), 5, 9,
       { cut: 3, layer: -1, role: 'bore' });
-    if (i) s.deck('lid/ns', 'Park crossing', 0, 194, 17, 50, 12, { lid: true });
-    else s.deck('lid/ew', 'Linear park', 0, 189, 772, 17, 12, { lid: true });
   }
+  s.deck('lid/ns', 'Park crossing', 0, 194, 17, 50, 12, { lid: true });
+  s.deck('lid/ew', 'Linear park', 0, 189, 772, 17, 12, { lid: true });
   s.parking('bore', -470, 189, 12, [1, 0]);
   s.parking('gate', -259, 47, 12, [0, 1]);
   s.street('park', 'Upper Avenue', [[-284, 189], [-183, 189], [0, 189], [274, 189]], 12, 6);

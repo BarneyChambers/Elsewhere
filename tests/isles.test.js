@@ -214,6 +214,30 @@ test('five lines share their rail, cabin and platform datum with independent app
   }
 });
 
+test('walking surfaces cap excavated roads, the passage and the tram station stair edge', () => {
+  for (const [x,z,height,depth] of [[0,189,12,5], [245,189,12,5], [50,68,12,5]]) {
+    const sample = meridian.sample(x,z);
+    close(sample.h,height);
+    close(sample.excavation,depth);
+  }
+  const spur = by(rime,'spur'), bore = by(rime,'tunnel');
+  assert.equal(spur.isle.bore,bore.id);
+  for(let z=-185;z>=-284;z--){
+    const p=rime.at([-11,z]), sample=islandSample(w,...p);
+    close(sample.excavation,structureAt(bore.structure,p),.02);
+    close(sample.h,structureAt(spur.structure,p));
+    assert(sample.h-sample.excavation>6.7);
+  }
+  assert(rime.sample(-33,-152).h<rime.sample(-11,-152).h-8);
+  assert(rime.sample(11,-152).h>rime.sample(-11,-152).h+8);
+  for(const s of [meridian,vine])for(const station of roles(s,'station')){
+    const f=by(s,station.id.slice(s.id.length+1).replace('/station/','/platform/'));
+    const p=station.isle.entry;
+    assert(!over([p[0]-station.isle.u[0]*.1,p[1]-station.isle.u[1]*.1],f));
+    assert(over([p[0]+station.isle.u[0]*.1,p[1]+station.isle.u[1]*.1],f));
+  }
+});
+
 test('all loading roads return to Freight Avenue, with separate sidings and tanks clear of the street',()=>{
   const s=foundry, graph=roadGraph(s.features);
   assert.equal(roles(s,'loading').length,32);

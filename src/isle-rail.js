@@ -37,13 +37,13 @@ export function isleRail(s, ref, name, service, stations, options = {}) {
       ref, station: service.toLowerCase().replace(' ', '_') },
     { y, u, service, route: s.id + '/' + id, at: metres, entry: s.at(entry), ground }, 12);
     stops.push({ p: stop.p[0], id: stop.id, name: title, at: metres, y });
-    s.deck(id + '/platform/' + i, title, ...platform, u[0] ? 28 : 6, u[0] ? 6 : 28, y,
+    s.deck(id + '/platform/' + i, title, ...platform, u[0] ? 22 : 6, u[0] ? 6 : 22, y,
       { platform: true, layer: y - ground > 1 ? 1 : 0 });
     const foot = add(entry, u, -Math.max(6, 2.45 * (y - ground)));
     const access = { layer: y - ground > 1 ? 1 : 0 };
     if (incline) {
       s.pad(...foot, 9, 9, ground, 6);
-      s.pad(...platform, 6.2, 29, ground, 7);
+      s.pad(...platform, 6.2, 23, ground, 7);
     }
     if (y - ground > 1) s.stair(id + '/access/' + i, title + ' stair', [foot, entry], [ground, y], 3, access);
     else s.route(id + '/access/' + i, title + ' ramp', [foot, entry], [ground, y], 3, access);

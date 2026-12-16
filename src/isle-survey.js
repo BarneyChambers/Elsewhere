@@ -190,6 +190,15 @@ export class IsleSurvey {
       ...(extra.covered && { tunnel: 'culvert', layer: '-1' }) }, { width, y, ...extra }, 13);
   }
   deck(id, name, x, z, w, d, y, extra = {}) {
+    if (extra.lid) {
+      const box = centerBox([x, z], w / 2, d / 2);
+      this.modify(box, (a, b, t) => {
+        if (!inside([a, b], box)) return;
+        t.excavation ??= t.h;
+        t.h = y;
+        t.cover = 'paving';
+      });
+    }
     return this.area(id, 'deck', isleRect(x, z, w, d), { 'area:highway': 'pedestrian', name,
       surface: extra.timber ? 'wood' : 'paving_stones', ...(extra.layer && { layer: String(extra.layer) }) },
     { y, ...extra }, 14);

@@ -168,7 +168,7 @@ export function surveyReed(s) {
     [234, 234, 74, -139].map(level), 6, { cut: true });
   for (const [z, type] of [[74, 'dairy'], [-139, 'grain']]) {
     const h = level(z);
-    s.pad(-340, z, 118, 105, h, 7, 'gravel');
+    s.pad(-340, z, 115, 105, h, 3, 'gravel');
     s.area(type, 'farmyard', isleRect(-340, z, 116, 104), { landuse: 'farmyard', produce: type, name: type === 'grain' ? 'High Grange' : 'Low Grange' });
     s.street(type + '/drive', 'Farm drive', [[-277, z], [-336, z]], h, 5, { highway: 'service' });
     s.hall(type + '/home', 'Farmhouse', -306, z + 25, 22, 19, h, 5, { style: 'farm', gable: true, doors: [0] });
