@@ -1548,7 +1548,20 @@ body.clean #scale {
   accent-color: var(--green);
   cursor: ew-resize;
 }
+#architectural-facts:has(> div:nth-child(4)) {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 8px;
+}
+.place .isle-id {
+  font: 650 11px/1 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  background: #f8eee3;
+  color: #863d25;
+}
 #station-stops button.facility-link {
+  height: auto;
+  line-height: 1.38;
   grid-template-columns: 12px minmax(0, 1fr);
   gap: 1px 9px;
   white-space: normal;

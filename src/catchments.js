@@ -90,6 +90,7 @@ export function surveyOchre(s) {
     'Follow the marked outer edge downhill. Each bench is eight metres below the last.', 15.5);
   const x0 = -335, z0 = 215;
   s.pad(x0, z0, 296, 296, 43, 35);
+  s.parking('haul', -347, 78, 43, [1, 0], true);
   const benches = [128, 104, 80, 56];
   for (const [i, r] of benches.entries()) {
     const y = 35 - i * 8;
@@ -162,6 +163,7 @@ export function surveyReed(s) {
   s.visit(85, 'granges', 'Two farmyards', [-310, 84], [-335, 49],
     'A long dairy barn faces a paddock. North of it a grain farm groups its silos and open loading apron around a different yard.',
     'Take the farm road north to compare the two working layouts.', 16);
+  s.parking('farm', -321, 81, level(74), [1, 0], true);
   s.street('farm-road', 'Grange Road', [[0, 234], [-277, 234], [-277, 74], [-277, -139]],
     [234, 234, 74, -139].map(level), 6, { cut: true });
   for (const [z, type] of [[74, 'dairy'], [-139, 'grain']]) {

@@ -41,7 +41,7 @@ function inspectIsland(f) {
   const ink = '#233c40', sea = '#4b99ac', sky = '#edf4f0';
   const base = low - Math.max(2, (high - low) * .12);
   const Y = y => 246 - 164 * (y - base) / Math.max(5, high - base);
-  const text = (s, x, y, align = 'left', colour = ink, size = 16) => {
+  const text = (s, x, y, align = 'left', colour = ink, size = 19) => {
     c.textAlign = align;
     c.font = '600 ' + size + 'px "Noto Sans", sans-serif';
     c.fillStyle = colour;
@@ -50,12 +50,12 @@ function inspectIsland(f) {
   c.fillStyle = sky;
   c.fillRect(0, 0, 600, 300);
   const desc = track ? (route ? route.tags.name : 'Route profile') : (k.focus ? 'View section' : 'West to east');
-  text(desc, 21, 34, 'left', ink, 20);
+  text(desc, 21, 34, 'left', ink, 22);
   text(units(span), 579, 34, 'right', '#536d6a', 19);
   for (const h of new Set([low, high])) {
     c.fillStyle = '#c6d6cf';
     c.fillRect(77, Y(h), 504, 1.2);
-    if (h === low || Y(low) - Y(high) > 21) text(units(h), 71, Y(h) + 5, 'right', ink, 14);
+    if (h === low || Y(low) - Y(high) > 21) text(units(h), 71, Y(h) + 5, 'right', ink, 17);
   }
   for (const [i, { t, cuts }] of draw.entries()) {
     const x = 78 + i * 1.563, y = Y(t.h);
@@ -82,7 +82,7 @@ function inspectIsland(f) {
   if (marker) {
     c.fillStyle = ink;
     c.fillRect(marker, 60, 2, Y(draw[33].t.h) - 60);
-    text('Start', marker, 55, 'center', ink, 14);
+    text('Start', marker, 55, 'center', ink, 17);
   }
   text('Ground', 82, 280, 'left', '#52633f');
   text('Water', 222, 280, 'left', '#247587');
@@ -108,10 +108,19 @@ function inspectIsland(f) {
     slider.setAttribute('aria-label', 'Tide level');
     range.append(el('b', null, 'Low'), slider, el('b', null, 'High'));
     const band = site.features.find(g => g.isle.role === 'tidal');
+    const still = c.getImageData(0, 0, canvas.width, canvas.height);
     slider.oninput = () => {
       surveyStage = slider.value / 100;
       note.textContent = slider.value + '% · ' + (surveyStage >= band.isle.inundation
         ? 'Strand flooded. Take the inland diversion.' : 'The low crossing is open.');
+      c.putImageData(still, 0, 0);
+      c.fillStyle = '#237daade';
+      for (const [i, { t }] of draw.entries()) {
+        if (t.inundation != null && surveyStage >= t.inundation) {
+          const d = 4 + 10 * (surveyStage - t.inundation);
+          c.fillRect(78 + i * 1.563, Y(t.h) - d, 2.1, d + 2);
+        }
+      }
       slider.setAttribute('aria-valuetext', note.textContent);
       requestPaint();
     };

@@ -77,6 +77,8 @@ export function surveyVine(s) {
   s.pad(cx, cz, 205, 179, 29, 30);
   // Separate quarter turns. At a self crossing, the nearest point on one
   // continuous polyline would be ambiguous even with a vertical profile.
+  s.parking('spiral', -292, 201, 24.4, [0, -1]);
+  s.parking('return', -395, -86, 32, [0, 1]);
   s.street('spiral/approach', 'Lower Road', [[-264, 240], [-285, 208], [-285, 120]], [17, 24, 29], 8, { cut: true });
   for (let i = 0; i < 5; i++) {
     const ps = [], heights = [];

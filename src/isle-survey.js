@@ -214,6 +214,13 @@ export class IsleSurvey {
     }
     return f;
   }
+  // An apron with a surveyed approach. The driver can pull out into the
+  // carriageway without having to cross a barrier or start in a lane.
+  parking(id, x, z, y, u, trail = false) {
+    this.pad(x, z, u[0] ? 12 : 7, u[0] ? 7 : 12, y, 4, 'gravel');
+    this.prop('parking/' + id, 'parking', [x, z], y, { u, trail },
+      { amenity: 'parking', parking: 'layby', capacity: '1', name: 'Lay-by' });
+  }
   prop(id, role, p, y, data = {}, tags = {}) {
     return this.point(id, role, p, tags, { y, ...data }, 16);
   }

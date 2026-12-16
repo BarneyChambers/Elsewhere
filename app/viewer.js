@@ -359,7 +359,7 @@ function paintOverlay() {
     }
     if (f.waterscape && surveyStage && layers.waterways !== false)
       drawWaterscapes(ctx, shot.fs.filter(q => q.waterscape?.id === f.waterscape.id && enabledOnMap(q, layers)), screen, 1 / metersPerPixel(state.z), surveyStage);
-    if (f.isle?.number === 58 && layers.waterways !== false) {
+    if (shot && f.isle?.number === 58 && layers.waterways !== false) {
       for (const band of shot.fs) {
         if (band.isle?.role !== 'tidal' || surveyStage < band.isle.inundation) continue;
         ctx.beginPath();
@@ -977,7 +977,11 @@ function refreshPlaces() {
     const btn = el('button', 'place'),
       a = el('i'),
       desc = el('span');
-    a.innerHTML = iconSVG(ico, 17);
+    if (site?.feature?.isle) {
+      a.textContent = String(site.feature.isle.number).padStart(3, '0');
+      a.classList.add('isle-id');
+      btn.title = subtitle;
+    } else a.innerHTML = iconSVG(ico, 17);
     const headline = el('strong', null, name);
     headline.dir = 'auto';
     desc.append(headline, el('small', null, subtitle));

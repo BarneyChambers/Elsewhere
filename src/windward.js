@@ -48,6 +48,9 @@ export function surveyWindward(s) {
 
   s.route('puffin-rise', 'Puffin Steps', [[-28, -112], [-28, -144], [-28, -171], [-28, -202]],
     [3.5, 3.5, 11, 19], 3, { role: 'stairs', highway: 'steps', cut: 4 });
+  s.parking('landing', -35, -41, 3.5, [0, 1]);
+  s.parking('tide', -35, 69, 3.5, [0, 1], true);
+  s.parking('link', -35, 209, 3.5, [0, 1]);
   s.street('strand', 'Netmakers Strand', [[-28, -112], [-28, 78], [-28, 88]], 3.5);
   s.street('strand/south', 'Netmakers Strand', [[-28, 139], [-28, 142], [-28, 224]], 3.5);
   s.visit(91, 'netlane', 'Net lane', [-15, -56], [48, -56],
@@ -120,6 +123,7 @@ export function surveyWindward(s) {
     'Walk the straight seawall, then cross to the curving beach beyond it.', 16);
   s.zone('fill', 'fill', isleRect(143, 224, 176, 88), { landuse: 'industrial', man_made: 'reclaimed', name: 'East Wharf' },
     { cover: 'concrete', fill: true, h: 3.5 }, { y: 3.5 });
+  s.parking('freight', 113, 231, 3.5, [-1, 0], true);
   for (const side of [-1, 1]) {
     const z = 224 + side * 44;
     s.wall('sea/' + side, [[55, 224 + side * 6], [55, z], [231, z], [231, 224 + side * 6]], -.5, 4);

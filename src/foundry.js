@@ -25,6 +25,8 @@ export function surveyFoundry(s) {
     'Follow the yellow crane rails past the material bays.', 15.4);
   s.area('steelworks', 'steelworks', isleRect(178, -131, 457, 308),
     { landuse: 'industrial', industrial: 'steelmaking', name: 'Foundry Steel' }, {}, 12);
+  s.parking('refinery', -290, 25, 6, [0, -1], true);
+  s.parking('mill', 75, 53, 6, [1, 0], true);
   s.street('cross', 'Freight Avenue', [[-410, 61], [-283, 61], [65, 61], [377, 61]], 6, 10);
   for (const [i, z] of [-200, -60].entries()) {
     s.hall('works/' + i, i ? 'Rolling Mill' : 'Melt Shop', 213, z, 251, 54, 6, 22,
@@ -47,6 +49,7 @@ export function surveyFoundry(s) {
     { landuse: 'industrial', industrial: 'warehouse', name: 'Freight Exchange' }, {}, 12);
   s.street('turning', 'Trailer Loop', [[-283, 61], [-283, 218], [-283, 297], [266, 297], [266, 218],
     [266, 61]], 6, 12, { highway: 'service' });
+  s.parking('loading', -33, 227, 6, [1, 0], true);
   s.street('loading', 'Bay Avenue', [[-283, 218], [266, 218]], 6, 11, { highway: 'service' });
   for (const side of [-1, 1]) {
     const z = side < 0 ? 138 : 377, edge = z - 35 * side, road = side < 0 ? 218 : 297;
@@ -54,7 +57,7 @@ export function surveyFoundry(s) {
       { style: 'works', building: 'warehouse', doors: [1, 3] });
     for (let i = 0; i < 16; i++) {
       const x = -180 + 24 * i, id = 'bay/' + side + '/' + i;
-      s.street(id + '/approach', 'Bay ' + (i + 1), [[x, road], [x, edge - side]], 6, 5, { highway: 'service' });
+      s.street(id + '/approach', 'Bay ' + (i + 1), [[x, road], [x, edge - 4.8 * side]], 6, 5, { highway: 'service' });
       s.prop(id, 'loading', [x, edge], 6, { side, text: (side < 0 ? 'N' : 'S') + (i + 1) });
       if (i % 4 !== 0) s.prop(id + '/trailer', 'trailer', [x, 257 + side * 11], 6, { side });
     }

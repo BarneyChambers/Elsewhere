@@ -258,3 +258,19 @@ test('field sluices, buried collectors, mill races and stockyard paths have sepa
   journey(s,[-353,96],[-371.5,144]);
   journey(s,[0,-147],[56,-147],0,1);
 });
+
+test('each driving region has dry lay-bys near its road network, including the quarry and both tunnel portals', () => {
+  for (const site of Object.values(sites)) {
+    const bays = roles(site, 'parking');
+    assert.ok(bays.length, site.name);
+    const streets = site.features.filter(f => f.tags.highway && !['steps', 'footway'].includes(f.tags.highway));
+    for (const f of bays) {
+      const p = f.p[0], t = islandSample(w, ...p);
+      const distance = Math.min(...streets.flatMap(g => g.p.slice(1).map((q, i) => segDist2(p, g.p[i], q))));
+      assert(!t.water && distance < 18 ** 2 && distance >= 6 ** 2, f.id);
+      close(t.h, f.structure.start, .08);
+      assert.equal(f.tags.amenity, 'parking');
+      assert.ok(!site.features.some(g => g.tags.building && over(p, g)));
+    }
+  }
+});

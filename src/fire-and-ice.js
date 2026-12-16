@@ -59,6 +59,7 @@ export function surveyCinder(s) {
   s.zone('hazard', 'hazard', edge, { natural: 'scree', hazard: 'lahar', name: 'Debris runout' },
     { hazard: 'lahar', cover: 'scree' });
   s.pad(87, 354, 146, 74, 80, 24, 'grassland');
+  s.parking('haven', 26, 347, 80, [1, 0], true);
   s.street('crescent', 'Shelter Road', [[21, 354], [124, 354], [151, 354]], 80);
   for (let i = 0; i < 5; i++) for (const side of [-1, 1]) {
     const x = 33 + 21 * i, z = 354 + side * 19;
@@ -70,8 +71,10 @@ export function surveyCinder(s) {
   const escape = [[139, 354], [139, 322], [139, 294], [139, 288], [139, 261], [139, 238]];
   s.stair('exit', 'High Ground', escape, [80, 83, 98, 98, 113, 124], 4, { cut: 9, escape: true });
   s.deck('refuge', 'Assembly point', 139, 238, 30, 24, 124);
-  for (const [i, p] of escape.entries()) s.prop('marker/' + i, 'sign', [p[0] + 3, p[1]], s.sample(...p).h,
-    { text: i === 5 ? 'ASSEMBLY' : '↑  HIGH GROUND' });
+  for (const [i, p] of escape.entries()) {
+    const q = [p[0] + 4.5, p[1] - (i ? 0 : 6)];
+    s.prop('marker/' + i, 'sign', q, s.sample(...q).h, { text: i === 5 ? 'ASSEMBLY' : '↑  HIGH GROUND' });
+  }
 }
 
 // Cross section of an over-deepened ice valley. The two hanging tributaries
@@ -160,6 +163,8 @@ export function surveyRime(s) {
     'Follow the barrier towards the covered gallery.', 16.4);
   const shelf = [[73, 92], [27, 39], [6, -24], [-18, -68], [-11, -119]];
   const levels = [222, 218, 215, 213, 211];
+  s.parking('shelf', 66, 99, 222, [1, 0], true);
+  s.parking('summit', -23, -303, 205.44, [0, 1], true);
   s.street('ledge', 'Shelf Road', shelf, levels, 8, { cut: 7, role: 'shelf' });
   s.visit(59, 'snowshed', 'Under the snow shed', [-12, -111], [-11, -171],
     'A row of piers holds up an avalanche gallery. The open side gives way to a tunnel through the next spur.',

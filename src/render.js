@@ -3397,6 +3397,16 @@ function drawIslands(ctx, fs, project, px, z, layers) {
         r === 'wall' ? Math.max(1.7, px * .75) : 1.42, r === 'fault' || r === 'gully' ? [5, 3] : []);
     } else if (r !== 'island') {
       const [x, y] = project(f.p[0]), stop = r === 'station', view = r === 'visit';
+      if (r === 'parking' && z >= 16) {
+        ctx.fillStyle = '#36699d';
+        ctx.fillRect(x - 6, y - 6, 12, 12);
+        ctx.fillStyle = 'white';
+        ctx.font = 'bold 10px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('P', x, y + .6);
+        continue;
+      }
       const size = view ? z < 14 ? 3 : 6 : stop ? 5 : r === 'tank' ? Math.max(3, px * (f.isle.radius || 6)) : 2.25;
       ctx.moveTo(x + size, y);
       ctx.arc(x, y, size, 0, Math.PI * 2);

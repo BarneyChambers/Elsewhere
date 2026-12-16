@@ -32,6 +32,9 @@ export function surveyMeridian(s) {
     s.route('terminal/' + x + '/lobby', 'Terminal hall', [[x - 18, 416], [x, 416], [x, 386.5]], 12, 4);
     s.route('terminal/' + x + '/path', 'Arrivals walk', [[x - 28.15, 364.7], [x - 28.15, 379], [x, 379], [x, 386.5]], 12);
   }
+  s.parking('air', -231, 339, 12, [-1, 0]);
+  s.parking('airport', -362, 89, 12, [0, 1]);
+  s.parking('boulevard', -39, 31, 12, [1, 0]);
   s.street('airport-road', 'Airport Road', [[-355, 52], [-355, 332], [0, 332], [281, 332]], 12);
   s.area('apron', 'apron', isleRect(0, 464, 551, 66), { surface: 'concrete', name: 'Airport apron' }, { y: 12 });
   for (const x of [-237, 0, 237]) s.prop('airbridge/' + x, 'airbridge', [x, 446], 12);
@@ -69,6 +72,8 @@ export function surveyMeridian(s) {
     if (i) s.deck('lid/ns', 'Park crossing', 0, 194, 17, 50, 12, { lid: true });
     else s.deck('lid/ew', 'Linear park', 0, 189, 772, 17, 12, { lid: true });
   }
+  s.parking('bore', -470, 189, 12, [1, 0]);
+  s.parking('gate', -259, 47, 12, [0, 1]);
   s.street('park', 'Upper Avenue', [[-284, 189], [-183, 189], [0, 189], [274, 189]], 12, 6);
   s.visit(53, 'gatehouse', 'Through the gatehouse', [-251, 56], [-251, 101],
     'Two wings carry a shared upper floor across the road. An open portal separates the traffic lane from both entrances.',
