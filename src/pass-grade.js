@@ -1,7 +1,7 @@
 // The horizontal planner preserves property frontages, exits and river crossings.
 // Design the vertical alignment once per complete link, before cropping it into
 // atlas ways. A valley can affect the approach several kilometres up the road.
-import { bounds, clamp, dist, hits, lerp, mix } from './math.js';
+import { bounds, clamp, dist, hits, lerp, mix, simplify } from './math.js';
 import { climatePoint } from './relief.js';
 
 const passLimits = {
@@ -102,22 +102,16 @@ function passSurvey(w, f, limit) {
       }
   }
   if (!rugged) return null;
-  const urban = p => f.tags.highway !== 'motorway' && w.grade.towns(...p).some(t => dist(t.p, p) < t.r + 120);
-  const street = f.p.map(urban);
   const path = [f.p[0]],
-    town = [street[0]],
     stations = [0],
     index = [0];
   for (let k = 1; k < f.p.length; k++) {
     const a = f.p[k - 1],
       b = f.p[k],
       span = dist(a, b),
-      // A city segment owns its crossing and frontage. Retain its original
-      // ends. Between settlements survey the hillside at most every 28 m.
-      n = street[k - 1] || street[k] ? 1 : Math.ceil(span / passStep);
+      n = Math.max(1, Math.ceil(span / passStep));
     for (let i = 1; i <= n; i++) {
       path.push(i === n ? b : lerp(a, b, i / n));
-      town.push(i === n && street[k]);
       stations.push(stations.at(-1) + span / n);
     }
     index.push(path.length - 1);
@@ -132,24 +126,43 @@ function passSurvey(w, f, limit) {
   limit = Math.max(net, limit);
   if (!ground.some((h, i) => i && Math.abs(h - ground[i - 1]) > (stations[i] - stations[i - 1]) * limit))
     return null;
+  // A single straight can cross an entire town before its first bend.
+  // Protect the intermediate street heights as well as the original vertices.
+  const town = path.map(p => f.tags.highway !== 'motorway' && w.grade.towns(...p).some(t => dist(t.p, p) < t.r + 120));
   const heights = gradeBand(stations, ground, limit, town);
   const delta = heights.map((h, i) => h - ground[i]);
   const works = passStructures(stations, delta);
-  // A climbing lane with no structures retains every original bend,
-  // property access and fixture. Interpolation between two surveyed
-  // points respects the grade bound even with the intermediate knots removed.
-  if (f.tier === 2 && !works.some(Boolean)) {
-    const pick = array => index.map(i => array[i]);
-    return {
-      path: f.p,
-      heights: pick(heights),
-      delta: pick(delta),
-      works: pick(works),
-      index: index.map((_, i) => i),
-      limit
-    };
+  // Preserve original bends and section boundaries. A straight climbing
+  // lane can drop intermediate stations only where it has no town to meet.
+  const compact = f.tier === 2 && !works.some(Boolean);
+  const keep = [0],
+    ends = [0];
+  for (let k = 1; k < index.length; k++) {
+    const a = index[k - 1],
+      b = index[k];
+    if (b > a + 1 && town.slice(a, b + 1).some(Boolean))
+      streetStations(keep, a, b, stations, heights, works);
+    else if (compact) keep.push(b);
+    else for (let i = a + 1; i <= b; i++) keep.push(i);
+    ends.push(keep.length - 1);
   }
-  return { path, heights, delta, index, limit, works };
+  const pick = array => keep.map(i => array[i]);
+  return { path: pick(path), heights: pick(heights), delta: pick(delta), index: ends, limit, works: pick(works) };
+}
+
+// Lamps and crossings need uninterrupted frontage. Simplify the elevation
+// profile to 10 cm on open streets, keeping every structure and its lips.
+function streetStations(keep, start, end, stations, heights, works) {
+  for (let i = start + 1; i <= end; i++) {
+    if (i < end && !works[i - 1] && !works[i] && !works[i + 1]) continue;
+    if (i === start + 1) keep.push(i);
+    else {
+      const profile = [];
+      for (let j = start; j <= i; j++) profile.push([stations[j], heights[j], j]);
+      for (const [, , index] of simplify(profile, 0.1).slice(1)) keep.push(index);
+    }
+    start = i;
+  }
 }
 
 const passPortal = { bridge: 7, tunnel: -10 };
