@@ -40,17 +40,22 @@ test('Castilete follows the town streets before descending the hillside', () => 
   const box = centerBox([3227799, -8911176], 140);
   const id = 'p2/772/-2132~p2/773/-2132';
   const link = w.query(box, 10, { roadsOnly: true }).find(f => f.id === id);
-  const approach = w.query(box, 19, { roadsOnly: true }).find(f => f.id === id + '/limit/0');
+  const street = w.query(box, 19);
+  const approach = street.find(f => f.id === id + '/limit/0');
   // The first bend is well beyond the town. Both local crossings and the
   // speed-limit boundary lie inside that one straight.
   assert.ok(dist(link.p[0], link.p[1]) > 650 && length(approach.p) > 340);
-  const { path, heights } = surveyedRoad(w, link).structure;
+  const survey = surveyedRoad(w, link).structure;
+  const { path, heights } = survey;
   for (const { p, structure, ground } of w.elevationProfile(approach).samples) {
     assert.ok(Math.abs(structure - ground) < 0.35, `street at ${p} differs by ${structure - ground} m`);
-    assert.ok(Math.abs(structure - structureAt({ path, heights }, p)) < 1e-6);
+    assert.ok(Math.abs(structure - structureAt(survey, p)) < 1e-6);
   }
   for (let i = 1; i < path.length; i++)
     assert.ok(Math.abs(heights[i] - heights[i - 1]) <= 0.125 * dist(path[i - 1], path[i]) + 1e-6);
+  // Vertical survey stations must not restart the lamp sequence at each slope change.
+  const lamps = street.filter(f => f.id.startsWith(id + '/lamp/'));
+  assert.ok(lamps.length >= 5 && lamps.every(f => f.id.startsWith(id + '/lamp/1/')));
 });
 
 test('the two signed mountain routes climb at a drivable grade on the original 300 m alignments', () => {

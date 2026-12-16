@@ -128,20 +128,22 @@ function passSurvey(w, f, limit) {
     return null;
   // A single straight can cross an entire town before its first bend.
   // Protect the intermediate street heights as well as the original vertices.
-  const town = path.map(p => f.tags.highway !== 'motorway' && w.grade.towns(...p).some(t => dist(t.p, p) < t.r + 120));
+  const town = path.map(
+    p => f.tags.highway !== 'motorway' && w.grade.towns(...p).some(t => dist(t.p, p) < t.r + 120)
+  );
   const heights = gradeBand(stations, ground, limit, town);
   const delta = heights.map((h, i) => h - ground[i]);
   const works = passStructures(stations, delta);
   // Preserve original bends and section boundaries. A straight climbing
   // lane can drop intermediate stations only where it has no town to meet.
   const compact = f.tier === 2 && !works.some(Boolean);
+  if (!compact && !town.some(Boolean)) return { path, heights, delta, index, limit, works };
   const keep = [0],
     ends = [0];
   for (let k = 1; k < index.length; k++) {
     const a = index[k - 1],
       b = index[k];
-    if (b > a + 1 && town.slice(a, b + 1).some(Boolean))
-      streetStations(keep, a, b, stations, heights, works);
+    if (b > a + 1 && town.slice(a, b + 1).some(Boolean)) streetStations(keep, a, b, stations, heights, works);
     else if (compact) keep.push(b);
     else for (let i = a + 1; i <= b; i++) keep.push(i);
     ends.push(keep.length - 1);
@@ -150,8 +152,8 @@ function passSurvey(w, f, limit) {
   return { path: pick(path), heights: pick(heights), delta: pick(delta), index: ends, limit, works: pick(works) };
 }
 
-// Lamps and crossings need uninterrupted frontage. Simplify the elevation
-// profile to 10 cm on open streets, keeping every structure and its lips.
+// Simplify the elevation profile to 15 cm on open streets. Preserve the
+// stations on both sides of every portal for the interpolation below.
 function streetStations(keep, start, end, stations, heights, works) {
   for (let i = start + 1; i <= end; i++) {
     if (i < end && !works[i - 1] && !works[i] && !works[i + 1]) continue;
@@ -159,7 +161,7 @@ function streetStations(keep, start, end, stations, heights, works) {
     else {
       const profile = [];
       for (let j = start; j <= i; j++) profile.push([stations[j], heights[j], j]);
-      for (const [, , index] of simplify(profile, 0.1).slice(1)) keep.push(index);
+      for (const [, , index] of simplify(profile, 0.15).slice(1)) keep.push(index);
     }
     start = i;
   }
@@ -283,4 +285,14 @@ export function gradedSections(w, f, sections, reach) {
     if (hits(section.box, reach)) out.push(...passSections(section, plan, start, plan.index[i], base));
   }
   return out;
+}
+
+// Place crossings, lamps and stops along the original straight, regardless
+// of changes in slope. Independently clipped water crossings no longer
+// have a one-to-one correspondence between vertices and survey markers.
+export function streetFrontage(f) {
+  const markers = !f.source && f.pass?.segments;
+  if (!markers || !markers.some((s, i) => s === markers[i + 1])) return f;
+  const end = (_, i) => markers[i] !== markers[i + 1];
+  return { ...f, p: f.p.filter(end), pass: { ...f.pass, segments: markers.filter(end) } };
 }

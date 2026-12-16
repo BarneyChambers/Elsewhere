@@ -67,7 +67,7 @@ import {
   scenicRoads
 } from './network.js';
 import { roadRelief } from './climbs.js';
-import { gradedSections, surveyedRoad } from './pass-grade.js';
+import { gradedSections, streetFrontage, surveyedRoad } from './pass-grade.js';
 import { townMargin } from './fringe.js';
 import { planTown } from './city.js';
 import { corridorIndex, reserveCorridors, develop, zone, roadsideZones } from './blocks.js';
@@ -1044,6 +1044,7 @@ export class World {
       cut = splitBridges(ways, ponds.length ? waters.concat(ponds) : waters, pad(b, 9200), motorways);
       signed = townSpeeds(this, ways, cut, towns);
       if (detailed) {
+        cut = cut.map(streetFrontage);
         // Keep each original way in the main corridor index. A farm's
         // reserved driveway identifies its own frontage by that object.
         // Only the few ways cut into structures need an access overlay.
