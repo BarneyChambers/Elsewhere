@@ -73,3 +73,14 @@ test('verified addresses replay their named model in the production generator', 
   assert.ok(auditRegistry([malformed]).some(e => e.includes('malformed')));
   assert.ok(auditRegistry([null]).length);
 });
+
+test('natural cut and fill remains distinct from construction, and linked volcanic materials inherit their family', () => {
+  const t = new Map(registry().map(m => [m.id, m]));
+  assert.ok(t.get('aa-lava').families.includes('volcanic'));
+  assert.ok(t.get('road-cut').parents.includes('cut'));
+  assert.ok(t.get('road-cut').source.pages.includes(145));
+  assert.equal(t.get('road-cut').implementation.generator, 'src/road-verge.js');
+  assert.ok(t.get('cut-and-fill').families.includes('fluvial'));
+  assert.notEqual(t.get('cut-and-fill').implementation.generator, 'src/road-verge.js');
+  assert.equal(t.get('footslope').implementation.generator, 'src/countryside.js');
+});

@@ -79,6 +79,7 @@ const coreFiles = [
   'countryside',
   'grade',
   'pass-grade',
+  'road-verge',
   'country-names',
   'politics',
   'topology',

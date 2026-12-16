@@ -295,6 +295,49 @@ function priorWork(index) {
   );
 }
 
+// Terrain positions are measured on a continuous field. A bearing and
+// scale describe them better than a fabricated individual survey ID.
+function observedGround(index) {
+  const hill = {
+    ridge: 'Locally convex crest with low regional gradient and positive relative relief',
+    saddle: 'Low gradient with opposite curvature signs on intersecting transects',
+    spur: 'Projecting flank above its neighbours, convex across the local slope',
+    footslope: 'Concave change of grade below a backslope',
+    shoulder: 'Convex break of slope on the upper flank',
+    backslope: 'Inclined middle slope outside the crest, foot and converging hollow',
+    'valley-floor': 'Gently sloping local low between rising flanks'
+  };
+  const road = {
+    'road-cut': 'Exposed sides of the excavated formation with rounded toe and drainage swale',
+    'road-bed': 'Crowned formation tied to the surveyed longitudinal grade and road width',
+    'road-embankment': 'Graded fill supporting the carriageway above natural ground',
+    'engineered-slope': 'Cut and embanked batters with different runs, feathered into native ground'
+  };
+  for (const [id, morphology] of Object.entries({ ...hill, ...road })) {
+    const t = index.get(id),
+      built = !!road[id];
+    t.processes = built
+      ? ['mechanical grading', 'excavation', 'placement of fill']
+      : ['differential weathering', 'incision', 'slope smoothing'];
+    t.prerequisites = built
+      ? ['surveyed surface carriageway', 'measured difference between terrain and road grade']
+      : ['exposed lowland terrain', 'measured slope and curvature over a 164 m radius'];
+    t.geometry = { requirements: ['surface'], morphology, scale: built ? 'road cross-section' : 'hillslope' };
+    t.implementation = {
+      ...defaultEvidence(),
+      generator: built ? 'src/road-verge.js' : 'src/countryside.js',
+      atlas: 'app/survey.js',
+      renderer3d: built ? 'src/roadbed.js' : 'src/relief.js',
+      physics: 'src/space.js',
+      tests: ['tests/' + (built ? 'road-verge' : 'countryside') + '.test.js', '3D/tests/countryside.test.mjs']
+    };
+    t.limitation = built
+      ? 'Graded road sections only. The soil profile does not enforce volume balance across an entire highway.'
+      : 'Scale-dependent local observation, without an independent polygon or place name.';
+    t.fidelity = 'rendered';
+  }
+}
+
 export function registry() {
   const index = new Map(gds.terms.map(t => [t.id, concept(t.id, t)]));
   for (const [family, g] of Object.entries(graph.families)) {
@@ -318,16 +361,27 @@ export function registry() {
     for (let i = 1; i < chain.length; i++) link(index, chain[i - 1], chain[i], 'successors', 'predecessors');
   for (const id of Object.values(graph.requirements).flat())
     if (!index.has(id)) throw Error('Unknown geometry target ' + id);
-  for (const t of index.values()) {
-    if (!t.families.length) {
-      t.families = unique(
-        [...t.parents, ...t.partOf, ...t.redirects].flatMap(id => index.get(id)?.families || [])
-      );
-      if (!t.families.length) t.families = ['reference'];
+  // A glossary item may precede its parent and grandparent by dozens of
+  // pages. Resolve families to a fixed point before assigning the fallback.
+  const floating = [...index.values()].filter(t => !t.families.length);
+  let progress = true;
+  while (progress) {
+    progress = false;
+    for (const t of floating) {
+      const links = [...t.parents, ...t.partOf, ...t.redirects];
+      const families = unique(links.flatMap(id => index.get(id)?.families || []));
+      if (families.length <= t.families.length) continue;
+      t.families = families;
+      t.source.reading = unique(links.flatMap(id => index.get(id)?.source.reading || []));
+      progress = true;
     }
+  }
+  for (const t of index.values()) {
+    if (!t.families.length) t.families = ['reference'];
     if (!t.geometry.requirements.length && t.roles.length) t.geometry.requirements.push('surface');
   }
   priorWork(index);
+  observedGround(index);
   for (const id of Object.keys(verified))
     if (!Object.hasOwn(formationModels, id)) throw Error('Orphaned validation ' + id);
   for (const model of Object.values(formationModels)) {
