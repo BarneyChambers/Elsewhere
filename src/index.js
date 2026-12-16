@@ -3,6 +3,10 @@ export { SAVE_SCHEMA, MAX_SAVE_BYTES, saveWorld, readWorldSave, restoreWorld } f
 export { World, createWorld, VERSION, metersPerPixel, chunkSize } from './world.js';
 export { extract, clipFeatures, toOSM, toGeoJSON, projection, ANCHOR } from './export.js';
 export { roadWidth, driveable, direction, approaches, lights, aspect } from './traffic-rules.js';
+export { streetPatch, streetTiles, StreetNetwork } from './traffic-network.js';
+export { StreetLife } from './street-life.js';
+export { streetDemand } from './street-demand.js';
+export { validStreetSnapshot } from './street-archive.js';
 export { roadGraph, pathfind, route } from './path.js';
 export { levelAt } from './topology.js';
 export { renderMap, loadSymbols } from './render.js';

@@ -70,12 +70,13 @@ const recentMaps = new RecentMaps((navigator.deviceMemory <= 4 ? 24 : 80) * 1024
 let worldProgress = null;
 const reduced = window.matchMedia('(prefers-reduced-motion:reduce)').matches;
 const ratio = () => Math.min(window.devicePixelRatio || 1, 2);
-let cameraHash, requestedPlace, tourLink;
+let cameraHash, requestedPlace, tourLink, requestedTraffic;
 function readLink() {
   cameraHash = location.hash;
   const params = new URLSearchParams(cameraHash.slice(1));
   // Only restore a place that the world worker finds in a known tour.
   // The URL never supplies a worker command or a feature to render.
+  requestedTraffic=params.get('traffic')==='1';
   const tour = params.get('tour');
   const feature = params.get('feature');
   requestedPlace =
@@ -101,6 +102,7 @@ function writeLink() {
     y: state.y.toFixed(2),
     z: state.z.toFixed(2)
   });
+  if (active==='streets')params.set('traffic','1');
   if (tourLink) {
     params.set('tour', tourLink.tour);
     params.set('feature', tourLink.feature);
@@ -633,6 +635,7 @@ function createWorker() {
       console.error(q.stack);
       notify(q.error, 6400);
     }
+    if (q.cmd==='streets') { streetView.receive(q); return; }
     if (q.cmd === 'preview' && q.id === pending?.id) {
       if (latest || !stillVisible(pending)) {
         finishRequest();
@@ -747,6 +750,8 @@ function loadSeed(seed, reset = true, progress) {
     startTour(requestedPlace.tour, requestedPlace);
   }
   requestedPlace = null;
+  if(requestedTraffic && !reset)panel('streets');
+  requestedTraffic=false;
 }
 function randomize() {
   const n = crypto.getRandomValues(new Uint32Array(2));
@@ -818,8 +823,11 @@ function forgetTourLink() {
 function closePanel() {
   forgetTourLink();
   if (active === 'places') clearNearby();
+  const closingStreets=active==='streets';
+  if (closingStreets) streetView.stop();
   if (active) $(active).hidden = true;
   active = '';
+  if (closingStreets)writeLink();
   airRequest = 0;
   airportPoint = null;
   $('airfield').hidden = true;
@@ -854,6 +862,7 @@ function panel(id) {
   if (id === 'export') exportInfo();
   $(id).hidden = false;
   active = id;
+  if (id==='streets') { streetView.open(); writeLink(); }
   for (const el of all('[data-panel]')) el.setAttribute('aria-expanded', String(el.dataset.panel === id));
   if (id === 'places' && map.clientWidth > 650) $('search').focus();
   requestPaint();
@@ -1973,6 +1982,7 @@ function release(e) {
     const p = worldAt(local(e));
     if (routeMode) pickRoute(p);
     else if (e.shiftKey) surveyAt(p);
+    else if (active==='streets')streetView.select(p);
     else if (active === 'places' && nearbyRows.some(r => dist(r.p, p) < metersPerPixel(state.z) * 13)) {
       const i = nearbyRows.findIndex(r => dist(r.p, p) < metersPerPixel(state.z) * 13);
       openNearby(nearbyRows[i]);
@@ -2123,6 +2133,7 @@ window.addEventListener('keydown', e => {
     step = (e.shiftKey ? 478 : 115) * m;
   const actions = {
     p: () => panel('places'),
+    t: () => panel('streets'),
     l: () => panel('layers'),
     e: () => panel('export'),
     '?': () => panel('help'),
@@ -2156,6 +2167,7 @@ window.addEventListener('hashchange', () => {
   readLink();
   loadSeed(state.seed, false);
 });
+const streetView=createStreetView();
 async function startViewer() {
   let failure;
   const saved = $('world-state').textContent;

@@ -1643,3 +1643,35 @@ body.clean #scale {
     max-width: 224px;
   }
 }
+
+#street-overlay {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#flow-open[aria-expanded="true"] {color:white;background:var(--green)}
+#streets {width:min(315px,calc(100% - 2 * var(--gap)))}
+#road-feed {background:#123e39;color:white;border-radius:9px;padding:15px 16px;margin-bottom:15px}
+#flow-title {font-weight:600;font-size:13px}
+#flow-status {color:#87e1bf;font-size:11px;font-weight:600}
+#flow-status::before {display:inline-block;content:"";width:6px;height:6px;background:currentColor;border-radius:50%;margin-right:6px;vertical-align:1px}
+#road-counts {display:grid;grid-template-columns:repeat(3,1fr);margin-top:13px;font-size:11px;color:#c4dcd2}
+#road-counts strong {display:block;font-size:25px;line-height:1.2;font-weight:600;color:white;font-variant-numeric:tabular-nums}
+#flow-controls .row {margin-top:13px}
+#flow-mode {width:auto;flex:1}
+#flow-pause {min-width:78px}
+#flow-clock {color:var(--green);font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+#flow-time {width:100%;margin:8px 0 0;accent-color:var(--green);cursor:pointer}
+#flow-controls #flow-presets {margin-top:3px;gap:5px}
+#flow-presets button {flex:auto;background:#f1f5f3;height:30px;font-size:12px;padding:0 8px;border-radius:5px}
+#flow-presets button[aria-pressed="true"],#flow-presets button:hover {color:#074f43;background:#d8eee3}
+#flow-note,#flow-queues {font-size:12px;line-height:1.55;color:var(--muted)}
+#flow-queues {color:var(--green);font-weight:600}
+#flow-detail {background:#f1f5f3;padding:9px;margin-top:9px;border-left:3px solid var(--green);font-size:12px;line-height:1.55}
+#flow-stop {margin-top:8px}
+#flow-demo {width:100%;margin-top:6px}
+@media (max-width:620px){
+  #streets {top:auto;bottom:var(--gap);width:calc(100% - 2 * var(--gap));max-height:48%}
+  #streets .heading {margin-bottom:8px}
+  #road-feed {display:flex;align-items:center;justify-content:space-between;padding:10px;margin-bottom:8px}
+  #road-feed .row {display:block}
+  #flow-status {display:block}
+  #road-counts {margin-top:0;gap:6px}
+  #road-counts strong {font-size:19px}
+}

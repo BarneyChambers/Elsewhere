@@ -33,6 +33,7 @@
 </header>
 <main id="viewport">
   <canvas id="map" aria-label="Procedural world map. Drag to move, use the wheel to zoom and click features to inspect." tabindex="0"></canvas>
+  <canvas id="street-overlay" aria-hidden="true" hidden></canvas>
   <div id="progress" hidden></div>
   <div id="tools" class="stack">
     <div class="floating">
@@ -41,6 +42,7 @@
       <button id="home" data-icon="home" aria-label="Starting city" title="Starting city (Home)"></button>
     </div>
     <div class="floating">
+      <button id="flow-open" data-panel="streets" data-icon="drive" aria-label="Live streets" title="Live streets (T)" aria-controls="streets"></button>
       <button id="route" data-icon="route" aria-label="Plan a route" title="Plan a route (D)" aria-controls="directions" aria-pressed="false"></button>
       <button id="link" data-icon="link" aria-label="Copy view link" title="Copy a link to this view"></button>
       <button id="clean" data-icon="expand" aria-label="Hide controls" title="Map only (M)"></button>
@@ -94,9 +96,35 @@
       <small>Metres east and south of the starting city</small>
     </form>
   </section>
+  <section id="streets" class="panel" hidden>
+    <div class="heading"><h2>Live streets</h2><button class="close icon" aria-label="Close live streets" data-icon="x"></button></div>
+    <div id="road-feed">
+      <div class="row"><strong id="flow-title">Street survey</strong><span id="flow-status">Loading</span></div>
+      <div id="road-counts">
+        <div><strong id="flow-cars">–</strong>Cars</div><div><strong id="flow-people">–</strong>On foot</div><div><strong id="flow-speed">–</strong>km/h avg</div>
+      </div>
+    </div>
+    <div id="flow-controls">
+      <div class="row">
+        <select aria-label="Traffic mode" id="flow-mode"><option value="explore">Exploration</option><option value="survival">Survival</option></select>
+        <button class="small" id="flow-pause">Pause</button>
+      </div>
+      <div class="row"><label for="flow-time">Local time</label><output id="flow-clock" for="flow-time">08:00</output></div>
+      <input id="flow-time" aria-label="Time of day" type="range" min="0" max="1425" step="15" value="480">
+      <div class="row" id="flow-presets"><button value="480">Morning</button><button value="1050">Rush hour</button><button value="1320">Night</button></div>
+    </div>
+    <p id="flow-note">Watch drivers, pedestrian routes and signals around the centre of the map.</p>
+    <div class="row" id="flow-queues"></div>
+    <div id="flow-detail" hidden></div>
+    <button class="small wide" id="flow-stop" hidden>Simulate breakdown</button>
+    <div class="rule"></div>
+    <button id="flow-go" class="accent wide"><i data-icon="drive"></i><span id="flow-action">Zoom to street level</span></button>
+    <button class="text-button" id="flow-demo">Visit Briar at rush hour</button>
+  </section>
   <section id="layers" class="panel" hidden>
     <div class="heading"><h2>Map layers</h2><button class="close icon" aria-label="Close layers" data-icon="x"></button></div>
     <div id="toggles"></div>
+    <button class="small wide" data-panel="streets"><i data-icon="drive"></i>Live streets</button>
     <div class="rule"></div>
     <div class="eyebrow">Map key</div><div id="legend"></div>
     <button class="text-button" id="reset-layers">Show all layers</button>

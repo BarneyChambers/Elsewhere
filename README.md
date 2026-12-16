@@ -39,6 +39,7 @@ Open **Elsewhere.html** in a browser. The file contains the engine, viewer, back
 | **P** → Explore → Landforms | [Follow a disappearing stream or visit a delta](docs/Landforms.md). Find a spring, trace one of the tidal outlets and explore the sand islands beyond the lagoon. |
 | **P** → Explore → City levels | [Visit a hillside house, a suspended railway and an upper road](docs/Elevations.md). Inspect the section or jump to another station. |
 | **P** → Explore → Infrastructure | [Visit the container port or a university](docs/Infrastructure.md). Trace a freight spur, inspect a berth or choose a gate for a walk to the library. |
+| **T** → Live streets | Visit Briar at rush hour. Select a driver or walker, follow them, compare night and daytime demand, or stop a car and watch the queue clear when you release it. The in-game atlas shows the paused streets from your 3D session. |
 | **Select a river** | Drag the water-level chart or use the arrow keys to follow the channel and inspect its width. |
 | **P** → Biomes | Visit a landscape and look for changes in farms, forests and settlements. |
 | **S** or **Shift-click** | Survey the map centre or a selected point. Under **Fieldwork**, compare garden yields, wild plant regrowth and fishing stock. |

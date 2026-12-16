@@ -83,6 +83,8 @@ self.onmessage = async ({ data: q, ports }) => {
       payload = { relief: displayRelief(workerWorld, q.bounds, q.z) };
     } else if (q.cmd === 'landmarks') {
       payload = workerWorld.landmarks(...q.origin);
+    } else if (q.cmd === 'streets') {
+      payload = {patches:streetTiles(workerWorld,q.origin,q.keep)};
     } else if (q.cmd === 'climbs') {
       payload = workerWorld.mountainRoads();
     } else if (q.cmd === 'landforms' || q.cmd === 'levels' || q.cmd === 'infrastructure' || q.cmd === 'heritage' || q.cmd === 'isles') {

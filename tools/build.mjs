@@ -94,6 +94,11 @@ const coreFiles = [
   'saves',
   'export',
   'traffic-rules',
+  'street-parking',
+  'traffic-network',
+  'street-demand',
+  'street-archive',
+  'street-life',
   'path'
 ];
 // A native import can work in tests while its module is absent from both
@@ -128,6 +133,7 @@ const viewerApp = code('app/field-survey.js') + '\n' + [
   'river',
   'survey',
   'aviation-panel',
+  'street-panel',
   'viewer'
 ]
   .map(n => read('app/' + n + '.js'))
