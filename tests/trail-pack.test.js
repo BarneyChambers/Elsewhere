@@ -46,3 +46,16 @@ test('viewer can load a workshop, append a stop at the map centre, revisit and r
   $('trail-save').onclick();
   assert.deepEqual(JSON.parse(await blob.text()), pack);
 });
+
+test('restoring a world clears the trail of the previous seed even after the camera has changed', () => {
+  const viewer = readFileSync(new URL('../app/viewer.js', import.meta.url), 'utf8');
+  const load = viewer.slice(viewer.indexOf('function loadSeed('), viewer.indexOf('  state.seed = next;')) + '}';
+  for (const previous of ['Coast', 'Halcyon']) {
+    let resets = 0;
+    runInNewContext(load + '\nloadSeed("Halcyon")', {
+      state: { seed: 'Halcyon' }, lookupWorld: { seed: previous }, fileError() {},
+      resetTrailEditor() { resets++; }
+    });
+    assert.equal(resets, Number(previous !== 'Halcyon'));
+  }
+});

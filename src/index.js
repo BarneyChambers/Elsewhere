@@ -2,6 +2,7 @@ export { GENERATOR_ID } from './revision.js';
 export { SAVE_SCHEMA, MAX_SAVE_BYTES, saveWorld, readWorldSave, restoreWorld } from './saves.js';
 export { World, createWorld, VERSION, metersPerPixel, chunkSize } from './world.js';
 export { extract, clipFeatures, toOSM, toGeoJSON, projection, ANCHOR } from './export.js';
+export { roadWidth, driveable, direction, approaches, lights, aspect } from './traffic-rules.js';
 export { roadGraph, pathfind, route } from './path.js';
 export { levelAt } from './topology.js';
 export { renderMap, loadSymbols } from './render.js';

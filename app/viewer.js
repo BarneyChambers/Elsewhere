@@ -723,7 +723,8 @@ function loadSeed(seed, reset = true, progress) {
   const next = seed.trim() || 'Halcyon';
   if (progress !== undefined || lookupWorld?.seed !== next) worldProgress = progress ?? null;
   fileError(null);
-  if (state.seed !== next) resetTrailEditor();
+  // restoreView can already have applied the new camera and seed.
+  if (lookupWorld && lookupWorld.seed !== next) resetTrailEditor();
   state.seed = next;
   $('seed').value = state.seed;
   $('apply').hidden = true;
