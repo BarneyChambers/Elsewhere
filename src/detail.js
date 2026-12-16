@@ -762,7 +762,8 @@ export function streetDetails(
       if (z >= 16) deckPavements(w, f, roads[index - 1], roads[index + 1], towns, out);
       continue;
     }
-    const k = hash(f.id, w.s),
+    const survey = !f.source && f.pass;
+    const k = hash(survey?.section ?? f.id, w.s),
       major = rank[h] >= 2;
     const town = pavementDistrict(f, towns);
     if (!town) continue;
@@ -829,7 +830,7 @@ export function streetDetails(
       }
       grid.add(b, { f, b, a, q });
       if (z < 17 || !towns.some(t => dist2(t.p, lerp(a, q, 0.5)) < (t.metro ? 25400 : 0.99 * t.r) ** 2)) continue;
-      if (l > 82 && walkable && roll(k, i) < 0.43) {
+      if (l > 82 && walkable && roll(k, survey?.segments?.[i] ?? i) < 0.43) {
         corridors ??= corridorIndex(roads, pad(box, 65));
         const crossing = crossingPoint(f, a, q, l, corridors);
         if (crossing) {
