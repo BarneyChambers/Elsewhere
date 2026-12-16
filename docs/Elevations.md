@@ -55,6 +55,12 @@ if (house) {
 - A legacy bridge or tunnel with only a stacking order has an **estimated** clearance. Check `profile.estimated` before using that value. A layer number alone does not establish a surveyed height or a separate playable deck.
 - A qualifying house needs a sustained uphill plot, a dry legal approach, a rectangular footprint, a long enough rear garden and no tenant or party wall. Both rooms and the garden are selected from the same complete block. The seed tour samples a bounded set of hillside settlements and can return no examples.
 
+## Hills through a town
+
+Inland settlements keep the broad 512 m terrain field. Between it and the 16 m ground samples, a 160 m grid carries the local ridges and valleys through the streets. The additional rise grows towards the outer streets and fades into the existing countryside. Small villages, steep slopes and river margins get less of it. Quay approaches, offshore islands and engineered terraces keep their own surveys.
+
+The control points use world metres. The standalone atlas, game workers and dedicated server all use the same grade. A new grade can change which plots have room for a split-level entrance. Keep the previous build with your exported save and use the game's copy option to try the new terrain.
+
 ## Route between levels
 
 `world.cityLevels()` returns the complete public network of the home metropolis. Supply another metropolitan town to survey that city. At street zooms, `query` includes the features touching the requested bounds. For a surface-only planning pass use `{ baseStreets: true }`. The default map, game and exports use the complete network.

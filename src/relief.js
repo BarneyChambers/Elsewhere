@@ -164,8 +164,22 @@ export function climateBiome({ height: h, forest, wet }, heat) {
 }
 // Shorter wavelengths only matter close to the ground. A crosswind field
 // builds dune faces, while intersecting ridges break up exposed mountains.
+function channelAxis(w, u, v) {
+  return u + 317 * noise(w.s + 1550, v / 1070, u / 1730) + 78 * noise(w.s + 1549, v / 287, u / 340);
+}
+
+// Resolve shallow valleys even where whole-metre terrain samples lose
+// them. Follow the same channels as the surrounding landscape, with a
+// longer cross slope to avoid corrugating individual lots.
+export function settlementFold(w, x, y) {
+  const u = x * 0.857 + y * 0.515,
+    v = y * 0.857 - x * 0.515;
+  return 0.72 * noise(w.s + 1539, channelAxis(w, u, v) / 196, v / 380) +
+    0.28 * noise(w.s + 1529, v / 245, u / 309);
+}
+
 function channelRelief(w, u, v, ridge, snow) {
-  const channels = u + 317 * noise(w.s + 1550, v / 1070, u / 1730) + 78 * noise(w.s + 1549, v / 287, u / 340);
+  const channels = channelAxis(w, u, v);
   const main = 1 - Math.abs(noise(w.s + 1548, channels / 577, v / 1210));
   return (
     (3 + ridge * 137 + snow * 15) * main * main +

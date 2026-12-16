@@ -104,3 +104,52 @@ test('physical profiles separate the road, the deck and a below-grade passage wi
   assert.equal(w.elevationProfile(deck).samples[0].structure, w.groundAt(-100, 0));
   assert.throws(() => w.groundAt(Infinity, 0), TypeError);
 });
+
+test('inland streets keep gentle contours and the outer districts roll over longer rises', () => {
+  const w = new World('Salt-1XQQGTC');
+  // Sample a full 256 m neighbourhood. A constant offset or a few
+  // abrupt kerbs would fail either the relief or the slope check.
+  function survey(x, z, minRise, maxSlope) {
+    const values = [];
+    let peak = 0;
+    for (let j = -128; j <= 128; j += 16) {
+      for (let i = -128; i <= 128; i += 16) {
+        const h = w.groundAt(x + i, z + j);
+        if (i > -128) peak = Math.max(peak, Math.abs(h - values.at(-1)) / 16);
+        if (j > -128) peak = Math.max(peak, Math.abs(h - values.at(-17)) / 16);
+        values.push(h);
+      }
+    }
+    const rise = Math.max(...values) - Math.min(...values);
+    assert.ok(rise > minRise && peak < maxSlope, 'rise ' + rise + ', steepest grade ' + peak);
+    return rise;
+  }
+  const town = survey(2239946, 446727, 2.5, 0.045);
+  const edge = survey(2243185, 446735, 6, 0.09);
+  assert.ok(edge > town * 1.5);
+  survey(10, 136, 4, 0.055);
+});
+
+test('contours agree across a negative region boundary and a cache reset', () => {
+  const w = new World('Hollow-18PWFT0', { cacheScale: 0.1 });
+  const points = [];
+  for (let i = -80; i <= 80; i += 4) points.push([-3723264 + i, 8772921]);
+  const heights = points.map(p => w.groundAt(...p));
+  for (let i = 1; i < heights.length; i++) assert.ok(Math.abs(heights[i] - heights[i - 1]) < 1.25);
+  w.clear();
+  assert.deepEqual(points.reverse().map(p => w.groundAt(...p)), heights.reverse());
+});
+
+test('the Northwick floodplain stays gentle along the surveyed centreline', () => {
+  const w = new World('Halcyon');
+  const crossing = [-1163.96, -852.8];
+  const water = w.watercourseAt(...crossing);
+  const reach = w.riverProfile(water.id).points.filter(q => dist(q.p, crossing) < 75);
+  assert.ok(reach.length >= 4);
+  for (let i = 1; i < reach.length; i++) {
+    const a = reach[i - 1].p,
+      b = reach[i].p;
+    const fall = w.groundAt(...a) - w.groundAt(...b);
+    assert.ok(fall >= 0 && fall < 0.01 * dist(a, b), 'fall ' + fall);
+  }
+});

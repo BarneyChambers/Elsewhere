@@ -1,4 +1,5 @@
 import { islandSample } from './isles.js';
+import { settlementFold } from './relief.js';
 import { coastalCeiling } from './geography.js';
 import { fallGround } from './drainage.js';
 import { canyonDetail } from './canyons.js';
@@ -17,6 +18,7 @@ export const quayDatum = 2.45;
 // so a footprint or street does not change at a query or sector boundary.
 const gradeStep = 16,
   gradeField = 512,
+  contourStep = 160,
   coastStep = 128,
   gradeRegion = 4096;
 const gradeEase = x => clamp(x) ** 2 * (3 - 2 * clamp(x));
@@ -53,6 +55,28 @@ export class BuiltGround {
       );
     this.coarse = (x, z) =>
       gradeCache(this.broad, x + ':' + z, 768, () => w.terrainAt(x * gradeField, z * gradeField).elevation);
+    this.contours = new Map();
+    this.contour = (i, j) =>
+      gradeCache(this.contours, i + ':' + j, 1536, () => {
+        // Keep the sign of a local ridge or hollow without reintroducing
+        // raw cliff heights. In flat country the channel field dominates.
+        const x = i * contourStep,
+          z = j * contourStep;
+        // Taper on the control lattice, never on individual riverbank
+        // vertices. A valley must not acquire the cross slope of a town.
+        const distance = w.watercourseAt(x, z)?.bankDistance ?? 180;
+        const dry = gradeEase((distance - 40) / 140);
+        if (!dry) return 0;
+        const broad = (a, b) => gradeSpline(this.coarse, a, b, gradeField);
+        const delta = w.terrainAt(x, z).elevation - broad(x, z);
+        const ridge = delta / (17 + Math.abs(delta));
+        const fold = settlementFold(w, x, z) * (1 - Math.abs(ridge) * 0.87);
+        // Fade the additional rise on large slopes before interpolation.
+        const dx = broad(x + contourStep, z) - broad(x - contourStep, z);
+        const dz = broad(x, z + contourStep) - broad(x, z - contourStep);
+        const slope = Math.hypot(dx, dz) / (contourStep * 2);
+        return dry * (ridge + fold) * (1 - 0.8 * gradeEase((slope - 0.056) / 0.113));
+      });
     this.fine = (x, z) =>
       gradeCache(this.samples, x + ':' + z, 16384, () => this.sample(x * gradeStep, z * gradeStep));
   }
@@ -89,7 +113,9 @@ export class BuiltGround {
     let gradeLimit = Infinity;
     let weight = 0,
       coast = 0,
+      amplitude = 0,
       value = 0;
+    let local;
     for (const s of this.towns(x, z)) {
       const d = Math.hypot(x - s.p[0], z - s.p[1]);
       // The boundary is an extent, not the last flat street. Ease off
@@ -104,7 +130,7 @@ export class BuiltGround {
         for (const p of s.quays)
           gradeLimit = Math.min(gradeLimit, quayDatum + Math.max(0, Math.hypot(x - p[0], z - p[1]) - 165) * 0.062);
       }
-      const local = gradeSpline(this.coarse, x, z, gradeField);
+      local ??= gradeSpline(this.coarse, x, z, gradeField);
       // Anchor a town at its actual altitude, retaining broad contours and
       // a little local relief. Avoid large gradients at the edge of a port.
       const slope = s.port ? 0.07 : 0.28;
@@ -112,6 +138,12 @@ export class BuiltGround {
       value += Math.max(0, street) * k;
       weight += k;
       if (s.port) coast += k;
+      else {
+        // Keep small hamlets gentle and allow longer rises toward the
+        // outskirts. The same apron returns both fields to wild terrain.
+        const edge = gradeEase((d / s.r - 0.28) / 0.65);
+        amplitude += k * gradeEase(s.r / 650) * (8 + 13 * edge);
+      }
     }
     if (!weight) return h;
     const grade = mix(h, value / weight, Math.min(1, weight));
@@ -125,12 +157,18 @@ export class BuiltGround {
       const approach = mix(h, Math.min(limit, value / weight), Math.min(1, weight));
       ground = mix(ground, approach, coast / weight);
     }
+    if (amplitude && coast < 1 && ground > 14) {
+      const contour = gradeSpline(this.contour, x, z, contourStep);
+      const inland = gradeEase((ground - 14) / 38) * (1 - gradeEase(coast));
+      ground += contour * (amplitude / Math.max(1, weight)) * inland;
+    }
     return Math.min(gradeLimit, ground);
   }
 
   clear() {
     this.sites.clear();
     this.broad.clear();
+    this.contours.clear();
     this.samples.clear();
     this.shelf.clear();
   }
