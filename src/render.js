@@ -3390,7 +3390,8 @@ function drawIslands(ctx, fs, project, px, z, layers) {
         const foot = t.highway === 'footway' || t.highway === 'steps';
         stroke(buried ? '#736279' : t.bridge ? '#7d6c57' : '#a4937f', width + (t.bridge ? 2.4 : 1.4), dash);
         stroke(r === 'arch' ? '#b5987b' : buried ? '#dad1da' : foot ? '#fff3d2' : '#fffffd', width, dash);
-        if (r === 'stairs') stroke('#bf673d', width, [1.3, 3]);
+        if (f.isle.loop) stroke(buried ? '#ac5748' : '#0f887d', Math.max(1.34, width * .39), dash);
+        else if (r === 'stairs') stroke('#bf673d', width, [1.3, 3]);
         else if (foot && !buried) stroke('#ca7657', 1.24, [2.1, 3.1]);
       } else if (r === 'channel') stroke('#418eb5', width, dash);
       else stroke(t.barrier === 'hedge' ? '#577e46' : contour[r] || ink,

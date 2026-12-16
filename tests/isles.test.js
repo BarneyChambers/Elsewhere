@@ -308,3 +308,42 @@ test('each driving region has dry lay-bys near its road network, including the q
     }
   }
 });
+
+test('S1 joins both west-portal lanes to the airport, harbour bridge and old town without joining the roof', () => {
+  const s = meridian, roads = s.features.filter(f => f.tags.ref === 'S1');
+  assert.equal(roads.length, 8);
+  const total = by(s, 'bore/0').isle.loop.metres;
+  assert(total > 3555 && total < 3557);
+  const endpoints = [];
+  for (const f of roads) {
+    const { marks, metres } = f.isle.loop;
+    close(metres, total);
+    assert.equal(marks.length, f.p.length);
+    for (let i = 1; i < marks.length; i++) close(Math.abs(marks[i] - marks[i-1]), dist(f.p[i-1], f.p[i]));
+    for (const i of [0, -1]) {
+      const p = f.p.at(i);
+      endpoints.push({ p, h: structureAt(f.structure, p), d: marks.at(i) % total });
+    }
+  }
+  for (const e of endpoints) {
+    const other = endpoints.filter(q => q !== e && dist(q.p, e.p) < .001);
+    assert.equal(other.length, 1);
+    close(e.d, other[0].d);
+    close(e.h, other[0].h);
+  }
+  for (const side of ['east', 'west']) {
+    const f = by(s, 'coast/' + side), rise = by(s, 'coast/' + side + '/rise'), h = rise.structure.heights;
+    const p = f.p[48];
+    assert(f.p.some(q => islandSample(w, ...q).water));
+    assert(islandSample(w, ...p).h + 3 < f.structure.start);
+    assert(Math.abs((h[1] - h[0]) / 4 - 7 / 73) < .004);
+    assert(Math.abs(h.at(-1) - h.at(-2)) / 4 < .004);
+    const path = journey(s, sub(p, s.o), [0, 332], 1, 0, 'drive');
+    assert(path.ways.includes(by(s, 'airport-link').id));
+    assert(path.ways.includes(by(s, 'bore/0').id));
+    assert(!path.ways.includes(by(s, 'park').id));
+  }
+  const around = journey(s, sub(by(s, 'coast/south').p[1], s.o), [-251, 110], 1, 0, 'drive');
+  assert(around.ways.includes(by(s, 'market-link').id));
+  assert(around.metres > total / 2);
+});

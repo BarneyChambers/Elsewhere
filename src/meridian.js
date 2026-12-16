@@ -59,20 +59,22 @@ export function surveyMeridian(s) {
   }
   s.visit(47, 'underway', 'The buried crossroads', [-462, 189], [-378, 189],
     'Two roads meet below the park. Approach ramps descend seven metres and the upper streets cross without a junction.',
-    'Follow the tunnel to the blue-lit junction, then turn towards the airport.', 15.3);
+    'Take the S1 over the sea and back through the tunnel. At the underground junction, turn south for the airport.', 15.3);
+  const trunk = [];
   for (const [i, ps] of [
     [[-459, 189], [-386, 189], [-355, 189], [0, 189], [386, 189], [459, 189]],
     [[0, 102], [0, 169], [0, 189], [0, 219], [0, 299]]
   ].entries()) {
     const last = ps.length - 1;
-    for (const j of [0, last - 1]) s.street('ramp/' + i + '/' + j, 'Tunnel ramp', ps.slice(j, j + 2),
-      j ? [5, 12] : [12, 5], 9, { cut: 3, layer: -1, role: 'ramp' });
-    s.street('bore/' + i, 'Underpark ' + (i ? 'South' : 'East'), ps.slice(1, -1), 5, 9,
+    const mouths = [0, last - 1].map(j => s.street('ramp/' + i + '/' + j, 'Tunnel ramp', ps.slice(j, j + 2),
+      j ? [5, 12] : [12, 5], 9, { cut: 3, layer: -1, role: 'ramp' }));
+    const bore = s.street('bore/' + i, 'Underpark ' + (i ? 'South' : 'East'), ps.slice(1, -1), 5, 9,
       { cut: 3, layer: -1, role: 'bore' });
+    if (!i) trunk.push(bore, mouths[1], mouths[0]);
   }
   s.deck('lid/ns', 'Park crossing', 0, 194, 17, 50, 12, { lid: true });
   s.deck('lid/ew', 'Linear park', 0, 189, 772, 17, 12, { lid: true });
-  s.parking('bore', -470, 189, 12, [1, 0]);
+  southCoast(s, trunk);
   s.parking('gate', -259, 47, 12, [0, 1]);
   s.street('park', 'Upper Avenue', [[-284, 189], [-183, 189], [0, 189], [274, 189]], 12, 6);
   s.visit(53, 'gatehouse', 'Through the gatehouse', [-251, 56], [-251, 101],
@@ -271,4 +273,63 @@ function meridianStreets(s) {
     s.route(id + '/walk', title, [[x,verge],[x,face]], 12, 3.2);
     serial++;
   }
+}
+
+// Continue the two tunnel ramps over the coast. The vertical curves
+// meet each ramp at its existing grade, then flatten before the wheel
+// turns. Each bend eases from zero curvature into a 205 m radius arc
+// and back out to a straight. The same chainage drives the 3D signs.
+function southCoast(s, [bore, out, back]) {
+  const crest = 64, radius = 205, transition = .12, count = 96;
+  const run = Math.PI * radius / (1 - transition), step = run / count;
+  const approach = [], heights = [], gradient = 7 / 73;
+  for (let i = 0; i <= 16; i++) {
+    const d = crest * i / 16;
+    approach.push([459 + d, 189]);
+    heights.push(12 + gradient * d * (1 - .5 * d / crest));
+  }
+  const lane = [approach.at(-1)];
+  function angle(t) {
+    const q = Math.min(t, 1 - t);
+    const turn = (q < transition ? q * q / (2 * transition) : q - .5 * transition) * Math.PI / (1 - transition);
+    return t < .5 ? turn : Math.PI - turn;
+  }
+  for (let i = 0; i < count; i++) {
+    const [x, z] = lane[i], a = angle((i + .5) / count);
+    lane.push([x + Math.cos(a) * step, z + Math.sin(a) * step]);
+  }
+  const foot = lane.at(-1)[1], span = 459 + crest, y = heights.at(-1);
+  lane.at(-1)[0] = span;
+  const options = { layer: 1, highway: 'primary', rail: true, posts: 26, role: 'seaway',
+    tags: { ref: 'S1', lanes: '2', surface: 'asphalt' } };
+  const east = [], west = [];
+  for (const sign of [1, -1]) {
+    const arc = sign === 1 ? 'east' : 'west';
+    const reflect = ([x, z]) => [x * sign, z];
+    const branch = sign === 1 ? east : west;
+    branch.push(s.street('coast/' + arc + '/rise', 'Underpark Rise', approach.map(reflect), heights, 9, { ...options, crest }));
+    branch.push(s.street('coast/' + arc, sign === 1 ? 'East Sound' : 'West Sound', lane.map(reflect), y, 11,
+      { ...options, bend: sign, radius }));
+  }
+  const straight = s.street('coast/south', 'South Coast Viaduct', [[span, foot], [0, foot], [-span, foot]], y, 11, options);
+  // Measure one continuous survey from the west portal. The west side
+  // is drawn outwards, so the return trip traverses its vertices in reverse.
+  const roads = [bore, out, ...east, straight, west[1], west[0], back];
+  let metres = 0;
+  for (const f of roads) {
+    const marks = [metres];
+    for (let i = 1; i < f.p.length; i++) {
+      const [x, z] = f.p[i - 1], [a, b] = f.p[i];
+      metres += Math.hypot(a - x, b - z);
+      marks.push(metres);
+    }
+    f.isle.loop = { marks: west.includes(f) ? marks.reverse() : marks };
+    f.tags.ref = 'S1';
+  }
+  for (const f of roads) f.isle.loop.metres = metres;
+  // Join the airport at street level. A driver reaching the north
+  // mouth can rejoin Gate Street without crossing the cut at grade.
+  s.street('airport-link', 'Terminal Approach', [[0,299], [0,332]], 12, 9);
+  s.parking('bore', -8, 314, 12, [0, -1]);
+  s.street('market-link', 'South Market Road', [[0,102], [0,93], [-12,93], [-28,109], [-42,125], [-251,125]], 12, 8);
 }

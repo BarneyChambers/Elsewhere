@@ -127,5 +127,69 @@ function inspectIsland(f) {
     slider.oninput();
     list.prepend(range, note);
   }
+  if (k.number === 47) inspectCoast(list, site.features.filter(g => g.isle.loop));
   if (k.description) list.prepend(el('p', null, k.description));
+}
+
+// Follow the same signed chainage as the road clock in 3D. A point
+// below a street stays on the lower route when the two overlap in plan.
+function inspectCoast(list, roads) {
+  const end = roads[0].isle.loop.metres;
+  const div = el('div', 'isle-loop'), track = el('canvas'), slider = el('input');
+  const range = el('div', 'canyon-range'), note = el('output'), readout = el('b');
+  const c = track.getContext('2d'), [x0, z0, x1, z1] = bounds(roads.flatMap(f => f.p));
+  const xy = ([x, z]) => [34 + 532 * (x - x0) / (x1 - x0), 26 + 532 * (z - z0) / (x1 - x0)];
+  track.width = 1200;
+  track.height = Math.ceil((xy([x1,z1])[1] + 26) * 2);
+  c.scale(2, 2);
+  c.lineWidth = 8;
+  c.lineCap = c.lineJoin = 'round';
+  for (const f of roads) {
+    c.strokeStyle = f.tags.tunnel ? '#df703d' : '#79d7bd';
+    c.setLineDash(f.tags.tunnel ? [8, 10] : []);
+    c.beginPath();
+    for (const p of f.p) c.lineTo(...xy(p));
+    c.stroke();
+  }
+  c.fillStyle = '#fdf6dc';
+  c.font = '600 24px "Noto Sans", sans-serif';
+  c.textAlign = 'center';
+  c.fillText('S1   ·   ' + (end / 1000).toFixed(2) + ' km', 300, track.height / 4 + 8);
+  const base = c.getImageData(0, 0, track.width, track.height);
+  slider.type = 'range';
+  slider.min = 0;
+  slider.max = Math.floor(end);
+  slider.value = 0;
+  slider.setAttribute('aria-label', 'S1 distance from west portal');
+  slider.oninput = e => {
+    const d = Number(slider.value);
+    const f = roads.find(f => {
+      const m = f.isle.loop.marks;
+      return d >= Math.min(m[0], m.at(-1)) && d <= Math.max(m[0], m.at(-1));
+    });
+    const p = along(f.p, Math.abs(d - f.isle.loop.marks[0]));
+    const h = structureAt(f.structure, p), t = islandSample(lookupWorld, ...p);
+    const below = t.water ? 'over water' : t.h > h + .5 ? 'underground' : 'over land';
+    readout.textContent = d + ' m';
+    note.textContent = f.tags.name + ' · ' + h.toFixed(1) + ' m · ' + below;
+    slider.setAttribute('aria-valuetext', d + ' m · ' + note.textContent);
+    c.putImageData(base, 0, 0);
+    c.beginPath();
+    c.arc(...xy(p), 12, 0, TAU);
+    c.fillStyle = '#ffc04d';
+    c.fill();
+    c.strokeStyle = '#142c32';
+    c.lineWidth = 4;
+    c.setLineDash([]);
+    c.stroke();
+    if (e) {
+      islePoint = p;
+      const lift = map.clientWidth <= 710 ? map.clientHeight * .24 * metersPerPixel(state.z) : 0;
+      focusMap(p[0], p[1] + lift, state.z);
+    }
+  };
+  slider.oninput();
+  range.append(el('b', null, 'S1'), slider, readout);
+  div.append(track, range, note);
+  list.prepend(div);
 }

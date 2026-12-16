@@ -27,11 +27,20 @@ export function clean(dir) {
 function same(actual, expected, message) {
   if (actual !== expected) throw Error(message + ' (' + actual + ' vs ' + expected + ')');
 }
-function remote(dir, local) {
-  const head = git(dir, 'ls-remote', '--exit-code', 'origin', 'HEAD').split(/\s+/)[0];
-  same(head, local, 'Origin HEAD differs from the local commit in ' + dir);
+// Opt-in topic releases use only the two matching checked out branches.
+// A detached checkout fails here before either repository can be pushed.
+export function topicRef(source, game) {
+  const ref = git(source, 'symbolic-ref', 'HEAD');
+  if (!ref.startsWith('refs/heads/')) throw Error('Expected a local branch.');
+  same(git(game, 'symbolic-ref', 'HEAD'), ref, 'Topic branches must match');
+  return ref;
 }
-export function pair(source, partner, { stage = false, link = false, online = false } = {}) {
+function remote(dir, local, ref) {
+  const head = git(dir, 'ls-remote', '--exit-code', 'origin', ref).split(/\s+/)[0];
+  same(head, local, 'Origin ' + ref + ' differs from the local commit in ' + dir);
+}
+export function pair(source, partner, { stage = false, link = false, online = false, topic = false } = {}) {
+  if (topic && !online) throw Error('Use --topic with --remote when verifying a topic branch.');
   if (online && stage) throw Error('Use --remote after committing and publishing the game pin.');
   project(source, 'elsewhere-atlas');
   const game = realpathSync(partner),
@@ -91,13 +100,14 @@ export function pair(source, partner, { stage = false, link = false, online = fa
     same(index, id, 'Different submodule revision staged');
     same(actual, id, 'The submodule checkout is out of date');
     if (online) {
-      remote(source, id);
-      remote(game, gameId);
-      remote(atlas, id);
+      const ref = topic ? topicRef(source, game) : 'HEAD';
+      remote(source, id, ref);
+      remote(game, gameId, ref);
+      remote(atlas, id, ref);
     }
     console.log(
       online
-        ? 'Both remote default branches and the local pin agree.'
+        ? 'Both remote ' + (topic ? 'topic' : 'default') + ' branches and the local pin agree.'
         : 'Both local checkouts and the committed pin agree.'
     );
   }
@@ -119,12 +129,13 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   try {
     const args = process.argv.slice(2),
       paths = args.filter(a => !a.startsWith('--'));
-    if (paths.length > 1 || args.some(a => a.startsWith('--') && !['--stage', '--remote', '--link'].includes(a)))
-      throw Error('Usage: node tools/pair.mjs [path-to-3D] [--link] [--stage | --remote]');
+    if (paths.length > 1 || args.some(a => a.startsWith('--') && !['--stage', '--remote', '--link', '--topic'].includes(a)))
+      throw Error('Usage: node tools/pair.mjs [path-to-3D] [--link] [--stage | --remote [--topic]]');
     pair(here, partnerPath(here, paths[0]), {
       stage: args.includes('--stage'),
       link: args.includes('--link'),
-      online: args.includes('--remote')
+      online: args.includes('--remote'),
+      topic: args.includes('--topic')
     });
   } catch (e) {
     console.error(e.message);

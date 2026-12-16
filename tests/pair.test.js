@@ -95,6 +95,22 @@ test('a rehearsal writes nothing and a divergent game origin blocks both pushes'
   map(game, gameMap + '\n- **Source** [adapter](adapter.js)');
   publishPair(src, game);
   assert.deepEqual([head(remote), head(gameRemote)], before);
+  // Topic mode may publish two matching work branches only, and never
+  // falls back to either default branch if the target does not yet exist.
+  const options = { topic: true, push: true };
+  assert.throws(() => publishPair(src, game, options), /cannot publish the default/);
+  const topic = 'work/roads', ref = 'refs/heads/' + topic;
+  git(src, 'switch', '-c', topic);
+  assert.throws(() => publishPair(src, game, options), /Topic branches must match/);
+  git(game, 'switch', '-c', topic);
+  const local = publishPair(src, game, { topic: true });
+  for (const dir of [remote, gameRemote]) assert.equal(git(dir, 'branch', '--list', topic), '');
+  assert.deepEqual(publishPair(src, game, options), local);
+  assert.deepEqual([remote, gameRemote].map(dir => git(dir, 'rev-parse', ref)), [local.id, local.gameId]);
+  assert.deepEqual([head(remote), head(gameRemote)], before);
+  assert.deepEqual(pair(src, game, { online: true, topic: true }), local);
+  assert.throws(() => pair(src, game, { online: true }), /Origin HEAD differs/);
+  for (const dir of [src, game]) git(dir, 'switch', 'main');
   const next = publishPair(src, game, { push: true });
   assert.deepEqual([head(remote), head(gameRemote)], [next.id, next.gameId]);
   // A second developer lands a different client change before our retry.

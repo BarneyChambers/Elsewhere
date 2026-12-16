@@ -2,7 +2,7 @@
 // Independent Git origins cannot participate in one atomic ref update.
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { clean, git, pair, partnerPath } from './pair.mjs';
+import { clean, git, pair, partnerPath, topicRef } from './pair.mjs';
 import { checkMaps, scanMap } from './codemap.mjs';
 
 function repository(url) {
@@ -12,7 +12,7 @@ function repository(url) {
     .replace(/^git@github\.com:/, 'https://github.com/')
     .replace(/(?:\.git)?\/?$/, '');
 }
-function destination(dir, id) {
+function destination(dir, id, branch) {
   const repo = repository(git(dir, 'remote', 'get-url', '--all', 'origin'));
   const push = repository(git(dir, 'remote', 'get-url', '--push', '--all', 'origin'));
   if (
@@ -21,9 +21,9 @@ function destination(dir, id) {
   )
     throw Error('An explicit matching, non-mirror push destination is required in ' + dir);
   const head = git(dir, 'ls-remote', '--exit-code', '--symref', 'origin', 'HEAD');
-  const ref = head.match(/^ref: (refs\/heads\/\S+)\s+HEAD$/m)?.[1];
+  const main = head.match(/^ref: (refs\/heads\/\S+)\s+HEAD$/m)?.[1];
   const before = head.match(/^([a-f0-9]{40,64})\s+HEAD$/m)?.[1];
-  if (!ref || !before) throw Error('Cannot determine the default branch of ' + dir);
+  if (!main || !before) throw Error('Cannot determine the default branch of ' + dir);
   if (before !== id) {
     try {
       git(dir, 'merge-base', '--is-ancestor', before, id);
@@ -31,7 +31,16 @@ function destination(dir, id) {
       throw Error('The remote default branch is not an ancestor. Fetch and integrate it in ' + dir);
     }
   }
-  return { dir, repo, id, ref, before };
+  if (branch) {
+    if (branch === main) throw Error('--topic cannot publish the default branch in ' + dir);
+    const prior = git(dir, 'ls-remote', '--refs', 'origin', branch);
+    if (prior) {
+      const [commit, name] = prior.split(/\s+/);
+      if (name !== branch) throw Error('Unexpected remote topic ' + name);
+      git(dir, 'merge-base', '--is-ancestor', commit, id);
+    }
+  }
+  return { dir, repo, id, ref: branch || main, before };
 }
 
 function send({ dir, id, ref }, dry) {
@@ -43,14 +52,15 @@ function send({ dir, id, ref }, dry) {
   console.log(git(dir, ...args, 'origin', id + ':' + ref));
 }
 
-export function publishPair(source, game, { push = false } = {}) {
+export function publishPair(source, game, { push = false, topic = false } = {}) {
   const ids = pair(source, game);
   clean(game);
   // Check both manifests against the two clean indexes before contacting
   // either origin. A renamed adapter can also invalidate an atlas route.
   checkMaps(scanMap(source), scanMap(game));
-  const atlas = destination(source, ids.id),
-    client = destination(game, ids.gameId);
+  const branch = topic ? topicRef(source, game) : null;
+  const atlas = destination(source, ids.id, branch),
+    client = destination(game, ids.gameId, branch);
   const submodule = join(game, 'Elsewhere');
   const pinnedURL = git(game, 'config', '--file', '.gitmodules', '--get', 'submodule.Elsewhere.url');
   if (
@@ -71,10 +81,11 @@ export function publishPair(source, game, { push = false } = {}) {
     if (git(item.dir, 'rev-parse', 'HEAD') !== item.id)
       throw Error('Checkout moved during rehearsal. Review again.');
   }
+  if (topic && topicRef(source, game) !== branch) throw Error('Topic changed during rehearsal.');
   send(atlas, false);
   try {
     send(client, false);
-    return pair(source, game, { online: true });
+    return pair(source, game, { online: true, topic });
   } catch (e) {
     throw Error(
       'Elsewhere push completed. The published pair is unverified. Check both origins, integrate changes and retry. ' +
@@ -88,9 +99,9 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     const here = fileURLToPath(new URL('../', import.meta.url)),
       args = process.argv.slice(2);
     const paths = args.filter(a => !a.startsWith('--'));
-    if (paths.length > 1 || args.some(a => a.startsWith('--') && a !== '--push'))
-      throw Error('Usage: node tools/publish-pair.mjs [path-to-3D] [--push]');
-    publishPair(here, partnerPath(here, paths[0]), { push: args.includes('--push') });
+    if (paths.length > 1 || args.some(a => a.startsWith('--') && !['--topic', '--push'].includes(a)))
+      throw Error('Usage: node tools/publish-pair.mjs [path-to-3D] [--topic] [--push]');
+    publishPair(here, partnerPath(here, paths[0]), { push: args.includes('--push'), topic: args.includes('--topic') });
   } catch (e) {
     console.error(e.message);
     process.exitCode = 1;

@@ -68,6 +68,8 @@ Use the two existing independent checkouts. Configure their association with `no
 2. Run `node tools/pair.mjs --stage`. In the game, adapt the consumer code, run `pnpm guide`, `pnpm lint`, `pnpm test` and `pnpm codemap`. Commit the reviewed changes together with the `Elsewhere` gitlink. Run `pnpm atlas:check`.
 3. In the source checkout, run `node tools/pair.mjs` and `node tools/publish-pair.mjs`. The second command rehearses both pushes. When authorised, `node tools/publish-pair.mjs --push` publishes the source first. Verify with `node tools/pair.mjs --remote`. The two remotes cannot change atomically.
 
+For a topic release, check out the same branch name in both repositories. Add `--topic` to the rehearsal, publish and remote verification commands. Publication in this mode refuses either default branch.
+
 The interactive map is built in the game checkout by [the paired indexer](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tools/codemap.mjs). Open `dist/Code map.html` offline. It searches both repositories, including test names, scripts, documentation, assets and review evidence. GitHub links require a connection.
 
 ## File guide
@@ -76,7 +78,7 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 ### Outer Isles
 
-Survey a seeded chain of eight islands, sample a cut or a fill, and compare route levels across a tunnel, a rail platform or a working harbour. Select an island stop to see its cross-section.
+Survey a seeded chain of eight islands, sample a cut or a fill, and compare route levels across a tunnel, a rail platform or a working harbour. Select an island stop to see its cross-section. Follow the signed distances on S1 from the west tunnel portal through both coastal bends.
 
 - **Source** [chain](src/isles.js) · [survey](src/isle-survey.js) · [rail](src/isle-rail.js) · [section](app/isle-panel.js)
 - **Source** [Windward](src/windward.js) · [Cinder and Rime](src/fire-and-ice.js) · [Ochre and Reed](src/catchments.js) · [High Vine](src/vine.js) · [Meridian](src/meridian.js) · [Foundry Reach](src/foundry.js)

@@ -129,6 +129,7 @@ let lookupWorld,
   active = '',
   picked = null,
   canyonCursor = null,
+  islePoint = null,
   riverPoint = null,
   riverLine = null,
   routeMode = false,
@@ -370,7 +371,7 @@ function paintOverlay() {
       }
     }
     if (f.canyon) paintCanyonCut(ctx, f.canyon);
-    const pin = canyonCursor || riverPoint || airportPoint;
+    const pin = canyonCursor || riverPoint || airportPoint || islePoint;
     if (pin) {
       ctx.beginPath();
       ctx.arc(...screen(pin), 6, 0, Math.PI * 2);
@@ -824,6 +825,7 @@ function closePanel() {
   $('airfield').hidden = true;
   picked = null;
   canyonCursor = null;
+  islePoint = null;
   riverPoint = null;
   riverLine = null;
   clearSurvey();
@@ -1615,6 +1617,7 @@ function inspectFeature(f, back = null, selection = null) {
     }
     const pos =
       canyonCursor ||
+      islePoint ||
       riverPoint ||
       f.focus ||
       f.design?.centre ||
