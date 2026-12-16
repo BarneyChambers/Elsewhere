@@ -3339,7 +3339,7 @@ function drawLabels(
 // before the carried levels. Keep points and names above every deck.
 function drawIslands(ctx, fs, project, px, z, layers) {
   const fills = {
-    stack: '#928b78', hall: '#d5bca9', deck: '#e6decd', tidal: '#84c0bfad', fill: '#d6d0bd',
+    tarn: '#69b1c7', plaza: '#eae4d9', stack: '#928b78', hall: '#d5bca9', deck: '#e6decd', tidal: '#84c0bfad', fill: '#d6d0bd',
     crater: '#7abaca', lava: '#706364b5', spring: '#49bcb5', hazard: '#ea633a36',
     cirque: '#d8ebf2ac', plateau: '#d8dfa458', scar: '#c89069a3', debris: '#c1a489b9', tundra: '#aac2b6a6',
     fan: '#d8ac71b0', grove: '#7db188', well: '#65b6c9', quarry: '#c5aea38a', crop: '#cacc88',
@@ -3351,7 +3351,7 @@ function drawIslands(ctx, fs, project, px, z, layers) {
   const contour = { fault: '#ae4b37', dune: '#c4944e', scarp: '#866650', rim: '#855a49',
     gully: '#a46835', ridge: '#8e715f', siding: '#656465', wall: '#806a5a', pipe: '#8e706a' };
   const rank = f => f.kind === 'point' ? 25 : f.isle.role === 'service' ? 20 :
-    f.kind === 'area' && !f.tags.building && f.isle.role !== 'deck' ? -20 :
+    f.isle.role === 'plaza' ? -22 : f.kind === 'area' && !f.tags.building && f.isle.role !== 'deck' ? -20 :
     4 * Number(f.tags.layer || 0) + (f.kind === 'area' ? (f.tags.building ? 2 : 0) : 1);
   const labels = [], used = [];
   ctx.save();

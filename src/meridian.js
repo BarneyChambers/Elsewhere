@@ -28,7 +28,7 @@ export function surveyMeridian(s) {
       { building: 'transportation', style: 'glass', doors: [0, 2], mezzanine: 7, tags: { aeroway: 'terminal' } });
     s.route('terminal/' + x + '/link', 'Concourse link', [[x, 364.7], [x, 386.5]], 19, 4, { layer: 1, rail: true });
     s.route('terminal/' + x + '/loft', 'Upper lobby', [[x, 386.5], [x, 395], [x - 18, 395]], 19, 5, { layer: 1, rail: true });
-    s.stair('terminal/' + x + '/stair', 'Concourse stair', [[x - 18, 395], [x - 18, 416]], [19, 12], 4, { layer: 1 });
+    s.stair('terminal/' + x + '/stair', 'Concourse stair', [[x - 18, 395], [x - 18, 397.5], [x - 18, 416]], [19, 19, 12], 4, { layer: 1 });
     s.route('terminal/' + x + '/lobby', 'Terminal hall', [[x - 18, 416], [x, 416], [x, 386.5]], 12, 4);
     s.route('terminal/' + x + '/path', 'Arrivals walk', [[x - 28.15, 364.7], [x - 28.15, 379], [x, 379], [x, 386.5]], 12);
   }
@@ -95,7 +95,7 @@ export function surveyMeridian(s) {
     'A glazed footbridge links the upper workshop doors. Below, a second path passes under the span.',
     'Climb the stair in the gap and enter either workshop.', 17.2);
   s.route('cross', 'Weavers Bridge', [[-172, 89], [-152, 89], [-132, 89]], 17, 4, { layer: 1, rail: true, glass: true });
-  s.stair('cross/stair', 'Weavers stair', [[-152, 72], [-152, 89]], [12, 17], 3.2, { layer: 1 });
+  s.stair('cross/stair', 'Weavers stair', [[-152, 72], [-152, 86.5], [-152, 89]], [12, 17, 17], 3.2, { layer: 1 });
   s.route('cross/under', 'Yarn Alley', [[-152, 82], [-152, 102], [-152, 126]], 12, 3.5);
   s.visit(56, 'pillars', 'The covered walk', [-201, -32], [-105, -32],
     'Paired columns carry the market roof. Open bays leave space to cross between the arcade and the square.',
@@ -133,9 +133,9 @@ export function surveyMeridian(s) {
     s.route('door/' + i, 'Lantern Court', [[143, 76], [174, 76], [198, 76]], y, 3, { layer: i });
   }
   s.route('court/approach', 'Lantern approach', [[143, 130], [143, 94], [149, 94], [149, 76]], 12, 3.5);
-  s.stair('court/stair/1', 'Lantern stair', [[143, 94], [143, 76]], [12, 17], 3.5, { layer: 1 });
+  s.stair('court/stair/1', 'Lantern stair', [[143, 94], [143, 92], [143, 78], [143, 76]], [12, 12, 17, 17], 3.5, { layer: 1 });
   s.route('court/link/1', 'First landing', [[136, 76], [143, 76]], 17, 3.6, { layer: 1 });
-  s.stair('court/stair/2', 'Lantern stair', [[136, 76], [136, 94]], [17, 22], 3.5, { layer: 2 });
+  s.stair('court/stair/2', 'Lantern stair', [[136, 76], [136, 78], [136, 92], [136, 94]], [17, 17, 22, 22], 3.5, { layer: 2 });
   s.route('court/link/2', 'Second landing', [[136, 94], [143, 94], [143, 76]], 22, 3.6, { layer: 2 });
   s.visit(46, 'highwalk', 'The two walks', [242, 124], [244, 76],
     'Two elevated walks cross a street at five and ten metres. The upper path continues to a planted roof.',
@@ -154,13 +154,14 @@ export function surveyMeridian(s) {
   s.deck('garden/roof', 'Roof garden', 330, 69, 68, 54, 22, { garden: true, layer: 2 });
   s.wall('garden/wall', [[296, 57], [296, 96], [327, 96]], 22, 1.3);
   s.wall('garden/wall2', [[333, 96], [364, 96], [364, 42], [296, 42], [296, 51]], 22, 1.3);
-  s.stair('garden/stair', 'Orchard stair', [[330, 123], [330, 96]], [12, 22], 4, { layer: 2 });
+  s.stair('garden/stair', 'Orchard stair', [[330, 123], [330, 97.25], [330, 96]], [12, 22, 22], 4, { layer: 2 });
   s.route('garden/path', 'Pear Walk', [[296, 54], [330, 54], [330, 76], [330, 96]], 22, 3, { layer: 2 });
   s.hall('garden/home', 'Garden flat', 351, 56, 16, 18, 22, 4, { style: 'vine', gable: true });
   s.route('garden/door', 'Garden door', [[330, 69], [351, 69], [351, 65]], 22, 2, { layer: 2 });
   for (const x of [306, 318, 343, 355]) for (const z of [73, 86])
     s.prop('pear/' + x + '/' + z, 'orchard', [x, z], 22, { height: s.r(3, 5) }, { natural: 'tree' });
   meridianPrecincts(s);
+  meridianStreets(s);
 }
 
 function meridianPrecincts(s) {
@@ -219,5 +220,55 @@ function meridianPrecincts(s) {
     s.route('cloister/' + sign + '/nave', 'Hall entry', [[sign * 32, -365], [sign * 21.5, -365]], 12, 4);
     s.deck('garden/' + sign, 'Cloister garden', x, -342, 41, 71, 12, { garden: true });
     for (const z of [-367, -350, -333, -316]) s.prop('cypress/' + sign + '/' + z, 'cypress', [x, z], 12, { height: 8 });
+  }
+}
+
+// The stations belong to street blocks. Leave an unbroken footway in
+// front of each address and a gap behind the platforms for transfers.
+function meridianStreets(s) {
+  s.number = 50;
+  for (const [name,x,z,w,d] of [
+    ['Central', 14, 7, 242, 63], ['West Market', -355, 6, 145, 54],
+    ['Matchday Square', 285, -5, 123, 68], ['Gate Parade', -157, -29, 161, 50],
+    ['Promenade', -157, -151, 44, 58], ['Cloister Steps', 0, -299, 93, 21],
+    ['Hospital Court', 256, -304, 222, 46], ['Lantern Square', 178, 74, 108, 82],
+    ['Weavers Yard', -172, 100, 202, 67], ['Airport Plaza', 0, 365, 589, 50]
+  ]) s.zone('plaza/' + x + '/' + z, 'plaza', isleRect(x,z,w,d),
+    { place: 'square', name, surface: 'paving_stones' }, { cover: 'paving' }, { y: 12 }, 15);
+  s.street('cross-city', 'Founders Road', [[95,14],[95,-21],[95,-81],[95,-151],[95,-259]], 12, 8);
+  s.street('warren', 'The Warren', [[0,-151],[95,-151],[135,-151]], 12, 7);
+  s.street('tower-row', 'Station Street', [[-44,-21],[95,-21],[165,-21]], 12, 7);
+  s.street('tower-row/end', 'Tower Lane', [[-44,-21],[-44,14]], 12, 7);
+  s.street('market-row', 'Elder Street', [[-44,-81],[95,-81],[146,-81]], 12);
+  s.street('exchange-link', 'Exchange Road', [[-355,52],[-321,52],[-321,14],[-321,-54]], 12, 7);
+  s.street('west-row', 'Royal Parade', [[-448,-54],[-321,-54],[-275,-54]], 12, 7);
+  s.route('stadium/west', 'Spectators Walk', [[135,-151],[135,-135],[162,-135]], 12, 5);
+  s.route('exchange/walk', 'Exchange Walk', [[-342,52],[-342,14]], 12, 3);
+  s.route('north-foyer', 'Station Walk', [[0,4.7],[0,-21]], 12, 4);
+  s.route('cathedral-walk', 'Cathedral Walk', [[0,-81],[0,-151]], 12, 4);
+  s.number = 48;
+  const rows = [
+    [-21, -1, [-25,8,42,73,117,150]],
+    [-81, -1, [-24,22,55,119]],
+    [-54, 1, [-435,-402,-286]],
+    [14, 1, [-207,-172,-135,-95,-65,383,415,454]],
+    [14, -1, [191,359,395,432,470]]
+  ];
+  const names = ['Atlas', 'Cadence', 'Crown', 'North Light', 'Paper', 'Arc', 'Regent', 'Heron'];
+  let serial = 0;
+  for (const [street, side, xs] of rows) for (const x of xs) {
+    const id = 'civic/' + serial, depth = s.r.int(16, 21), width = s.r.int(20, 25);
+    const high = (street < 0 && x > -50) || x > 350;
+    const floors = high ? s.r.int(4, 11) : s.r.int(2, 5);
+    const face = street + side * (street === 14 ? side < 0 ? 27 : 24 : 11);
+    const title = names[(serial * 5 + 3) % names.length] + (high ? ' Tower' : ' House');
+    const use = high ? 'office' : serial % 2 ? 'hotel' : 'apartments';
+    s.hall(id, title, x, face + side * depth / 2, width, depth, 12, floors * 3.8,
+      { style: high ? 'glass' : serial % 2 ? 'brick' : 'vine', building: use, doors: [side < 0 ? 2 : 0],
+        gable: !high, tags: { 'building:levels': String(floors), 'addr:housenumber': String(10 + serial) } });
+    // Join the frontage to the clear pedestrian strip, away from the tracks.
+    const verge = street + side * (street === 14 ? side < 0 ? 23 : 14 : 6);
+    s.route(id + '/walk', title, [[x,verge],[x,face]], 12, 3.2);
+    serial++;
   }
 }

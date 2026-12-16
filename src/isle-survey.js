@@ -184,7 +184,7 @@ export class IsleSurvey {
     return this.route(id, name, ps, y, width, { highway: 'steps', role: 'stairs', rail: true, ...opts });
   }
   channel(id, name, ps, y, width, extra = {}) {
-    if (!extra.covered) this.cut(ps, y, width / 2, 1.6,
+    if (!extra.covered) this.cut(ps, y, width / 2, extra.bank ?? 1.6,
       { cover: 'water', water: 'stream', depth: extra.depth || .85, channel: this.id + '/' + id });
     return this.line(id, 'channel', ps, { waterway: extra.waterway || 'stream', width: String(width), name,
       ...(extra.covered && { tunnel: 'culvert', layer: '-1' }) }, { width, y, ...extra }, 13);

@@ -29,7 +29,7 @@ export function surveyCinder(s) {
   let last = 380;
   while (s.coast(last, 0) > 0) last += 2;
   const river = [[start, 0], [start + 24, 0], [247, 0], [316, 0], [378, -9], [last, 0]];
-  s.channel('outlet', 'Ember spillway', river, [143, 141.8, 115, 91, 77, 0], 9, { source: caldera.id, waterway: 'river' });
+  s.channel('outlet', 'Ember spillway', river, [143, 141.8, 115, 91, 77, 0], 9, { bank: 8, source: caldera.id, waterway: 'river' });
   s.pad(-301, 124, 7, 7, s.sample(-301, 124).h, 5);
   s.visit(8, 'aa', 'Black glass', [-301, 124], [-326, 54],
     'Parallel wrinkles in the old lava stream end in a broken toe. Only pioneer vegetation takes root on the basalt.',
@@ -105,7 +105,7 @@ export function surveyRime(s) {
     const rough = noise(302, x / 33, z / 27) * 4.5 + noise(403, x / 11, z / 9);
     const axis = trough(z), dx = x - axis, end = Math.min(0, z + 292) * .86;
     const radial = Math.hypot(dx, end);
-    const ice = 101 - z * .13 + 157 * isleEase((radial - 35) / 198);
+    const ice = 102.6 - z * .13 + 157 * isleEase((radial - 35) / 198);
     let h = 255 - z * .11 + rough + 54 * Math.sin(x / 94 + phase) * Math.cos(z / 123);
     for (const side of [-1, 1]) {
       const dy = Math.abs(z + 81 - side * 155 + dx * .22);
@@ -130,16 +130,22 @@ export function surveyRime(s) {
   s.visit(10, 'cirque', 'The ice bowl', [trough(-134) + 17, -134], [trough(-368), -368],
     'Two hanging valleys meet a U-shaped trough. Beyond them the headwall curves around a pocket of permanent ice.',
     'Look back south to see both feeders above the broad valley floor.', 14.2);
-  const trunk = Array.from({ length: 19 }, (_, i) => [trough(i * 40 - 300), i * 40 - 300]);
-  for (const z of [-236,74]) trunk.splice(trunk.findIndex(p => p[1] > z), 0, [trough(z), z]);
+  const melt = z => trough(z) + 6 * Math.sin(z / 24 + phase) + 2 * Math.cos(z / 7);
+  const trunk = Array.from({ length: 61 }, (_, i) => [melt(i * 12 - 300), i * 12 - 300]);
+  for (const z of [-236,74]) trunk.splice(trunk.findIndex(p => p[1] > z), 0, [melt(z), z]);
   s.area('cirque', 'cirque', isleOval(trough(-336), -336, 128, 121, 52, .045, phase),
     { natural: 'glacier', name: 'Blue Cirque' }, {}, 11);
-  s.channel('trunk', 'Icewater', trunk, trunk.map(p => 101 - .13 * p[1]), 7);
+  const tarn = s.zone('tarn', 'tarn', isleOval(melt(-300), -314, 22, 19, 42, .15, phase),
+    { natural: 'water', water: 'lake', name: 'Moraine Tarn' },
+    { h: 140, water: 'lake', depth: 8 }, { y: 140 });
+  s.channel('trunk', 'Icewater', trunk, trunk.map(p => 101 - .13 * p[1]), 5, { bank: 6, source: tarn.id });
   for (const sign of [-1, 1]) {
     const z = -81 + sign * 155;
     const ps = [303, 225, 165, 109, 71, 0].map(d => [trough(z - sign * d * .22) + sign * d, z - sign * d * .22]);
-    s.channel('feeder/' + sign, 'Hanging Beck', ps, [209, 201, 195, 182, 142, 101 - z * .13], 4,
-      { joins: s.id + '/trunk' });
+    ps[ps.length - 1] = [melt(z), z];
+    const base = 101 - z * .13;
+    s.channel('feeder/' + sign, 'Hanging Beck', ps, [209, 201, 195, 182, base + 13, base], 4,
+      { bank: 13, joins: s.id + '/trunk' });
   }
   s.visit(21, 'tabletop', 'The high table', [285, -326], [350, -366],
     'A shallow tilt runs across the high plateau. Walk to its edge to see the abrupt break in slope.',
@@ -164,7 +170,12 @@ export function surveyRime(s) {
   s.zone('toe', 'debris', isleOval(-118, 169, 51, 34, 24, .12), { natural: 'scree', name: 'Runout' },
     { cover: 'scree', canopy: 0 });
   s.modify([-171, 64, 46, 207], (x, z, t) => {
-    if (t.cover === 'scree') t.h += z < 141 ? -5 : 6;
+    if (t.cover === 'scree') {
+      const crown = isleEase((z - 64) / 26) * isleEase((156 - z) / 44);
+      const debris = isleEase((z - 122) / 52) * isleEase((205 - z) / 36);
+      t.h += -3.7 * crown + 4.6 * debris;
+      t.slide = z < 142 ? 'scar' : 'runout';
+    }
   });
   s.visit(27, 'saddle', 'At the saddle', [107, 251], [99, 165],
     'The pass road climbs from both sides towards the low point between two summits. Its crest is 235 metres up.',
