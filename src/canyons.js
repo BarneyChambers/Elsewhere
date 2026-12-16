@@ -313,14 +313,23 @@ function canyonRise(site, q) {
     const lower = canyonEase(t / 0.34);
     return 0.44 * lower + 0.25 * canyonEase((t - 0.34) / 0.13) + 0.31 * canyonEase((t - 0.57) / 0.43);
   }
+  // Vary the setback of the cliff faces along each bank. Small ravines
+  // nibble into the upper wall, while spurs survive closer to the water.
+  // Fade the displacement out on the surveyed bench, beach and rim.
+  const bankSeed = site.seed + (q.lateral < 0 ? 113 : 211);
+  const spur = noise(bankSeed, q.along / 108, t * 3.7);
+  const cleft = Math.abs(noise(bankSeed + 1, q.along / 49, t * 4.2));
+  const retreat = 0.115 * spur - 0.078 * Math.exp(-cleft * 9) + 0.018 * noise(bankSeed + 2, q.along / 14, t * 13);
+  const free = Math.min(t - 0.046, 1 - t, Math.abs(t - 0.43) - 0.037);
+  const face = clamp(t + retreat * canyonEase(free / 0.18));
   return (
     0.035 * t +
     0.036 * canyonEase(t / 0.14) +
-    0.225 * canyonEase((t - 0.1) / 0.09) +
-    0.14 * canyonEase((t - 0.25) / 0.115) +
-    0.32 * canyonEase((t - 0.49) / 0.12) +
-    0.06 * canyonEase((t - 0.71) / 0.12) +
-    0.184 * canyonEase((t - 0.905) / 0.095)
+    0.225 * canyonEase((face - 0.1) / 0.09) +
+    0.14 * canyonEase((face - 0.25) / 0.115) +
+    0.32 * canyonEase((face - 0.49) / 0.12) +
+    0.06 * canyonEase((face - 0.71) / 0.12) +
+    0.184 * canyonEase((face - 0.905) / 0.095)
   );
 }
 export function canyonHeight(site, x, y, h) {
