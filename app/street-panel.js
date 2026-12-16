@@ -19,6 +19,7 @@ function createStreetView() {
   let following = false;
   let paused = reduced,
     time = 0,
+    accumulated = 0,
     stamp = 0,
     lastDraw = 0,
     lastStats = 0,
@@ -49,6 +50,9 @@ function createStreetView() {
     end: 'End of the street',
     bend: 'Turning',
     passing: 'Passing',
+    reversing: 'Reversing to give way',
+    stopping: 'Coasting to a stop',
+    collision: 'Crashed',
     breakdown: 'Breakdown',
     abandoned: 'Abandoned'
   };
@@ -171,6 +175,7 @@ function createStreetView() {
     set('flow-clock', clock(+slider.value));
     for (const button of all('#flow-presets button'))
       button.setAttribute('aria-pressed', button.value === slider.value ? 'true' : 'false');
+    accumulated = 0;
     if (net) sim = new StreetLife(net, lookupWorld.s);
     selected = null;
     following = false;
@@ -286,15 +291,14 @@ function createStreetView() {
           .map(v => ({ id: v.id, p: v.p, u: v.u, speed: 0, incident: v.incident }))
       );
     } else {
-      const context = { mode: mode.value, focus: origin, radius: 282, minute: +slider.value, time };
+      const context = { mode: mode.value, focus: origin, radius: streetRadius, minute: +slider.value, time };
       if (!sim.populated && net.patches.size) sim.step(0, context);
       if (!paused) {
-        let remaining = dt;
-        while (remaining > 0) {
-          const step = Math.min(0.05, remaining);
-          context.time = time += step;
-          sim.step(step, context);
-          remaining -= step;
+        accumulated += dt;
+        while (accumulated >= streetStep) {
+          context.time = time += streetStep;
+          sim.step(streetStep, context);
+          accumulated -= streetStep;
         }
       }
       rows = sim.travellers;

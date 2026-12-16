@@ -59,8 +59,10 @@ function fill(sim, ctx, edges, wanted, walk, initial) {
   for (let i = 0; i < Math.min(160, 12 * left + 24) && left > 0; i++) {
     const n = ++sim.attempt;
     const e = edges[Math.floor(roll(seed, n * 3) * total)];
+    if (sim.delayed.has(e)) continue;
     const inset = walk ? 1 : 10;
     const at = inset + (e.len - 2 * inset) * roll(seed, n * 3 + 1);
+    if (!walk && e.len - at < (e.clearance || 0) + 2) continue;
     const p = add(add(e.from.p, e.u, at), e.n, e.offset);
     if (ctx.focus) {
       const r = dist2(ctx.focus, p);
@@ -75,7 +77,7 @@ function fill(sim, ctx, edges, wanted, walk, initial) {
     const c = sim.enter(e, at, { speed });
     if (!walk && e.bays.length && roll(seed, n * 3 + 2) < 0.53) {
       const bay = e.bays.find(b => b.at > at + 13 && !sim.bays.has(b.id));
-      if (bay && (!ctx.canPlace || ctx.canPlace(bay.p, e, 'park'))) sim.park(c, bay, 8 + roll(c.seed, 91) * 28);
+      if (bay) sim.park(c, bay, 8 + roll(c.seed, 91) * 28, ctx.canPlace);
     }
     left--;
   }

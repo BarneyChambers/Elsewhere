@@ -18,11 +18,17 @@ function snapshotAgent(c) {
     prev: c.prev.slice(0, 3).map(e => e.id),
     next: c.next.slice(0, 6).map(e => e.id)
   };
+  if (c.grant) {
+    const { id, p, release, straight, from, to } = c.grant;
+    a.grant = { id, p, release, straight, from: from.id, to: to.id };
+  }
   if (c.stop)
     a.stop = { bay: c.stop.bay.id, remaining: c.stop.remaining, leaving: !!c.stop.leaving, parked: !!c.parked };
   if (c.incident) a.incident = c.incident;
   else if (c.fault) a.fault = c.fault;
   if (c.waiting) a.waiting = c.waiting;
+  if (c.back > 0) a.back = c.back;
+  if (c.rest > 0) a.rest = c.rest;
   return a;
 }
 export function streetSnapshot(sim) {
@@ -67,6 +73,20 @@ export function validStreetSnapshot(s) {
       return false;
     for (const kind of [a.incident, a.fault])
       if (kind !== undefined && (a.walk || !['breakdown', 'abandoned'].includes(kind))) return false;
+    if (a.grant) {
+      const { id: control, p, release, straight, from, to } = a.grant;
+      if (
+        a.walk ||
+        !id(control) ||
+        !point(p) ||
+        !station(release) ||
+        release > a.metres + 100 ||
+        typeof straight !== 'boolean' ||
+        !id(from) ||
+        !id(to)
+      )
+        return false;
+    }
     if (a.waiting !== undefined && (!id(a.waiting) || a.waiting.length > 24)) return false;
     if (
       a.stop &&
@@ -80,6 +100,7 @@ export function validStreetSnapshot(s) {
     if (Math.abs(Math.hypot(...a.u) - 1) > 0.005) return false;
     if (a.id.startsWith('street/') && (!/^street\/[1-9]\d*$/.test(a.id) || Number(a.id.slice(7)) > s.serial))
       return false;
+    for (const n of [a.back, a.rest]) if (n !== undefined && (a.walk || !station(n) || n > 11)) return false;
     ids.add(a.id);
   }
   return true;
@@ -97,7 +118,14 @@ export function restoreStreets(sim) {
     c.shift = a.shift;
     c.indicator = a.indicator;
     c.waiting = a.waiting;
+    c.back = a.back;
+    c.rest = a.rest;
     c.braking = a.braking;
+    if (a.grant) {
+      const { id, p, release, straight, from, to } = a.grant;
+      const node = id => sim.net.nodes.get(id) || { id };
+      c.grant = { id, p, release, straight, c, from: node(from), to: node(to) };
+    }
     c.p = a.p;
     c.u = a.u;
     c.next.length = 0;

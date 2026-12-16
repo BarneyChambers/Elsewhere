@@ -296,3 +296,173 @@ test('a blocked path turns a walker back instead of walking through a prop', () 
   assert(closest < 0 && closest > -0.12);
   assert(person.p[0] < -2 && person.u[0] < -0.9);
 });
+
+test('a driver already past a junction releases it if a parked car ahead forces a wait', () => {
+  const { sim, edges } = setup([
+    road(
+      'local',
+      [
+        [-240, 0],
+        [240, 0]
+      ],
+      { highway: 'residential' }
+    ),
+    road(
+      'north',
+      [
+        [0, -180],
+        [0, 180]
+      ],
+      { highway: 'residential' }
+    )
+  ]);
+  const approach = edges.find(e => east(e) && e.to.p[0] === 0);
+  const eastbound = edges.find(e => east(e) && e.from.p[0] === 0);
+  const west = edges.find(e => e.from.p[0] > 200 && e.u[0] < -0.99);
+  const a = sim.enter(approach, approach.len - 10, { speed: 7 });
+  a.next = [eastbound];
+  const b = sim.enter(west, west.len - 13, { speed: 6 });
+  b.next = [edges.find(e => e.from.p[1] === 0 && e.u[1] < -0.99)];
+  const parked = { p: [19, 2.18], u: [-1, 0], curb: true };
+  tick(sim, 0, 18, { obstacles: [parked] });
+  assert(a.p[0] > 32 && b.p[1] < -32);
+});
+
+test('a car joining mid-pass gives the oncoming driver room to finish', () => {
+  const { sim, edges } = setup([
+    road(
+      'local',
+      [
+        [-240, 0],
+        [240, 0]
+      ],
+      { highway: 'residential' }
+    )
+  ]);
+  const parked = { p: [0, 2.06], u: [-1, 0], curb: true };
+  const car = sim.enter(edges.find(east), 221, { speed: 7 });
+  let late,
+    closest = Infinity;
+  for (let i = 0; i < 470; i++) {
+    if (!late && car.p[0] > -4)
+      late = sim.enter(
+        edges.find(e => !east(e)),
+        228,
+        { speed: 8 }
+      );
+    tick(sim, i / 20, 0.05, { obstacles: [parked] });
+    if (late && Math.abs(late.p[0] - car.p[0]) <= 4.5) closest = Math.min(closest, Math.abs(late.p[1] - car.p[1]));
+  }
+  assert(late && late.p[0] < -20 && car.p[0] > 20);
+  assert(closest > 1.98);
+});
+
+test('opposing traffic can back out of a pinch without reversing into a queue', () => {
+  const { sim, edges } = setup([
+    road(
+      'local',
+      [
+        [-240, 0],
+        [240, 0]
+      ],
+      { highway: 'residential' }
+    )
+  ]);
+  const parked = { p: [0, 1.89], u: [-0.995, 0.09987492], curb: true };
+  const car = sim.enter(edges.find(east), 222, { speed: 7 });
+  let late,
+    backed = false;
+  for (let i = 0; i < 600; i++) {
+    if (!late && car.p[0] > -3)
+      late = sim.enter(
+        edges.find(e => !east(e)),
+        233,
+        { speed: 7 }
+      );
+    const first = car.p[0],
+      other = late?.p[0];
+    tick(sim, i / 20, 0.05, { obstacles: [parked] });
+    if (first > car.p[0] + 0.005 || other < late?.p[0] - 0.005) backed = true;
+    if (late) assert(dist(late.p, car.p) > 1.98);
+  }
+  assert(late && late.p[0] < -20 && car.p[0] > 20);
+  assert(backed);
+});
+
+test('long queues divert fresh trips onto a free branch and clear without a traffic reset', () => {
+  const { sim, edges } = setup([
+    main,
+    road('bypass', [
+      [0, 0],
+      [0, 230]
+    ])
+  ]);
+  const right = edges.find(e => east(e) && e.from.p[0] === 0);
+  const left = edges.find(e => east(e) && e.to.p[0] === 0);
+  const obstruction = sim.enter(right, 60);
+  sim.strand(obstruction, 'breakdown');
+  const follower = sim.enter(right, 46, { speed: 4 });
+  tick(sim, 0, 16);
+  assert.equal(follower.speed, 0);
+  const arrival = sim.enter(left, left.len - 34, { speed: 8 });
+  tick(sim, 16, 11);
+  assert.equal(arrival.edge.way, 'bypass');
+  sim.remove(obstruction);
+  tick(sim, 27, 6);
+  assert(follower.speed > 3);
+});
+
+test('a skew approach which has crossed its stop line on green finishes the turn through amber', () => {
+  const { sim, edges } = setup([
+    ...crossing,
+    road('fork', [
+      [0, 0],
+      [-146, -44]
+    ])
+  ]);
+  const e = edges.find(e => east(e) && e.signal);
+  assert(e.clearance > 14);
+  let t = 0;
+  while (!(aspect(e.signal, t) === 'amber' && aspect(e.signal, t - 0.05) === 'green')) t += 0.05;
+  const driver = sim.enter(e, e.len - e.clearance - 0.01, { speed: 0.2 });
+  driver.next = [edges.find(o => east(o) && o.from.p[0] === 0)];
+  tick(sim, t - 0.14, 5.5);
+  assert(driver.metres > e.clearance + 3);
+});
+
+test('a physical barrier blocks a driver until the host clears the road', () => {
+  const { sim, edges } = setup([main]);
+  const c = sim.enter(edges.find(east), 193, { speed: 9 });
+  tick(sim, 0, 9, { clearLane: p => p[0] < -2.3 || p[0] > 2.3 });
+  assert(c.p[0] < -2.3 && !c.speed);
+  tick(sim, 9, 6);
+  assert(c.p[0] > 15);
+});
+
+test('reserving a bay requires a clear swept exit as well as an empty space', () => {
+  const { sim, edges } = setup([main]);
+  const e = edges.find(east),
+    bay = e.bays[2];
+  const car = sim.enter(e, bay.at - 40, { speed: 8 });
+  const box = add(bay.p, e.u, 4.1);
+  const clear = (p, edge, kind, u) => kind !== 'park' || dist(p, box) > 2.6;
+  assert.equal(sim.park(car, bay, 5, clear), false);
+  assert.equal(sim.bays.size, 0);
+  assert(sim.park(car, bay, 5, () => true));
+});
+
+test('saving during a committed turn retains right of way and the exit across the light change', () => {
+  const { sim, net, edges } = setup(crossing);
+  const e = edges.find(e => east(e) && e.signal);
+  let t = 0;
+  while (aspect(e.signal, t) !== 'green') t += 0.1;
+  const lead = sim.enter(e, e.len - 8.6, { speed: 4 });
+  tick(sim, t, 1.85);
+  assert(lead.grant);
+  const resumed = new StreetLife(net, 123, JSON.parse(JSON.stringify(sim.snapshot())));
+  resumed.step(0, { auto: false, time: t + 1.85 });
+  assert.equal(resumed.travellers[0].grant?.release, lead.grant.release);
+  tick(resumed, t + 1.85, 3);
+  tick(sim, t + 1.85, 3);
+  assert.deepEqual(resumed.travellers[0].p, lead.p);
+});

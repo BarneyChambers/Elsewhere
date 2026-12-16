@@ -4,7 +4,7 @@ export { World, createWorld, VERSION, metersPerPixel, chunkSize } from './world.
 export { extract, clipFeatures, toOSM, toGeoJSON, projection, ANCHOR } from './export.js';
 export { roadWidth, driveable, direction, approaches, lights, aspect } from './traffic-rules.js';
 export { streetPatch, streetTiles, StreetNetwork } from './traffic-network.js';
-export { StreetLife } from './street-life.js';
+export { StreetLife, streetStep, streetRadius } from './street-life.js';
 export { streetDemand } from './street-demand.js';
 export { validStreetSnapshot } from './street-archive.js';
 export { roadGraph, pathfind, route } from './path.js';

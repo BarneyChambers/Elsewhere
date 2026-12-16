@@ -95,6 +95,17 @@ export function parkingPosition(c) {
   c.u = unit(add(c.u, c.edge.n, slope));
   c.indicator = d <= 0 ? 1 : -1;
 }
+export function bayClear(edge, bay, canPlace) {
+  if (!canPlace) return true;
+  for (let i = -8; i <= 8; i++) {
+    const at = bay.at + (turnSpan * i) / 8;
+    const p = add(add(edge.from.p, edge.u, at), edge.n, edge.offset);
+    const c = { at, edge, u: edge.u, p, stop: { bay } };
+    parkingPosition(c);
+    if (!canPlace(c.p, edge, 'park', c.u)) return false;
+  }
+  return true;
+}
 function safeToMerge(c, others) {
   const position = add(c.p, c.edge.n, c.edge.offset - c.stop.bay.offset);
   for (const a of others) {
