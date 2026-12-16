@@ -406,7 +406,7 @@ export function balanceStreetEnds(plan, approaches) {
 // running out to an acute point and doubling back. Prune the unserved ends
 // on the real junction graph. Never trade an inhabited frontage, footpath
 // or necessary through connection for a cleaner-looking outline.
-export function retireEmptyEnds(plan, blocks, approaches, limit) {
+export function retireEmptyEnds(plan, blocks, approaches, limit, hill) {
   const rural = new Set(),
     front = new Set();
   for (const b of blocks) {
@@ -495,23 +495,40 @@ export function retireEmptyEnds(plan, blocks, approaches, limit) {
   }
   const opposite = (e, v) => (e.a === v ? e.b : e.a);
   const bareEnd = (e, v) => e.span && (v === e.a ? e.lo <= e.span.lo + 0.02 : e.hi >= e.span.hi - 0.02);
+  // At an acute return, follow each empty arm to its next junction or
+  // frontage. Otherwise every bend shortens the return and counts against
+  // the alternative. Keep the local comparison for ordinary corners and
+  // hillside switchbacks, where a shorter route may be much steeper.
+  function follow(v, edge, sharp) {
+    let end = opposite(edge, v),
+      metres = edge.hi - edge.lo;
+    while (sharp && !hill && end.arms.size === 2 && inside(end.p, limit)) {
+      const [a, b] = end.arms,
+        next = a === edge ? b : a;
+      if (next.span !== edge.span) break;
+      metres += next.hi - next.lo;
+      edge = next;
+      end = opposite(edge, end);
+    }
+    return { end, edge, metres };
+  }
   // Preserve both directions if this is the only way around a barrier.
   // Shortcuts to bypass a one-way or restricted road also stay in place.
   function alternative(v, a, b, sharp) {
-    const start = opposite(a, v),
-      end = opposite(b, v);
-    const route = a.hi - a.lo + b.hi - b.lo;
+    const left = follow(v, a, sharp),
+      right = follow(v, b, sharp),
+      route = left.metres + right.metres;
     // Keep ordinary grid corners unless there is a shorter public route
     // between the two arms. Acute returns warrant a small detour.
     const max = Math.min(4300, sharp ? route * 1.4 + 60 : route * 0.98);
     const heap = new Heap(),
-      best = new Map([[start, 0]]);
-    heap.put(start, 0);
+      best = new Map([[left.end, 0]]);
+    heap.put(left.end, 0);
     while (heap.items.length) {
       const n = heap.pop();
-      if (n === end) return true;
+      if (n === right.end) return true;
       for (const e of n.arms) {
-        if (!e.through || e === a || e === b) continue;
+        if (!e.through || e === left.edge || e === right.edge) continue;
         const next = opposite(e, n),
           d = best.get(n) + e.hi - e.lo;
         if (d > max || d >= (best.get(next) ?? Infinity)) continue;
