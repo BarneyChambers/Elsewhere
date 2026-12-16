@@ -143,3 +143,23 @@ test('fault survey and marker horizon survive map crop and export', () => {
   const c = w.query([p[0] - 4, p[1] - 4, p[0] + 4, p[1] + 4], 16);
   assert.deepEqual(c.find(f => f.formation?.part === 'fault').p, trace.p);
 });
+
+test('a joint displaces hard rock at the scarp, not the entire adjacent valley', () => {
+  const s = survey('jointed-cliff');
+  const j = s.structure.joint;
+  let broken = 0;
+  for (const scale of [-0.4, 0, 0.41]) {
+    const v = scale * s.b;
+    let biggest = 0;
+    for (let n = -7; n <= 7; n++) {
+      const u = n * j - 5 * Math.sin(v / 51);
+      if (Math.abs(u) > s.a * 0.56) continue;
+      const point = dx => formationSample(s, ...formPoint(s, u + dx, v), s.level);
+      const h = dx => point(dx).floor;
+      biggest = Math.max(biggest, Math.abs(h(-0.003) - h(0.003)));
+      if (Math.abs(h(-3) - h(3)) > 0.08 * s.h) broken++;
+    }
+    assert.ok(biggest < 1.7, 'jump at ' + scale + ' = ' + biggest);
+  }
+  assert.ok(broken >= 1, 'no joint remains');
+});

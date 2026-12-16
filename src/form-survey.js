@@ -4,6 +4,7 @@ import { TAU, line, point, polygon, dist } from './math.js';
 import { vaultRoute, vaultDeposits } from './rock-volume.js';
 import { structuralTraces, structuralBeds } from './structures.js';
 import { formPoint } from './landform-math.js';
+import { massRoute, runoutClasts } from './mass-movement.js';
 import { formationModels, formationSample } from './landforms.js';
 
 const formCharts = new WeakMap();
@@ -92,8 +93,9 @@ function formContours(s, grid, stride, height) {
 }
 
 function chartFormation(s) {
-  const n = 65,
+  const n = s.model === 'terracettes' ? 141 : 65,
     field = new Float64Array(n * n);
+  const change = s.slide ? new Float64Array(n * n) : null;
   let low = Infinity,
     high = -Infinity;
   // The peripheral blend is in the hillshade. Contours stop before that
@@ -108,7 +110,9 @@ function chartFormation(s) {
         continue;
       }
       const p = formPoint(s, s.a * x, s.b * y);
-      const h = formationSample(s, ...p, s.level).top;
+      const measured = formationSample(s, ...p, s.level);
+      const h = measured.top;
+      if (change) change[k] = measured.change;
       field[k] = h;
       low = Math.min(low, h);
       high = Math.max(high, h);
@@ -180,6 +184,59 @@ function chartFormation(s) {
         extra('section')
       )
     );
+  }
+  if (s.slide) {
+    for (const b of runoutClasts(s)) {
+      fs.push(
+        point(
+          b.id,
+          b.p,
+          {
+            'formation:id': s.id,
+            natural: 'stone',
+            material: b.rock,
+            height: b.height.toFixed(3),
+            diameter: (2 * b.radius).toFixed(3),
+            ele: b.floor.toFixed(2)
+          },
+          { ...extra('clast'), detail: 18 }
+        )
+      );
+    }
+    const p = massRoute(s);
+    const rows = p.map(pt => formationSample(s, ...pt, s.level));
+    fs.push(
+      line(
+        s.id + '/runout',
+        p,
+        {
+          'formation:id': s.id,
+          geological: 'mass-movement',
+          landform: s.model,
+          'material:volume': s.slide.volume.toFixed(1),
+          'material:bulking': s.slide.bulk.toFixed(3),
+          'transport:drop': s.slide.descent.toFixed(3),
+          'transport:distance': s.slide.runout.toFixed(2),
+          'change:profile': rows.map(t => t.change.toFixed(3)).join(','),
+          'surface:profile': rows.map(t => t.top.toFixed(2)).join(',')
+        },
+        extra('runout')
+      )
+    );
+    for (const sign of [-1, 1]) {
+      const part = sign < 0 ? 'depletion' : 'accumulation';
+      const depth = sign * s.slide.depth * 0.17 * Math.min(1, sign > 0 ? s.slide.ratio : 1);
+      for (const [i, ps] of formContours(s, change, n, depth).entries()) {
+        fs.push(
+          line(
+            s.id + '/' + part + '/' + i,
+            ps,
+            { 'formation:id': s.id, geological: part, 'transport:change': depth.toFixed(3) },
+            extra(part)
+          )
+        );
+      }
+    }
   }
   if (s.volume) fs.push(...surveyPassage(s, extra));
   return fs;

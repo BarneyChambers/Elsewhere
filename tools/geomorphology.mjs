@@ -19,6 +19,13 @@ const surveyEvidence = {
     'geomorphology',
     'Static wind flux proxy. The walking mesh samples the sand surface every two metres.'
   ],
+  mass: [
+    'mass-movement',
+    'mass-movement',
+    'geomorphology',
+    'mass-movement',
+    'Reconstructed cut and deposit on a surveyed slope. The local integral uses a bulking estimate. No dynamic instability forecast or time integration.'
+  ],
   structure: [
     'structures',
     'structures',

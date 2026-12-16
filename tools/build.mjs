@@ -41,6 +41,7 @@ const coreFiles = [
   'rock-volume',
   'outcrops',
   'structures',
+  'mass-movement',
   'landforms',
   'form-survey',
   'relief',

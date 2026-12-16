@@ -2057,10 +2057,10 @@ function drawLandformCharts(ctx,fs,project,z) {
     const part=f.formation.part;
     if (part==='extent') continue;
     ctx.beginPath();
-    if(part==='deposit'&&z<18)continue;
+    if((part==='deposit'||part==='clast')&&z<18)continue;
     ctx.setLineDash([]);
     if(f.kind==='point') {
-      const radius=part==='deposit'?1.45:part==='site'?3.35:4.55;
+      const radius=part==='clast'?1.6:part==='deposit'?1.45:part==='site'?3.35:4.55;
       ctx.arc(...project(f.p[0]),radius,0,Math.PI*2);
       ctx.fillStyle=part==='portal'?'#14283b':part==='shaft'?'#148283':part==='deposit'?'#cc995f':'#784a2c';
       ctx.strokeStyle='#fff9e8';
@@ -2081,6 +2081,15 @@ function drawLandformCharts(ctx,fs,project,z) {
         ctx.strokeStyle=part==='fault'?'#9f392d':part==='fold-axis'?'#485e6c':'#3d6658';
         ctx.setLineDash(part==='section'?[1,5]:part==='fault'?[9,2]:[11,3,2,3]);
         ctx.lineWidth=part==='section'?1.3:2.2;
+      }
+      if(part==='depletion'||part==='accumulation'){
+        ctx.strokeStyle=part==='depletion'?'#ab4330':'#28695c';
+        ctx.lineWidth=1.6;
+      }
+      if(part==='runout'){
+        ctx.setLineDash([4,3]);
+        ctx.lineWidth=1.7;
+        ctx.strokeStyle='#5f402a';
       }
       if(part==='passage'){
         ctx.lineWidth=4.8;

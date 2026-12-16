@@ -17,5 +17,22 @@
   "natural-bridge": [{"seed":"Halcyon","id":"formation/1/4/natural-bridge","p":[18152,45814]}],
   "rock-arch": [{"seed":"Halcyon","id":"formation/-30/11/rock-arch","p":[-294350,115149]}],
   "lava-tube": [{"seed":"Halcyon","id":"formation/595/-22/lava-tube","p":[5924288,-212212]}],
-  "adit": [{"seed":"Halcyon","id":"formation/-186/171/adit","p":[-1848219,1703369]}]
+  "adit": [{"seed":"Halcyon","id":"formation/-186/171/adit","p":[-1848219,1703369]}],
+  "fold-mountain": [{"seed":"Halcyon","id":"formation/-23/16/fold-mountain","p":[-225409,166841]}],
+  "ridge-and-valley": [{"seed":"Halcyon","id":"formation/405/-455/ridge-and-valley","p":[4034695,-4521355]}],
+  "anticline": [{"seed":"Halcyon","id":"formation/-477/-159/anticline","p":[-4738763,-1577154]}],
+  "syncline": [{"seed":"Halcyon","id":"formation/328/-206/syncline","p":[3270669,-2047500]}],
+  "breached-anticline": [{"seed":"Halcyon","id":"formation/322/-212/breached-anticline","p":[3206355,-2102839]}],
+  "monocline": [{"seed":"Halcyon","id":"formation/10/2/monocline","p":[104608,21672]}],
+  "cuesta": [{"seed":"Halcyon","id":"formation/1/-7/cuesta","p":[16088,-64586]}],
+  "hogback": [{"seed":"Halcyon","id":"formation/360/-269/hogback","p":[3585572,-2671028]}],
+  "horst": [{"seed":"Halcyon","id":"formation/332/-462/horst","p":[3307846,-4592564]}],
+  "graben": [{"seed":"Halcyon","id":"formation/-166/150/graben","p":[-1646061,1497466]}],
+  "tilted-fault-block": [{"seed":"Halcyon","id":"formation/363/-427/tilted-fault-block","p":[3621001,-4247215]}],
+  "fault-block-mountains": [{"seed":"Halcyon","id":"formation/-25/10/fault-block-mountains","p":[-240866,103821]}],
+  "rift-valley": [{"seed":"Halcyon","id":"formation/309/-91/rift-valley","p":[3083149,-902788]}],
+  "fault-scarp": [{"seed":"Halcyon","id":"formation/-15/15/fault-scarp","p":[-143292,156440]}],
+  "escarpment": [{"seed":"Halcyon","id":"formation/-31/-11/escarpment","p":[-306758,-103836]}],
+  "uplifted-plateau": [{"seed":"Halcyon","id":"formation/78/84/uplifted-plateau","p":[778515,844422]}],
+  "foreland-basin": [{"seed":"Halcyon","id":"formation/6/-7/foreland-basin","p":[64952,-61611]}]
 }

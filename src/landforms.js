@@ -46,10 +46,11 @@ import {
   structuralRelief,
   structuralBeds
 } from './structures.js';
-export const formationModels = { ...windForms, ...cavityModels, ...structuralModels };
+import { massChoice, massModels, massSurvey, massRelief } from './mass-movement.js';
+export const formationModels = { ...windForms, ...cavityModels, ...structuralModels, ...massModels };
 const landformPitch = 9952,
   maxRadius = 1380;
-const samplers = { aeolian: windRelief, vault: vaultRelief, structure: structuralRelief };
+const samplers = { aeolian: windRelief, vault: vaultRelief, structure: structuralRelief, mass: massRelief };
 
 function proposalPoint(w, i, j) {
   const seed = gridHash(w.s + 164533, i, j);
@@ -93,6 +94,7 @@ function proposalAt(w, cell) {
   // Where active sand is absent, inspect the bedrock for older openings.
   if (!winner) cavityChoice(c, seed, offer);
   if (!winner) structuralChoice(c, seed, offer);
+  if (!winner) massChoice(c, seed, offer);
   if (!winner) return (cell.proposal = null);
   const m = formationModels[winner],
     [length, width, rise] = m.dimensions;
@@ -171,7 +173,9 @@ function surveyFormation(w, cell, q) {
       ? cavityAxis(c, model, downhill)
       : m.engine === 'structure'
         ? structuralAxis(c, downhill)
-        : c.wind.axis;
+        : m.engine === 'mass'
+          ? downhill
+          : c.wind.axis;
   const side = normal(axis);
   const box = centerBox(p, Math.hypot(q.a * axis[0], q.b * side[0]), Math.hypot(q.a * axis[1], q.b * side[1]));
   const id = 'formation/' + i + '/' + j + '/' + model;
@@ -215,6 +219,7 @@ function surveyFormation(w, cell, q) {
     }
   }
   if (m.engine === 'structure') s.structure = structuralSurvey(s);
+  if (m.engine === 'mass' && !massSurvey(s)) return null;
   return immutableSurvey(s);
 }
 
@@ -405,6 +410,8 @@ export function formationSection(w, id, { samples = 129, offset = 0, across = fa
       ceiling: f?.ceiling > f?.floor ? f.ceiling : null,
       waterLevel: f?.waterLevel ?? null,
       ...(f && s.structure && { beds: structuralBeds(s, f), fill: f.fill, layer: f.layer }),
+      ...(f &&
+        s.slide && { previous: top - f.change, change: f.change, eroded: f.eroded, deposited: f.deposited }),
       material: f?.material ?? s.rock,
       unit: f?.unit ?? 'country-rock'
     });

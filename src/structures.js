@@ -388,17 +388,35 @@ function dislocation(s, x, y, u, v) {
     fill = 0.38 * foredeep;
     unit = y < -0.24 ? 'load-front' : y < 0.32 ? 'foredeep' : 'forebulge';
   } else if (model === 'intermontane-basin') {
-    const range = Math.hypot(x, y * 1.36);
+    // Opposed, staggered mountain fronts. One saddle admits a low
+    // outlet. The bordering ranges continue past the sediment trough.
+    const west = y + 0.42 + 0.103 * x + 0.083 * tail;
+    const east = y - 0.49 + 0.057 * x - 0.19 * tail;
+    const spur = 0.178 * Math.max(0, noise(seed + 641, u / 106, v / 199));
+    const face = Math.min(Math.abs(west), Math.abs(east));
+    const range = Math.hypot(0.51 * x, y * 1.18);
     const fan = Math.max(0, 0.97 * noise(seed + 632, u / 116, v / 256) + 0.48);
-    bed = 0.6 * mound((range - 0.64) / 0.34) - bend;
-    top =
-      (0.82 + tail - 0.39 * notch) * mound((range - 0.653) / 0.243) + 0.118 * fan * mound((range - 0.363) / 0.22);
-    fill = 0.25 * mound(range / 0.411);
-    unit = range < 0.19 ? 'basin-floor' : range < 0.438 ? 'fan-apron' : 'mountain-front';
+    const tip = mound((x - 0.42 * f.skew) / 0.38) * mound((y - 0.38) / 0.4);
+    const sides =
+      0.78 * mound(west / (0.24 + spur)) * windowed(x + 0.08, 0.91, 0.33) +
+      0.68 * mound(east / (0.29 + spur)) * windowed(x - 0.16, 0.95, 0.44) * (1 - 0.83 * tip);
+    const saddle = 0.23 * mound((x + 0.46 + 0.117 * y) / 0.24) * mound(y / 0.59);
+    bed = sides * 0.62 - bend + saddle;
+    top = (1 + tail + 0.16 * flute - 0.57 * notch) * sides + saddle + 0.138 * fan * mound((face - 0.224) / 0.154);
+    fill = 0.29 * mound(range / 0.411);
+    unit = face < 0.143 ? 'mountain-front' : face < 0.338 ? 'fan-apron' : 'basin-floor';
   } else if (model === 'structural-basin') {
-    const r = Math.hypot(x, y);
+    // Bedding is continuous under the basin. Selective stripping leaves
+    // partial cuestas and an oblique outlet, not a circular crater rim.
+    const r = Math.hypot(x * 0.91 + 0.136 * y, y + 0.13 * x * x) + 0.11 * tail;
+    const erosion = clamp(0.58 + noise(seed + 642, u / 195, v / 174) - notch);
+    const gap = mound((x + 0.16 + 0.36 * y) / 0.246) * step(0.17, 0.22);
+    const exposed = (0.21 + 0.79 * erosion) * (1 - 0.97 * gap);
     bed = -0.93 * mound(r / 0.63);
-    top = 0.48 * mound((r - 0.505) / 0.144) + low * 0.66 * mound(r / 0.49) + 0.06 * mound((r - 0.324) / 0.09);
+    top =
+      0.51 * exposed * mound((r - 0.505) / (0.121 + 0.071 * flute)) +
+      low * 0.66 * mound(r / 0.49) +
+      0.128 * (0.98 - erosion) * mound((r - 0.338) / 0.079);
     fill = 0.34 * mound(r / 0.34);
     unit = r < 0.27 ? 'basin-floor' : r < 0.46 ? 'inward-dipping-beds' : 'outcrop-ring';
   } else if (model === 'uplifted-plateau') {
@@ -408,8 +426,16 @@ function dislocation(s, x, y, u, v) {
     unit = rim < 0.477 ? 'upland' : rim < 0.59 ? 'plateau-front' : 'lower-bench';
   } else {
     const joint = model === 'jointed-cliff';
-    const block = Math.floor((u + 5 * Math.sin(v / 51)) / f.joint);
-    const breakage = joint ? 0.117 * (roll(seed, 1321 + block) - 0.5) : -0.176 * notch;
+    // Interpolate two adjacent failure blocks across the damaged
+    // contact. The old sharp sample cut vertical planes through the
+    // entire valley floor, even long after the cliff had ended.
+    const centre = (u + 5 * Math.sin(v / 51)) / f.joint;
+    const block = Math.floor(centre + 0.5);
+    const phase = centre - block;
+    const transition = ramp01(0.5 + (phase * f.joint) / 3.7);
+    const fracture = salt => mix(roll(seed, salt + block - 1), roll(seed, salt + block), transition);
+    const broken = joint ? 0.117 * (fracture(1321) - 0.5) : -0.176 * notch;
+    const breakage = broken + 0.045 * tail - 0.097 * notch;
     const width = joint ? Math.max(0.01, d * 0.6) : d;
     bed = -y * 0.146 + offset;
     top =
@@ -417,7 +443,12 @@ function dislocation(s, x, y, u, v) {
       0.18 * (1 - step(breakage + 0.09, width * 1.84)) +
       (joint ? 0.027 : 0.149) * (1 - step(breakage + 0.164, width * 1.37)) +
       0.077 * flute;
-    if (joint) top += 0.071 * roll(seed, 1399 + block);
+    if (joint) {
+      const wall = windowed(y - breakage, 0.19, 0.134);
+      const apron = mound((y - breakage - 0.081) / 0.26);
+      const runout = 0.151 * apron * (0.65 + 0.35 * noise(seed + 640, u / 28, v / 70));
+      top += wall * 0.071 * fracture(1399) + runout;
+    }
     unit =
       y < breakage - 0.04
         ? 'caprock'
@@ -451,7 +482,7 @@ export function structuralRelief(s, u, v) {
   const dip = clamp(s.fall, 0, 0.061) * (u * dot(s.downhill, s.axis) + v * dot(s.downhill, s.side));
   const datum = level - dip;
   const abrasion = (1 - q.fill * 2) * (0.04 * noise(seed + 605, u / 110, v / 56) + 0.027 * grit);
-  const h = q.top * uplift + texture * taper + (q.top > 0.12 ? abrasion * uplift : 0);
+  const h = q.top * uplift + texture * taper + ramp01((q.top - 0.04) / 0.167) * abrasion * uplift;
   const z = Math.max(12, datum + h);
   const marker = datum + f.rise * (q.bed + 0.044 * x) * taper + 0.38 * texture;
   const layer = Math.floor((z - marker) / f.spacing);

@@ -171,8 +171,8 @@ function chartProfile(canvas, rows, index, mini = false) {
     bottom = height - (mini ? 4 : 61);
   const bottomBed = rows.find(t => t.beds)?.beds;
   const depth = bottomBed ? (bottomBed[1].z - bottomBed[0].z) * 2.1 : 0;
-  const low = Math.min(...rows.map(q => q.floor)) - depth,
-    high = Math.max(...rows.map(q => Math.max(q.top, q.waterLevel ?? q.top)));
+  const low = Math.min(...rows.map(q => Math.min(q.floor, q.previous ?? q.floor))) - depth,
+    high = Math.max(...rows.map(q => Math.max(q.top, q.waterLevel ?? q.top, q.previous ?? q.top)));
   const scale = (bottom - top) / (high - low || 1);
   const x = i => xpad + ((width - 2 * xpad) * i) / (rows.length - 1),
     y = v => top + (high - v) * scale * 0.88;
@@ -209,6 +209,10 @@ function chartProfile(canvas, rows, index, mini = false) {
     };
     const pigment = chartColors[b.material] || '#a78e68';
     strip(y(a.floor), y(b.floor), bottom, bottom, pigment);
+    if (a.previous != null && b.previous != null) {
+      strip(y(a.previous), y(b.previous), y(a.top), y(b.top), a.change + b.change < 0 ? '#c168555c' : '#477d65da');
+      strip(y(a.previous) - 0.9, y(b.previous) - 0.9, y(a.previous) + 0.9, y(b.previous) + 0.9, '#974834');
+    }
     if (a.beds && b.beds) {
       let l = low,
         r = low;
@@ -306,6 +310,22 @@ function inspectFormation(f, selection) {
   };
   nav.append(range, output, turn);
   if (s.volume) nav.append(passage);
+  if (s.slide) {
+    const g = s.slide;
+    nav.append(
+      el(
+        'p',
+        'geo-note',
+        'The thin red line reconstructs the earlier ground. Red marks removal and green marks deposition. About ' +
+          Math.round(g.volume).toLocaleString('en-GB') +
+          ' m³ moved ' +
+          g.runout.toFixed(1) +
+          ' m downhill on average. The centre of mass dropped ' +
+          g.descent.toFixed(2) +
+          ' m.'
+      )
+    );
+  }
   if (s.structure)
     nav.append(
       el(
@@ -329,6 +349,9 @@ function inspectFormation(f, selection) {
       word(q.unit),
       word(q.material),
       q.beds ? 'marker ' + q.beds[9].z.toFixed(1) + ' m' : '',
+      Math.abs(q.change) > 0.01
+        ? (q.change > 0 ? 'deposited ' : 'removed ') + Math.abs(q.change).toFixed(2) + ' m'
+        : '',
       q.fill > 0.2 ? 'sediment ' + q.fill.toFixed(1) + ' m' : '',
       (measureAt.slope * 100).toFixed(1) + '% slope',
       measureAt.shape,

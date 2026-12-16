@@ -94,7 +94,7 @@
       "title": "Hillslope, gravitational, and weathering formations",
       "scope": [["main-scarp","minor-scarp"],["slump-block"],["debris-flow"],["talus-cone"],["scree-slope"],["rockfall-deposit"],["colluvial-fan"],["creep-terrace"],["terracettes"],["ridge"],["spur"],["saddle"],["notch"],["cliff"],["tor"],["tafoni"],["exfoliation-dome"],["weathering-pit"],["boulder"],["boulder-field","block-field"],["jointed-cliff"],["earth-pillar","hoodoo"],["differential-erosion"]],
       "sources": ["slide","tafoni","openings"],
-      "related": ["head-scarp","toe-bulge","landslide-dam","counter-slope-bench","rockslide","debris-tongue","runout-lobe","earthflow-lobe","block-slope","talus-apron","weathering-rind","corestone","spheroidal-weathering","honeycomb-weathering","pedestal-rock","balanced-rock","stone-pillar","rock-arch","hoodoo-cap","fluting","exfoliation-sheet","bornhardt","koppie","stone-stripe","gnamma"]
+      "related": ["tension-crack","hummock","mud","head-scarp","toe-bulge","landslide-dam","counter-slope-bench","rockslide","debris-tongue","runout-lobe","earthflow-lobe","block-slope","talus-apron","weathering-rind","corestone","spheroidal-weathering","honeycomb-weathering","pedestal-rock","balanced-rock","stone-pillar","rock-arch","hoodoo-cap","fluting","exfoliation-sheet","bornhardt","koppie","stone-stripe","gnamma"]
     },
     "wetlands": {
       "title": "Lakes, wetlands, and hydrological basins",

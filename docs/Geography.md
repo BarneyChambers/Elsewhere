@@ -68,6 +68,30 @@ the lower surface only underneath an actual roof. The roof has its own extent
 inside the host and is clipped by the same continuous aperture in point queries
 and the triangle stream. The host keeps existing relief where exposure declines.
 
+## Slope failure and transport
+
+`src/mass-movement.js` orients each source and receiving apron on the
+measured regional descent. Bedrock, moisture, weathering, relief and
+fracturing restrict candidates. The previous profile is a reconstruction
+of the local slope, including a rock face where needed. The event is
+static. It does not predict instability, date the movement or solve the
+velocity of individual particles.
+
+Integrating separate depletion and deposition functions in the local
+frame gives the cut volume. The deposit contains the same solid material
+but can be bulkier because of voids. A centre-of-mass check includes the
+heights of the moving layers and any earlier excavation beneath the toe.
+If the incoming sheet cannot lose potential energy, reduce the thickness
+or discard the candidate. The finite quadrature approximates these
+integrals. A second sampling grid in the tests checks the discrepancy.
+
+`formationSample` returns previous elevation, erosion, deposition, net
+change, moisture and coarse fraction. The latter two are local proxies.
+The atlas distinguishes areas of depletion and accumulation. Its
+section shows both profiles in metres, and the export includes the
+change profile, bulking factor, volume and transport distance. Distributed
+creep moves many soil strips independently instead of one rigid block.
+
 ## Release discipline
 
 Use the source commit and the exact game gitlink together. Keep the previous standalone HTML builds for saves from a different generator. Save revision checks remain in force. A local pair rehearsal does not update either remote.
