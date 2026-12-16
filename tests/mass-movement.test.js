@@ -218,3 +218,48 @@ test('angular blocks leave a stable, size-sorted, queryable record in the deposi
   const fs = w.query(s.box, 19).filter(t => t.formation?.part === 'clast');
   assert.deepEqual(new Set(fs.map(t => t.id)), ids);
 });
+
+test('source margins narrow near the crown and lose the shape of a rectangular excavation', () => {
+  for (const model of ['block-glide', 'rockslide', 'translational-slide']) {
+    const s = survey(model),
+      depth = s.slide.depth;
+    const lengths = [];
+    for (let i = 0; i <= 14; i++) {
+      const x = -0.392 + i * 0.022;
+      let width = 0;
+      for (let j = -60; j <= 60; j++) if (at(s, x, j / 123).eroded > 0.26 * depth) width++;
+      lengths.push(width);
+    }
+    assert.ok(Math.max(...lengths) > 49, model);
+    assert.ok(Math.max(...lengths) - Math.min(...lengths) > 12, model + ' widths ' + lengths);
+    assert.ok(new Set(lengths).size >= 6, model + ' widths ' + lengths);
+  }
+});
+test('broken faces stay continuous at feathered margins and expose a mix of scree, soil and fresh rock', () => {
+  for (const model of [
+    'debris-flow',
+    'rotational-slide',
+    'debris-avalanche',
+    'rockslide',
+    'slump-block',
+    'block-glide'
+  ]) {
+    const s = survey(model);
+    const exposed = [];
+    let peak = 0;
+    for (let i = 0; i <= 24; i++) {
+      const y = (i - 12) / 32;
+      let previous;
+      for (let j = 0; j <= 260; j++) {
+        const x = ((j - 130) * 1.25) / s.a;
+        const q = at(s, x, y);
+        if (previous) peak = Math.max(peak, Math.abs(q.floor - previous.floor) / 1.25);
+        if (q.eroded > s.slide.depth * 0.06) exposed.push(q.coverage * q.exposure);
+        previous = q;
+      }
+    }
+    assert.ok(exposed.length > 80, model);
+    assert.ok(Math.max(...exposed) - Math.min(...exposed) > 0.27, model);
+    assert.ok(peak < 3.85, model + ' local gradient ' + peak);
+  }
+});

@@ -16,8 +16,9 @@ function siteFacts(site) {
   const sheet = el('dl');
   const row = (a, b) => sheet.append(el('dt', null, a), el('dd', null, b));
   const [x, y] = site.p;
-  const height = site.water ? site.elevation : lookupWorld.groundAt(x, y);
-  const m = height.toLocaleString('en-GB', { maximumFractionDigits: 1 }) + ' m';
+  const works = site.water ? null : lookupWorld.earthworkAt(x, y);
+  const height = site.water ? site.elevation : works?.height ?? lookupWorld.groundAt(x, y);
+  const m = height.toLocaleString('en-GB', { maximumFractionDigits: 2 }) + ' m';
   data.replaceChildren(el('h3', null, word(site.landform) + ' · ' + m));
   row('Cover', site.water ? word(site.water) : word(site.cover));
   if (!site.water) {
@@ -39,6 +40,12 @@ function siteFacts(site) {
         'Local relief',
         (hill.relative > 0 ? '+' : '') + hill.relative.toFixed(1) + ' m vs neighbours at ' + hill.radius + ' m'
       );
+    }
+    if(works){
+      row('Road section',word(works.part));
+      row('Natural ground',works.ground.toFixed(2)+' m');
+      row(works.depth>=0?'Cut':'Fill',Math.abs(works.depth).toFixed(2)+' m');
+      row('To centreline',works.distance.toFixed(1)+' m');
     }
     row('Soil', word(site.soil));
     row('Bedrock', word(site.rock));

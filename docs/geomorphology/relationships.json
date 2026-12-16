@@ -52,7 +52,7 @@
       "title": "Fluvial geomorphology",
       "scope": [["headwater-channel"],["spring","seep"],["ephemeral-stream"],["braided-stream"],["anastomosing-river"],["meandering-channel"],["straight-bedrock-channel"],["rapid","riffle"],["plunge-pool"],["waterfall"],["cascade"],["knickpoint"],["bedrock-pothole"],["stream-terrace"],["natural-levee"],["point-bar"],["cutbank"],["mid-channel-bar"],["oxbow-lake"],["abandoned-channel"],["flood-plain"],["backswamp"],["alluvial-fan"],["bajada"],["delta"],["distributary"],["incised-meander"],["gorge"],["slot-canyon"],["wash"],["gully"],["rill"],["badlands"],["water-gap"],["captured-stream"],["hanging-valley"],["scour-channel"],["bedrock-channel"]],
       "sources": ["river","fan","islands"],
-      "related": ["plunge-waterfall","horsetail-waterfall","tiered-waterfall","curtain-waterfall","drop-waterfall","segmented-waterfall","chute-waterfall","fluvial-island","chute-cutoff","neck-cutoff","avulsion-channel","anabranch","river-bluff","riffle-pool-sequence","step-pool-channel","alternate-bar","braid-bar","scroll-bar","bar-tail","flood-chute","mouth-bar","birds-foot-delta","wave-dominated-delta","tide-dominated-delta","fan-delta","braided-outwash","wash-fan","yazoo-stream","alluvial-ridge","palaeochannel","misfit-stream","rectangular-drainage-pattern","trellis-drainage-pattern","pinnate-drainage-pattern","scour-pool","cataract","flood-bypass","scour-hollow"]
+      "related": ["cut-and-fill","plunge-waterfall","horsetail-waterfall","tiered-waterfall","curtain-waterfall","drop-waterfall","segmented-waterfall","chute-waterfall","fluvial-island","chute-cutoff","neck-cutoff","avulsion-channel","anabranch","river-bluff","riffle-pool-sequence","step-pool-channel","alternate-bar","braid-bar","scroll-bar","bar-tail","flood-chute","mouth-bar","birds-foot-delta","wave-dominated-delta","tide-dominated-delta","fan-delta","braided-outwash","wash-fan","yazoo-stream","alluvial-ridge","palaeochannel","misfit-stream","rectangular-drainage-pattern","trellis-drainage-pattern","pinnate-drainage-pattern","scour-pool","cataract","flood-bypass","scour-hollow"]
     },
     "glacial": {
       "title": "Glacial and periglacial geomorphology",
@@ -76,7 +76,7 @@
       "title": "Volcanic and geothermal geomorphology",
       "scope": [["shield-volcano"],["stratovolcano"],["cinder-cone"],["lava-dome"],["caldera"],["maar"],["tuff-ring"],["fissure-vent"],["flood-basalt-plateau"],["lava-field"],["lava-tube"],["volcanic-plug"],["dike","sill"],["ash-field"],["lahar"],["volcanic-neck"],["geothermal-field"],["hot-spring"],["geyser"],["fumarole"],["mud-pot"],["travertine-terrace"],["hydrothermal-alteration"]],
       "sources": ["maar","fissure","tube","lava","conduits"],
-      "related": ["andesite","basalt","rhyolite","lava-lake","lava-levee","lava-skylight","lava-cascade","rootless-cone","tuff-cone","fissure-ridge","resurgent-caldera","nested-caldera","caldera-lake","ignimbrite-plateau","welded-ignimbrite","columnar-joints","volcanic-bomb","geothermal-sinter","sinter-apron","geyserite","solfatara","warm-spring","steam-vent","hot-pool","geothermal-mud-volcano","plateau-basalt","subvolcanic-intrusion","tuya"]
+      "related": ["lava","andesite","basalt","rhyolite","lava-lake","lava-levee","lava-skylight","lava-cascade","rootless-cone","tuff-cone","fissure-ridge","resurgent-caldera","nested-caldera","caldera-lake","ignimbrite-plateau","welded-ignimbrite","columnar-joints","volcanic-bomb","geothermal-sinter","sinter-apron","geyserite","solfatara","warm-spring","steam-vent","hot-pool","geothermal-mud-volcano","plateau-basalt","subvolcanic-intrusion","tuya"]
     },
     "coastal": {
       "title": "Coastal and marine geomorphology",
@@ -94,7 +94,7 @@
       "title": "Hillslope, gravitational, and weathering formations",
       "scope": [["main-scarp","minor-scarp"],["slump-block"],["debris-flow"],["talus-cone"],["scree-slope"],["rockfall-deposit"],["colluvial-fan"],["creep-terrace"],["terracettes"],["ridge"],["spur"],["saddle"],["notch"],["cliff"],["tor"],["tafoni"],["exfoliation-dome"],["weathering-pit"],["boulder"],["boulder-field","block-field"],["jointed-cliff"],["earth-pillar","hoodoo"],["differential-erosion"]],
       "sources": ["slide","tafoni","openings"],
-      "related": ["tension-crack","hummock","mud","head-scarp","toe-bulge","landslide-dam","counter-slope-bench","rockslide","debris-tongue","runout-lobe","earthflow-lobe","block-slope","talus-apron","weathering-rind","corestone","spheroidal-weathering","honeycomb-weathering","pedestal-rock","balanced-rock","stone-pillar","rock-arch","hoodoo-cap","fluting","exfoliation-sheet","bornhardt","koppie","stone-stripe","gnamma"]
+      "related": ["valley-floor","tension-crack","hummock","mud","head-scarp","toe-bulge","landslide-dam","counter-slope-bench","rockslide","debris-tongue","runout-lobe","earthflow-lobe","block-slope","talus-apron","weathering-rind","corestone","spheroidal-weathering","honeycomb-weathering","pedestal-rock","balanced-rock","stone-pillar","rock-arch","hoodoo-cap","fluting","exfoliation-sheet","bornhardt","koppie","stone-stripe","gnamma"]
     },
     "wetlands": {
       "title": "Lakes, wetlands, and hydrological basins",
@@ -122,6 +122,8 @@
     }
   },
   "subtypes": {
+    "cut": ["road-cut","beveled-cut","deep-cutting"],
+    "embankment": ["road-embankment"],
     "craton": ["continental-shield"],
     "fault": ["normal-fault","thrust-fault","strike-slip-fault","transform-fault"],
     "fault-block": ["horst","graben","half-graben","tilted-fault-block"],

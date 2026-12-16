@@ -92,6 +92,10 @@ section shows both profiles in metres, and the export includes the
 change profile, bulking factor, volume and transport distance. Distributed
 creep moves many soil strips independently instead of one rigid block.
 
+## Continuing Terra Omnia
+
+The [engineering handoff](geomorphology/Handoff.md) records the remaining formation families, test sites, known limits and the next changes to slope deposits and closed water.
+
 ## Release discipline
 
 Use the source commit and the exact game gitlink together. Keep the previous standalone HTML builds for saves from a different generator. Save revision checks remain in force. A local pair rehearsal does not update either remote.
