@@ -41,12 +41,15 @@ Open **Elsewhere.html** in a browser. The file contains the engine, viewer, back
 | **P** → Explore → Infrastructure | [Visit the container port or a university](docs/Infrastructure.md). Trace a freight spur, inspect a berth or choose a gate for a walk to the library. |
 | **Select a river** | Drag the water-level chart or use the arrow keys to follow the channel and inspect its width. |
 | **P** → Biomes | Visit a landscape and look for changes in farms, forests and settlements. |
+| **S** or **Shift-click** | Survey the map centre or a selected point. Under **Fieldwork**, compare garden yields, wild plant regrowth and fishing stock. |
 | **P** → Nearby | Search for cafés, bakeries or pharmacies. Pick a result to inspect the generated feature. |
 | **P** → Languages | Show the language overlay or jump to a city in any of 16 languages. |
 | **L** → Layers | Toggle rivers, borders, terrain colours, transport, greenery, buildings and labels. |
 | **D** → Pick two points | Switch between **Drive** and **Walk** to compare the same trip. The dotted green walk includes an estimated time at 4.8 km/h. |
 | **E** → World saves | Save a portable HTML copy to keep this generator or reopen a JSON save in a matching build. |
 | **R** · **Home** · **M** · **E** | Roll a new seed, return to the starting city, hide the controls or export the view. |
+
+The ground survey measures the selected point. **Fieldwork** estimates the surrounding 128 m square using the same soil, vegetation and water data as Elsewhere 3D. Compare locations with the same seed and coordinates using **L** in the game. Fishing still requires reachable water and gardens need a clear outdoor site. Each survivor keeps a separate record of what has been gathered.
 
 ## A tour of the world
 
@@ -236,3 +239,7 @@ The [performance notes](docs/Performance.md) explain how to measure a cold start
 Run `node --test` for the generator checks and `node --expose-gc tools/benchmark.mjs` to measure cold generation, nearby movement and memory use.
 
 The original world generator uses [OpenStreetMap tagging conventions](https://wiki.openstreetmap.org/wiki/Map_features) and styling derived from [OpenStreetMap Carto](https://github.com/openstreetmap-carto/openstreetmap-carto). It generates its own geometry and names. No live tile service is required.
+
+### Published pair check
+
+On a push to either main branch and once a day, GitHub Actions compares the published atlas commit with the game’s Elsewhere gitlink. It allows 90 seconds for the second push and reports drift without changing either repository. Use the paired publisher for updates. Offline builds require no network checks.
