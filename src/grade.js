@@ -1,5 +1,7 @@
 import { islandSample } from './isles.js';
+import { Lowlands } from './countryside.js';
 import { settlementFold } from './relief.js';
+import { Foothills } from './foothills.js';
 import { coastalCeiling } from './geography.js';
 import { fallGround } from './drainage.js';
 import { canyonDetail } from './canyons.js';
@@ -42,9 +44,21 @@ function gradeSpline(fn, x, z, scale) {
   const row = y => gradeBlend(fn(i - 1, y), fn(i, y), fn(i + 1, y), fn(i + 2, y), t);
   return gradeBlend(row(j - 1), row(j), row(j + 1), row(j + 2), b - j);
 }
+import { formationHeight } from './landforms.js';
+
+// Local surveys are composed at the point of use. Never interpolate a
+// new scarp into the 16 m control lattice and then add it a second time.
+function referenceElevation(t) {
+  return t.referenceElevation ?? t.elevation;
+}
+
 export class BuiltGround {
   constructor(w) {
     this.w = w;
+    this.lowlands = new Lowlands(w, gradeBlend);
+    // The game also creates a Relief subclass. Both views of one world
+    // share the same bounded control lattice.
+    this.hills = w.grade?.hills ?? new Foothills(w, gradeSpline, gradeBlend);
     this.sites = new Map();
     this.broad = new Map();
     this.samples = new Map();
@@ -54,7 +68,9 @@ export class BuiltGround {
         Math.max(0, coastalCeiling(w, x * coastStep, z * coastStep))
       );
     this.coarse = (x, z) =>
-      gradeCache(this.broad, x + ':' + z, 768, () => w.terrainAt(x * gradeField, z * gradeField).elevation);
+      gradeCache(this.broad, x + ':' + z, 768, () =>
+        referenceElevation(w.terrainAt(x * gradeField, z * gradeField))
+      );
     this.contours = new Map();
     this.contour = (i, j) =>
       gradeCache(this.contours, i + ':' + j, 1536, () => {
@@ -68,7 +84,7 @@ export class BuiltGround {
         const dry = gradeEase((distance - 40) / 140);
         if (!dry) return 0;
         const broad = (a, b) => gradeSpline(this.coarse, a, b, gradeField);
-        const delta = w.terrainAt(x, z).elevation - broad(x, z);
+        const delta = referenceElevation(w.terrainAt(x, z)) - broad(x, z);
         const ridge = delta / (17 + Math.abs(delta));
         const fold = settlementFold(w, x, z) * (1 - Math.abs(ridge) * 0.87);
         // Fade the additional rise on large slopes before interpolation.
@@ -106,8 +122,19 @@ export class BuiltGround {
         }));
     });
   }
-  sample(x, z, t = this.w.terrainAt(x, z)) {
-    const h = t.elevation;
+  sample(x, z, t = this.w.terrainAt(x, z), rolling = true) {
+    const h = this.localGrade(x, z, t, rolling);
+    // Site selection precedes both fields. It must never ask either field
+    // to build a block while that same block is collecting its constraints.
+    if (!rolling || t.island || t.ocean || t.water || t.polder || !this.w.grade) return h;
+    const gain = this.hillStrength(h);
+    return gain ? h + gain * this.hills.at(x, z) : h;
+  }
+  hillStrength(h) {
+    return gradeEase((h - 6) / 48) * (1 - gradeEase((h - 1250) / 250));
+  }
+  localGrade(x, z, t, rolling) {
+    const h = referenceElevation(t);
     if (t.island) return h;
     if (t.ocean || h <= 0) return 0;
     let gradeLimit = Infinity;
@@ -145,7 +172,8 @@ export class BuiltGround {
         amplitude += k * gradeEase(s.r / 650) * (8 + 13 * edge);
       }
     }
-    if (!weight) return h;
+    const rise = !rolling || weight >= 1 || t.water || t.polder ? 0 : this.lowlands.at(x, z, h);
+    if (!weight) return h + rise;
     const grade = mix(h, value / weight, Math.min(1, weight));
     let ground = h < 18 ? mix(h, grade, gradeEase(h / 18)) : grade;
     if (coast) {
@@ -162,10 +190,12 @@ export class BuiltGround {
       const inland = gradeEase((ground - 14) / 38) * (1 - gradeEase(coast));
       ground += contour * (amplitude / Math.max(1, weight)) * inland;
     }
-    return Math.min(gradeLimit, ground);
+    return Math.min(gradeLimit, ground + rise * (1 - gradeEase(weight)));
   }
 
   clear() {
+    this.lowlands.clear();
+    this.hills.clear();
     this.sites.clear();
     this.broad.clear();
     this.contours.clear();
@@ -179,14 +209,20 @@ export class BuiltGround {
     const h = ghostGround(this.w, x, z, this.baseHeight(x, z));
     return s ? utilityGrade(s, x, z, h) : h;
   }
-  baseHeight(x, z) {
+  // Select a lease or a company town against the prior regional datum.
+  // Only then can the lowland control field reserve its occupied apron.
+  // These few siting samples must never enter the final-height cache.
+  sitingHeight(x, z) {
+    return this.baseHeight(x, z, (i, j) => this.sample(i * gradeStep, j * gradeStep, undefined, false));
+  }
+  baseHeight(x, z, fine = this.fine) {
     const h = polderGround(
       this.w,
       x,
       z,
-      hydroGround(this.w, x, z, karstDetail(this.w, x, z, gradeSpline(this.fine, x, z, gradeStep)))
+      hydroGround(this.w, x, z, karstDetail(this.w, x, z, gradeSpline(fine, x, z, gradeStep)))
     );
-    return canyonDetail(this.w, x, z, fallGround(this.w, x, z, h));
+    return formationHeight(this.w, x, z, canyonDetail(this.w, x, z, fallGround(this.w, x, z, h)));
   }
   floor(f, ids, ...constraints) {
     if (f.split) return f.split.front - floorFinish;

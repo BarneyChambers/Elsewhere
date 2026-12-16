@@ -91,7 +91,8 @@ function settleProspect(w, cell) {
       const near = w.terrainAt(...junction);
       if (near.water || Math.abs(elevation - near.elevation) > 10) continue;
       const box = centerBox(c, 325);
-      if (karstIn(w, box).length || damsIn(w, box).length || facilitiesIn(w, box).length) continue;
+      if (karstIn(w, box).length || damsIn(w, box).length ||
+          facilitiesIn(w, box).length || w.formationsIn?.(box).length) continue;
       if (
         rivers(w, box, 16).some(
           f =>
@@ -114,8 +115,8 @@ function settleProspect(w, cell) {
       let ok = true;
       for (let z = -165; z <= 140 && ok; z += 38) for (let x = -140; x <= 140 && ok; x += 35) ok = dry(at(x, z));
       if (!ok || ![158, 196, 235, 270].every(z => dry(at(0, z)))) continue;
-      const floor = w.grade.baseHeight(...c),
-        lane = w.grade.baseHeight(...junction);
+      const floor = w.grade.sitingHeight(...c),
+        lane = w.grade.sitingHeight(...junction);
       if (Math.abs(floor - lane) > 10) continue;
       const name = placeName(regionAt(w, c).k, seed);
       const info = {

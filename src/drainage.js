@@ -1340,8 +1340,16 @@ export function watercourseAt(w, x, y) {
   if (pumped) return pumped;
   return poolWater(w, x, y) || karstWater(w, x, y) || distributaryAt(w, x, y) || sampleWater(w, x, y, null);
 }
+import { formationTerrain } from './landforms.js';
+import { seafloorAt } from './bathymetry.js';
+
 export function terrainAt(w, x, y) {
-  return islandTerrain(w, x, y) ?? surveyedTerrain(w, x, y, surfaceTerrain(w, x, y));
+  const t = islandTerrain(w, x, y) ?? surveyedTerrain(w, x, y, surfaceTerrain(w, x, y));
+  if (t.ocean) {
+    const bed = seafloorAt(w,x,y);
+    if(bed) return {...t, bedElevation:bed.elevation, seafloor:bed.forms, sediment:bed.sediment};
+  }
+  return formationTerrain(w,x,y,t);
 }
 function surfaceTerrain(w, x, y) {
   const t = basinTerrain(w, x, y);

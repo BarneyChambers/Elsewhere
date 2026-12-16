@@ -49,7 +49,8 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Check a mountain pass | [alignment](src/alignment.js) → [pass grades](src/pass-grade.js) → [elevations](src/grade.js) → [profile chart](app/river.js) | [pass grades](tests/pass-grade.test.js) · [hillside roads](tests/hillside-roads.test.js) |
 | Connect streets and trains | [network](src/network.js) → [alignment](src/alignment.js) → [detail](src/detail.js) → [topology](src/topology.js) → [path](src/path.js) | [rail-crossings](tests/rail-crossings.test.js) · [transport](tests/transport.test.js) |
 | Check sharp turns at the edge of town | [city](src/city.js) → [fringe](src/fringe.js) → [topology](src/topology.js) → [3D · tiles](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/tiles.js) | [town-fringe](tests/town-fringe.test.js) · [mountain-districts](tests/mountain-districts.test.js) · [3D · roadbed](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/roadbed.test.mjs) |
-| Sample the ground | [geography](src/geography.js) → [relief](src/relief.js) → [drainage](src/drainage.js) → [grade](src/grade.js) → [world](src/world.js) → [3D · ground](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/ground.js) | [elevation](tests/elevation.test.js) · [3D · ground-surface](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/ground-surface.test.mjs) |
+| Follow a geological section | [plates](src/tectonics.js) → [surveys](src/landforms.js) → [contours](src/form-survey.js) → [Places](app/geomorphology.js) → [3D · grade](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/relief.js) |
+| Sample the ground | [geography](src/geography.js) → [relief](src/relief.js) → [drainage](src/drainage.js) → [foothills](src/foothills.js) → [grade](src/grade.js) → [world](src/world.js) → [3D · ground](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/ground.js) | [elevation](tests/elevation.test.js) · [3D · ground-surface](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/ground-surface.test.mjs) |
 | Add a split house and garden | [parcels](src/parcels.js) → [hillside-home](src/hillside-home.js) → [grade](src/grade.js) → [section](app/section.js) → [3D · hillside](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/hillside.js) | [elevation](tests/elevation.test.js) · [3D · hillside](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/hillside.test.mjs) |
 | Lay out S1, the arcade and the upper street | [interchange](src/interchange.js) → [interchange-panel](app/interchange-panel.js) → [3D · city-levels](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/city-levels.js) → [3D · monorail](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/monorail.js) | [interchange](tests/interchange.test.js) · [3D · interchange](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/interchange.test.mjs) |
 | Trace a disappearing river | [material](src/material.js) → [drainage](src/drainage.js) → [karst](src/karst.js) → [karst-panel](app/karst-panel.js) → [3D · karst](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/karst.js) | [karst](tests/karst.test.js) · [3D · karst](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/karst.test.mjs) |
@@ -81,6 +82,15 @@ The interactive map is built in the game checkout by [the paired indexer](https:
 
 Each file has one home below. A link to a folder includes its supporting files. Open the offline code map to search individual paths, definitions and test names.
 
+### Terra Omnia
+
+Follow the lithosphere through the local terrain, view the surveyed sections and verify evidence for a source term.
+
+- **Source** [plate motion](src/tectonics.js) · [ocean floor](src/bathymetry.js) · [sampling](src/landforms.js) · [site frames](src/landform-math.js) · [wind](src/aeolian.js) · [cave settings](src/cavities.js) · [rock volumes](src/rock-volume.js) · [weathered surroundings](src/outcrops.js) · [folds and faults](src/structures.js) · [source and runout](src/mass-movement.js) · [vector survey](src/form-survey.js) · [Places explorer](app/geomorphology.js)
+- **Tests** [plate and ocean observations](tests/plates.test.js) · [assemblages](tests/assemblages.test.js) · [passages](tests/vaults.test.js) · [folds and faulting](tests/structures.test.js) · [mass balance](tests/mass-movement.test.js) · [registry integrity](tests/geomorphology.test.js)
+- **Tools** [GDS importer](tools/import-gds.py) · [evidence compiler](tools/geomorphology.mjs)
+- **Docs** [field guide](docs/Geography.md) · [registry and dashboard](docs/geomorphology/)
+
 ### Outer Isles
 
 Survey a seeded chain of eight islands, sample a cut or a fill, and compare route levels across a tunnel, a rail platform or a working harbour. Select an island stop to see its cross-section. Follow the signed distances on S1 from the west tunnel portal through both coastal bends.
@@ -108,7 +118,7 @@ Start with the public exports and World. Query features in east and south metres
 
 Place continents and coastlines, compute relief and climate, select soils and habitats, then draw terrain and protected areas.
 
-- **Source** [geography](src/geography.js) · [relief](src/relief.js) · [terrain](src/terrain.js) · [material](src/material.js) · [habitat](src/habitat.js) · [landscape](src/landscape.js) · [wilderness](src/wilderness.js)
+- **Source** [geography](src/geography.js) · [relief](src/relief.js) · [foothills](src/foothills.js) · [terrain](src/terrain.js) · [material](src/material.js) · [habitat](src/habitat.js) · [landscape](src/landscape.js) · [wilderness](src/wilderness.js)
 - **Tests** [geography](tests/geography.test.js) · [landscape](tests/landscape.test.js) · [protected-areas](tests/protected-areas.test.js) · [regional-seas](tests/regional-seas.test.js) · [regional-peaks](tests/regional-peaks.test.js) · [scalar-fields](tests/scalar-fields.test.js) · [wilderness](tests/wilderness.test.js) · [dry-meadows](tests/dry-meadows.test.js)
 - **Tests** [treeline](tests/treeline.test.js) · [field-access](tests/field-access.test.js) · [sea-transects](tests/sea-transects.test.js) · [overview-parks](tests/overview-parks.test.js) · [park-clearance](tests/park-clearance.test.js)
 - **Tools** [basin-audit](tools/basin-audit.mjs) · [wilderness-audit](tools/wilderness-audit.mjs)
@@ -184,8 +194,8 @@ Reserve corridors and sites. Fit parcels, homes, courtyard gardens and landmarks
 
 Use BuiltGround for surveyed decks, thresholds and level changes. Follow split homes, elevated streets, underground arcades, lifts and S1 platforms.
 
-- **Source** [grade](src/grade.js) · [hillside-home](src/hillside-home.js) · [interchange](src/interchange.js) · [app/section.js](app/section.js) · [app/interchange-panel.js](app/interchange-panel.js)
-- **Tests** [elevation](tests/elevation.test.js) · [hillside-roads](tests/hillside-roads.test.js) · [interchange](tests/interchange.test.js) · [interchanges](tests/interchanges.test.js) · [deck-pavements](tests/deck-pavements.test.js)
+- **Source** [countryside](src/countryside.js) · [grade](src/grade.js) · [hillside-home](src/hillside-home.js) · [interchange](src/interchange.js) · [app/section.js](app/section.js) · [app/interchange-panel.js](app/interchange-panel.js)
+- **Tests** [countryside](tests/countryside.test.js) · [elevation](tests/elevation.test.js) · [hillside-roads](tests/hillside-roads.test.js) · [interchange](tests/interchange.test.js) · [interchanges](tests/interchanges.test.js) · [deck-pavements](tests/deck-pavements.test.js)
 - **Tools** [hillside-audit](tools/hillside-audit.mjs) · [interchange-audit](tools/interchange-audit.mjs) · [structure-audit](tools/structure-audit.mjs)
 - **Docs** [Elevations.md](docs/Elevations.md)
 

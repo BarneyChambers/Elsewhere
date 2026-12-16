@@ -199,6 +199,7 @@ function utilitySurvey(w, cell) {
       if (base < 28 || base > 1750 || Math.abs(climatePoint(w, ...junction, {}).height - base) > 12) continue;
       if (
         karstIn(w, box).length ||
+        w.formationsIn?.(box).length ||
         canyonIn(w, box).length ||
         damsIn(w, box).length ||
         ghostTownsIn(w, box).length ||
@@ -213,8 +214,8 @@ function utilitySurvey(w, cell) {
         )
       )
         continue;
-      const h = w.grade.baseHeight(...c),
-        lane = w.grade.baseHeight(...junction);
+      const h = w.grade.sitingHeight(...c),
+        lane = w.grade.sitingHeight(...junction);
       if (Math.abs(h - lane) > 8) continue;
       function dry(x, y) {
         const t = w.terrainAt(...add(add(c, u, x), v, y));

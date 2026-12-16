@@ -451,6 +451,8 @@ function texture(ctx, cls, sx, sy) {
 // a business marker from the building that contains it.
 function enabledOnMap(f, layers) {
   const t = f.tags;
+  if(f.formation) return f.kind==='point' ? layers.pois!==false :
+    t.water ? layers.waterways!==false : layers.land!==false && layers.terrain!==false;
   if (f.isle) {
     if (t.place) return layers.labels !== false;
     if (t.highway || t.railway || t.aerialway || t['area:highway']) return layers.roads !== false;
@@ -642,7 +644,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
   }
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  const islandRecords = [], sediment = [],
+  const islandRecords = [], sediment = [], landformCharts = [],
     surveys = [],
     canyons = [],
     karst = [],
@@ -651,6 +653,10 @@ export function renderMap(ctx, features, camera, opts = {}) {
   for (const f of features) {
     if (!hits(keep, f.box) || !enabledOnMap(f, layers)) continue;
     const t = f.tags;
+    if (f.formation) {
+      landformCharts.push(f);
+      continue;
+    }
     if (f.isle) {
       islandRecords.push(f);
       continue;
@@ -1322,6 +1328,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
   // sheets so that the actual shore clips them, the channels above.
   if (sediment.length) drawSediment(ctx, sediment, project, px, z, true);
   if (surveys.length) drawWaterscapes(ctx, surveys, project, px);
+  if (landformCharts.length) drawLandformCharts(ctx,landformCharts,project,z);
   for (const f of waterLanes) {
     const main = f.tags.aeroway === 'runway',
       width = main ? 1.5 : 1;
@@ -1475,6 +1482,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
   if (opts.captureBase) opts.captureBase(ctx.canvas);
   if (layers.labels !== false || (z >= 16 && layers.roads !== false))
     drawLabels(ctx, {
+      landformCharts,
       sediment,
       surveys,
       canyons,
@@ -2043,6 +2051,60 @@ function drawSediment(ctx, fs, project, px, z, channels) {
 }
 // Shape outlines follow the same solution hollows and fluted walls as
 // the ground sampler. Inward ticks distinguish depressions from summits.
+function drawLandformCharts(ctx,fs,project,z) {
+  ctx.save();
+  for (const f of fs) {
+    const part=f.formation.part;
+    if (part==='extent') continue;
+    ctx.beginPath();
+    if((part==='deposit'||part==='clast')&&z<18)continue;
+    ctx.setLineDash([]);
+    if(f.kind==='point') {
+      const radius=part==='clast'?1.6:part==='deposit'?1.45:part==='site'?3.35:4.55;
+      ctx.arc(...project(f.p[0]),radius,0,Math.PI*2);
+      ctx.fillStyle=part==='portal'?'#14283b':part==='shaft'?'#148283':part==='deposit'?'#cc995f':'#784a2c';
+      ctx.strokeStyle='#fff9e8';
+      ctx.lineWidth=1.6;
+      ctx.fill();
+    } else {
+      ctx.moveTo(...project(f.p[0]));
+      for(let i=1;i<f.p.length;i++) ctx.lineTo(...project(f.p[i]));
+      const wet=f.tags.water || f.tags.waterway;
+      if(f.kind==='area') {
+        ctx.closePath();
+        ctx.fillStyle=wet?'#95cfe0':'#7862473b';
+        ctx.fill();
+      }
+      ctx.strokeStyle=wet?'#48889c':part==='contour'?'#845c36ab':'#694428';
+      ctx.lineWidth=part==='contour'?(z<15?.68:1.05):1.45;
+      if(part==='fault'||part==='fold-axis'||part==='section'){
+        ctx.strokeStyle=part==='fault'?'#9f392d':part==='fold-axis'?'#485e6c':'#3d6658';
+        ctx.setLineDash(part==='section'?[1,5]:part==='fault'?[9,2]:[11,3,2,3]);
+        ctx.lineWidth=part==='section'?1.3:2.2;
+      }
+      if(part==='depletion'||part==='accumulation'){
+        ctx.strokeStyle=part==='depletion'?'#ab4330':'#28695c';
+        ctx.lineWidth=1.6;
+      }
+      if(part==='runout'){
+        ctx.setLineDash([4,3]);
+        ctx.lineWidth=1.7;
+        ctx.strokeStyle='#5f402a';
+      }
+      if(part==='passage'){
+        ctx.lineWidth=4.8;
+        ctx.strokeStyle='#fff8dfcf';
+        ctx.stroke();
+        ctx.setLineDash([5,3]);
+        ctx.lineWidth=2.6;
+        ctx.strokeStyle='#2e3a54';
+      }
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function drawKarst(ctx, fs, project, px, z) {
   ctx.save();
   function path(ps, closed = false) {
@@ -2440,6 +2502,7 @@ function drawDirections(ctx, roads, px, project, w, h, reserve) {
 function drawLabels(
   ctx,
   {
+    landformCharts,
     sediment,
     surveys,
     canyons,
@@ -2634,6 +2697,16 @@ function drawLabels(
     if (halo) ctx.strokeText(text, x, y);
     ctx.fillStyle = fill;
     ctx.fillText(text, x, y);
+  }
+  for (const f of landformCharts) {
+    if (f.formation.part!=='site') continue;
+    const [x,y]=project(f.p[0]);
+    if(!inside([x,y],view)) continue;
+    textStyle(13,650,true);
+    const title=f.tags.name, width=ctx.measureText(title).width;
+    if(!reserve(x,y-17,width,17,3)) continue;
+    label(title,x,y-17,'#5b4232',3.6,'#fffef6f5');
+    placeLabels?.push({feature:f,box:centerBox([x,y-17],width/2,10)});
   }
   const overlooks = canyons.filter(f => f.kind === 'point');
   for (const f of overlooks) reserve(...project(f.p[0]), 14, 14);

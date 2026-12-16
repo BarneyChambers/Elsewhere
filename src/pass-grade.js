@@ -1,8 +1,10 @@
 // The horizontal planner preserves property frontages, exits and river crossings.
 // Design the vertical alignment once per complete link, before cropping it into
 // atlas ways. A valley can affect the approach several kilometres up the road.
-import { bounds, clamp, dist, hits, lerp, mix } from './math.js';
+import { bounds, clamp, dist, hits, lerp, mix, length, along, simplify } from './math.js';
 import { climatePoint } from './relief.js';
+import { rivers } from './drainage.js';
+import { splitBridges } from './topology.js';
 
 const passLimits = {
   motorway: 0.065,
@@ -87,9 +89,9 @@ function gradeBand(stations, ground, limit, town) {
   return bed;
 }
 
-function passSurvey(w, f, limit) {
-  // Skip the hydrology survey entirely in the lowlands. Probe long straights
-  // too, since express roads have much sparser shape points.
+function passSurvey(w, f, limit, low = false, checkStreams = true) {
+  // Separate whole mountain passes from shorter lowland earthworks.
+  // Probe long straights too. Express roads have sparser shape points.
   let rugged = false;
   for (let k = 1; k < f.p.length && !rugged; k++) {
     const a = f.p[k - 1],
@@ -101,28 +103,39 @@ function passSurvey(w, f, limit) {
         break;
       }
   }
-  if (!rugged) return null;
+  if (low ? rugged : !rugged) return null;
   const urban = p => f.tags.highway !== 'motorway' && w.grade.towns(...p).some(t => dist(t.p, p) < t.r + 120);
-  const street = f.p.map(urban);
+  // A lowland section ending in town still owns crossings, street
+  // frontage and the two speed zones. Do not replace that connected
+  // approach with an independent rural design.
+  if (low && (urban(f.p[0]) || urban(f.p.at(-1)))) return null;
   const path = [f.p[0]],
-    town = [street[0]],
     stations = [0],
     index = [0];
   for (let k = 1; k < f.p.length; k++) {
     const a = f.p[k - 1],
       b = f.p[k],
       span = dist(a, b),
-      // A city segment owns its crossing and frontage. Retain its original
-      // ends. Between settlements survey the hillside at most every 28 m.
-      n = street[k - 1] || street[k] ? 1 : Math.ceil(span / passStep);
+      n = Math.max(1, Math.ceil(span / passStep));
     for (let i = 1; i <= n; i++) {
       path.push(i === n ? b : lerp(a, b, i / n));
-      town.push(i === n && street[k]);
       stations.push(stations.at(-1) + span / n);
     }
     index.push(path.length - 1);
   }
   if (stations.at(-1) < 350) return null;
+  // A straight can cross an entire town before its first bend. Protect
+  // intermediate street heights in both lowland and mountain surveys.
+  const town = path.map(urban);
+  if (low) {
+    let change = 0;
+    for (let i = 0; i < path.length; i += 4) {
+      if (town[i]) continue;
+      change = Math.max(change, Math.abs(w.grade.lowlands.at(...path[i], 132)));
+      if (change > 0.55) break;
+    }
+    if (change <= 0.55) return null;
+  }
   const ground = path.map((p, i) =>
     i === 0 || i === path.length - 1 ? w.grade.height(...p) : w.grade.sample(...p)
   );
@@ -132,24 +145,46 @@ function passSurvey(w, f, limit) {
   limit = Math.max(net, limit);
   if (!ground.some((h, i) => i && Math.abs(h - ground[i - 1]) > (stations[i] - stations[i - 1]) * limit))
     return null;
+  // A through crossing has its own crown, side roads, approaches and
+  // water clearance. Test the original section, never the query crop.
+  if (low && checkStreams) {
+    const pieces = splitBridges([f], rivers(w, f.box, 16));
+    if (pieces.some(part => part.tags.bridge)) return approachPlans(w, f, pieces, limit);
+  }
   const heights = gradeBand(stations, ground, limit, town);
   const delta = heights.map((h, i) => h - ground[i]);
   const works = passStructures(stations, delta);
-  // A climbing lane with no structures retains every original bend,
-  // property access and fixture. Interpolation between two surveyed
-  // points respects the grade bound even with the intermediate knots removed.
-  if (f.tier === 2 && !works.some(Boolean)) {
-    const pick = array => index.map(i => array[i]);
-    return {
-      path: f.p,
-      heights: pick(heights),
-      delta: pick(delta),
-      works: pick(works),
-      index: index.map((_, i) => i),
-      limit
-    };
+  // Preserve original bends and section boundaries. A straight climbing
+  // lane can drop intermediate stations only where it has no town to meet.
+  const compact = f.tier === 2 && !works.some(Boolean);
+  if (!compact && !town.some(Boolean)) return { path, heights, delta, index, limit, works };
+  const keep = [0],
+    ends = [0];
+  for (let k = 1; k < index.length; k++) {
+    const a = index[k - 1],
+      b = index[k];
+    if (b > a + 1 && town.slice(a, b + 1).some(Boolean)) streetStations(keep, a, b, stations, heights, works);
+    else if (compact) keep.push(b);
+    else for (let i = a + 1; i <= b; i++) keep.push(i);
+    ends.push(keep.length - 1);
   }
-  return { path, heights, delta, index, limit, works };
+  const pick = array => keep.map(i => array[i]);
+  return { path: pick(path), heights: pick(heights), delta: pick(delta), index: ends, limit, works: pick(works) };
+}
+
+// Simplify the elevation profile to 15 cm on open streets. Preserve the
+// stations on both sides of every portal for the interpolation below.
+function streetStations(keep, start, end, stations, heights, works) {
+  for (let i = start + 1; i <= end; i++) {
+    if (i < end && !works[i - 1] && !works[i] && !works[i + 1]) continue;
+    if (i === start + 1) keep.push(i);
+    else {
+      const profile = [];
+      for (let j = start; j <= i; j++) profile.push([stations[j], heights[j], j]);
+      for (const [, , index] of simplify(profile, 0.15).slice(1)) keep.push(index);
+    }
+    start = i;
+  }
 }
 
 const passPortal = { bridge: 7, tunnel: -10 };
@@ -157,7 +192,7 @@ function passStructures(stations, delta) {
   const works = delta.map(d => (d > passPortal.bridge ? 'bridge' : d < passPortal.tunnel ? 'tunnel' : null));
   // Short or shallow dips are better handled with fill or a cutting. Assess
   // the entire crossing, including portions on either side of a map seam.
-  for (let i = 1; i < works.length - 1; ) {
+  for (let i = 1; i < works.length - 1;) {
     const job = works[i];
     if (!job) {
       i++;
@@ -257,10 +292,98 @@ function passSections(section, plan, first, last, base) {
   return out;
 }
 
+// A rolling lowland approach requires a cut only where its measured
+// stations exceed the design slope. The parent intercity link may cross
+// dozens of districts. Reuse the atlas's fixed sections and hold their ends
+// to the smooth ground, independent of any requesting crop.
+function approachPlans(w, f, pieces, limit) {
+  // Retain the original bridge ID and the plan view of both abutments.
+  // The floodplain may interrupt a long road cutting. Re-run the grade
+  // solve on each dry reach with both ends pinned to the actual ground.
+  const reaches = [];
+  for (const [i, piece] of pieces.entries()) {
+    const part = { ...piece, parent: f.parent ?? f.id, from: f.from, to: f.to };
+    const total = length(part.p);
+    // A bridge ramp influences the first 16 m of land. Leave another
+    // ramp length and a terrain sample for lane and shoulder blending.
+    const a = pieces[i - 1]?.tags.bridge ? 34 : 0;
+    const b = pieces[i + 1]?.tags.bridge ? total - 34 : total;
+    if (part.tags.bridge || b - a < 350) {
+      reaches.push({ part });
+      continue;
+    }
+    const chain = [0];
+    for (let k = 1; k < part.p.length; k++) chain.push(chain.at(-1) + dist(part.p[k - 1], part.p[k]));
+    function pieceOfRoad(lo, hi, suffix) {
+      const p = [lo === 0 ? part.p[0] : along(part.p, lo)];
+      for (let j = 1; j < chain.length - 1; j++)
+        if (chain[j] > lo + 0.0001 && chain[j] < hi - 0.0001) p.push(part.p[j]);
+      p.push(hi === total ? part.p.at(-1) : along(part.p, hi));
+      return { ...part, id: part.id + suffix, p, box: bounds(p) };
+    }
+    const core = pieceOfRoad(a, b, '');
+    const design = passSurvey(w, core, limit, true, false);
+    if (!design) {
+      reaches.push({ part });
+      continue;
+    }
+    if (a) reaches.push({ part: pieceOfRoad(0, a, '/approach/0') });
+    reaches.push({ part: core, design });
+    if (b < total) reaches.push({ part: pieceOfRoad(b, total, '/approach/1') });
+  }
+  return reaches.some(q => q.design) ? { reaches } : null;
+}
+
+function countryPlan(w, f) {
+  if (
+    !['motorway', 'trunk', 'primary', 'secondary'].includes(f.tags.highway) ||
+    f.tier > 1 ||
+    !f.from?.startsWith('p') ||
+    !f.to?.startsWith('p') ||
+    f.structure ||
+    f.tags.bridge ||
+    f.tags.tunnel
+  )
+    return null;
+  const parent = f.from + '~' + f.to;
+  if (f.id !== parent && f.parent !== parent) return null;
+  return w.passGrades.get('country/' + f.id, () => passSurvey(w, f, passLimits[f.tags.highway], true));
+}
+
+export function profileRoad(w, f, sections) {
+  const surveyed = surveyedRoad(w, f);
+  if (surveyed !== f || !f?.tags?.highway || f.structure) return surveyed;
+  const pieces = sections(f);
+  const plans = pieces.flatMap(part => {
+    const design = countryPlan(w, part);
+    return design?.reaches ?? [{ part, design }];
+  });
+  if (!plans.some(q => q.design)) return f;
+  const path = [],
+    heights = [];
+  for (const [i, { part, design }] of plans.entries()) {
+    const points = design?.path ?? part.p;
+    for (let k = i ? 1 : 0; k < points.length; k++) {
+      path.push(points[k]);
+      heights.push(design ? design.heights[k] : w.grade.height(...points[k]));
+    }
+  }
+  return { ...f, structure: { path, heights }, pass: { limit: passLimits[f.tags.highway] } };
+}
+
 export function gradedSections(w, f, sections, reach) {
   if (!f.from || !f.tags.highway || !sections.some(s => hits(s.box, reach))) return sections;
   const plan = passPlan(w, f);
-  if (!plan) return sections;
+  if (!plan)
+    return sections.flatMap(s => {
+      if (!hits(s.box, reach)) return [s];
+      const low = countryPlan(w, s);
+      if (!low) return [s];
+      const reaches = low.reaches ?? [{ part: s, design: low }];
+      return reaches.flatMap(({ part, design }) =>
+        design ? passSections(part, design, 0, design.path.length - 1, 0) : [part]
+      );
+    });
   const out = [];
   let i = 0;
   for (const section of sections) {
@@ -270,4 +393,14 @@ export function gradedSections(w, f, sections, reach) {
     if (hits(section.box, reach)) out.push(...passSections(section, plan, start, plan.index[i], base));
   }
   return out;
+}
+
+// Place crossings, lamps and stops along the original straight, regardless
+// of changes in slope. Independently clipped water crossings no longer
+// have a one-to-one correspondence between vertices and survey markers.
+export function streetFrontage(f) {
+  const markers = !f.source && f.pass?.segments;
+  if (!markers || !markers.some((s, i) => s === markers[i + 1])) return f;
+  const end = (_, i) => markers[i] !== markers[i + 1];
+  return { ...f, p: f.p.filter(end), pass: { ...f.pass, segments: markers.filter(end) } };
 }

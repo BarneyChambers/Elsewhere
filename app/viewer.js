@@ -80,7 +80,7 @@ function readLink() {
   const tour = params.get('tour');
   const feature = params.get('feature');
   requestedPlace =
-    ['levels', 'landforms', 'infrastructure', 'heritage', 'isles'].includes(tour) && feature && feature.length <= 200
+    ['levels', 'landforms', 'infrastructure', 'heritage', 'isles', 'geomorphology'].includes(tour) && feature && feature.length <= 200
       ? { tour, feature }
       : null;
   if (requestedPlace?.tour === 'infrastructure' && ['court', 'sports', 'garden'].includes(params.get('gate')))
@@ -225,7 +225,7 @@ function updateHUD() {
       ? surface
       : surface +
         ' · ' +
-        biome.elevation +
+        (z >= 12 && !biome.water ? Math.round(lookupWorld.groundAt(...point)) : biome.elevation) +
         ' m elevation · ' +
         Math.round(biome.moisture * 100) +
         '% moisture index';
@@ -635,6 +635,7 @@ function createWorker() {
       console.error(q.stack);
       notify(q.error, 6400);
     }
+    if (q.cmd==='formationSearch') {receiveFormation(q);return;}
     if (q.cmd==='streets') { streetView.receive(q); return; }
     if (q.cmd === 'preview' && q.id === pending?.id) {
       if (latest || !stillVisible(pending)) {
@@ -727,8 +728,13 @@ function loadSeed(seed, reset = true, progress) {
   if (progress !== undefined || lookupWorld?.seed !== next) worldProgress = progress ?? null;
   fileError(null);
   // restoreView can already have applied the new camera and seed.
-  if (lookupWorld && lookupWorld.seed !== next) resetTrailEditor();
+  const seedChanged = lookupWorld && lookupWorld.seed !== next;
+  if (seedChanged) resetTrailEditor();
   state.seed = next;
+  if (seedChanged) {
+    geoResults = null;
+    geoRequest++;
+  }
   $('seed').value = state.seed;
   $('apply').hidden = true;
   recentMaps.clear();
@@ -747,7 +753,11 @@ function loadSeed(seed, reset = true, progress) {
     schedule(0, true);
     requestPaint();
   }
-  if (!reset && requestedPlace) {
+  if (!reset && requestedPlace?.tour==='geomorphology') {
+    const id=requestedPlace.feature;
+    requestedPlace=null;
+    visitFormation(state.seed,id);
+  } else if (!reset && requestedPlace) {
     panel('places');
     startTour(requestedPlace.tour, requestedPlace);
   }
@@ -982,6 +992,7 @@ function refreshPlaces() {
   }
   clearNearby();
   list.replaceChildren();
+  if(mode==='geomorphology') return browseGeomorphology(list,q);
   const items = new Set();
   function row(name, subtitle, p, z, ico, site) {
     const key = site?.id || name;
@@ -1237,7 +1248,11 @@ function refreshPlaces() {
       isles.id = 'isles-tour';
       isles.insertAdjacentHTML('afterbegin', iconSVG('terrain', 16));
       isles.onclick = () => startTour('isles');
-      atlas.append(icons, tour, mountains, countries, wildernessButton(), levels, landforms, infrastructure, heritage, isles);
+      const geo=el('button','small wide','Geomorphology');
+      geo.id='geomorphology-tour';
+      geo.insertAdjacentHTML('afterbegin',iconSVG('terrain',16));
+      geo.onclick=openGeomorphology;
+      atlas.append(geo,icons, tour, mountains, countries, wildernessButton(), levels, landforms, infrastructure, heritage, isles);
       list.append(atlas);
     } else list.append(tour);
     if (open) {
@@ -1509,7 +1524,7 @@ function inspectFeature(f, back = null, selection = null) {
   const profile = river || (hillside && (hillside.pass || hillside.max - hillside.min >= 15) ? hillside : null);
   const aviation = inspectAirport(f);
   const illustrated = !!(
-    landmark || split || transit || f.fall || f.canyon || f.waterscape || f.karst || f.delta ||
+    landmark || split || transit || f.formation || f.fall || f.canyon || f.waterscape || f.karst || f.delta ||
     f.isle || f.port || f.campus || f.hydro || f.polder || f.abbey || f.ghost || f.yard
   );
   $('inspect').classList.toggle('has-facts', illustrated || !!profile || aviation);
@@ -1541,7 +1556,10 @@ function inspectFeature(f, back = null, selection = null) {
               : description + ' · generated feature';
   $('illustration').hidden = !illustrated;
   $('tag-group').open = !landmark && !profile && !aviation && !split && !transit;
-  if (f.isle) {
+  if (f.formation) {
+    $('tag-group').open=false;
+    inspectFormation(f,selection);
+  } else if (f.isle) {
     $('tag-group').open = false;
     inspectIsland(f);
   } else if (f.campus) {

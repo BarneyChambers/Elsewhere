@@ -2,6 +2,8 @@
 
 [Atlas code map](../CODEMAP.md) · [3D code map](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/CODEMAP.md) · [Geography index](#geography-index)
 
+Open [the Terra Omnia field guide](../docs/Geography.md) for the [generated surveys](../src/landforms.js), [interactive profiles](../app/geomorphology.js) and [coverage ledger](../docs/geomorphology/Coverage.md). These are live seed searches in Places and are counted separately from the 100 numbered visits below.
+
 Use a row to follow an idea from its geography to the 3D consumer, then compare a test from each project. Each number stays with the same feature across the two maps. Run `pnpm codemap` from the game to explore these routes and the actual dependency graph offline.
 
 All **100 geography features** have a **Visit** in both apps. The 36 existing visits keep their original locations. The 64 Outer Isles visits share eight island surveys, from Windward Sound to Reed Vale.
@@ -9,6 +11,8 @@ All **100 geography features** have a **Visit** in both apps. The 36 existing vi
 In the atlas, open **Places → Outer Isles** and select a numbered stop. In Elsewhere 3D, open **Postcards → Outer Isles** on the title screen. The bold title in each row matches the field guide and the game. The guide uses the seed **Halcyon**. Other seeds move the chain and vary the landscape, buildings and local details.
 
 For a terrain change, check the surface and any structures above or below it. For a network, travel both ways across a sector boundary. Compare the same feature ID in the standalone atlas, the embedded viewer and the game before publishing a pair.
+
+The [rolling lowlands and road profiles](../docs/Elevations.md) apply across districts. The 3D terrain grid and the atlas raster both sample [the same hillside field](../src/countryside.js).
 
 For ordinary streets and homes, follow [architectural generation](../architecture/Architecture.md) from the [lot rules](../src/fabric.js) into [building geometry](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/buildings.js). Compare the [atlas checks](../tests/fabric.test.js) with the [3D seed renders](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/architecture-integration.test.mjs).
 
