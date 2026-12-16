@@ -1612,6 +1612,12 @@ function inspectFeature(f, back = null, selection = null) {
   const list = $('tags');
   list.replaceChildren();
   for (const [k, v] of Object.entries(f.tags)) {
+    if (k === 'elsewhere:dwelling') {
+      const brief = householdBrief(f.tags);
+      list.append(el('dt', null, 'Interior materials'), el('dd', null, brief.craft));
+      list.append(el('dt', null, 'Service wall'), el('dd', null, brief.riser < 0 ? 'Left of entrance' : 'Right of entrance'));
+      continue;
+    }
     if (k === 'elsewhere:fabric') {
       const d = fabricFor(f.tags);
       for (const key of ['type', 'tradition', 'year', 'plan', 'foundation', 'structure', 'window', 'portal', 'balcony', 'ornament', 'outlet']) {

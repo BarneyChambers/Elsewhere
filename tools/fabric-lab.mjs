@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { add, normal, pick, polygon, rectangle, roll } from '../src/math.js';
 import { regionalHouse } from '../src/architecture.js';
 import { courtVoid } from '../src/courts.js';
+import { recordDwelling } from '../src/dwellings.js';
 import { designLot, fabricConcepts, fabricFor, joinFabric } from '../src/fabric.js';
 
 export const readArchive = name =>
@@ -39,6 +40,7 @@ export function studyParcel(seed, overrides = {}) {
     : courtVoid(climate, seed, origin, u, v, w, h, attached, tags);
   const base = !holes && use === 'house' ? regionalHouse(local, seed, origin, u, v, w, h, attached, envelope) : envelope;
   const p = designLot(climate, seed, tags, origin, u, v, w, h, attached, base, holes, true);
+  recordDwelling(climate, seed, tags);
   if (attached) {
     tags.house = 'terraced';
     joinFabric(tags);

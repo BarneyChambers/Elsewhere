@@ -2,6 +2,7 @@ import { reserveLot, surveyPlots, joinTerraces } from './parcels.js';
 import { regionalHouse, regionalPlans, residentialMaterials } from './architecture.js';
 import { fabricContext, designLot } from './fabric.js';
 import { courtVoid } from './courts.js';
+import { recordDwelling } from './dwellings.js';
 import { frontageAddress } from './addresses.js';
 import { insetRing, booleanRings } from './geometry.js';
 import { parkCrossing } from './topology.js';
@@ -750,7 +751,7 @@ function pavementGate(corridors, gate, front, onLand) {
 // Look for real gaps in the completed frontage. A shared courtyard may
 // move toward its entrance on a deep plot, without removing a home or
 // changing street numbers to make room.
-function sharedCourt(b, town, fronts, taken, corridors, out, detail, convex, onLand) {
+function sharedCourt(b, town, fronts, taken, corridors, out, detail, convex, onLand, context) {
   const { ps, c } = b,
     gaps = [],
     r = random(b.s + 85241);
@@ -860,14 +861,14 @@ function sharedCourt(b, town, fronts, taken, corridors, out, detail, convex, onL
           address['addr:street'] = addressRoad.tags.name;
           address['addr:housenumber'] = number.endsWith('A') ? number.slice(0, -1) + 'C' : number + 'B';
         }
-        out.push(
-          polygon(id + '/wing', ring, {
-            ...address,
-            building: 'apartments',
-            'building:levels': String(r.int(2, 4)),
-            'roof:shape': r.pick(['gabled', 'flat'])
-          })
-        );
+        const wingTags = {
+          ...address,
+          building: 'apartments',
+          'building:levels': String(r.int(2, 4)),
+          'roof:shape': r.pick(['gabled', 'flat'])
+        };
+        recordDwelling(context, b.s + 85241, wingTags);
+        out.push(polygon(id + '/wing', ring, wingTags));
         if (detail >= 17) out.push(point(id + '/door', door, { entrance: 'main' }, { detail: 17 }));
         passage.push(door);
       }
@@ -1210,6 +1211,7 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
       if (residentialCourt) holes = residentialCourt;
       const baseline = residentialCourt ? test : holes ? shape : regionalHouse(local, seed, origin, u, v, w, h, terraced, shape);
       const outline = designLot(context, seed, tags, origin, u, v, w, h, terraced || !!rowEdges, baseline, holes);
+      recordDwelling(context, seed, tags);
       // A display packet can consume the ordinary lot directly. Keep more
       // complex footprints and any extended tags as regular features.
       inhabited = true;
@@ -1306,7 +1308,7 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
             if (member && !packLot(member.suffix, member.home.p, member.home.tags)) out.push(member.home);
           }
   }
-  const court = fronts && sharedCourt(b, town, fronts, taken, corridors, out, detail, convex, onLand);
+  const court = fronts && sharedCourt(b, town, fronts, taken, corridors, out, detail, convex, onLand, context);
   if (!court && kind === 'residential' && A > 2900 && r() < 0.39) {
     rearGarden(b, taken, corridors, out, detail, convex, onLand);
   } else if (!court && contains(c, ps) && A > 2900) {

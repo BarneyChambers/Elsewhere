@@ -7,7 +7,7 @@ import { develop } from './blocks.js';
 // all use one paint style, and only a click or a search needs their tags.
 // Keep a compact copy of each block and transfer fresh viewport buffers.
 // Float64 coordinates preserve the original geometry even far from the origin.
-const ATTRS = 13;
+const ATTRS = 14;
 const lotKeys = new Set([
   'building',
   'building:levels',
@@ -19,7 +19,8 @@ const lotKeys = new Set([
   'building:material',
   'roof:material',
   'roof:height',
-  'elsewhere:fabric'
+  'elsewhere:fabric',
+  'elsewhere:dwelling'
 ]);
 function compactBlock(block, town, corridors, w) {
   const values = [],
@@ -43,7 +44,8 @@ function compactBlock(block, town, corridors, w) {
       t['building:material'],
       t['roof:material'],
       t['roof:height'],
-      t['elsewhere:fabric']
+      t['elsewhere:fabric'],
+      t['elsewhere:dwelling']
     );
     return true;
   }
@@ -177,6 +179,7 @@ function restoreBuilding(batch, i, k) {
   if (field(10)) tags['roof:material'] = field(10);
   if (field(11)) tags['roof:height'] = field(11);
   if (field(12)) tags['elsewhere:fabric'] = field(12);
+  if (field(13)) tags['elsewhere:dwelling'] = field(13);
   if (field(5)) tags.house = field(5);
   if (field(7)) {
     tags['addr:street'] = field(7);

@@ -82,6 +82,7 @@ const coreFiles = [
   'entrance',
   'rain',
   'fabric',
+  'dwellings',
   'stair-concepts',
   'hillside-home',
   'parcels',

@@ -13,6 +13,7 @@ export { renderMap, loadSymbols } from './render.js';
 export { architectureAt } from './architecture.js';
 export { FABRIC_VERSION, fabricCatalog, fabricFor, fabricConcepts, designLot } from './fabric.js';
 export { stairConcepts } from './stair-concepts.js';
+export { DWELLING_VERSION, householdBrief } from './dwellings.js';
 export { builtFeature, structureAt, splitFloor } from './grade.js';
 export { landmarkKinds } from './landmarks.js';
 export { profiles } from './names.js';
