@@ -1495,7 +1495,7 @@ export function planTown(w, town, transport, waters) {
   const roads = shore ? coastalStreets(w, finished, approaches, shore) : { plan: finished };
   if (shore) reconnectSchools(w, roads.plan, approaches, blocks, waters);
   // A cove can remove the last junction on a formerly continuous road.
-  if (town.t < 2) roads.plan = retireEmptyEnds(roads.plan, blocks, approaches, limit);
+  if (town.t < 2) roads.plan = retireEmptyEnds(roads.plan, blocks, approaches, limit, hill);
   const retained = shore ? [...approaches.filter(f => !shore.includes(f)), ...roads.shore] : approaches;
   if (shore) {
     leaveCovesOpen(blocks, [...roads.plan, ...retained], limit, extra);
