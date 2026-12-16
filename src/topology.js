@@ -632,6 +632,7 @@ function bridgeParts(f, parts, out) {
       delete tags.embankment;
     }
     const piece = line(id, subpath(f.p, cum, a, b), tags, { source: f.id, tier: f.tier });
+    if (f.pass) Object.assign(piece,{pass:f.pass,structure:f.structure,parent:f.parent,from:f.from,to:f.to});
     if (f.railwayLines) piece.railwayLines = f.railwayLines;
     out.push(piece);
   };

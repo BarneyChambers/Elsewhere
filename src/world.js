@@ -67,6 +67,7 @@ import {
   scenicRoads
 } from './network.js';
 import { roadRelief } from './climbs.js';
+import { gradedSections, surveyedRoad } from './pass-grade.js';
 import { townMargin } from './fringe.js';
 import { planTown } from './city.js';
 import { corridorIndex, reserveCorridors, develop, zone, roadsideZones } from './blocks.js';
@@ -166,6 +167,7 @@ export class World {
       wards: 280,
       shapes: 1400,
       routes: 5800,
+      passGrades: 72,
       hillCorridors: 16,
       atlasRoads: 1200,
       hydro: 950,
@@ -353,7 +355,7 @@ export class World {
     return sampleWaterscape(waterscapeAt(this, x, y), x, y, h)?.height ?? h;
   }
   elevationProfile(feature, index) {
-    return elevationProfile(this.grade, feature, index);
+    return elevationProfile(this.grade, surveyedRoad(this, feature), index);
   }
   habitatAt(x, y) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) throw new TypeError('Expected world coordinates');
@@ -507,7 +509,7 @@ export class World {
     return this._infrastructure;
   }
   roadProfile(road) {
-    return roadRelief(this, road);
+    return roadRelief(this, surveyedRoad(this, road));
   }
   biomeDestinations() {
     return (this._biomeDestinations ??= biomeDestinations(this));
@@ -1036,7 +1038,7 @@ export class World {
     let ways, cut, signed, gradeAccess;
     if (z >= 12) {
       ways = physicalMainlines(
-        local.filter(f => hits(f.box, reach) || f.tags.usage === 'main').flatMap(sections)
+        local.filter(f => hits(f.box, reach) || f.tags.usage === 'main').flatMap(f=>gradedSections(this,f,sections(f),reach))
       ).filter(f => hits(f.box, reach));
       const motorways = trunks.filter(f => f.tags.highway === 'motorway').flatMap(sections);
       cut = splitBridges(ways, ponds.length ? waters.concat(ponds) : waters, pad(b, 9200), motorways);

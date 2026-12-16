@@ -2,6 +2,7 @@
 // hillside road can double back, using a few hundred metres either side
 // of its corridor. Work from a complete link so tile boundaries never
 // decide where a bend starts.
+import { structureAt } from './grade.js';
 import {
   add,
   along,
@@ -40,8 +41,7 @@ function gradePenalty(g) {
   return excess * excess * 525;
 }
 
-// Terrain sampled along the centreline. This describes the hillside,
-// including small undulations, not a civil-engineering model of the pavement.
+// Keep a separate terrain trace wherever the pavement has a surveyed level.
 export function roadRelief(w, road) {
   if (!road?.tags?.highway || road.kind !== 'line' || road.p.length < 2) return null;
   const metres = length(road.p);
@@ -53,17 +53,18 @@ export function roadRelief(w, road) {
     max = -Infinity;
   for (let i = 0; i <= count; i++) {
     const p = along(road.p, i * step),
-      elevation = w.terrainAt(...p).elevation;
+      ground = w.terrainAt(...p).elevation,
+      elevation = road.pass ? structureAt(road.structure,p) : ground;
     min = Math.min(min, elevation);
     max = Math.max(max, elevation);
-    points.push({ metres: i * step, p, elevation });
+    points.push({ metres: i * step, p, elevation, ...(road.pass && {ground}) });
   }
   const span = Math.min(count, Math.max(1, Math.round(100 / step)));
   for (let i = 0; i <= count; i++) {
     const j = clamp(i - Math.floor(span / 2), 0, count - span);
     points[i].grade = (points[j + span].elevation - points[j].elevation) / (span * step);
   }
-  return { metres, points, min, max, gradeSpan: span * step };
+  return { metres, points, min, max, gradeSpan: span * step, ...(road.pass && {pass: road.tags.tunnel ? 'tunnel' : road.tags.bridge ? 'bridge' : 'road'}) };
 }
 
 // A circular fillet preserves the two approach tangents. Reserve at least

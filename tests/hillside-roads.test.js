@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { World, route, roadGraph, pathfind, extract, toOSM } from '../src/index.js';
 import { site, transport } from '../src/network.js';
 import { hillside } from '../src/climbs.js';
+import { structureAt } from '../src/grade.js';
+import { surveyedRoad } from '../src/pass-grade.js';
 import { staysDry } from '../src/alignment.js';
 import { naturalTerrain } from '../src/relief.js';
 import { length, centerBox, dist, along, sub, dot, unit, intersection, segDist2 } from '../src/math.js';
@@ -28,7 +30,13 @@ function drive(w, f) {
     [0.59, 0.43]
   ]) {
     const trip = route(w, along(ps, l * from), along(ps, l * to), { buffer: 190, maxSnap: 0.05 });
-    assert.ok(trip && Math.abs(trip.metres - l * 0.16) < 0.05);
+    // The original length is horizontal. A switchback still follows the
+    // same bends, but the odometer also counts the climb between them.
+    assert.ok(trip && Math.abs(length(trip.p) - l * 0.16) < 0.05);
+    const { structure } = surveyedRoad(w, f);
+    const y = p => structureAt(structure, p, 0);
+    const metres = trip.p.slice(1).reduce((m, p, i) => m + Math.hypot(dist(p, trip.p[i]), y(p) - y(trip.p[i])), 0);
+    assert.ok(Math.abs(trip.metres - metres) < 0.05);
   }
   assert.ok(staysDry(w, ps));
 }

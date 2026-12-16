@@ -66,6 +66,7 @@ const coreFiles = [
   'express',
   'network',
   'grade',
+  'pass-grade',
   'country-names',
   'politics',
   'topology',
