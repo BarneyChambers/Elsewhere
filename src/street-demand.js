@@ -62,6 +62,7 @@ function fill(sim, ctx, edges, wanted, walk, initial) {
     if (sim.delayed.has(e)) continue;
     const inset = walk ? 1 : 10;
     const at = inset + (e.len - 2 * inset) * roll(seed, n * 3 + 1);
+    if (walk && (at < e.walkStart || e.len - at < e.walkEnd)) continue;
     if (!walk && e.len - at < (e.clearance || 0) + 2) continue;
     const p = add(add(e.from.p, e.u, at), e.n, e.offset);
     if (ctx.focus) {

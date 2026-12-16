@@ -466,3 +466,310 @@ test('saving during a committed turn retains right of way and the exit across th
   tick(sim, t + 1.85, 3);
   assert.deepEqual(resumed.travellers[0].p, lead.p);
 });
+
+test('a queue in the opposite lane behind the driver cannot block a pass ahead', () => {
+  const { sim, edges } = setup([main]);
+  const parked = { p: [0, 2.88], u: [-1, 0], curb: true };
+  const car = sim.enter(edges.find(east), 229.5);
+  const behind = sim.enter(
+    edges.find(e => !east(e)),
+    252
+  );
+  sim.strand(behind, 'breakdown');
+  for (let i = 0; i < 220; i++) {
+    tick(sim, i / 20, 0.05, { obstacles: [parked] });
+    if (Math.abs(car.p[0]) < 4.6) assert(parked.p[1] - car.p[1] > 1.98);
+  }
+  assert(car.p[0] > 16, 'there is space to drive forward');
+  assert.deepEqual(behind.p, [-12, -1.88]);
+});
+
+test('steer around a parked car on the far side of a bend using the outgoing lane', () => {
+  const { sim, edges } = setup([
+    road(
+      'bend',
+      [
+        [-70, -65],
+        [0, 0],
+        [112, 0]
+      ],
+      { highway: 'residential' }
+    )
+  ]);
+  const entry = edges.find(e => e.u[0] > 0 && e.u[1] > 0);
+  const car = sim.enter(entry, entry.len - 22, { speed: 7 });
+  const parked = { p: [7.5, 2.13], u: [-1, 0], curb: true };
+  for (let i = 0; i < 280; i++) {
+    const p = car.p;
+    tick(sim, i / 20, 0.05, { obstacles: [parked] });
+    assert(dist(p, car.p) < 1, 'follow the bend continuously');
+    if (Math.abs(car.p[0] - 7.5) < 4.4) assert(parked.p[1] - car.p[1] > 1.98);
+  }
+  assert(car.p[0] > 25, 'the exit is open even if the incoming tangent points at the car');
+});
+
+test('the next car in a line of parked cars does not cancel a pass in progress', () => {
+  const { sim, edges } = setup([
+    road(
+      'local',
+      [
+        [-240, 0],
+        [240, 0]
+      ],
+      { highway: 'residential' }
+    )
+  ]);
+  const row = [
+    [-6, 2.14],
+    [1.92, 2.17],
+    [12.92, 1.96]
+  ].map(p => ({ p, u: [-1, 0], curb: true }));
+  const car = sim.enter(edges.find(east), 240);
+  car.shift = -1.53;
+  car.p = [0, 0.021];
+  const west = sim.enter(
+    edges.find(e => !east(e)),
+    227.8
+  );
+  west.shift = 0.7;
+  west.p = [12.2, -2.251];
+  for (let i = 0; i < 480; i++) {
+    tick(sim, i / 20, 0.05, { obstacles: row });
+    for (const a of [car, west]) {
+      for (const b of row) if (Math.abs(a.p[0] - b.p[0]) < 4.4) assert(b.p[1] - a.p[1] > 1.98);
+    }
+    if (Math.abs(car.p[0] - west.p[0]) < 4.4) assert(car.p[1] - west.p[1] > 1.98);
+  }
+  assert(car.p[0] > 28 && west.p[0] < -18, 'both drivers have room to clear the row');
+});
+
+test('drivers at staggered bays take turns and keep their rear corners clear until both pass', () => {
+  const { sim, edges } = setup([main]);
+  const row = [
+    { p: [5.42, 2.94], u: [-Math.cos(0.02), Math.sin(0.02)], curb: true },
+    { p: [-5.58, -3.03], u: [Math.cos(0.07), -Math.sin(0.07)], curb: true }
+  ];
+  const a = sim.enter(edges.find(east), 235.58);
+  const b = sim.enter(
+    edges.find(e => !east(e)),
+    235.58
+  );
+  for (let i = 0; i < 360; i++) {
+    tick(sim, i / 20, 0.05, { obstacles: row });
+    for (const v of [a, b]) {
+      for (const o of row) if (Math.abs(v.p[0] - o.p[0]) < 4.46) assert(Math.abs(v.p[1] - o.p[1]) >= 1.98);
+    }
+    if (Math.abs(a.p[0] - b.p[0]) < 4.46) assert(a.p[1] - b.p[1] >= 1.98);
+  }
+  assert(a.p[0] > 35 && b.p[0] < -35, 'both vehicles passed through the gap');
+});
+
+test('walkers turn back at the kerb of a dead-end pavement but can use an onward crossing', () => {
+  const path = road(
+    'pavement',
+    [
+      [-40, 0],
+      [-2, 0],
+      [0, 0]
+    ],
+    { highway: 'footway', footway: 'sidewalk' }
+  );
+  const side = road('side', [
+    [0, -40],
+    [0, 40]
+  ]);
+  const cross = road(
+    'walk',
+    [
+      [0, 0],
+      [40, 0]
+    ],
+    { highway: 'footway', footway: 'crossing' }
+  );
+  function walk(fs, through) {
+    const { sim, edges } = setup(fs);
+    const walker = sim.enter(
+      edges.find(e => e.walk && east(e) && e.from.p[0] === -40),
+      27
+    );
+    let closest = -40;
+    for (let i = 0; i < 360; i++) {
+      tick(sim, i / 20, 0.05);
+      closest = Math.max(closest, walker.p[0]);
+    }
+    if (through === 'bridge') assert(closest > -1);
+    else if (through) assert(closest > 4.5);
+    else {
+      assert(closest <= -4.4 && closest > -6, 'no lingering inside the carriageway');
+      assert(walker.p[0] < closest - 5);
+    }
+  }
+  walk([side, path], false);
+  walk([side, path, cross], true);
+  walk([{ ...side, tags: { ...side.tags, bridge: 'yes', layer: '1' } }, path], 'bridge');
+});
+
+test('a parked car beyond a junction does not bar someone turning off before it', () => {
+  const { sim, edges } = setup([
+    main,
+    road(
+      'turn',
+      [
+        [0, 0],
+        [0, -140]
+      ],
+      { highway: 'residential' }
+    )
+  ]);
+  const car = sim.enter(
+    edges.find(e => e.from.p[0] < 0 && east(e)),
+    210,
+    { speed: 6 }
+  );
+  car.next = [edges.find(e => e.u[1] < -0.9)];
+  const parked = { p: [6.6, 2.2], u: [-1, 0], curb: true };
+  let biggest = 0;
+  for (let i = 0; i < 260; i++) {
+    const p = car.p;
+    tick(sim, i / 20, 0.05, { obstacles: [parked] });
+    biggest = Math.max(biggest, dist(p, car.p));
+  }
+  assert(car.p[1] < -30, 'space on the selected exit is available');
+  assert(biggest < 0.7);
+});
+
+test('drivers follow a continuous path when roads of different widths join', () => {
+  const { sim, edges } = setup([
+    road(
+      'thin',
+      [
+        [-45, 0],
+        [0, 0]
+      ],
+      { width: '5.7' }
+    ),
+    road(
+      'wide',
+      [
+        [0, 0],
+        [45, 0]
+      ],
+      { width: '10.5' }
+    )
+  ]);
+  const car = sim.enter(
+    edges.find(e => e.way === 'thin' && east(e)),
+    39
+  );
+  let jump = 0;
+  for (let i = 0; i < 80; i++) {
+    const y = car.p[1];
+    tick(sim, i / 20, 0.05);
+    jump = Math.max(jump, Math.abs(car.p[1] - y));
+  }
+  assert(car.p[0] > 6 && car.p[1] > 2.4);
+  assert(jump < 0.12, 'no instantaneous lateral shift onto a neighbouring car');
+});
+
+test('a following driver holds at the skew stop line until the leader finishes turning back', () => {
+  const { sim, edges } = setup([
+    main,
+    road('fork', [
+      [0, 0],
+      [-110, -62]
+    ])
+  ]);
+  const eastbound = edges.find(e => east(e) && e.from.p[0] < 0);
+  assert(eastbound.clearance > 13);
+  const turning = sim.enter(eastbound, eastbound.len - 20, { speed: 6 });
+  turning.next = [edges.find(e => e.way === 'fork' && e.from === eastbound.to)];
+  const follower = sim.enter(eastbound, eastbound.len - 32, { speed: 6 });
+  follower.next = [edges.find(e => e.from === eastbound.to && east(e))];
+  for (let i = 0; i < 340; i++) {
+    tick(sim, i / 20, 0.05);
+    if (turning.grant && turning.metres < 25) assert(follower.p[0] <= -eastbound.clearance + 0.12);
+  }
+  assert(turning.p[1] < -14 && follower.p[0] > 20);
+});
+
+test('a long parked van with its rear quarter in the lane has a physical footprint', () => {
+  const { sim, edges } = setup([main]);
+  const eastbound = edges.find(east);
+  const driver = sim.enter(eastbound, eastbound.len / 2 - 7, { speed: 9 });
+  const van = { p: [0, 2], u: [1, 0], length: 6.8, width: 2.26, curb: true };
+  tick(sim, 0, 0.3, { obstacles: [van] });
+  assert(driver.p[0] <= -(3.4 + 2.27), 'a short braking distance cannot put the nose inside the van');
+});
+
+test('a driver can back over the preceding lane seam to make room for a close pass', () => {
+  const { sim, edges } = setup([
+    road(
+      'seam',
+      [
+        [-90, 0],
+        [0, 0],
+        [90, 0]
+      ],
+      { highway: 'residential' }
+    )
+  ]);
+  const entry = edges.find(e => east(e) && e.from.p[0] < 0);
+  const exit = edges.find(e => east(e) && e.from.p[0] === 0);
+  const car = sim.enter(exit, 0.61);
+  car.prev = [entry];
+  car.trips = 1;
+  const parked = { p: [5.42, 2.18], u: [-1, 0], curb: true };
+  const behind = { p: [-15.4, 1.55], u: [1, 0] };
+  let reversed = false;
+  for (let i = 0; i < 500; i++) {
+    const p = car.p;
+    tick(sim, i / 20, 0.05, { obstacles: [parked, behind] });
+    if (car.p[0] < -4) reversed = true;
+    assert(car.p[0] > behind.p[0] + 4.5);
+    if (Math.abs(parked.p[0] - car.p[0]) < 4.5) assert(parked.p[1] - car.p[1] >= 1.98);
+    assert(dist(p, car.p) < 0.8);
+  }
+  assert(reversed && car.p[0] > 26);
+  assert.equal(car.trips, 1);
+  assert.equal(car.edge, exit);
+});
+
+test('priority at staggered bays is decided by the lead vehicles, even with older cars behind', () => {
+  const { sim, edges } = setup([main]);
+  const row = [
+    { p: [5.42, 2.94], u: [-Math.cos(0.02), Math.sin(0.02)], curb: true },
+    { p: [-5.58, -3.03], u: [Math.cos(0.07), -Math.sin(0.07)], curb: true }
+  ];
+  const left = edges.find(east),
+    right = edges.find(e => !east(e));
+  const a = sim.enter(left, 229.61),
+    b = sim.enter(right, 229.61);
+  const first = sim.enter(left, 235.58),
+    second = sim.enter(right, 235.58);
+  tick(sim, 0, 32, { obstacles: row });
+  assert(first.p[0] > a.p[0] && second.p[0] < b.p[0]);
+  assert(a.p[0] > 24 && b.p[0] < -24);
+});
+
+test('a walker turning back at a blind bend retraces the clear side of the corner', () => {
+  const { sim, edges } = setup([
+    road(
+      'bend',
+      [
+        [-30, 0],
+        [0, 0],
+        [0, 30]
+      ],
+      { highway: 'footway' }
+    )
+  ]);
+  const incoming = edges.find(east);
+  const person = sim.enter(incoming, incoming.len - 3, { speed: 1.1 });
+  let closest = -Infinity;
+  for (let i = 0; i < 170; i++) {
+    tick(sim, i / 20, 0.05, { walkable: p => p[0] < -0.31 });
+    closest = Math.max(closest, person.p[0]);
+  }
+  assert(closest < -0.31 && closest > -0.44);
+  assert(person.p[0] < -2 && person.u[0] < -0.9);
+});

@@ -99,6 +99,7 @@ const coreFiles = [
   'traffic-network',
   'street-demand',
   'street-archive',
+  'street-clearance',
   'street-life',
   'path'
 ];

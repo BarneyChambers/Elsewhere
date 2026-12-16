@@ -1,4 +1,4 @@
-import { centerBox, clamp, dist, dot, hits, key, lerp, normal, pad, sub, unit } from './math.js';
+import { add, segDist2, centerBox, clamp, dist, dot, hits, key, lerp, normal, pad, sub, unit } from './math.js';
 import { levelAt, motorwayConflict, nodeLines } from './topology.js';
 import { approaches, direction, driveable, roadWidth } from './traffic-rules.js';
 import { vergeSurvey } from './street-parking.js';
@@ -51,6 +51,26 @@ const laneKey = (p, level, walk) => (walk ? 'w' : 'r') + key(p, 100) + (level ? 
 
 function inboundAt(arms, u) {
   return arms?.find(a => dot(a.u, u) < -0.98)?.timing;
+}
+
+// An offset pavement sometimes ends inside a different road at a fork.
+// A through path can cross that road. A walker turning around here needs
+// the distance to its kerb, even if that lies on the previous clipped edge.
+function kerbDistance(roads, a, b) {
+  const box = centerBox(b, 10),
+    u = unit(sub(a, b));
+  let clearance = 0;
+  for (const f of roads) {
+    if (!hits(f.box, box) || f.tags.bridge || f.tags.tunnel || +f.tags.layer) continue;
+    const half = (roadWidth(f.tags) || 6.2) / 2 + 0.52;
+    for (let i = 1; i < f.p.length; i++) {
+      const p = f.p[i - 1],
+        q = f.p[i];
+      if (segDist2(b, p, q) >= half * half) continue;
+      while (clearance < 18 && segDist2(add(b, u, clearance), p, q) < half * half) clearance += 0.25;
+    }
+  }
+  return clearance;
 }
 
 export function streetPatch(features, box) {
@@ -110,6 +130,10 @@ export function streetPatch(features, box) {
         const line = { a, b, way: f.id, h, kph, width, offset, one };
         if (t.name || t.ref) line.name = t.name || t.ref;
         if (walk) line.walk = true;
+        if (walk && t.footway === 'sidewalk' && !t.bridge && !t.tunnel && !+t.layer) {
+          line.walkStart = kerbDistance(roads, b, a);
+          line.walkEnd = kerbDistance(roads, a, b);
+        }
         if (t.bridge || t.tunnel) line.deck = t.bridge ? 1 : -1;
         if (la || lb) {
           line.la = la;
@@ -214,6 +238,8 @@ export class StreetNetwork {
           width: lane.width,
           priority: roadRanks[lane.h] || 0,
           walk: !!lane.walk,
+          walkStart: rev ? lane.walkEnd : lane.walkStart,
+          walkEnd: rev ? lane.walkStart : lane.walkEnd,
           deck: lane.deck,
           one: !!lane.one,
           control: rev ? lane.start : lane.end,
