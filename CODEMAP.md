@@ -39,12 +39,14 @@ Follow a row from left to right when making a change. These are reading orders. 
 
 | Change | Follow the code | Check it |
 | --- | --- | --- |
+| Estimate local harvests | [landscape](src/landscape.js) → [field survey](app/field-survey.js) → [ground survey](app/survey.js) → [3D · sectors](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/tiles.js) → [3D · inspection](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/inspection.js) | [field survey](tests/field-survey.test.js) · [3D · fieldwork](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/fieldwork.test.mjs) |
 | Survey an island crossing | [isles](src/isles.js) → [survey](src/isle-survey.js) → [grade](src/grade.js) → [island sections](app/isle-panel.js) → [3D islands](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/isles.js) | [surveys](tests/isles.test.js) · [playable levels](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/isles.test.mjs) |
 | Generate a district | [index](src/index.js) → [world](src/world.js) → [network](src/network.js) → [metro](src/metro.js) → [blocks](src/blocks.js) | [world](tests/world.test.js) · [neighbourhoods](tests/neighbourhoods.test.js) |
 | Draw a map frame | [viewer](app/viewer.js) → [worker](app/worker.js) → [display](src/display.js) → [frame-data](app/frame-data.js) → [render](src/render.js) | [frame-data](tests/frame-data.test.js) · [rendering](tests/rendering.test.js) |
 | Find a street address | [names](src/names.js) → [addresses](src/addresses.js) → [commerce](src/commerce.js) → [search](src/search.js) | [street-names](tests/street-names.test.js) · [addresses](tests/addresses.test.js) · [commerce](tests/commerce.test.js) |
 | Coordinate street traffic | [traffic rules](src/traffic-rules.js) → [detail](src/detail.js) → [path](src/path.js) | [traffic](tests/traffic.test.js) · [road repairs](tests/road-repairs.test.js) · [river junctions](tests/river-junctions.test.js) |
 | Connect streets and trains | [network](src/network.js) → [alignment](src/alignment.js) → [detail](src/detail.js) → [topology](src/topology.js) → [path](src/path.js) | [rail-crossings](tests/rail-crossings.test.js) · [transport](tests/transport.test.js) |
+| Check sharp turns at the edge of town | [city](src/city.js) → [fringe](src/fringe.js) → [topology](src/topology.js) → [3D · tiles](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/tiles.js) | [town-fringe](tests/town-fringe.test.js) · [mountain-districts](tests/mountain-districts.test.js) · [3D · roadbed](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/roadbed.test.mjs) |
 | Sample the ground | [geography](src/geography.js) → [relief](src/relief.js) → [drainage](src/drainage.js) → [grade](src/grade.js) → [world](src/world.js) → [3D · ground](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/ground.js) | [elevation](tests/elevation.test.js) · [3D · ground-surface](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/ground-surface.test.mjs) |
 | Add a split house and garden | [parcels](src/parcels.js) → [hillside-home](src/hillside-home.js) → [grade](src/grade.js) → [section](app/section.js) → [3D · hillside](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/hillside.js) | [elevation](tests/elevation.test.js) · [3D · hillside](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/hillside.test.mjs) |
 | Lay out S1, the arcade and the upper street | [interchange](src/interchange.js) → [interchange-panel](app/interchange-panel.js) → [3D · city-levels](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/city-levels.js) → [3D · monorail](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/monorail.js) | [interchange](tests/interchange.test.js) · [3D · interchange](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/interchange.test.mjs) |
@@ -222,7 +224,8 @@ Choose catchments and runway sites, protect approaches and construct airstrips, 
 
 Start the viewer, send work to its worker and reconstruct partial frames. Render features, labels and symbols. Survey a selected feature and show a section.
 
-- **Source** [app/shell.html](app/shell.html) · [app/theme.css](app/theme.css) · [app/viewer.js](app/viewer.js) · [app/worker.js](app/worker.js) · [app/frame-data.js](app/frame-data.js) · [app/survey.js](app/survey.js) · [display](src/display.js) · [render](src/render.js)
+- **Source** [app/shell.html](app/shell.html) · [app/theme.css](app/theme.css) · [app/viewer.js](app/viewer.js) · [app/worker.js](app/worker.js) · [app/frame-data.js](app/frame-data.js) · [app/survey.js](app/survey.js) · [field survey](app/field-survey.js) · [display](src/display.js) · [render](src/render.js)
+- **Tests** [field survey](tests/field-survey.test.js)
 - **Source** [style](src/style.js)
 - **Tests** [display](tests/display.test.js) · [display-relief](tests/display-relief.test.js) · [display-slots](tests/display-slots.test.js) · [frame-data](tests/frame-data.test.js) · [overview](tests/overview.test.js) · [overview-hamlet](tests/overview-hamlet.test.js) · [overview-industry](tests/overview-industry.test.js) · [regional-park-labels](tests/regional-park-labels.test.js)
 - **Tests** [render-paths](tests/render-paths.test.js) · [rendering](tests/rendering.test.js) · [symbols](tests/symbols.test.js) · [browser.cjs](tests/browser.cjs) · [layers.cjs](tests/layers.cjs) · [map-text.cjs](tests/map-text.cjs) · [place-links.cjs](tests/place-links.cjs) · [surveys.cjs](tests/surveys.cjs)
@@ -246,7 +249,7 @@ Build the offline app. Compare the source checkout with the 3D gitlink and submo
 - **Tests** [pair](tests/pair.test.js) · [codemap](tests/codemap.test.js)
 - **Tools** [build](tools/build.mjs) · [pair](tools/pair.mjs) · [publish-pair](tools/publish-pair.mjs) · [codemap](tools/codemap.mjs)
 - **Docs** [README.md](README.md) · [AGENTS.md](AGENTS.md) · [CODEMAP.md](CODEMAP.md)
-- **Project** [.gitignore](.gitignore) · [.gitattributes](.gitattributes) · [.mailmap](.mailmap) · [.prettierignore](.prettierignore) · [.prettierrc.json](.prettierrc.json) · [package.json](package.json)
+- **Project** [.gitignore](.gitignore) · [.gitattributes](.gitattributes) · [.mailmap](.mailmap) · [.prettierignore](.prettierignore) · [.prettierrc.json](.prettierrc.json) · [package.json](package.json) · [Published pair](.github/workflows/paired.yml)
 
 ### Review and benchmarks
 

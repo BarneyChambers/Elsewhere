@@ -60,9 +60,84 @@ test('Fairport’s four northern streets reach town in both directions without f
   assert.ok(shore && pathfind(graph, t.p, shore.p[0], { maxSnap: 0.05 }));
 });
 
+test('the two valley roads at Yarovka turn into town instead of doubling back through empty fields', () => {
+  const w = new World('Sable-15INVYF'),
+    tip = [8496621.69, -11855311.86],
+    ends = [
+      [8496381.457, -11854658.499],
+      [8496302.821, -11854800.116]
+    ];
+  const prefix = 'p1/541/-755/spine/';
+  const crop = centerBox(tip, 150);
+  for (const fs of [w.query(crop, 19), extract(w, crop, { zoom: 18 }).features])
+    assert.ok(!fs.some(f => f.id.startsWith(prefix)), 'the old tip still has road or pavement');
+
+  w.clear();
+  const roads = w.query(centerBox(tip, 1000), 13, { roadsOnly: true });
+  for (const [i, p] of ends.entries()) {
+    const f = roads.find(f => f.id === prefix + i);
+    assert.ok(f && dist(f.p[0], p) < 0.01, 'stop at the first side street');
+    const near = w.query(centerBox(p, 20), 19).find(g => g.id === f.id);
+    assert.deepEqual(near.p, f.p);
+  }
+  for (const mode of ['drive', 'walk']) {
+    const graph = roadGraph(roads, { mode });
+    for (const p of ends) {
+      const turn = graph.nodes.find(n => dist(n.p, p) < 0.01);
+      assert.equal(turn.next.length, 2);
+      const [a, b] = turn.next.map(([i]) => unit(sub(graph.nodes[i].p, turn.p)));
+      assert.ok(dot(a, b) < 0.5, 'the remaining corner opens at least 60 degrees');
+    }
+    for (const [a, b] of [ends, ends.slice().reverse()]) {
+      const trip = pathfind(graph, a, b, { maxSnap: 0.01 });
+      assert.ok(trip && trip.metres < 500 && trip.ways.includes('p1/541/-755/btkpa7x~b/s'));
+    }
+  }
+});
+
 const limit = centerBox([0, 0], 900);
 const street = (key, p, attrs = {}) => line(key + '/s', p, { highway: 'residential', ...attrs });
 const field = (...roads) => ({ kind: 'meadow', roads });
+test('an empty return is measured past bends but never past a footpath or occupied frontage', () => {
+  const a = street('a', [
+      [0, 0],
+      [8, 90],
+      [24, 155],
+      [30, 200]
+    ]),
+    b = street('b', [
+      [30, 200],
+      [45, 130],
+      [60, 0]
+    ]),
+    link = street('link', [
+      [-10, 0],
+      [70, 0]
+    ]);
+  const local = [a, b],
+    blocks = [field(a, b)];
+  assert.deepEqual(retireEmptyEnds(local, blocks, [link], limit), []);
+  assert.deepEqual(retireEmptyEnds(local, blocks, [link], limit, { grade: 0.15 }), local);
+  const oneWay = street('link', link.p, { oneway: 'yes' });
+  assert.deepEqual(retireEmptyEnds(local, blocks, [oneWay], limit), local);
+  const walk = street(
+    'walk',
+    [
+      [8, 90],
+      [-30, 90]
+    ],
+    { highway: 'footway' }
+  );
+  const front = { kind: 'residential', roads: [a], ps: a.p.slice(0, 2) };
+  for (const plan of [
+    retireEmptyEnds(local, blocks, [link, walk], limit),
+    retireEmptyEnds(local, [...blocks, front], [link], limit)
+  ]) {
+    assert.equal(plan.length, 1);
+    assert.deepEqual(plan[0].p, a.p.slice(0, 2));
+  }
+});
+
 test('a shortcut across two empty arms must be a public, two-way connection', () => {
   const a = street('a', [
       [0, 0],

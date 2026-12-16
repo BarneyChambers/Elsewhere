@@ -55,6 +55,15 @@ function siteFacts(site) {
   }
   bar('Fresh water', site.resources.freshWater);
   if (site.resources.marine) bar('Marine access', site.resources.marine);
+
+  const field = fieldSurvey(lookupWorld, site.p);
+  const estimates = el('dl');
+  for (const [label, value] of fieldRows(field)) estimates.append(el('dt', null, label), el('dd', null, value));
+  data.append(
+    el('h3', null, 'Fieldwork · 128 m square'),
+    el('small', null, 'Estimates for outdoor beds, wild plants and fishing water where present.'),
+    estimates
+  );
 }
 
 // Leave the inspector and toolbar clear of the selected line. The narrow
