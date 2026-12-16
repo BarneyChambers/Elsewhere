@@ -10,6 +10,8 @@ In the atlas, open **Places → Outer Isles** and select a numbered stop. In Els
 
 For a terrain change, check the surface and any structures above or below it. For a network, travel both ways across a sector boundary. Compare the same feature ID in the standalone atlas, the embedded viewer and the game before publishing a pair.
 
+For ordinary streets and homes, follow [architectural generation](../architecture/Architecture.md) from the [lot rules](../src/fabric.js) into [building geometry](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/buildings.js). Compare the [atlas checks](../tests/fabric.test.js) with the [3D seed renders](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/architecture-integration.test.mjs).
+
 ## Geography index
 
 ### Valleys and rock

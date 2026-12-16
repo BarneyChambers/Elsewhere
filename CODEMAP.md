@@ -165,6 +165,11 @@ Select language, place and street names, boundaries and labels. Resolve addresse
 
 Reserve corridors and sites. Fit parcels, homes, courtyard gardens and landmarks, then choose a regional architecture.
 
+- **Source** [fabric](src/fabric.js) · [roof details](src/roof-details.js) · [roof terraces](src/roof-life.js) · [masonry](src/masonry.js) · [stair concepts](src/stair-concepts.js)
+- **Tools** [study parcels](tools/fabric-lab.mjs) · [coverage builder](tools/fabric-coverage.mjs) · [diversity](tools/fabric-diversity.mjs) · [Getty importer](architecture/import_aat.py) · [evidence importer](architecture/import_evidence.py)
+- **Tests** [fabric](tests/fabric.test.js) · [ontology](architecture/test_aat.py)
+- **Assets** [Getty graph](architecture/ontology.json.gz) · [evidence](architecture/evidence.json.gz) · [coverage](architecture/coverage.json.gz)
+- **Docs** [Architecture](architecture/Architecture.md) · [Ontology](architecture/ONTOLOGY.md)
 - **Source** [blocks](src/blocks.js) · [parcels](src/parcels.js) · [architecture](src/architecture.js) · [landmarks](src/landmarks.js) · [app/architecture.js](app/architecture.js)
 - **Tests** [architecture](tests/architecture.test.js) · [courtyards](tests/courtyards.test.js) · [frontage-depth](tests/frontage-depth.test.js) · [garden-approach](tests/garden-approach.test.js) · [historic-junctions](tests/historic-junctions.test.js) · [housing-audit](tests/housing-audit.test.js) · [landmarks](tests/landmarks.test.js) · [museum-walks](tests/museum-walks.test.js)
 - **Tests** [parking](tests/parking.test.js) · [plots](tests/plots.test.js) · [private-gardens](tests/private-gardens.test.js) · [residence-doors](tests/residence-doors.test.js) · [residence-garden](tests/residence-garden.test.js) · [residential-access](tests/residential-access.test.js) · [school-entrances](tests/school-entrances.test.js) · [school-grounds](tests/school-grounds.test.js)

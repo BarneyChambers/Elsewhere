@@ -1612,6 +1612,24 @@ function inspectFeature(f, back = null, selection = null) {
   const list = $('tags');
   list.replaceChildren();
   for (const [k, v] of Object.entries(f.tags)) {
+    if (k === 'elsewhere:fabric') {
+      const d = fabricFor(f.tags);
+      for (const key of ['type', 'tradition', 'year', 'plan', 'foundation', 'structure', 'window', 'portal', 'balcony', 'ornament', 'outlet']) {
+        if (d[key] === 'none' || d[key] === 'inherited') continue;
+        const dd = el('dd', null, String(d[key]).replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase());
+        const id = fabricCatalog[key]?.[d[key]];
+        if (Number.isInteger(id)) {
+          const link = el('a', null, ' AAT ' + id);
+          link.href = 'https://vocab.getty.edu/aat/' + id;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          dd.append(link);
+        }
+        list.append(el('dt', null, key === 'year' ? 'Estimated year' : key), dd);
+      }
+      if (d.renovated) list.append(el('dt', null, 'Alterations'), el('dd', null, 'Repaired facade'));
+      continue;
+    }
     list.append(el('dt', null, k), el('dd', null, v));
   }
   $('centre').textContent = nation
