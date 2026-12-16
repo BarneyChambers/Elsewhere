@@ -1,4 +1,5 @@
 import { karstIn } from './karst.js';
+import { waterscapesIn } from './waterscapes.js';
 import { canyonIn } from './canyons.js';
 import { sedimentCoast } from './sediment.js';
 import { metroOverlap } from './growth.js';
@@ -440,11 +441,13 @@ export function countryside(w, b, z, towns, roads, corridors, reserved, mode = '
   // A field centred on a dry ridge is still cut off by tidal water.
   // Reserve the full survey, including salt grass, for every crop.
   const delta = sedimentCoast(w);
+  const wetlands = waterscapesIn(w, pad(b, fieldReach + 3300));
   const occupied = box =>
+    wetlands.some(site => hits(site.claim?.box || site.box, box)) ||
     canyons.some(site => site.reserve.some(b => hits(b, box))) ||
     (delta && hits(delta.box, box) && delta.deposits.some(d => hits(d.range, box))) ||
     limestone.some(({ p }) => dist2(p, [clamp(p[0], box[0], box[2]), clamp(p[1], box[1], box[3])]) < 1090 ** 2);
-  if (canyons.length || limestone.length || (delta && hits(delta.box, pad(b, fieldReach + 3300)))) {
+  if (wetlands.length || canyons.length || limestone.length || (delta && hits(delta.box, pad(b, fieldReach + 3300)))) {
     const built = reserved;
     reserved = (ps, box) => occupied(box) || built?.(ps, box);
   }

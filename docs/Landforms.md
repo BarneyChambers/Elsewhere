@@ -63,3 +63,13 @@ if (main) {
 ```
 
 Tracing the parent follows the branch with the largest share. Selecting a branch preserves that choice. The shared upstream reach remains the basin identifier for all of the outlets. Crops and vector exports retain the tidal channel tags.
+
+## Rivers and coasts
+
+Choose **Halcyon → Places → Landforms**. Select a named survey, then drag its slider or use the arrow keys. The map previews the extent of water in blue. The reading gives the area newly covered. This preview leaves the clock in a running game alone.
+
+- **Marstead Braids** divides the existing river around four shingle bars. Follow a side channel to its join, then look for the isolated, reed-lined crescent at **Marstead Oxbow**. At **Marstead Flood Meadows**, a low backswamp floods before either meadow. Raised levees stay above the water.
+- **Birchway Estuary** opens between salt marshes. **Birchway Lagoon** lies behind a recurved spit. Start **Birchway Spit** on the tied island and follow the tombolo to shore. At **Birchway Flats**, watch the exposed mud disappear before the marsh fringes. The creeks stay wet.
+- **Kaldvik Fjord** has a rock sill near its mouth and a deep basin between steep walls. Move along its axis to compare soundings. The starting ledge overlooks the water.
+
+World.waterscapeDestinations() returns the named walks. World.waterscapesIn(box) returns intersecting surveys. Coordinates are east and south metres. The terrain and habitat queries give the low-water reference surface. A water sample reports the surface elevation and depth separately. In 3D the tide repeats every 744 game minutes and the flood peaks halfway through a six-day cycle. These cycles wet surveyed bands at fixed thresholds. They do not model currents or erosion.

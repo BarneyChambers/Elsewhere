@@ -505,7 +505,7 @@ function nearestDitch(s, x, y, margin) {
   }
   return channel ? { channel, bankDistance: best } : null;
 }
-function tidalSample(w, x, y) {
+function lowlandSample(w, x, y) {
   const f = localLowland(w, x, y);
   if (!f) return;
   const [a, b] = lowlandLocal(f, x, y);
@@ -542,7 +542,7 @@ function tidalSample(w, x, y) {
   return { s, a, b, h, wet };
 }
 export function polderGround(w, x, y, h) {
-  return tidalSample(w, x, y)?.h ?? h;
+  return lowlandSample(w, x, y)?.h ?? h;
 }
 export function polderWater(w, x, y, margin = 180) {
   const f = localLowland(w, x, y);
@@ -566,7 +566,7 @@ export function polderWater(w, x, y, margin = 180) {
   };
 }
 export function polderTerrain(w, x, y, base) {
-  const q = tidalSample(w, x, y);
+  const q = lowlandSample(w, x, y);
   if (!q) return;
   const { s, h, wet, a } = q;
   const f = wet?.bankDistance <= 1e-6 ? wet.channel.f : null;

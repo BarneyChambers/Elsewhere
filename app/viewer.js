@@ -357,6 +357,8 @@ function paintOverlay() {
         }
       }
     }
+    if (f.waterscape && surveyStage && layers.waterways !== false)
+      drawWaterscapes(ctx, shot.fs.filter(q => q.waterscape?.id === f.waterscape.id && enabledOnMap(q, layers)), screen, 1 / metersPerPixel(state.z), surveyStage);
     if (f.canyon) paintCanyonCut(ctx, f.canyon);
     const pin = canyonCursor || riverPoint || airportPoint;
     if (pin) {
@@ -1413,7 +1415,7 @@ function hitTest(p) {
       )
         score = 23;
     } else if (contains(p, f.p) && !f.holes?.some(h => contains(p, h))) {
-      score = f.landmark ? 7 : t.building || (f.yard && f.yard.type !== 'lot') ? 11 : f.yard ? 24 : 30 + Math.log(Math.max(1, Math.abs(area(f.p))));
+      score = f.waterscape ? 18 + Math.log(Math.max(1, Math.abs(area(f.p)))) / 2 : f.landmark ? 7 : t.building || (f.yard && f.yard.type !== 'lot') ? 11 : f.yard ? 24 : 30 + Math.log(Math.max(1, Math.abs(area(f.p))));
     }
     if (f.transit && f.kind === 'line' && !['access', 'transfer', 'boarding'].includes(f.transit.kind)) score -= 2;
     if (score < best) {
@@ -1459,7 +1461,7 @@ function inspectFeature(f, back = null, selection = null) {
   $('station-stops').hidden = true;
   $('station-stops').replaceChildren();
   $('inspect').scrollTop = 0;
-  const channel = f.canyon
+  const channel = f.waterscape ? null : f.canyon
     ? f.canyon.channel
     : f.fall
       ? f.channel
@@ -1478,7 +1480,7 @@ function inspectFeature(f, back = null, selection = null) {
   const profile = river || (hillside && hillside.max - hillside.min >= 15 ? hillside : null);
   const aviation = inspectAirport(f);
   const illustrated = !!(
-    landmark || split || transit || f.fall || f.canyon || f.karst || f.delta ||
+    landmark || split || transit || f.fall || f.canyon || f.waterscape || f.karst || f.delta ||
     f.port || f.campus || f.hydro || f.polder || f.abbey || f.ghost || f.yard
   );
   $('inspect').classList.toggle('has-facts', illustrated || !!profile || aviation);
@@ -1534,6 +1536,9 @@ function inspectFeature(f, back = null, selection = null) {
   } else if (f.fall) {
     $('tag-group').open = false;
     inspectWaterfall(f, river);
+  } else if (f.waterscape) {
+    $('tag-group').open = false;
+    inspectWaterscape(f);
   } else if (f.canyon) {
     $('tag-group').open = false;
     inspectCanyon(f, selection);

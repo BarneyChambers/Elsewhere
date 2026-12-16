@@ -1,3 +1,5 @@
+import { fjordMargin } from './fjord.js';
+import { tidalMargin } from './tidelands.js';
 import { sedimentMargin } from './sediment.js';
 import { reclaimedMargin } from './lowlands.js';
 // Continent-scale relief and guaranteed sample landscapes. Dimensions below are
@@ -284,18 +286,17 @@ function continentalSample(w, x, y, thresholdOnly, terrain = false, limit = Infi
   const local = v * localScale;
   return (riseLimit * local) / mix(riseLimit, local, weight);
 }
+// Apply the same shoreline to altitude, sea polygons and point queries.
+function surveyedMargin(w, x, y, raw, height = false) {
+  const coast = reclaimedMargin(w, x, y, sedimentMargin(w, x, y, raw, height), height);
+  return fjordMargin(w, x, y, tidalMargin(w, x, y, coast, height), height);
+}
 // Preserve the sign of the original shore. Negative values denote water.
 export function coastalCeiling(w, x, y, limit) {
-  return reclaimedMargin(
-    w,
-    x,
-    y,
-    sedimentMargin(w, x, y, continentalSample(w, x, y, false, true, limit), true),
-    true
-  );
+  return surveyedMargin(w, x, y, continentalSample(w, x, y, false, true, limit), true);
 }
 export function continentalField(w, x, y) {
-  return reclaimedMargin(w, x, y, sedimentMargin(w, x, y, basinField(w, x, y)));
+  return surveyedMargin(w, x, y, basinField(w, x, y));
 }
 // Compute runoff and the old mouth before adding any alluvial islands.
 export function basinField(w, x, y) {
@@ -418,7 +419,7 @@ export function coastalWater(w, x, y) {
   return body.startsWith('lake/') ? 'lake' : body;
 }
 export function shoreMarginAt(w, p) {
-  return reclaimedMargin(w, p[0], p[1], sedimentMargin(w, p[0], p[1], continentalSample(w, p[0], p[1], true)));
+  return surveyedMargin(w, p[0], p[1], continentalSample(w, p[0], p[1], true));
 }
 // Find the first dry-to-wet crossing on a ray. Used for promenades, headlands,
 // fishing villages and harbour structures independently of the display zoom.

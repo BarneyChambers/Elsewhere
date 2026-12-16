@@ -451,6 +451,11 @@ function texture(ctx, cls, sx, sy) {
 // a business marker from the building that contains it.
 function enabledOnMap(f, layers) {
   const t = f.tags;
+  if (f.waterscape) {
+    if (f.kind === 'point') return layers.pois !== false;
+    if (t.waterway || t.natural === 'water' || t.natural === 'bay') return layers.waterways !== false;
+    return layers.land !== false;
+  }
   if (f.canyon) {
     const { part } = f.canyon;
     if (f.kind === 'point' && layers.pois === false) return false;
@@ -502,6 +507,48 @@ function enabledOnMap(f, layers) {
   )
     return layers.roads !== false;
   return layers.pois !== false;
+}
+// Transparent bays retain the coastal relief. A dashed blue line marks
+// the high-water limits even when the low-water view is selected.
+function drawWaterscapes(ctx, features, project, px, stage = null) {
+  const colours = {
+    bar: '#ded2b5', bank: '#88c3dd', oxbow: '#74b6cb', levee: '#c9d59b',
+    meadow: '#cee2ae', backswamp: '#91c2aa', reeds: '#90b399', mudflat: '#c6b59a',
+    saltmarsh: '#a6c7a3', marsh_edge: '#9eb59c', spit: '#f3dfae', tombolo: '#efd999',
+    tied_island: '#bcb7ae', lagoon: '#53c7bb80', inlet: '#2c83a76b', estuary: '#57b3bb85'
+  };
+  ctx.save();
+  ctx.lineJoin = 'round';
+  const order = f => f.tags.natural === 'bay' ? 0 : f.kind === 'area' ? 1 : 2;
+  for (const f of features.slice().sort((a, b) => order(a) - order(b))) {
+    const { part, inundation } = f.waterscape;
+    if (stage !== null && !(inundation <= stage)) continue;
+    ctx.beginPath();
+    if (f.kind === 'point') {
+      ctx.arc(...project(f.p[0]), part === 'peak' ? 3.3 : 5, 0, Math.PI * 2);
+      ctx.fillStyle = part === 'peak' ? '#846c5b' : '#155c75';
+      ctx.strokeStyle = 'white';
+      ctx.lineWidth = 2;
+      ctx.fill();
+    } else {
+      for (const p of f.p) ctx.lineTo(...project(p));
+      if (f.kind === 'area') {
+        ctx.closePath();
+        ctx.fillStyle = stage !== null ? '#489fbed9' : colours[part] || '#afc9aa';
+        ctx.fill();
+        ctx.strokeStyle = inundation ? '#427e91' : '#31565451';
+        ctx.lineWidth = inundation ? 1 : 0.7;
+        if (inundation) ctx.setLineDash([4, 3]);
+      } else {
+        const cliff = part === 'cliff';
+        ctx.lineWidth = cliff ? 2.2 : Math.max(1.3, (f.width || 2) * px * 0.48);
+        ctx.strokeStyle = cliff ? '#806f63' : part === 'thread' ? '#82bdda' : '#498eae80';
+      }
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  ctx.restore();
 }
 export function renderMap(ctx, features, camera, opts = {}) {
   const { x, y, z, w, h } = camera,
@@ -589,6 +636,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   const sediment = [],
+    surveys = [],
     canyons = [],
     karst = [],
     terraces = [],
@@ -596,6 +644,10 @@ export function renderMap(ctx, features, camera, opts = {}) {
   for (const f of features) {
     if (!hits(keep, f.box) || !enabledOnMap(f, layers)) continue;
     const t = f.tags;
+    if (f.waterscape) {
+      surveys.push(f);
+      continue;
+    }
     if (f.canyon) {
       canyons.push(f);
       continue;
@@ -1258,6 +1310,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
   // Branches pass through the sea sheets. The marsh bands sit below the
   // sheets so that the actual shore clips them, the channels above.
   if (sediment.length) drawSediment(ctx, sediment, project, px, z, true);
+  if (surveys.length) drawWaterscapes(ctx, surveys, project, px);
   for (const f of waterLanes) {
     const main = f.tags.aeroway === 'runway',
       width = main ? 1.5 : 1;
@@ -1411,6 +1464,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
   if (layers.labels !== false || (z >= 16 && layers.roads !== false))
     drawLabels(ctx, {
       sediment,
+      surveys,
       canyons,
       karst,
       transit,
@@ -2375,6 +2429,7 @@ function drawLabels(
   ctx,
   {
     sediment,
+    surveys,
     canyons,
     karst,
     transit,
@@ -2589,6 +2644,20 @@ function drawLabels(
       if (!reserve(u, v, width, 15, 4)) continue;
       label(title, u, v, '#69371e', 3.5, '#fffdf3ed');
       placeLabels?.push({ feature: f, box: centerBox([u, v], width / 2, 9) });
+      break;
+    }
+  }
+  for (const f of surveys.slice().sort((a, b) => !!b.waterscape.facts - !!a.waterscape.facts)) {
+    const main = !!f.waterscape.facts, title = f.tags.name;
+    if (!title || (!main && (z < 14.6 || ['bank', 'marsh_edge', 'inlet'].includes(f.waterscape.part)))) continue;
+    const [x, y] = project(f.kind === 'point' ? f.p[0] : f.waterscape.centre);
+    if (!inside([x, y], view)) continue;
+    textStyle(main ? 14 : 11.5, main ? 650 : 500, true);
+    const width = ctx.measureText(title).width;
+    for (const off of f.kind === 'point' ? [-16, 16] : [0, -18, 18]) {
+      if (!reserve(x, y + off, width, 15, 4)) continue;
+      label(title, x, y + off, '#195f70', 3.6, '#fffcf4eb');
+      placeLabels?.push({ feature: f, box: centerBox([x, y + off], width / 2, 9) });
       break;
     }
   }

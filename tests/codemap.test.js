@@ -15,7 +15,11 @@ test('every atlas source, test, tool and supporting path has a home in the code 
     Array.from({ length: 100 }, (_, i) => i + 1)
   );
   assert.equal(new Set(ideas.map(t => t.topic)).size, 10);
-  assert.equal(ideas.filter(t => t.status === 'Visit').length, 28);
+  assert.equal(ideas.filter(t => t.status === 'Visit').length, 36);
+  assert.deepEqual(
+    ideas.filter(t => t.steps.includes('atlas/src/waterscapes.js')).map(t => t.number),
+    [12, 13, 14, 15, 16, 18, 19, 20]
+  );
   const utilities = ideas.filter(t => t.steps.includes('atlas/src/utilities.js'));
   assert.deepEqual(utilities.map(t => t.number), [71, 72, 73, 74, 76, 77, 78, 79, 80, 87]);
   for (const route of utilities) {

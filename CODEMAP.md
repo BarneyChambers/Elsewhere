@@ -73,6 +73,13 @@ The interactive map is built in the game checkout by [the paired indexer](https:
 
 Each file has one home below. A link to a folder includes its supporting files. Open the offline code map to search individual paths, definitions and test names.
 
+### Floodplains and tidal surveys
+
+Follow a branch back to the river, sample a flood band, or compare a fjord sounding with the relief and the playable surface.
+
+- **Source** [waterscapes](src/waterscapes.js) · [floodplain](src/floodplain.js) · [tidelands](src/tidelands.js) · [fjord](src/fjord.js) · [interactive survey](app/waterscape-panel.js)
+- **Tests** [waterscapes](tests/waterscapes.test.js) · [floodplain](tests/floodplain.test.js) · [tidelands](tests/tidelands.test.js) · [fjord](tests/fjord.test.js)
+
 ### World and geometry
 
 Start with the public exports and World. Query features in east and south metres, intersect rings and bounds, and compare results across scales.

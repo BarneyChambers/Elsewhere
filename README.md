@@ -99,6 +99,8 @@ Choose **Places → Mountain roads** and follow a hairpin up the hillside. Click
 
 [![An unbroken forest between rocky ridges on Jacaranda](docs/images/remote-forest.webp)](docs/Wilderness.md)
 
+Open **Places → Landforms** on Halcyon for eight new [river and coastal walks](docs/Landforms.md). Preview flooding on the Marstead, follow the tide across Birchway Flats or sound the depths of Kaldvik Fjord. The same starts are in **Postcards → River bends** and **Sea inlets** in Elsewhere 3D.
+
 Visit [Niederstadt Narrows or Banyu Raya Gorge](docs/Landforms.md) in **Places → Landforms**. Move the slider across the valley to match each height with its place on the map. In Elsewhere 3D, open **Postcards → Canyons** for six views on the same terrain.
 
 In **Places → Landforms**, look for **Waterfalls**. Compare the drop, bedrock and wet width of six forms in Halcyon. Click a pool or fall to read its section, then follow its stream. The matching 3D starts are in **Postcards → Waterfalls**. [Read the survey](docs/Headwaters.md).

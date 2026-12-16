@@ -1,3 +1,4 @@
+import { surveyedTerrain } from './waterscapes.js';
 import { distributaryAt, distributaryProfile, sedimentCoast, depositAt } from './sediment.js';
 import { karstProfile, karstWater, karstHeight, karstAt } from './karst.js';
 import { canyonAt, canyonHeight, canyonSample } from './canyons.js';
@@ -1335,6 +1336,9 @@ export function watercourseAt(w, x, y) {
   return poolWater(w, x, y) || karstWater(w, x, y) || distributaryAt(w, x, y) || sampleWater(w, x, y, null);
 }
 export function terrainAt(w, x, y) {
+  return surveyedTerrain(w, x, y, surfaceTerrain(w, x, y));
+}
+function surfaceTerrain(w, x, y) {
   const t = basinTerrain(w, x, y);
   const polder = polderTerrain(w, x, y, t);
   if (polder) return polder;

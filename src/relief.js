@@ -1,4 +1,5 @@
 import { karstHeight, karstIn } from './karst.js';
+import { waterscapesIn, sampleWaterscape } from './waterscapes.js';
 import { canyonHeight, canyonIn } from './canyons.js';
 // Climate fields are evaluated in world metres. The raster uses one shared
 // sample grid for each resolution and a one-sample halo for slope shading.
@@ -267,6 +268,7 @@ function shoreGrid(w, i, j, step, stride) {
 function reliefBlock(w, i, j, step) {
   const ceiling = step < 183 ? shoreGrid(w, i, j, step, step < 20 ? 8 : step < 60 ? 4 : 2) : null;
   const scale = RELIEF_SIZE * step;
+  const wetlands = step < 183 ? waterscapesIn(w, [i * scale - step, j * scale - step, (i + 1) * scale, (j + 1) * scale]) : [];
   const canyons =
     step < 183 ? canyonIn(w, [i * scale - step, j * scale - step, (i + 1) * scale, (j + 1) * scale]) : [];
   const sites =
@@ -287,6 +289,7 @@ function reliefBlock(w, i, j, step) {
       let h = ceiling ? taper(raw, ceiling(x, y), a.height) : raw;
       for (const site of sites) h = karstHeight(site, wx, wy, h);
       for (const site of canyons) h = canyonHeight(site, wx, wy, h);
+      for (const site of wetlands) h = sampleWaterscape(site, wx, wy, h)?.height ?? h;
       heights[x + 1] = h;
       last = h;
       if (x < 0 || y < 0) continue;

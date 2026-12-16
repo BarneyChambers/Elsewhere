@@ -4,6 +4,7 @@ import { lowlandFrame, reclaimedCoast, pumpedRoute, lowlandDestinations } from '
 import { workingPort, portDestinations } from './port.js';
 import { universityDestinations } from './university.js';
 import { karstIn, karstDestinations, karstAt, primaryKarst } from './karst.js';
+import { waterscapesIn, waterscapeAt, sampleWaterscape, waterscapeDestinations } from './waterscapes.js';
 import { canyonIn, canyonDestinations, canyonAt, primaryCanyon } from './canyons.js';
 import { abbeyDestinations } from './abbey.js';
 import { utilitiesIn, utilityAt, primaryUtilities, utilityDestinations } from './utilities.js';
@@ -155,6 +156,7 @@ export class World {
       utilities: 96,
       limestone: 2048,
       canyonCells: 2048,
+      floodplainCells: 2048,
       places: 19800,
       conurbations: 9,
       shorelines: 40,
@@ -185,6 +187,7 @@ export class World {
     this.grade.clear();
     this._limestoneCell = null;
     this._canyonCell = null;
+    this._floodplainCell = null;
     this._ghostCell = null;
     this._utilityCell = null;
     this._hydroCell = null;
@@ -329,6 +332,10 @@ export class World {
     return damsIn(this, b);
   }
   watercourseAt(x, y) {
+    if (Number.isFinite(x) && Number.isFinite(y)) {
+      const s = sampleWaterscape(waterscapeAt(this, x, y), x, y);
+      if (s?.channel) return { id: s.channel, water: s.bankWater, elevation: s.bankLevel, bankDistance: s.bankDistance };
+    }
     return watercourseAt(this, x, y);
   }
   terrainAt(x, y) {
@@ -336,13 +343,18 @@ export class World {
   }
   groundAt(x, y) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) throw new TypeError('Expected world coordinates');
-    return this.grade.height(x, y);
+    const h = this.grade.height(x, y);
+    return sampleWaterscape(waterscapeAt(this, x, y), x, y, h)?.height ?? h;
   }
   elevationProfile(feature, index) {
     return elevationProfile(this.grade, feature, index);
   }
   habitatAt(x, y) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) throw new TypeError('Expected world coordinates');
+    if (waterscapeAt(this, x, y)) {
+      const t = this.terrainAt(x, y);
+      if (t.waterscape) return { natural: t.cover, water: t.water, biome: t.biome, height: t.elevation, fertile: 0, cultivation: 0 };
+    }
     if (land(this, x, y) < 0) {
       if (distributaryAt(this, x, y, 0))
         return { natural: 'water', water: 'river', biome: 'ocean', tidal: true, height: 0, fertile: 0 };
@@ -390,12 +402,19 @@ export class World {
     }
     return cover;
   }
+  waterscapesIn(box) {
+    return waterscapesIn(this, box);
+  }
+  waterscapeDestinations() {
+    return (this._waterscapeDestinations ??= waterscapeDestinations(this));
+  }
   landformDestinations() {
     return (this._landformDestinations ??= [
       ...this.karstDestinations(),
       ...this.coastalDestinations(),
       ...this.waterfallDestinations(),
-      ...this.canyonDestinations()
+      ...this.canyonDestinations(),
+      ...this.waterscapeDestinations()
     ]);
   }
   waterfallDestinations() {
@@ -499,6 +518,8 @@ export class World {
       throw new RangeError('Invalid drainage window');
     const ways = rivers(this, b, clamp(Math.floor(z), 6, 20));
     if (z >= 12) for (const k of karstIn(this, b)) for (const f of k.channels) if (hits(f.box, b)) ways.push(f);
+    if (z >= 12) for (const s of waterscapesIn(this, b))
+      for (const f of s.features) if (f.tags.waterway && hits(f.box, b)) ways.push(f);
     return ways;
   }
   nearby(origin, query, options) {
@@ -773,6 +794,7 @@ export class World {
           t.natural !== 'peak' &&
           !f.karst &&
           !f.canyon &&
+          !f.waterscape &&
           !f.hydro &&
           !f.polder &&
           !f.abbey &&
@@ -895,6 +917,8 @@ export class World {
             .filter(Boolean)
         : [];
     for (const a of abbeys) if (hits(a.box, b)) for (const f of a.parts) append(f);
+    if (z >= 11 && !opts.roadsOnly && !opts.poisOnly)
+      for (const site of waterscapesIn(this, b)) for (const f of site.features) append(f);
     const utilities = z >= 12 ? utilitiesIn(this, pad(b, 2100)) : [];
     for (const s of utilities) if (hits(s.box, b)) for (const f of s.parts) append(f);
     const ghosts = z >= 11 ? ghostTownsIn(this, pad(b, 2100)) : [];

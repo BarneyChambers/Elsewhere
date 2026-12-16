@@ -11,6 +11,7 @@ export { landmarkKinds } from './landmarks.js';
 export { profiles } from './names.js';
 export { isOpenAt } from './commerce.js';
 export { nearby, categoryOf, regionalCategory, categoryLabel, searchText } from './search.js';
+export { waterCycle, waterStage, sampleWaterscape } from './waterscapes.js';
 export { terrainAt, traceRiver } from './drainage.js';
 export { contextAt } from './landscape.js';
 export { terrainRaster, biomePalette } from './relief.js';

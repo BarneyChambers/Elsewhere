@@ -1,4 +1,5 @@
 import { naturalCovers, coverScores } from './habitat.js';
+import { waterscapeAt } from './waterscapes.js';
 import { sedimentCoast } from './sediment.js';
 import { lowlandFrame } from './lowlands.js';
 import { climatePoint, rangeName } from './relief.js';
@@ -333,6 +334,7 @@ function fieldSheet(w, x, y, step, type, occupied) {
       // Tidal sediment has its own mapped vegetation bands. Never drape
       // the mainland forest across them or the intervening seawater.
       if (
+        waterscapeAt(w, a, b) ||
         ((coast && a >= coast.box[0] && a <= coast.box[2] && b >= coast.box[1] && b <= coast.box[3]) ||
           (reclaimed &&
             a >= reclaimed.box[0] &&
