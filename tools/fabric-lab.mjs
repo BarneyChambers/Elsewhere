@@ -5,6 +5,7 @@ import { gunzipSync } from 'node:zlib';
 import { pathToFileURL } from 'node:url';
 import { add, normal, pick, polygon, rectangle, roll } from '../src/math.js';
 import { regionalHouse } from '../src/architecture.js';
+import { courtVoid } from '../src/courts.js';
 import { designLot, fabricConcepts, fabricFor, joinFabric } from '../src/fabric.js';
 
 export const readArchive = name =>
@@ -28,13 +29,14 @@ export function studyParcel(seed, overrides = {}) {
   const h = overrides.depth ?? (enclosed ? 28 : 7.4) + r(17) * 8;
   const origin = overrides.origin ?? [0, 0], u = overrides.u ?? [1, 0], v = normal(u);
   const center = add(origin, v, h / 2);
-  const holes = enclosed ? [rectangle(center, u, w * 0.38, h * 0.43).reverse()] : undefined;
   const local = { type: choose(['rows', 'timber', 'stone', 'villas', 'courts', 'verandas'], 18) };
   const tags = { building: use, 'building:levels': String(levels),
     'building:material': choose(['wood', 'brick', 'plaster', 'stone'], 19),
     'roof:shape': choose(['gabled', 'hipped', 'pyramidal', 'half-hipped', 'flat'], 20),
     'roof:material': choose(['metal', 'slate', 'roof_tiles'], 21) };
   const envelope = rectangle(center, u, w, h);
+  const holes = enclosed ? [rectangle(center, u, w * 0.38, h * 0.43).reverse()]
+    : courtVoid(climate, seed, origin, u, v, w, h, attached, tags);
   const base = !holes && use === 'house' ? regionalHouse(local, seed, origin, u, v, w, h, attached, envelope) : envelope;
   const p = designLot(climate, seed, tags, origin, u, v, w, h, attached, base, holes, true);
   if (attached) {

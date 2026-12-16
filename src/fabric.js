@@ -4,6 +4,9 @@ import { climatePoint } from './relief.js';
 import { roofDetails } from './roof-details.js';
 import { roofLife } from './roof-life.js';
 import { masonryConcepts } from './masonry.js';
+import { courtConcepts } from './courts.js';
+import { rainConcepts } from './rain.js';
+import { entranceConcepts } from './entrance.js';
 
 // Getty IDs are the wire values. Local forms remain distinct until there is
 // an exact match. Never assign an ancestor's ID to a more specific form.
@@ -32,7 +35,8 @@ export const fabricCatalog = {
     house: 300005433, apartments: 300005707, warehouse: 300007722, industrial: 300006231,
     commercial: 300007043, retail: 300005361, roundhouse: 300458810, rondavel: 300045533,
     beehive: 300005447, ger: 300005701, logCabin: 300005605, courtyard: 300005449,
-    terrace: 300132989, suburban: 300005584, bungalow: 300005495, cottage: 300005500, stilt: 300005454
+    terrace: 300132989, suburban: 300005584, bungalow: 300005495, cottage: 300005500, stilt: 300005454,
+    riad: 300457665, haveli: 300457840
   },
   foundation: { plinth: 300001749, raft: 300000924, piers: 300444904, bank: 300002514, posts: 300000923 },
   structure: {
@@ -78,7 +82,8 @@ export function fabricConcepts(d) {
     else elements.push(c.vent, c.louver);
     if (d.type === 'beehive') elements.push(c.corbel);
   }
-  return [...new Set(elements.map(String).concat(roofDetails(d.roof, d.cover), roofLife(d), masonryConcepts(d)))];
+  return [...new Set(elements.map(String).concat(roofDetails(d.roof, d.cover), roofLife(d), masonryConcepts(d),
+    courtConcepts(d), rainConcepts(d), entranceConcepts(d)))];
 }
 
 // Joining a row is a block-wide operation after all of the lots are known.
@@ -124,6 +129,8 @@ export function fabricDefects(tags, holes) {
   const radial = ['cone', 'beehive', 'dome', 'tented'].includes(d.roof);
   if (radial !== (d.plan === 'radial') || (radial && (n !== 1 || d.window !== 'none'))) issues.push('round plan');
   if (!!holes?.length !== (d.plan === 'ring') || (holes?.length && d.roof !== 'flat')) issues.push('courtyard');
+  if (['riad', 'haveli'].includes(d.type) && (d.plan !== 'ring' || d.structure !== 'masonry' || n > 4))
+    issues.push('court house');
   if (n < 2 && d.balcony !== 'none') issues.push('balcony');
   if (['posts', 'piers'].includes(d.foundation) &&
       (n > 2 || !['timber', 'bamboo', 'braced', 'log'].includes(d.structure))) issues.push('supports');
@@ -208,7 +215,8 @@ export function designLot(context, seed, tags, origin, u, v, w, h, attached, ori
     Math.min(w, h) > 5.9 && h < 15 && chance(4) < (craft < 0.27 ? 0.47 : 0.1);
   // Keep established regional streets, including their specialised trim and
   // attics. New construction and conversions can occur on the same street.
-  if (!commission && !radial && !incremental && chance(5) < (works ? 0.33 : east || lang === 'ar' ? 0.6 : 0.39)) return original;
+  if (!commission && !radial && !incremental && !(holes && home) &&
+      chance(5) < (works ? 0.33 : east || lang === 'ar' ? 0.6 : 0.39)) return original;
 
   let type = home ? 'house' : use;
   let wall = tags['building:material'] || (works ? 'metal' : 'plaster');
@@ -236,7 +244,17 @@ export function designLot(context, seed, tags, origin, u, v, w, h, attached, ori
   } else if (holes || levels > 4 || use === 'commercial') {
     roof = 'flat'; cover = 'concrete'; structure = 'concrete';
     wall = use === 'commercial' && resources > 0.51 ? 'glass' : choose(['concrete', wall, 'plaster'], 9);
-    if (holes && home) type = 'courtyard';
+    if (holes && home) {
+      type = 'courtyard';
+      if (levels <= 4 && resources > 0.33 && !cold && (historic || year < 1960)) {
+        if (lang === 'ar' && wet < 0.62) type = 'riad';
+        if (south) type = 'haveli';
+        if (type !== 'courtyard') {
+          structure = 'masonry';
+          wall = type === 'riad' ? 'plaster' : 'stone';
+        }
+      }
+    }
   } else if (incremental) {
     roof = 'skillion'; cover = 'metal'; wall = choose(['metal', 'brick', 'wood'], 10);
     structure = wall === 'brick' ? 'masonry' : 'timber';
@@ -323,6 +341,8 @@ export function designLot(context, seed, tags, origin, u, v, w, h, attached, ori
   // A tradition is a relationship between details, never a nationality
   // assigned to the occupants. Preserve mixed streets and later alterations.
   d.tradition = 'none';
+  if (type === 'riad') Object.assign(d, { portal: 'pointed', ornament: 'tile', window: 'lattice' });
+  if (type === 'haveli') Object.assign(d, { tradition: 'southAsian', portal: 'pointed', ornament: 'corbel', window: 'jali' });
   if (type === 'ger') d.tradition = 'mongol';
   else if (!radial && !works) {
     if (wall === 'glass' && contemporary) {

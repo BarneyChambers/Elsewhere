@@ -166,6 +166,7 @@ Select language, place and street names, boundaries and labels. Resolve addresse
 Reserve corridors and sites. Fit parcels, homes, courtyard gardens and landmarks, then choose a regional architecture.
 
 - **Source** [fabric](src/fabric.js) · [roof details](src/roof-details.js) · [roof terraces](src/roof-life.js) · [masonry](src/masonry.js) · [stair concepts](src/stair-concepts.js)
+- **Source** [enclosed courts](src/courts.js) · [weather drainage](src/rain.js) · [entrance joinery](src/entrance.js)
 - **Tools** [study parcels](tools/fabric-lab.mjs) · [coverage builder](tools/fabric-coverage.mjs) · [diversity](tools/fabric-diversity.mjs) · [Getty importer](architecture/import_aat.py) · [evidence importer](architecture/import_evidence.py)
 - **Tests** [fabric](tests/fabric.test.js) · [ontology](architecture/test_aat.py)
 - **Assets** [Getty graph](architecture/ontology.json.gz) · [evidence](architecture/evidence.json.gz) · [coverage](architecture/coverage.json.gz)

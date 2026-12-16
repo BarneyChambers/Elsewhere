@@ -9,11 +9,15 @@ import { roofDetailCatalog } from '../src/roof-details.js';
 import { roofLifeCatalog } from '../src/roof-life.js';
 import { stairCatalog } from '../src/stair-concepts.js';
 import { masonryCatalog } from '../src/masonry.js';
+import { courtCatalog } from '../src/courts.js';
+import { rainCatalog } from '../src/rain.js';
+import { entranceCatalog } from '../src/entrance.js';
 import { readArchive, studyParcel } from './fabric-lab.mjs';
 
 const facets = {
   ...fabricCatalog, round: roundCatalog, masonry: masonryCatalog,
-  detail: roofDetailCatalog, terrace: roofLifeCatalog, stair: stairCatalog
+  detail: roofDetailCatalog, terrace: roofLifeCatalog, stair: stairCatalog, court: courtCatalog, rain: rainCatalog,
+  entrance: entranceCatalog
 };
 const routes = {
   tradition: ['aat-styles#districtBays', 'architecture-integration'],
@@ -27,6 +31,9 @@ const routes = {
   plan: ['aat-layouts#orientHome', 'aat-interiors'],
   round: ['aat-round#roundFrame', 'aat-round'],
   masonry: ['aat-masonry#masonryCourses', 'aat-masonry'],
+  court: ['aat-courts#enclosedCourt', 'aat-courts'],
+  rain: ['aat-rain#rainDetail', 'aat-rain'],
+  entrance: ['aat-entrance#entranceDetail', 'aat-entrance'],
   detail: ['aat-roofs#drawAatRoof', 'aat-roofs'],
   terrace: ['aat-terraces#drawTerrace', 'aat-terraces'],
   stair: ['aat-stairs#stairGuard', 'aat-interiors']
@@ -36,6 +43,9 @@ function binding(facet, key) {
   let [generator, test] = routes[facet] || routes.structure;
   if (facet === 'roof' && main.has(key)) generator = 'buildings#building';
   if (facet === 'tradition' && key === 'mongol') [generator, test] = routes.round;
+  if (facet === 'type' && (key === 'riad' || key === 'haveli')) [generator, test] = routes.court;
+  if (facet === 'entrance' && Object.keys(entranceCatalog).indexOf(key) < Object.keys(entranceCatalog).indexOf('frame'))
+    generator = 'aat-entrance#entranceLeaf';
   const [file, fn] = generator.split('#');
   return { selector: facet + '.' + key, geometry: 'src/' + file + '.js#' + fn, test: 'tests/' + test + '.test.mjs' };
 }

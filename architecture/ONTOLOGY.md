@@ -70,6 +70,34 @@ consulted 16 December 2026 under CC0. The importer joins
   can appear in several groups. These counts reflect documentation bias.
   They cannot be interpreted as prevalence or used as sampling weights.
 
+### Individual buildings
+
+Resolve a Getty ID through `byAat`, then use the Wikidata type ID in
+`residentialExamplesByType` or `nonResidentialExamplesByType`. The resulting
+IDs link to individual buildings in `exampleClaims`. For example, start with
+300005707 for apartment houses. Each record retains its original Q ID so that
+a reviewer can check the data and references on Wikidata.
+
+The sample includes direct instances of residential structures, portable
+tents and 17 additional built work types. To keep queries bounded, the 13
+residential types with the largest country counts each contribute at most
+4,000 candidates for measurement, and each additional built work type
+contributes at most 850. Other residential types are checked in full.
+The importer also checks the first 100 instances of each type for appearance,
+construction, dates and geography even when dimensions are absent. Endpoint
+order can change. Use the versioned snapshot for reproducible comparisons.
+
+- P2048, P2049 and P2043 give height, width and length. Q11573 is the metre.
+  P1101 gives floors above ground, normally with Q199 for a dimensionless count.
+  Original units and multiple values are preserved. Some claims have incorrect
+  units or include partial floors. Check these before interpreting quantities.
+- P17 records country, P18 an image reference, P186 materials, P149 style,
+  P1419 shape and P571 inception. Inception is a direct date value without
+  its original precision qualifier. Avoid inferring a specific day or month.
+- Counts, ratios and dimensions from this sample describe the linked records
+  only. Local listings, landmark buildings and unusually tall buildings can
+  dominate a class. A missing value means the query found no usable claim.
+
 Verify the underlying sources before transferring properties to a generation
 rule. Wikidata links can conflate types and instances, and neither vocabulary
 consistently documents real-world dimensions or construction practice.

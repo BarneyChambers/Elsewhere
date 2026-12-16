@@ -3,6 +3,7 @@
 import gzip
 import json
 import unittest
+from decimal import Decimal
 from graphlib import TopologicalSorter
 
 from import_aat import HERE, IRI, ROOTS, assemble, descendants, parse_csv
@@ -67,6 +68,31 @@ class ImportTests(unittest.TestCase):
         self.assertFalse(evidence["residentialExamplesByCountry"].keys() - items)
         self.assertIn("Q3947", mappings["300005433"])
         self.assertIn("P186", evidence["claims"]["Q83180"])  # roofs, linked material
+
+    def test_measured_instances_are_separate_from_type_claims(self):
+        evidence = load("evidence.json.gz")
+        examples = evidence["exampleClaims"]
+        linked = {item for values in evidence["byAat"].values() for item in values}
+        observed = set()
+        for name in ("residentialExamplesByType", "nonResidentialExamplesByType"):
+            groups = evidence[name]
+            self.assertFalse(groups.keys() - linked)
+            self.assertGreater(len(groups), 10)
+            for ids in groups.values():
+                self.assertEqual(ids, sorted(set(ids)))
+                observed.update(ids)
+        self.assertEqual(observed, set(examples))
+        measures = {"P1101", "P2048", "P2049", "P2043"}
+        measured = set()
+        for item, claims in examples.items():
+            self.assertRegex(item, r"^Q\d+$")
+            for prop in measures.intersection(claims):
+                measured.add(item)
+                for amount, unit in claims[prop]:
+                    self.assertTrue(Decimal(amount).is_finite())
+                    self.assertRegex(unit, r"^Q\d+$")
+        self.assertGreater(len(measured), 1000)
+        self.assertTrue(any({"P17", "P18", "P2048"} <= examples[key].keys() for key in measured))
 
 
 if __name__ == "__main__":

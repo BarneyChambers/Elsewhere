@@ -12,7 +12,7 @@ On `Ash-JHQNUG`, look at X −10,684,138.9, Y 909,846.6 and follow the streets s
 
 ### Split-level homes
 
-Open **Places → City levels** in the standalone map or in the game atlas. On `Halcyon`, choose **64 Yorkbridge Road**. The section crosses two separate floor plates, an internal flight and an outdoor stair. The dashed line follows the graded ground before the foundations are levelled.
+Open **Places → City levels** in the standalone map or in the game atlas. On `Halcyon`, choose **138 Kirkden Street** in Wilhaven. The section crosses two separate floor plates, an internal flight and an outdoor stair. The dashed line follows the graded ground before the foundations are levelled.
 
 | At this address | Height above the street door |
 | --- | ---: |

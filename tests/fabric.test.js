@@ -54,6 +54,24 @@ test('12,000 lots keep the approach, tenant, parcel and support constraints unde
   assert(diversity(5000).distinct > 4900);
 });
 
+test('enclosed houses reserve both side wings and the service entrance ahead of the court', () => {
+  const types = new Set();
+  for (let i = 0; i < 4096; i++) {
+    const { design, f, w, h } = studyParcel(i);
+    if (design.plan !== 'ring' || f.tags.building !== 'house') continue;
+    types.add(design.type);
+    assert.equal(f.holes.length, 1);
+    const court = f.holes[0];
+    assert(area(court) * area(f.p) < 0);
+    assert(!contains([0, h * 0.36], court));
+    for (const [x, y] of court) {
+      assert(w / 2 - Math.abs(x) >= 3.59);
+      assert(y >= 4.6 && h - y >= 2.95);
+    }
+  }
+  assert.deepEqual(types, new Set(['riad', 'haveli', 'courtyard']));
+});
+
 test('record decoding rejects incompatible versions, tampered surfaces and impossible assemblies', () => {
   const { f } = studyParcel(104);
   assert.equal(fabricFor({}), null);
