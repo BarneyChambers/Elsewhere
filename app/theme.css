@@ -1244,6 +1244,28 @@ body.clean #scale {
   font-size: 13px;
   font-weight: 625;
 }
+#pass-elevation:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid #d5e3df;
+  font-size: 12px;
+  color: #795233;
+}
+#pass-terrain::before {
+  content: '';
+  display: inline-block;
+  border-bottom: 2px dashed #94623c;
+  width: 14px;
+  margin: 0 5px 3px 0;
+}
+#pass-offset {
+  color: #126675;
+}
 #trace-controls {
   margin-top: 13px;
   font-size: 12px;

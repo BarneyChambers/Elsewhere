@@ -1501,14 +1501,12 @@ function inspectFeature(f, back = null, selection = null) {
         : null;
   const river = channel && !f.isle ? lookupWorld.riverProfile(channel) : null;
   const hillside =
-    !f.isle && f.kind === 'line' &&
-    ['unclassified', 'tertiary', 'secondary', 'primary', 'trunk', 'residential'].includes(f.tags.highway) &&
-    length(f.p) > 120 &&
-    !f.tags.tunnel &&
-    !f.tags.bridge
+    !f.isle && f.kind === 'line' && (f.pass ||
+    (['unclassified', 'tertiary', 'secondary', 'primary', 'trunk', 'residential', 'motorway'].includes(f.tags.highway) &&
+    length(f.p) > 120 && !f.tags.tunnel && !f.tags.bridge))
       ? lookupWorld.roadProfile(f)
       : null;
-  const profile = river || (hillside && hillside.max - hillside.min >= 15 ? hillside : null);
+  const profile = river || (hillside && (hillside.pass || hillside.max - hillside.min >= 15) ? hillside : null);
   const aviation = inspectAirport(f);
   const illustrated = !!(
     landmark || split || transit || f.fall || f.canyon || f.waterscape || f.karst || f.delta ||

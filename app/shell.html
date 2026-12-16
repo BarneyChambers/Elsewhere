@@ -205,6 +205,7 @@
           </defs>
           <path d="M8 13H276M8 39H276M8 65H276" stroke="#bcdada" stroke-width=".8" stroke-dasharray="3 4" />
           <path id="water-shape" fill="url(#river-fill)"/>
+          <path id="pass-ground" fill="none" stroke="#94623c" stroke-width="1.55" stroke-dasharray="4 2" stroke-linejoin="round"/>
           <path id="water-line" fill="none" stroke="#13758c" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
           <path id="water-guide" stroke="#0c6478" stroke-width="1.3" stroke-dasharray="2 2"/>
           <circle id="water-mark" r="5" fill="#07566a" stroke="#fff" stroke-width="2"/>
@@ -216,6 +217,7 @@
         <div><small>Elevation</small><b id="river-level"></b></div>
         <div><small id="profile-measure">Width</small><b id="river-width"></b></div>
       </div>
+      <div id="pass-elevation" hidden><span id="pass-terrain"></span><b id="pass-offset"></b></div>
       <div id="trace-controls" hidden>
         <div id="trace-about" hidden><span id="trace-length"></span><span id="trace-end"></span></div>
         <button id="trace-river" class="small wide" aria-pressed="false">Follow full river</button>

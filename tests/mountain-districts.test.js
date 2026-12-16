@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { World, metersPerPixel, route } from '../src/index.js';
+import { structureAt } from '../src/grade.js';
 import { site } from '../src/network.js';
 import { hillside } from '../src/climbs.js';
 import { centerBox, pad, inside, dist, along, length, area, centroid } from '../src/math.js';
@@ -21,10 +22,10 @@ for (const [seed, i, j, minimum, limit] of [
       f =>
         f.kind === 'line' &&
         /^(residential|living_street|unclassified|tertiary|secondary|primary|trunk)$/.test(f.tags.highway) &&
-        !f.tags.tunnel &&
-        !f.tags.bridge
+        (f.pass || (!f.tags.tunnel && !f.tags.bridge))
     );
     let intervals = 0,
+      structures = 0,
       extreme = 0,
       high = 0;
     for (const f of roads) {
@@ -33,6 +34,15 @@ for (const [seed, i, j, minimum, limit] of [
         const a = along(f.p, j - 100),
           q = along(f.p, j);
         if (!inside(a, b) || !inside(q, b)) continue;
+        // Retain the same 100 m coverage minimum now that parts of an
+        // approach can be explicitly surveyed above or below the hillside.
+        // Keep the terrain checks exclusive to the original surface roads.
+        if (f.tags.bridge || f.tags.tunnel) {
+          const rise = Math.abs(structureAt(f.structure, a) - structureAt(f.structure, q));
+          assert.ok(rise <= 100 * f.pass.limit + 1e-5, f.id);
+          structures++;
+          continue;
+        }
         const slope = Math.abs(w.terrainAt(...a).elevation - w.terrainAt(...q).elevation);
         intervals++;
         if (slope > 30) extreme++;
@@ -40,7 +50,8 @@ for (const [seed, i, j, minimum, limit] of [
       }
     }
     // Keep substantial developed neighbourhoods and a connected centre.
-    assert.ok(intervals > minimum);
+    assert.ok(intervals + structures > minimum);
+    assert.ok(intervals > minimum * 0.97);
     assert.ok(fs.filter(f => f.tags.building).length > 12000);
     assert.ok(extreme / intervals < limit);
     assert.ok(high / intervals < 0.34);
