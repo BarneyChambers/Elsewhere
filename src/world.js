@@ -19,6 +19,7 @@ import { hillsideHomes } from './hillside-home.js';
 import { cityLevels, interchangeTour } from './interchange.js';
 import { GENERATOR_ID } from './revision.js';
 import { BuiltGround, elevationProfile, builtFeature } from './grade.js';
+import {hillsideAt} from './countryside.js';
 import { DisplayCache } from './display.js';
 import { landmarkProgramme } from './landmarks.js';
 import { facilitiesIn, facilitiesFor, facilityReservations } from './facilities.js';
@@ -72,7 +73,7 @@ import {
   scenicRoads
 } from './network.js';
 import { roadRelief } from './climbs.js';
-import { gradedSections, surveyedRoad } from './pass-grade.js';
+import { gradedSections, profileRoad } from './pass-grade.js';
 import { townMargin } from './fringe.js';
 import { planTown } from './city.js';
 import { corridorIndex, reserveCorridors, develop, zone, roadsideZones } from './blocks.js';
@@ -325,6 +326,9 @@ export class World {
     const rock=ocean ? 'basalt' : parentMaterial(this,x,y,c.height);
     return rockClimate(this,x,y,c,rock,ocean);
   }
+  hillsideAt(x,y) {
+    return hillsideAt(this,x,y);
+  }
   contextAt(x, y) {
     return contextAt(this, x, y);
   }
@@ -398,7 +402,7 @@ export class World {
     return sampleWaterscape(waterscapeAt(this, x, y), x, y, h)?.height ?? h;
   }
   elevationProfile(feature, index) {
-    return elevationProfile(this.grade, surveyedRoad(this, feature), index);
+    return elevationProfile(this.grade, profileRoad(this,feature,sections), index);
   }
   habitatAt(x, y) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) throw new TypeError('Expected world coordinates');
@@ -556,7 +560,7 @@ export class World {
     return this._infrastructure;
   }
   roadProfile(road) {
-    return roadRelief(this, surveyedRoad(this, road));
+    return roadRelief(this, profileRoad(this,road,sections));
   }
   biomeDestinations() {
     return (this._biomeDestinations ??= biomeDestinations(this));

@@ -12,6 +12,8 @@ In the atlas, open **Places → Outer Isles** and select a numbered stop. In Els
 
 For a terrain change, check the surface and any structures above or below it. For a network, travel both ways across a sector boundary. Compare the same feature ID in the standalone atlas, the embedded viewer and the game before publishing a pair.
 
+The [rolling lowlands and road profiles](../docs/Elevations.md) apply across districts. The 3D terrain grid and the atlas raster both sample [the same hillside field](../src/countryside.js).
+
 ## Geography index
 
 ### Valleys and rock

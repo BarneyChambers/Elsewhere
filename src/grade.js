@@ -1,4 +1,5 @@
 import { islandSample } from './isles.js';
+import { Lowlands } from './countryside.js';
 import { settlementFold } from './relief.js';
 import { coastalCeiling } from './geography.js';
 import { fallGround } from './drainage.js';
@@ -46,11 +47,14 @@ import { formationHeight } from './landforms.js';
 
 // Local surveys are composed at the point of use. Never interpolate a
 // new scarp into the 16 m control lattice and then add it a second time.
-function referenceElevation(t) { return t.referenceElevation ?? t.elevation; }
+function referenceElevation(t) {
+  return t.referenceElevation ?? t.elevation;
+}
 
 export class BuiltGround {
   constructor(w) {
     this.w = w;
+    this.lowlands = new Lowlands(w, gradeBlend);
     this.sites = new Map();
     this.broad = new Map();
     this.samples = new Map();
@@ -60,7 +64,9 @@ export class BuiltGround {
         Math.max(0, coastalCeiling(w, x * coastStep, z * coastStep))
       );
     this.coarse = (x, z) =>
-      gradeCache(this.broad, x + ':' + z, 768, () => referenceElevation(w.terrainAt(x * gradeField, z * gradeField)));
+      gradeCache(this.broad, x + ':' + z, 768, () =>
+        referenceElevation(w.terrainAt(x * gradeField, z * gradeField))
+      );
     this.contours = new Map();
     this.contour = (i, j) =>
       gradeCache(this.contours, i + ':' + j, 1536, () => {
@@ -151,7 +157,8 @@ export class BuiltGround {
         amplitude += k * gradeEase(s.r / 650) * (8 + 13 * edge);
       }
     }
-    if (!weight) return h;
+    const rise = weight >= 1 || t.water || t.polder ? 0 : this.lowlands.at(x, z, h);
+    if (!weight) return h + rise;
     const grade = mix(h, value / weight, Math.min(1, weight));
     let ground = h < 18 ? mix(h, grade, gradeEase(h / 18)) : grade;
     if (coast) {
@@ -168,10 +175,11 @@ export class BuiltGround {
       const inland = gradeEase((ground - 14) / 38) * (1 - gradeEase(coast));
       ground += contour * (amplitude / Math.max(1, weight)) * inland;
     }
-    return Math.min(gradeLimit, ground);
+    return Math.min(gradeLimit, ground + rise * (1 - gradeEase(weight)));
   }
 
   clear() {
+    this.lowlands.clear();
     this.sites.clear();
     this.broad.clear();
     this.contours.clear();
@@ -192,7 +200,7 @@ export class BuiltGround {
       z,
       hydroGround(this.w, x, z, karstDetail(this.w, x, z, gradeSpline(this.fine, x, z, gradeStep)))
     );
-    return formationHeight(this.w,x,z,canyonDetail(this.w, x, z, fallGround(this.w, x, z, h)));
+    return formationHeight(this.w, x, z, canyonDetail(this.w, x, z, fallGround(this.w, x, z, h)));
   }
   floor(f, ids, ...constraints) {
     if (f.split) return f.split.front - floorFinish;

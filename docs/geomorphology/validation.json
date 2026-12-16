@@ -34,5 +34,10 @@
   "fault-scarp": [{"seed":"Halcyon","id":"formation/-15/15/fault-scarp","p":[-143292,156440]}],
   "escarpment": [{"seed":"Halcyon","id":"formation/-31/-11/escarpment","p":[-306758,-103836]}],
   "uplifted-plateau": [{"seed":"Halcyon","id":"formation/78/84/uplifted-plateau","p":[778515,844422]}],
-  "foreland-basin": [{"seed":"Halcyon","id":"formation/6/-7/foreland-basin","p":[64952,-61611]}]
+  "foreland-basin": [{"seed":"Halcyon","id":"formation/6/-7/foreland-basin","p":[64952,-61611]}],
+  "structural-basin": [{"seed":"Halcyon","id":"formation/-76/31/structural-basin","p":[-752979,312901]}],
+  "intermontane-basin": [{"seed":"Halcyon","id":"formation/262/-84/intermontane-basin","p":[2613430,-829963]}],
+  "jointed-cliff": [{"seed":"Halcyon","id":"formation/-287/191/jointed-cliff","p":[-2848002,1904365]}],
+  "rockfall-deposit": [{"seed":"Halcyon","id":"formation/232/-124/rockfall-deposit","p":[2314825,-1230786]}],
+  "scree-slope": [{"seed":"Halcyon","id":"formation/-558/-57/scree-slope","p":[-5545027,-559281]}]
 }

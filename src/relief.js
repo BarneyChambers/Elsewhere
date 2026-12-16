@@ -297,6 +297,7 @@ const reliefPigments={sand:[242,212,162],scree:[195,179,151],bare_rock:[182,170,
 function reliefBlock(w, i, j, step) {
   const ceiling = step < 183 ? shoreGrid(w, i, j, step, step < 20 ? 8 : step < 60 ? 4 : 2) : null;
   const scale = RELIEF_SIZE * step;
+  const countryside=step<183 ? w.grade?.lowlands?.raster((i*RELIEF_SIZE-.5)*step,(j*RELIEF_SIZE-.5)*step,RELIEF_SIZE,step) : null;
   const local = step < 106 ? formationsIn(w,[i*scale-step,j*scale-step,(i+1)*scale,(j+1)*scale]) : [];
   const wetlands = step < 183 ? waterscapesIn(w, [i * scale - step, j * scale - step, (i + 1) * scale, (j + 1) * scale]) : [];
   const canyons =
@@ -317,6 +318,7 @@ function reliefBlock(w, i, j, step) {
         above = heights[x + 1],
         left = last;
       let h = ceiling ? taper(raw, ceiling(x, y), a.height) : raw;
+      if(countryside)h+=countryside(x,y,h);
       for (const site of sites) h = karstHeight(site, wx, wy, h);
       for (const site of canyons) h = canyonHeight(site, wx, wy, h);
       for (const site of wetlands) h = sampleWaterscape(site, wx, wy, h)?.height ?? h;

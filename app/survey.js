@@ -15,7 +15,9 @@ function siteFacts(site) {
   const score = n => String(Math.round(100 * n));
   const sheet = el('dl');
   const row = (a, b) => sheet.append(el('dt', null, a), el('dd', null, b));
-  const m = site.elevation.toLocaleString('en-GB') + ' m';
+  const hill = site.water ? null : lookupWorld.hillsideAt(...site.p);
+  if (hill) site = { ...site, slope: hill.slope, aspect: hill.aspect, elevation: hill.elevation };
+  const m = site.elevation.toLocaleString('en-GB', { maximumFractionDigits: 2 }) + ' m';
   data.replaceChildren(el('h3', null, word(site.landform) + ' · ' + m));
   row('Cover', site.water ? word(site.water) : word(site.cover));
   if (!site.water) {
@@ -26,6 +28,13 @@ function siteFacts(site) {
         '%' +
         (site.aspect === null ? '' : ' · ' + directions[Math.round(site.aspect / 45) % 8])
     );
+    if (hill) {
+      row('Hillside', word(hill.position));
+      row(
+        'Local relief',
+        (hill.relative > 0 ? '+' : '') + hill.relative.toFixed(1) + ' m vs neighbours at ' + hill.radius + ' m'
+      );
+    }
     row('Soil', word(site.soil));
     row('Bedrock', word(site.rock));
     if (site.coast) row('To coast', measure(site.coast.metres));

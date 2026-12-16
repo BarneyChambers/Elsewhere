@@ -87,9 +87,9 @@ function gradeBand(stations, ground, limit, town) {
   return bed;
 }
 
-function passSurvey(w, f, limit) {
-  // Skip the hydrology survey entirely in the lowlands. Probe long straights
-  // too, since express roads have much sparser shape points.
+function passSurvey(w, f, limit, low = false) {
+  // Separate whole mountain passes from shorter lowland earthworks.
+  // Probe long straights too. Express roads have sparser shape points.
   let rugged = false;
   for (let k = 1; k < f.p.length && !rugged; k++) {
     const a = f.p[k - 1],
@@ -101,9 +101,13 @@ function passSurvey(w, f, limit) {
         break;
       }
   }
-  if (!rugged) return null;
+  if (low ? rugged : !rugged) return null;
   const urban = p => f.tags.highway !== 'motorway' && w.grade.towns(...p).some(t => dist(t.p, p) < t.r + 120);
   const street = f.p.map(urban);
+  // A lowland section ending in town still owns crossings, street
+  // frontage and the two speed zones. Do not replace that connected
+  // approach with an independent rural design.
+  if (low && (street[0] || street.at(-1))) return null;
   const path = [f.p[0]],
     town = [street[0]],
     stations = [0],
@@ -123,6 +127,15 @@ function passSurvey(w, f, limit) {
     index.push(path.length - 1);
   }
   if (stations.at(-1) < 350) return null;
+  if (low) {
+    let change = 0;
+    for (let i = 0; i < path.length; i += 4) {
+      if (town[i]) continue;
+      change = Math.max(change, Math.abs(w.grade.lowlands.at(...path[i], 132)));
+      if (change > 0.55) break;
+    }
+    if (change <= 0.55) return null;
+  }
   const ground = path.map((p, i) =>
     i === 0 || i === path.length - 1 ? w.grade.height(...p) : w.grade.sample(...p)
   );
@@ -157,7 +170,7 @@ function passStructures(stations, delta) {
   const works = delta.map(d => (d > passPortal.bridge ? 'bridge' : d < passPortal.tunnel ? 'tunnel' : null));
   // Short or shallow dips are better handled with fill or a cutting. Assess
   // the entire crossing, including portions on either side of a map seam.
-  for (let i = 1; i < works.length - 1; ) {
+  for (let i = 1; i < works.length - 1;) {
     const job = works[i];
     if (!job) {
       i++;
@@ -257,10 +270,54 @@ function passSections(section, plan, first, last, base) {
   return out;
 }
 
+// A rolling lowland approach requires a cut only where its measured
+// stations exceed the design slope. The parent intercity link may cross
+// dozens of districts. Reuse the atlas's fixed sections and hold their ends
+// to the smooth ground, independent of any requesting crop.
+function countryPlan(w, f) {
+  if (
+    !['motorway', 'trunk', 'primary', 'secondary'].includes(f.tags.highway) ||
+    f.tier > 1 ||
+    !f.from?.startsWith('p') ||
+    !f.to?.startsWith('p') ||
+    f.structure ||
+    f.tags.bridge ||
+    f.tags.tunnel
+  )
+    return null;
+  const parent = f.from + '~' + f.to;
+  if (f.id !== parent && f.parent !== parent) return null;
+  return w.passGrades.get('country/' + f.id, () => passSurvey(w, f, passLimits[f.tags.highway], true));
+}
+
+export function profileRoad(w, f, sections) {
+  const surveyed = surveyedRoad(w, f);
+  if (surveyed !== f || !f?.tags?.highway || f.structure) return surveyed;
+  const pieces = sections(f);
+  const plans = pieces.map(section => countryPlan(w, section));
+  if (!plans.some(Boolean)) return f;
+  const path = [],
+    heights = [];
+  for (const [i, part] of pieces.entries()) {
+    const design = plans[i],
+      points = design?.path ?? part.p;
+    for (let k = i ? 1 : 0; k < points.length; k++) {
+      path.push(points[k]);
+      heights.push(design ? design.heights[k] : w.grade.height(...points[k]));
+    }
+  }
+  return { ...f, structure: { path, heights }, pass: { limit: passLimits[f.tags.highway] } };
+}
+
 export function gradedSections(w, f, sections, reach) {
   if (!f.from || !f.tags.highway || !sections.some(s => hits(s.box, reach))) return sections;
   const plan = passPlan(w, f);
-  if (!plan) return sections;
+  if (!plan)
+    return sections.flatMap(s => {
+      if (!hits(s.box, reach)) return [s];
+      const low = countryPlan(w, s);
+      return low ? passSections(s, low, 0, low.path.length - 1, 0) : [s];
+    });
   const out = [];
   let i = 0;
   for (const section of sections) {

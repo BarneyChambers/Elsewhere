@@ -76,6 +76,7 @@ const coreFiles = [
   'alignment',
   'express',
   'network',
+  'countryside',
   'grade',
   'pass-grade',
   'country-names',
