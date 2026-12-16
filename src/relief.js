@@ -1,3 +1,5 @@
+import { formationsIn, formationSample } from './landforms.js';
+import { crustalDeflection } from './tectonics.js';
 import { islandSample } from './isles.js';
 import { karstHeight, karstIn } from './karst.js';
 import { waterscapesIn, sampleWaterscape } from './waterscapes.js';
@@ -87,12 +89,22 @@ export function climatePoint(w, x, y, out) {
   if (!weight && !out) return h;
   const regional = noise(s + 8808, x / 348000, y / 193000);
   if (weight) h = mix(h, mountainHeight(w, x, y, ux, vy, ridge, regional, fine, out), weight);
-  if (!out) return h;
+  // Existing basin elevations are the inherited structure. Only the
+  // exposed orogen and former ice caps take a new vertical load. Keep
+  // the lowlands that locate established towns and junctions fixed.
+  if (!out && h <= 900) return h;
   const continental = noise(s + 1937, x / 2680000, y / 1640000);
   const lat = (y + continental * 741000 + noise(s + 127, x / 912000, y / 606000) * 187000) / 2920000;
   // Sun belts wander longitudinally and have no polar map boundary.
   const summer = Math.sin(lat),
     warm = 0.533 + 0.429 * summer;
+  const response = weight * Math.max(easeRange(2640, 3540, h),
+    easeRange(900, 1630, h) * easeRange(0.18, 0.095, warm));
+  const flexure = response ? response * crustalDeflection(w, x, y) : 0;
+  const deformation = flexure >= 0 ? flexure * (0.64 + 0.36 * ridge) : Math.max(-0.64 * h, flexure);
+  h += deformation;
+  if (!out) return h;
+  out.deformation = deformation;
   const rain = noise(s + 1210, wx / 103000, wy / 88500);
   let wet = 0.62 + rain * 0.116;
   if (weight) {
@@ -280,9 +292,12 @@ function shoreGrid(w, i, j, step, stride) {
     return smoothRise(grid[k], grid[k + width], grid[k + 2 * width], grid[k + 3 * width], v - t);
   };
 }
+const reliefPigments={sand:[242,212,162],scree:[195,179,151],bare_rock:[182,170,152],
+  glacier:[198,227,237],scrub:[182,193,134],grassland:[195,213,155],wetland:[149,179,156],wood:[114,171,136]};
 function reliefBlock(w, i, j, step) {
   const ceiling = step < 183 ? shoreGrid(w, i, j, step, step < 20 ? 8 : step < 60 ? 4 : 2) : null;
   const scale = RELIEF_SIZE * step;
+  const local = step < 106 ? formationsIn(w,[i*scale-step,j*scale-step,(i+1)*scale,(j+1)*scale]) : [];
   const wetlands = step < 183 ? waterscapesIn(w, [i * scale - step, j * scale - step, (i + 1) * scale, (j + 1) * scale]) : [];
   const canyons =
     step < 183 ? canyonIn(w, [i * scale - step, j * scale - step, (i + 1) * scale, (j + 1) * scale]) : [];
@@ -305,6 +320,15 @@ function reliefBlock(w, i, j, step) {
       for (const site of sites) h = karstHeight(site, wx, wy, h);
       for (const site of canyons) h = canyonHeight(site, wx, wy, h);
       for (const site of wetlands) h = sampleWaterscape(site, wx, wy, h)?.height ?? h;
+      let tint;
+      for (const s of local) {
+        if (wx<s.box[0] || wx>s.box[2] || wy<s.box[1] || wy>s.box[3]) continue;
+        const field=formationSample(s,wx,wy,h);
+        if (field) {
+          h=field.top;
+          tint=field;
+        }
+      }
       const island = islandSample(w, wx, wy);
       if (island) {
         h = island.h;
@@ -328,6 +352,10 @@ function reliefBlock(w, i, j, step) {
       rgba[k + 1] = rgb[1] + shade;
       rgba[k + 2] = rgb[2] + shade;
       rgba[k + 3] = 255;
+      if(tint) {
+        const color=tint.water ? biomeRGB.lake : reliefPigments[tint.cover] || reliefPigments.bare_rock;
+        for(let c=0;c<3;c++) rgba[k+c]=mix(rgb[c],color[c],tint.coverage*.88)+shade;
+      }
     }
   }
   return rgba;

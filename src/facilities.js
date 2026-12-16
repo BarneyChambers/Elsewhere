@@ -308,7 +308,7 @@ function campusSites(w, t) {
         )
           continue;
         if (planning.some(ring => contains(p, ring))) continue;
-        if (!clearOfCorridors(ps, box, corridor)) continue;
+        if (!clearOfCorridors(ps, box, corridor) || w.formationsIn?.(box).length) continue;
         if (parcels.test(box, a => hits(a.box, box) && overlaps(ps, a.ps))) continue;
         const roadEnd = add(p, v, width * 0.5 + 14);
         const link = rectangle(lerp(gate, roadEnd, 0.59), u, 22, approach - 44);
@@ -377,7 +377,8 @@ function campusSites(w, t) {
           const spur = rectangle(lerp(gate, roadEnd, 0.5), u, 16, approach);
           const scope = bounds(ps.concat(spur));
           const street = roadById.get(row.road);
-          if (!clearOfCorridors(spur, bounds(spur), corridor, { street, p: gate })) continue;
+          if (!clearOfCorridors(spur, bounds(spur), corridor, { street, p: gate }) ||
+              w.formationsIn?.(bounds(spur)).length) continue;
           const wet = sheets(w, scope, 14, 'sea').concat(
             banks.filter(f => hits(f.box, scope)).map(f => ({ ...f, surface: 'basin' }))
           );

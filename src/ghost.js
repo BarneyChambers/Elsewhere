@@ -91,7 +91,8 @@ function settleProspect(w, cell) {
       const near = w.terrainAt(...junction);
       if (near.water || Math.abs(elevation - near.elevation) > 10) continue;
       const box = centerBox(c, 325);
-      if (karstIn(w, box).length || damsIn(w, box).length || facilitiesIn(w, box).length) continue;
+      if (karstIn(w, box).length || damsIn(w, box).length ||
+          facilitiesIn(w, box).length || w.formationsIn?.(box).length) continue;
       if (
         rivers(w, box, 16).some(
           f =>

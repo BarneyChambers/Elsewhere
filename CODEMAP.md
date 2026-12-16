@@ -49,6 +49,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Check a mountain pass | [alignment](src/alignment.js) → [pass grades](src/pass-grade.js) → [elevations](src/grade.js) → [profile chart](app/river.js) | [pass grades](tests/pass-grade.test.js) · [hillside roads](tests/hillside-roads.test.js) |
 | Connect streets and trains | [network](src/network.js) → [alignment](src/alignment.js) → [detail](src/detail.js) → [topology](src/topology.js) → [path](src/path.js) | [rail-crossings](tests/rail-crossings.test.js) · [transport](tests/transport.test.js) |
 | Check sharp turns at the edge of town | [city](src/city.js) → [fringe](src/fringe.js) → [topology](src/topology.js) → [3D · tiles](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/tiles.js) | [town-fringe](tests/town-fringe.test.js) · [mountain-districts](tests/mountain-districts.test.js) · [3D · roadbed](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/roadbed.test.mjs) |
+| Follow a geological section | [plates](src/tectonics.js) → [surveys](src/landforms.js) → [contours](src/form-survey.js) → [Places](app/geomorphology.js) → [3D · grade](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/relief.js) |
 | Sample the ground | [geography](src/geography.js) → [relief](src/relief.js) → [drainage](src/drainage.js) → [grade](src/grade.js) → [world](src/world.js) → [3D · ground](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/ground.js) | [elevation](tests/elevation.test.js) · [3D · ground-surface](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/ground-surface.test.mjs) |
 | Add a split house and garden | [parcels](src/parcels.js) → [hillside-home](src/hillside-home.js) → [grade](src/grade.js) → [section](app/section.js) → [3D · hillside](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/hillside.js) | [elevation](tests/elevation.test.js) · [3D · hillside](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/hillside.test.mjs) |
 | Lay out S1, the arcade and the upper street | [interchange](src/interchange.js) → [interchange-panel](app/interchange-panel.js) → [3D · city-levels](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/city-levels.js) → [3D · monorail](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/monorail.js) | [interchange](tests/interchange.test.js) · [3D · interchange](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/interchange.test.mjs) |
@@ -80,6 +81,15 @@ The interactive map is built in the game checkout by [the paired indexer](https:
 ## File guide
 
 Each file has one home below. A link to a folder includes its supporting files. Open the offline code map to search individual paths, definitions and test names.
+
+### Terra Omnia
+
+Follow the lithosphere through the local terrain, view the surveyed sections and verify evidence for a source term.
+
+- **Source** [plate motion](src/tectonics.js) · [ocean floor](src/bathymetry.js) · [sampling](src/landforms.js) · [site frames](src/landform-math.js) · [wind](src/aeolian.js) · [vector survey](src/form-survey.js) · [Places explorer](app/geomorphology.js)
+- **Tests** [plate and ocean observations](tests/plates.test.js) · [assemblages](tests/assemblages.test.js) · [registry integrity](tests/geomorphology.test.js)
+- **Tools** [GDS importer](tools/import-gds.py) · [evidence compiler](tools/geomorphology.mjs)
+- **Docs** [field guide](docs/Geography.md) · [registry and dashboard](docs/geomorphology/)
 
 ### Outer Isles
 

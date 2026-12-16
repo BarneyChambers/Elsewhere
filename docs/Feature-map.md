@@ -2,6 +2,8 @@
 
 [Atlas code map](../CODEMAP.md) · [3D code map](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/CODEMAP.md) · [Geography index](#geography-index)
 
+Open [the Terra Omnia field guide](../docs/Geography.md) for the [generated surveys](../src/landforms.js), [interactive profiles](../app/geomorphology.js) and [coverage ledger](../docs/geomorphology/Coverage.md). These are live seed searches in Places and are counted separately from the 100 numbered visits below.
+
 Use a row to follow an idea from its geography to the 3D consumer, then compare a test from each project. Each number stays with the same feature across the two maps. Run `pnpm codemap` from the game to explore these routes and the actual dependency graph offline.
 
 All **100 geography features** have a **Visit** in both apps. The 36 existing visits keep their original locations. The 64 Outer Isles visits share eight island surveys, from Windward Sound to Reed Vale.

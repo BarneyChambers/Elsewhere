@@ -1695,6 +1695,24 @@ body.clean #scale {
 #flow-detail {background:#f1f5f3;padding:9px;margin-top:9px;border-left:3px solid var(--green);font-size:12px;line-height:1.55}
 #flow-stop {margin-top:8px}
 #flow-demo {width:100%;margin-top:6px}
+#geomorphology-tour { color:#155e54; background:#e7f3ea; font-weight:650 }
+.geo-heading,.geo-compare {display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0}
+.geo-heading h3,.geo-study h3 {font-size:15px;margin:2px 0;letter-spacing:-.02em}
+.geo-heading select {max-width:47%;min-width:0;padding:5px;font-size:12px}
+.geo-study {background:#f4f3ea;border-radius:10px;padding:12px 14px 6px;margin:12px 0 7px;color:#314942}
+.geo-study p,.geo-note,.geo-cat,.geo-caption {line-height:1.48;font-size:13px;margin:8px 0}
+.geo-constraints,.geo-cat {font-weight:550;color:#626659;font-size:12px}
+.geo-compare input {min-width:0;width:100%;padding:7px;border:1px solid #c8d4cb;border-radius:6px}
+.geo-result {display:flex;align-items:center;gap:12px;text-align:left;width:100%;padding:7px;border:none;border-radius:8px;background:transparent}
+.geo-result canvas {width:102px;height:48px;max-width:34%;border-radius:6px}
+.geo-result span {display:grid;gap:2px;min-width:0}
+.geo-result strong {font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.geo-result small {font-size:12px;font-variant-numeric:tabular-nums}
+.geo-result:hover,.geo-model[aria-pressed=true] {background:#e6f4ed}
+.geo-open {display:block;padding:10px 12px;background:#126860;color:white;text-decoration:none;text-align:center;font-size:13px;border-radius:6px;margin:8px 0}
+.geo-open:hover {background:#08554f}
+.geo-caption {font-variant-numeric:tabular-nums}
+
 @media (max-width:620px){
   #streets {top:auto;bottom:var(--gap);width:calc(100% - 2 * var(--gap));max-height:48%}
   #streets .heading {margin-bottom:8px}

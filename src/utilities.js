@@ -199,6 +199,7 @@ function utilitySurvey(w, cell) {
       if (base < 28 || base > 1750 || Math.abs(climatePoint(w, ...junction, {}).height - base) > 12) continue;
       if (
         karstIn(w, box).length ||
+        w.formationsIn?.(box).length ||
         canyonIn(w, box).length ||
         damsIn(w, box).length ||
         ghostTownsIn(w, box).length ||

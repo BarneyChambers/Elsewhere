@@ -42,6 +42,12 @@ function gradeSpline(fn, x, z, scale) {
   const row = y => gradeBlend(fn(i - 1, y), fn(i, y), fn(i + 1, y), fn(i + 2, y), t);
   return gradeBlend(row(j - 1), row(j), row(j + 1), row(j + 2), b - j);
 }
+import { formationHeight } from './landforms.js';
+
+// Local surveys are composed at the point of use. Never interpolate a
+// new scarp into the 16 m control lattice and then add it a second time.
+function referenceElevation(t) { return t.referenceElevation ?? t.elevation; }
+
 export class BuiltGround {
   constructor(w) {
     this.w = w;
@@ -54,7 +60,7 @@ export class BuiltGround {
         Math.max(0, coastalCeiling(w, x * coastStep, z * coastStep))
       );
     this.coarse = (x, z) =>
-      gradeCache(this.broad, x + ':' + z, 768, () => w.terrainAt(x * gradeField, z * gradeField).elevation);
+      gradeCache(this.broad, x + ':' + z, 768, () => referenceElevation(w.terrainAt(x * gradeField, z * gradeField)));
     this.contours = new Map();
     this.contour = (i, j) =>
       gradeCache(this.contours, i + ':' + j, 1536, () => {
@@ -68,7 +74,7 @@ export class BuiltGround {
         const dry = gradeEase((distance - 40) / 140);
         if (!dry) return 0;
         const broad = (a, b) => gradeSpline(this.coarse, a, b, gradeField);
-        const delta = w.terrainAt(x, z).elevation - broad(x, z);
+        const delta = referenceElevation(w.terrainAt(x, z)) - broad(x, z);
         const ridge = delta / (17 + Math.abs(delta));
         const fold = settlementFold(w, x, z) * (1 - Math.abs(ridge) * 0.87);
         // Fade the additional rise on large slopes before interpolation.
@@ -107,7 +113,7 @@ export class BuiltGround {
     });
   }
   sample(x, z, t = this.w.terrainAt(x, z)) {
-    const h = t.elevation;
+    const h = referenceElevation(t);
     if (t.island) return h;
     if (t.ocean || h <= 0) return 0;
     let gradeLimit = Infinity;
@@ -186,7 +192,7 @@ export class BuiltGround {
       z,
       hydroGround(this.w, x, z, karstDetail(this.w, x, z, gradeSpline(this.fine, x, z, gradeStep)))
     );
-    return canyonDetail(this.w, x, z, fallGround(this.w, x, z, h));
+    return formationHeight(this.w,x,z,canyonDetail(this.w, x, z, fallGround(this.w, x, z, h)));
   }
   floor(f, ids, ...constraints) {
     if (f.split) return f.split.front - floorFinish;

@@ -1,0 +1,155 @@
+// Vector contours in the atlas and exports are cut from the analytical
+// terrain, in the site frame, before any screen or sector clipping.
+import { TAU, line, point, polygon } from './math.js';
+import { formPoint } from './landform-math.js';
+import { formationModels, formationSample } from './landforms.js';
+
+const formCharts = new WeakMap();
+
+export function formationMarker(s) {
+  const model = formationModels[s.model];
+  const centre = formationSample(s, ...s.p, s.level);
+  const name = model.name[0].toUpperCase() + model.name.slice(1);
+  return point(
+    s.id,
+    s.p,
+    {
+      name,
+      natural: 'landform',
+      landform: s.model,
+      'formation:id': s.id,
+      geological: s.rock,
+      material: centre.material,
+      ele: String(Math.round(centre.top)),
+      'formation:family': s.family,
+      'formation:bearing': String(Math.round(((Math.atan2(s.axis[0], -s.axis[1]) * 180) / Math.PI + 360) % 360))
+    },
+    { detail: 12, formation: { part: 'site', id: s.id, model: s.model, centre: s.p } }
+  );
+}
+
+// Use canonical edge IDs, not rounded coordinates, to join segments. The
+// sign of the cell centre disambiguates saddles in the four-edge case.
+function formContours(s, grid, stride, height) {
+  const vertices = new Map(),
+    adjacency = new Map();
+  function cut(i, j) {
+    if (grid[i] < height === grid[j] < height) return;
+    if (j < i) [i, j] = [j, i];
+    const id = i * 2 + Number(j - i > 1);
+    if (!vertices.has(id)) {
+      const t = (height - grid[i]) / (grid[j] - grid[i]);
+      const a = ((i % stride) + (i + 1 === j ? t : 0)) / (stride - 1);
+      const b = (Math.floor(i / stride) + (i + 1 === j ? 0 : t)) / (stride - 1);
+      vertices.set(id, formPoint(s, (a - 0.5) * 1.4 * s.a, (b - 0.5) * 1.4 * s.b));
+      adjacency.set(id, []);
+    }
+    return id;
+  }
+  function connect(a, b) {
+    adjacency.get(a).push(b);
+    adjacency.get(b).push(a);
+  }
+  for (let j = 0; j < stride - 1; j++)
+    for (let i = 0; i < stride - 1; i++) {
+      const l = j * stride + i,
+        t = l + 1,
+        r = t + stride,
+        b = l + stride;
+      if (!Number.isFinite(grid[l] + grid[t] + grid[r] + grid[b])) continue;
+      const n =
+        Number(grid[l] < height) + Number(grid[t] < height) + Number(grid[r] < height) + Number(grid[b] < height);
+      if (!n || n === 4) continue;
+      const edges = [cut(l, t), cut(t, r), cut(b, r), cut(l, b)].filter(id => id !== undefined);
+      if (edges.length === 4) {
+        if (grid[l] < height !== (grid[l] + grid[t] + grid[r] + grid[b]) * 0.25 < height)
+          edges.push(edges.shift());
+        connect(edges[2], edges[3]);
+      }
+      connect(edges[0], edges[1]);
+    }
+  const paths = [],
+    used = new Set();
+  for (const degree of [1, 2])
+    for (const [start, neighbours] of adjacency) {
+      if (neighbours.length !== degree || used.has(start)) continue;
+      const ps = [];
+      let id = start,
+        prev;
+      while (id !== undefined && !used.has(id)) {
+        ps.push(vertices.get(id));
+        used.add(id);
+        const next = adjacency.get(id).find(k => k !== prev);
+        prev = id;
+        id = next;
+      }
+      if (id === start) ps.push(ps[0]);
+      if (ps.length > 2) paths.push(ps);
+    }
+  return paths;
+}
+
+function chartFormation(s) {
+  const n = 65,
+    field = new Float64Array(n * n);
+  let low = Infinity,
+    high = -Infinity;
+  // The peripheral blend is in the hillshade. Contours stop before that
+  // transition so their elevations are independent of LOD or crop.
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) {
+      const x = (i / (n - 1) - 0.5) * 1.4,
+        y = (j / (n - 1) - 0.5) * 1.4;
+      const k = i + j * n;
+      if (x * x + y * y > 0.49) {
+        field[k] = NaN;
+        continue;
+      }
+      const p = formPoint(s, s.a * x, s.b * y);
+      const h = formationSample(s, ...p, s.level).top;
+      field[k] = h;
+      low = Math.min(low, h);
+      high = Math.max(high, h);
+    }
+  const interval = [0.25, 0.5, 1, 2, 5, 10, 20, 40, 80, 160].find(v => v * 6 >= high - low) || 320;
+  const extra = part => ({ detail: 13, formation: { part, id: s.id, model: s.model, centre: s.p } });
+  const ring = Array.from({ length: 80 }, (_, k) =>
+    formPoint(s, s.a * Math.cos((TAU * k) / 80), s.b * Math.sin((TAU * k) / 80))
+  );
+  const fs = [
+    formationMarker(s),
+    polygon(
+      s.id + '/footprint',
+      ring,
+      {
+        'formation:id': s.id,
+        'formation:extent': 'survey',
+        landform: s.model,
+        'formation:axis': s.axis.map(v => v.toFixed(6)).join(','),
+        'formation:radius': s.a.toFixed(1) + ',' + s.b.toFixed(1)
+      },
+      extra('extent')
+    )
+  ];
+  for (let h = (Math.floor(low / interval) + 1) * interval; h < high; h += interval) {
+    if (Math.abs(s.level - h) < 0.08) continue;
+    const paths = formContours(s, field, n, h);
+    paths.forEach((ps, i) =>
+      fs.push(
+        line(
+          s.id + '/contour/' + h + '/' + i,
+          ps,
+          { 'formation:id': s.id, contour: 'elevation', ele: String(h) },
+          extra('contour')
+        )
+      )
+    );
+  }
+  return fs;
+}
+
+export function formationFeatures(s) {
+  let features = formCharts.get(s);
+  if (!features) formCharts.set(s, (features = chartFormation(s)));
+  return features;
+}

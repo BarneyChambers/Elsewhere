@@ -1,3 +1,8 @@
+import { formationFeatures, formationMarker } from './form-survey.js';
+import { formationAt, formationsIn, formationById, formationSection, formationExamples } from './landforms.js';
+import { seafloorAt } from './bathymetry.js';
+import { rockClimate } from './tectonics.js';
+import { parentMaterial } from './material.js';
 import { islandAt, islandsIn, islandSample, islandDestinations, onIslandShelf } from './isles.js';
 import { sedimentCoast, coastalDestinations, depositAt, distributaryAt } from './sediment.js';
 import { damsIn, findHydroStation, hydroDestinations } from './hydropower.js';
@@ -37,11 +42,11 @@ import {
 } from './math.js';
 import { habitatAt, regionAt } from './habitat.js';
 import { wildernessDestinations } from './wilderness.js';
-import { terrainRaster, biomeDestinations, summits } from './relief.js';
+import { terrainRaster, biomeDestinations, summits, climatePoint } from './relief.js';
 import { nearby } from './search.js';
 import { coastalPlaces, coastBelt, waterfront, passengerFerries } from './coast.js';
 import { populateMetro, metroLayout, cityExamples, metroLandmarks, metroUniversity } from './metro.js';
-import { makeGeography, coastalWater } from './geography.js';
+import { makeGeography, coastalWater, continentalField } from './geography.js';
 import { sheets, land, protectedAreas } from './terrain.js';
 import { civicPlace, politicalMap, countryAt, countriesIn, regionalSeas } from './politics.js';
 import {
@@ -156,6 +161,7 @@ export class World {
       formations: 26,
       ghosts: 192,
       utilities: 96,
+      landformCells: 1200,
       limestone: 2048,
       canyonCells: 2048,
       floodplainCells: 2048,
@@ -188,6 +194,9 @@ export class World {
   }
   clear() {
     this.grade.clear();
+    this._lithosphere = null;
+    this._hotspots = this._abyss = this._abyssLast = null;
+    this._landformCell = null;
     this._limestoneCell = null;
     this._canyonCell = null;
     this._floodplainCell = null;
@@ -282,6 +291,34 @@ export class World {
       a.language.name.localeCompare(b.language.name, 'en')
     ));
   }
+  formationAt(x,y) {
+    if(!Number.isFinite(x) || !Number.isFinite(y) || Math.max(Math.abs(x),Math.abs(y))>2**40)
+      throw new RangeError('Expected finite coordinates in world bounds');
+    return formationAt(this,x,y);
+  }
+  formationsIn(b) {
+    return formationsIn(this,b);
+  }
+  formation(id) {
+    return formationById(this,id);
+  }
+  formationSection(id,options) {
+    return formationSection(this,id,options);
+  }
+  formationExamples(model,options) {
+    return formationExamples(this,model,options);
+  }
+  seafloorAt(x,y) {
+    return seafloorAt(this,x,y);
+  }
+  geologyAt(x,y) {
+    if (!Number.isFinite(x) || !Number.isFinite(y) || Math.max(Math.abs(x),Math.abs(y))>2**40)
+      throw new RangeError('Expected finite coordinates in world bounds');
+    const c=climatePoint(this,x,y,{});
+    const ocean=continentalField(this,x,y)<0 && coastalWater(this,x,y)==='ocean';
+    const rock=ocean ? 'basalt' : parentMaterial(this,x,y,c.height);
+    return rockClimate(this,x,y,c,rock,ocean);
+  }
   contextAt(x, y) {
     return contextAt(this, x, y);
   }
@@ -364,6 +401,10 @@ export class World {
       natural: island.cover, water: island.water, biome: island.biome, height: island.h,
       fertile: island.fertile ?? 0, cultivation: island.cultivation ?? 0, island: island.island
     };
+    if (formationAt(this,x,y)) {
+      const t=this.terrainAt(x,y);
+      return {natural:t.cover,water:t.water,biome:t.biome,height:t.elevation,fertile:0,cultivation:0,formation:t.formation};
+    }
     if (waterscapeAt(this, x, y)) {
       const t = this.terrainAt(x, y);
       if (t.waterscape) return { natural: t.cover, water: t.water, biome: t.biome, height: t.elevation, fertile: 0, cultivation: 0 };
@@ -780,6 +821,7 @@ export class World {
         opts.poisOnly &&
         !(
           f.landmark ||
+          f.formation?.part === 'site' ||
           f.yard?.type === 'lot' ||
           (f.ghost && ['town', 'pit', 'works'].includes(f.ghost.kind)) ||
           (f.polder && ['polder', 'quarter', 'pump', 'mill', 'waterbus', 'beacon'].includes(f.polder.kind)) ||
@@ -809,6 +851,7 @@ export class World {
           !t.man_made &&
           t.natural !== 'peak' &&
           !f.karst &&
+          !f.formation &&
           !f.canyon &&
           !f.waterscape &&
           !f.hydro &&
@@ -945,6 +988,12 @@ export class World {
             .filter(Boolean)
         : [];
     for (const a of abbeys) if (hits(a.box, b)) for (const f of a.parts) append(f);
+    if (z>=12 && !opts.roadsOnly) {
+      for(const site of formationsIn(this,b)) {
+        if (z<13 || opts.poisOnly) append(formationMarker(site));
+        else for(const f of formationFeatures(site)) append(f);
+      }
+    }
     if (z >= 11 && !opts.roadsOnly && !opts.poisOnly)
       for (const site of waterscapesIn(this, b)) for (const f of site.features) append(f);
     const utilities = z >= 12 ? utilitiesIn(this, pad(b, 2100)) : [];

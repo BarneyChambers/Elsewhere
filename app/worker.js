@@ -81,6 +81,19 @@ self.onmessage = async ({ data: q, ports }) => {
       payload.relief = relief || displayRelief(world, q.bounds, q.z);
     } else if (q.cmd === 'terrain') {
       payload = { relief: displayRelief(workerWorld, q.bounds, q.z) };
+    } else if (q.cmd === 'formationSearch') {
+      const seed=q.compare && q.compare!==q.seed ? q.compare : null;
+      const worlds=seed ? [workerWorld,new World(seed,{cacheScale:.15})] : [workerWorld];
+      payload=[];
+      for(const w of worlds) {
+        const examples=w.formationExamples(q.model,{around:q.origin,limit:seed?1:2});
+        for (const s of examples) {
+          const rows=w.formationSection(s.id,{samples:61});
+          const heights=rows.map(r=>r.top);
+          const relief=Math.round(Math.max(...heights)-Math.min(...heights));
+          payload.push({seed:w.seed,p:s.p,id:s.id,rock:s.rock,rows,relief});
+        }
+      }
     } else if (q.cmd === 'landmarks') {
       payload = workerWorld.landmarks(...q.origin);
     } else if (q.cmd === 'streets') {
