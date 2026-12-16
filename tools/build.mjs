@@ -39,6 +39,8 @@ const coreFiles = [
   'aeolian',
   'cavities',
   'rock-volume',
+  'outcrops',
+  'structures',
   'landforms',
   'form-survey',
   'relief',

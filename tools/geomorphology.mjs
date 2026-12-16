@@ -19,6 +19,13 @@ const surveyEvidence = {
     'geomorphology',
     'Static wind flux proxy. The walking mesh samples the sand surface every two metres.'
   ],
+  structure: [
+    'structures',
+    'structures',
+    'geomorphology',
+    'structures',
+    'Local exposure of regional stress and inherited lithology. Displacement and erosion are analytical estimates, not measured rates.'
+  ],
   vault: [
     'rock-volume',
     'vaults',

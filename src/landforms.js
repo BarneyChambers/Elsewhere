@@ -35,12 +35,21 @@ import { onIslandShelf } from './isles.js';
 import { windChoice, windForms, windRelief } from './aeolian.js';
 import { cavityModels, cavityChoice, cavitySurvey, cavityAxis } from './cavities.js';
 import { vaultRelief, vaultRoute, vaultDeposits } from './rock-volume.js';
+import { weatheredHost, hostRelief } from './outcrops.js';
 import { formPoint, formLocal, ramp01, fadeToGround } from './landform-math.js';
 
-export const formationModels = { ...windForms, ...cavityModels };
+import {
+  structuralModels,
+  structuralChoice,
+  structuralAxis,
+  structuralSurvey,
+  structuralRelief,
+  structuralBeds
+} from './structures.js';
+export const formationModels = { ...windForms, ...cavityModels, ...structuralModels };
 const landformPitch = 9952,
   maxRadius = 1380;
-const samplers = { aeolian: windRelief, vault: vaultRelief };
+const samplers = { aeolian: windRelief, vault: vaultRelief, structure: structuralRelief };
 
 function proposalPoint(w, i, j) {
   const seed = gridHash(w.s + 164533, i, j);
@@ -83,16 +92,19 @@ function proposalAt(w, cell) {
   windChoice(c, offer);
   // Where active sand is absent, inspect the bedrock for older openings.
   if (!winner) cavityChoice(c, seed, offer);
+  if (!winner) structuralChoice(c, seed, offer);
   if (!winner) return (cell.proposal = null);
   const m = formationModels[winner],
     [length, width, rise] = m.dimensions;
   const size = 0.72 + 0.49 * roll(seed, 3);
-  const a1 = length * size,
-    b1 = width * size * (0.83 + 0.33 * roll(seed, 4));
-  const h = rise * size * (0.78 + 0.41 * roll(seed, 5));
+  const cross = width * (0.83 + 0.33 * roll(seed, 4));
+  const scale = Math.min(size, maxRadius / Math.max(length, cross));
+  const a1 = length * scale,
+    b1 = width * scale * (0.83 + 0.33 * roll(seed, 4));
+  const h = rise * scale * (0.78 + 0.41 * roll(seed, 5));
   const radius = Math.max(a1, b1);
-  if (radius > maxRadius) throw Error('Landform exceeds owner radius: ' + winner);
-  return (cell.proposal = { model: winner, climate: c, a: a1, b: b1, h, radius });
+  const reach = m.engine === 'vault' ? Math.min(maxRadius, radius * 3.63) : radius;
+  return (cell.proposal = { model: winner, climate: c, a: a1, b: b1, h, radius, reach });
 }
 
 function isReserved(w, p, r) {
@@ -154,7 +166,12 @@ function surveyFormation(w, cell, q) {
   const fall = Math.hypot(dx, dy) / (6 * r);
   if (hi - lo > r * 0.32 + 18) return null;
   const downhill = fall > 0.0001 ? unit([dx, dy]) : dir(c.strike);
-  const axis = m.engine === 'vault' ? cavityAxis(c, model, downhill) : c.wind.axis;
+  const axis =
+    m.engine === 'vault'
+      ? cavityAxis(c, model, downhill)
+      : m.engine === 'structure'
+        ? structuralAxis(c, downhill)
+        : c.wind.axis;
   const side = normal(axis);
   const box = centerBox(p, Math.hypot(q.a * axis[0], q.b * side[0]), Math.hypot(q.a * axis[1], q.b * side[1]));
   const id = 'formation/' + i + '/' + j + '/' + model;
@@ -177,7 +194,27 @@ function surveyFormation(w, cell, q) {
   if (m.engine === 'vault') {
     if ((model === 'lava-tube' && fall < 0.003) || (model === 'adit' && fall < 0.009)) return null;
     s.volume = cavitySurvey(s, m);
+    // Reserve the entire weathering apron. Use a shorter exposure where
+    // the wider envelope would disturb a river, road or settlement.
+    for (const scale of [3.63, 2.56, 1.82, 1.37, 1]) {
+      const radius = Math.min(r * scale, q.reach);
+      if (scale > 1 && isReserved(w, p, radius)) continue;
+      if (
+        scale > 1 &&
+        Array.from({ length: 12 }, (_, k) => basinTerrain(w, ...add(p, dir((TAU * k) / 12), radius))).some(
+          t => t.water || t.ocean || t.biome === 'pond'
+        )
+      )
+        continue;
+      s.a = (radius * q.a) / r;
+      s.b = (radius * q.b) / r;
+      s.radius = radius;
+      s.box = centerBox(s.p, Math.hypot(s.a * axis[0], s.b * side[0]), Math.hypot(s.a * axis[1], s.b * side[1]));
+      s.host = weatheredHost(s, q.a, q.b);
+      break;
+    }
   }
+  if (m.engine === 'structure') s.structure = structuralSurvey(s);
   return immutableSurvey(s);
 }
 
@@ -193,7 +230,7 @@ export function formationAt(w, x, y) {
     dy = y - cell.p[1];
   if (Math.abs(dx) > maxRadius || Math.abs(dy) > maxRadius) return null;
   const q = proposalAt(w, cell);
-  if (!q || dx * dx + dy * dy > q.radius * q.radius) return null;
+  if (!q || dx * dx + dy * dy > q.reach * q.reach) return null;
   const s = resolveFormation(w, cell, q);
   if (!s) return null;
   const [u, v] = formLocal(s, x, y);
@@ -216,7 +253,7 @@ export function formationsIn(w, b) {
       const cell = landformCell(w, i, j);
       if (!hits(centerBox(cell.p, maxRadius), b)) return;
       const q = proposalAt(w, cell);
-      if (!q || !hits(centerBox(cell.p, q.radius), b)) return;
+      if (!q || !hits(centerBox(cell.p, q.reach), b)) return;
       const s = resolveFormation(w, cell, q);
       if (s && hits(s.box, b)) out.push(s);
     });
@@ -294,8 +331,10 @@ export function formationSample(s, x, y, base) {
   const t = clamp((1 - r2) / 0.5);
   const scuff = t < 1 ? 0.91 * noise(s.seed + 802, u / 66, v / 73) : 0;
   const weight = ramp01(t + t * (1 - t) * scuff);
-  const field = samplers[formationModels[s.model].engine ?? s.family](s, u, v);
-  let coverage = weight;
+  const field = s.host
+    ? hostRelief(s, u, v, base)
+    : samplers[formationModels[s.model].engine ?? s.family](s, u, v);
+  let coverage = weight * (field.coverage ?? 1);
   if (s.family === 'aeolian') {
     const along = (x - s.p[0]) * s.downhill[0] + (y - s.p[1]) * s.downhill[1];
     // Fit the bed of deposition to the surveyed dip and mean departure
@@ -329,7 +368,8 @@ export function formationTerrain(w, x, y, t) {
     bedrock: s.rock,
     material: a.material,
     unit: a.unit,
-    cover: a.cover,
+    cover: a.cover === 'native' ? t.cover : a.cover,
+    ...(s.structure && { markerElevation: a.marker, bedIndex: a.layer, fillThickness: a.fill }),
     ...(a.roof != null && { floorElevation: a.floor, ceiling: a.ceiling, roofElevation: a.top }),
     referenceElevation: t.elevation,
     elevation: Math.round(a.top),
@@ -364,6 +404,7 @@ export function formationSection(w, id, { samples = 129, offset = 0, across = fa
       floor: f?.ceiling > f?.floor ? f.floor : top,
       ceiling: f?.ceiling > f?.floor ? f.ceiling : null,
       waterLevel: f?.waterLevel ?? null,
+      ...(f && s.structure && { beds: structuralBeds(s, f), fill: f.fill, layer: f.layer }),
       material: f?.material ?? s.rock,
       unit: f?.unit ?? 'country-rock'
     });

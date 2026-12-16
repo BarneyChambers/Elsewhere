@@ -47,6 +47,27 @@ In Places, select Geomorphology, then choose a drained cave, an arch, a lava tub
 - These are local, already drained features on dry reservations. Recharge, head and mineralisation are proxies. We do not simulate fluid chemistry, column growth rates or the history of the water table. There is one floor and at most one overlying rock interval per horizontal sample. The independent flooded karst network still carries its own hydrology. Crossings at several cave levels and diveable sumps remain open work.
 - The evidence compiler reads [tested addresses](geomorphology/validation.json). A record moves to validated only after traversal and a visit in the paired game. The registry test resolves every recorded seed, coordinate and feature ID in the current generator.
 
+## Structural relief and exposed rock
+
+`src/structures.js` resolves the local cross-section in the strike frame selected
+from the regional plate field. The relative positions and senses of faults,
+fold axes and changes in dip determine an ordered stack of marker beds.
+Differential erosion cuts resistant and weak beds to different heights. Fill
+accumulates in the resulting lows. The marker, bed index, exposure, fill depth,
+contact heights and covering material remain queryable separately. Profiles,
+surface traces and exports share this section. The stack is a kinematic
+approximation at a local exposure, with no claim to balance crustal volume or
+date individual tectonic events.
+
+`src/outcrops.js` extends the sampled bounds of rock volumes to include their
+weathered host. Parallel fins share strike and joint controls with the main
+sandstone opening. Bedding ledges, fracture lines and loose rock thin out towards
+undisturbed ground. The full bounds participate in reservations and water checks.
+World heights already include this displacement. A renderer needs to substitute
+the lower surface only underneath an actual roof. The roof has its own extent
+inside the host and is clipped by the same continuous aperture in point queries
+and the triangle stream. The host keeps existing relief where exposure declines.
+
 ## Release discipline
 
 Use the source commit and the exact game gitlink together. Keep the previous standalone HTML builds for saves from a different generator. Save revision checks remain in force. A local pair rehearsal does not update either remote.

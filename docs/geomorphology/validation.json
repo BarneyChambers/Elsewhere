@@ -6,5 +6,16 @@
   "star-dune": [{"seed":"Halcyon","id":"formation/-61/46/star-dune","p":[-599816,463404]}],
   "reversing-dune": [{"seed":"Halcyon","id":"formation/-52/77/reversing-dune","p":[-515035,768270]}],
   "deflation-basin": [{"seed":"Halcyon","id":"formation/-53/123/deflation-basin","p":[-525088,1231460]}],
-  "yardang": [{"seed":"Halcyon","id":"formation/-88/109/yardang","p":[-873029,1088230]}]
+  "yardang": [{"seed":"Halcyon","id":"formation/-88/109/yardang","p":[-873029,1088230]}],
+  "phreatic-passage": [{"seed":"Halcyon","id":"formation/8/-2/phreatic-passage","p":[86503,-14941]}],
+  "vadose-passage": [{"seed":"Halcyon","id":"formation/0/7/vadose-passage","p":[4613,72870]}],
+  "keyhole-passage": [{"seed":"Halcyon","id":"formation/0/4/keyhole-passage","p":[1580,47001]}],
+  "cave-chamber": [{"seed":"Halcyon","id":"formation/4/-2/cave-chamber","p":[47477,-12454]}],
+  "solution-cave": [{"seed":"Halcyon","id":"formation/-26/-22/solution-cave","p":[-255115,-217117]}],
+  "vertical-shaft": [{"seed":"Halcyon","id":"formation/58/-23/vertical-shaft","p":[584596,-222561]}],
+  "collapse-chamber": [{"seed":"Halcyon","id":"formation/-41/1/collapse-chamber","p":[-400459,11953]}],
+  "natural-bridge": [{"seed":"Halcyon","id":"formation/1/4/natural-bridge","p":[18152,45814]}],
+  "rock-arch": [{"seed":"Halcyon","id":"formation/-30/11/rock-arch","p":[-294350,115149]}],
+  "lava-tube": [{"seed":"Halcyon","id":"formation/595/-22/lava-tube","p":[5924288,-212212]}],
+  "adit": [{"seed":"Halcyon","id":"formation/-186/171/adit","p":[-1848219,1703369]}]
 }

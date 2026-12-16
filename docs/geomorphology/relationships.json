@@ -1,6 +1,9 @@
 {
   "schema": 1,
   "sources": {
+    "range": ["USGS · Basin and range structure","https://pubs.usgs.gov/publication/70227388"],
+    "diffusion": ["USGS · Scarp degraded by linear diffusion","https://pubs.usgs.gov/publication/70012346"],
+    "folds": ["NPS · Valley and Ridge Province","https://home.nps.gov/articles/valleyandridgeprovince.htm"],
     "plates": ["USGS · Understanding plate motions","https://pubs.usgs.gov/gip/dynamic/understanding.html"],
     "river": ["USGS · River channel patterns","https://pubs.usgs.gov/publication/pp282B"],
     "fan": ["USGS · Controls on alluvial fan long-profiles","https://pubs.usgs.gov/publication/70000539"],
@@ -42,7 +45,7 @@
     "tectonic": {
       "title": "Tectonic geomorphology",
       "scope": [["continental-shield","craton"],["orogenic-belt"],["fold-mountain"],["fault-block-mountains"],["horst","graben"],["rift-valley"],["escarpment"],["fault-scarp"],["tilted-fault-block"],["anticline","syncline"],["uplifted-plateau"],["structural-basin"],["foreland-basin"],["ridge-and-valley"],["fracture-controlled-drainage"],["jointed-cliff"],["terrace-geomorphology"],["intermontane-basin"],["hogback","cuesta","monocline"]],
-      "sources": ["plates","extension","basins"],
+      "sources": ["plates","extension","basins","range","folds","diffusion"],
       "related": ["fold-thrust-belt","thrust-fault","normal-fault","strike-slip-fault","transform-fault","shutter-ridge","fault-sag","pull-apart-basin","fault-triangle","fold-train","suture-zone","thrust-sheet","klippe","tectonic-window","orogenic-root","island-arc","back-arc-basin","passive-margin","active-margin","accretionary-prism","subduction-zone","mantle-hotspot"]
     },
     "fluvial": {

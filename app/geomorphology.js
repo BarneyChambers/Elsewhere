@@ -169,7 +169,9 @@ function chartProfile(canvas, rows, index, mini = false) {
   const xpad = mini ? 0 : 54,
     top = mini ? 6 : 58,
     bottom = height - (mini ? 4 : 61);
-  const low = Math.min(...rows.map(q => q.floor)),
+  const bottomBed = rows.find(t => t.beds)?.beds;
+  const depth = bottomBed ? (bottomBed[1].z - bottomBed[0].z) * 2.1 : 0;
+  const low = Math.min(...rows.map(q => q.floor)) - depth,
     high = Math.max(...rows.map(q => Math.max(q.top, q.waterLevel ?? q.top)));
   const scale = (bottom - top) / (high - low || 1);
   const x = i => xpad + ((width - 2 * xpad) * i) / (rows.length - 1),
@@ -207,6 +209,27 @@ function chartProfile(canvas, rows, index, mini = false) {
     };
     const pigment = chartColors[b.material] || '#a78e68';
     strip(y(a.floor), y(b.floor), bottom, bottom, pigment);
+    if (a.beds && b.beds) {
+      let l = low,
+        r = low;
+      const limitA = a.floor - a.fill,
+        limitB = b.floor - b.fill;
+      for (let n = 0; n < a.beds.length; n++) {
+        const roofA = clamp(a.beds[n].z, low, Math.max(low, limitA));
+        const roofB = clamp(b.beds[n].z, low, Math.max(low, limitB));
+        if (roofA > l || roofB > r) {
+          const ink = chartColors[a.beds[Math.max(0, n - 1)].rock] || pigment;
+          strip(y(roofA), y(roofB), y(l), y(r), ink);
+          if (n === 9 && roofA < limitA && roofB < limitB) {
+            strip(y(roofA) - 2, y(roofB) - 2, y(roofA) + 2, y(roofB) + 2, '#b64132');
+          }
+        }
+        l = roofA;
+        r = roofB;
+      }
+      if (a.fill || b.fill)
+        strip(y(a.floor), y(b.floor), y(Math.max(low, limitA)), y(Math.max(low, limitB)), '#d5b47a');
+    }
     if (a.ceiling != null && b.ceiling != null) strip(y(a.top), y(b.top), y(a.ceiling), y(b.ceiling), pigment);
     if (a.waterLevel != null && b.waterLevel != null)
       strip(y(a.waterLevel), y(b.waterLevel), y(a.floor), y(b.floor), '#63b9cc');
@@ -253,7 +276,7 @@ function inspectFormation(f, selection) {
   canvas.width = 1000;
   canvas.height = 460;
   canvas.setAttribute('aria-label', word(m.name) + ' · surveyed elevation and material profile');
-  let across = false,
+  let across = !!s.structure,
     follow = !!s.volume && ['passage', 'portal', 'shaft'].includes(f.formation.part),
     rows;
   const slider = el('input'),
@@ -283,6 +306,14 @@ function inspectFormation(f, selection) {
   };
   nav.append(range, output, turn);
   if (s.volume) nav.append(passage);
+  if (s.structure)
+    nav.append(
+      el(
+        'p',
+        'geo-note',
+        'The red line follows one displaced marker where it survives beneath the ground. Ochre shows later fill. Dashed lines on the map follow the breaks or hinges.'
+      )
+    );
   nav.append(zoom, el('p', 'geo-note', m.description + ' ' + m.change), where);
   if (window === window.parent) nav.append(link);
   else nav.append(el('p', 'geo-note', 'Centre on the selected point, then use Travel here or Play here.'));
@@ -297,6 +328,8 @@ function inspectFormation(f, selection) {
       q.top.toFixed(1) + (q.ceiling != null ? ' m surface' : ' m'),
       word(q.unit),
       word(q.material),
+      q.beds ? 'marker ' + q.beds[9].z.toFixed(1) + ' m' : '',
+      q.fill > 0.2 ? 'sediment ' + q.fill.toFixed(1) + ' m' : '',
       (measureAt.slope * 100).toFixed(1) + '% slope',
       measureAt.shape,
       q.waterLevel != null ? 'water ' + q.waterLevel.toFixed(1) + ' m' : '',

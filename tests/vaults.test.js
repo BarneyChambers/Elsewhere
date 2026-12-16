@@ -240,3 +240,47 @@ test('the low-cost slab query retains the exact contact and calcite narrows at t
   assert.equal(depositRadius(col, col.y0), col.r0);
   assert.ok(depositRadius(col, (col.y0 + col.y1) / 2) < Math.min(col.r0, col.r1));
 });
+
+test('roof windows follow the interpolated diagonal cut between survey stations', async () => {
+  const { formLocal } = await import('../src/landform-math.js');
+  for (const id of ['vertical-shaft', 'collapse-chamber', 'lava-tube']) {
+    const s = findSite(id),
+      g = s.volume;
+    const shafts = vaultFaces(s).filter(f => f.part === 'shaft');
+    const fractions = shafts.map(t => {
+      const [u] = formLocal(s, t.a[0], t.a[2]);
+      const pos = (u / g.half + 1) * g.rows * 0.5;
+      return Math.abs(pos - Math.round(pos));
+    });
+    assert.ok(fractions.filter(t => t > 0.01).length > 0.2 * fractions.length, 'no stair-stepped lip ' + id);
+    for (const f of shafts) {
+      const ps = [f.a, f.b, f.c];
+      const [x, z] = [0, 2].map(k => ps.reduce((sum, p) => sum + p[k], 0) / 3);
+      const [a, b] = ps.filter((p, i) => !ps.slice(0, i).some(q => p[0] === q[0] && p[2] === q[2]));
+      const dx = b[2] - a[2],
+        dz = a[0] - b[0],
+        e = 0.0001 / Math.hypot(dx, dz);
+      assert.notEqual(!!vaultInterval(s, x + e * dx, z + e * dz), !!vaultInterval(s, x - e * dx, z - e * dz));
+    }
+  }
+});
+
+test('a sandstone arch belongs to a wider joint set with exposed fins, slopes and native ground', () => {
+  const s = findSite('rock-arch');
+  assert.ok(s.host && s.b > 300 && s.host.fins.length >= 6);
+  const units = new Set();
+  let ridges = 0,
+    last = false;
+  for (let k = -100; k <= 100; k++) {
+    const a = 0.007 * k * s.a;
+    const p = formPoint(s, a, 0);
+    const q = formationSample(s, ...p, s.level);
+    assert.equal(w.formationAt(...p).id, s.id);
+    const on = q.unit === 'sandstone-fin';
+    if (on && !last) ridges++;
+    last = on;
+    for (let j = -6; j <= 6; j++) units.add(formationSample(s, ...formPoint(s, a, 0.08 * j * s.b), s.level).unit);
+  }
+  assert.ok(ridges >= 2, 'parallel remnants');
+  for (const unit of ['sandstone-fin', 'talus-apron', 'pediment', 'arch-floor']) assert.ok(units.has(unit), unit);
+});

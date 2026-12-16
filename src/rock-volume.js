@@ -109,29 +109,55 @@ function capLevel(s, u, v, d, frame) {
   return Math.max(channelGrade(s, u) + g.height * knoll + tilt + ribs, crownLevel(s, u, v, d, frame) + thick);
 }
 
-function aperture(s, i, j) {
-  const { windows, rows, steps, half } = s.volume;
-  if (!windows.length) return false;
-  const axial = (2 * (i + 0.5)) / rows - 1,
-    side = (2 * (j + 0.5)) / steps - 1;
-  for (const [a, b, span, width] of windows) {
-    const d = (((axial - a) * half) / span) ** 2 + ((side - b) / width) ** 2;
-    const split = s.model === 'collapse-chamber' ? 0.31 * noise(s.seed + 131, i / 2.45, j / 2.95) : 0;
-    if (d < 1 + split) return true;
+// Continuous signed distance at each station node. Inside every triangle
+// interpolate this scalar using the same barycentric weights as the two
+// elevations. Zero then cuts both surfaces along precisely the same line.
+function rockMargin(s, u, d, v) {
+  const { volume: g, seed } = s;
+  if (g.blind) return g.half;
+  const a = Math.abs(u),
+    t = u / g.half;
+  const eroded =
+    0.043 * (1 - d * d) +
+    0.033 * noise(seed + (u < 0 ? 117 : 118), d * 3, 0) +
+    0.024 * roll(seed, u < 0 ? 541 : 542);
+  let distance = g.half - a - g.half * 2 * Math.max(0.011, eroded);
+  for (const [loc, axis, span, width] of g.windows) {
+    const radius = width * g.radius;
+    const split =
+      (s.model === 'collapse-chamber' ? 0.23 : 0.079) * noise(seed + 131, u / 3.91, v / 4.1) +
+      0.042 * noise(seed + 132, u / 1.31, v / 1.73);
+    const through = Math.hypot(((t - loc) * g.half) / span, (d - axis) / width);
+    distance = Math.min(distance, (through - 1 - split) * Math.min(radius, span));
   }
-  return false;
+  // A sliver right at a corner quantises badly in Float32 vertex buffers.
+  return Math.abs(distance) < 0.002 ? (distance < 0 ? -0.002 : 0.002) : distance;
 }
 
-// At the daylight line, variable weathering cuts back the lip of the
-// roof. Treat the two ends separately and keep them connected on either
-// side of a window. Excavated headings have a straight cut instead.
-function endCut(s, i, j) {
-  const { blind, rows, steps } = s.volume;
-  if (blind || Math.min(i, rows - i - 1) > rows * 0.11) return false;
-  const f = (2 * (j + 0.5)) / steps - 1;
-  const w = roll(s.seed, i < rows / 2 ? 541 : 542);
-  const retreat = 0.042 * (1 - f * f) + 0.044 * noise(s.seed + (i < rows / 2 ? 117 : 118), f * 3, 0) + 0.021 * w;
-  return Math.min(i + 0.5, rows - i - 0.5) < retreat * rows;
+// Use the solid endpoint first regardless of the direction a neighbouring
+// triangle traverses this edge. The result is bit-identical at large eastings.
+function cutNode(a, b) {
+  if (a.cut < 0) [a, b] = [b, a];
+  const t = a.cut / (a.cut - b.cut);
+  return {
+    p: [mix(a.p[0], b.p[0], t), mix(a.p[1], b.p[1], t)],
+    u: mix(a.u, b.u, t),
+    top: mix(a.top, b.top, t),
+    ceiling: mix(a.ceiling, b.ceiling, t),
+    edge: 16 | (a.edge & b.edge)
+  };
+}
+function cutTriangle(a, b, c) {
+  if (a.cut > 0 && b.cut > 0 && c.cut > 0) return [a, b, c];
+  if (a.cut < 0 && b.cut < 0 && c.cut < 0) return [];
+  const polygon = [];
+  let last = c;
+  for (const n of [a, b, c]) {
+    if (last.cut < 0 !== n.cut < 0) polygon.push(cutNode(last, n));
+    if (n.cut >= 0) polygon.push(n);
+    last = n;
+  }
+  return polygon;
 }
 
 function vaultNode(s, i, j) {
@@ -144,7 +170,8 @@ function vaultNode(s, i, j) {
   const p = formPoint(s, u, v);
   const top = capLevel(s, u, v, d, row),
     ceiling = crownLevel(s, u, v, d, row);
-  return (list[j] = { p, u, v, top, ceiling });
+  const edge = (i === 0 ? 1 : i === s.volume.rows ? 2 : 0) | (j === 0 ? 4 : j === s.volume.steps ? 8 : 0);
+  return (list[j] = { p, u, v, top, ceiling, edge, cut: rockMargin(s, u, d, v) });
 }
 
 // The line connecting equal cross-fractions is straight in each trapezoid.
@@ -157,7 +184,6 @@ function vaultHit(s, frame, v) {
   const k = (1 + (v - frame.middle) / frame.width) * steps * 0.5;
   if (k < 0 || k > steps) return null;
   const j = Math.min(Math.floor(k), steps - 1);
-  if (aperture(s, i, j) || endCut(s, i, j)) return null;
   const A = vaultNode(s, i, j),
     B = vaultNode(s, i + 1, j),
     C = vaultNode(s, i, j + 1);
@@ -165,6 +191,7 @@ function vaultHit(s, frame, v) {
   const m = (distance * steps) / (2 * a.width);
   if (m + t <= 1) {
     const rest = 1 - m - t;
+    if (A.cut * rest + B.cut * t + C.cut * m < 0) return null;
     return {
       roof: A.top * rest + B.top * t + C.top * m,
       ceiling: A.ceiling * rest + B.ceiling * t + C.ceiling * m
@@ -172,6 +199,7 @@ function vaultHit(s, frame, v) {
   }
   const D = vaultNode(s, i + 1, j + 1),
     r = (((2 * frame.width) / steps - distance) * steps) / (2 * b.width);
+  if (D.cut * (t - r) + B.cut * r + C.cut * (1 - t) < 0) return null;
   return {
     roof: D.top * (t - r) + B.top * r + C.top * (1 - t),
     ceiling: D.ceiling * (t - r) + B.ceiling * r + C.ceiling * (1 - t)
@@ -232,7 +260,7 @@ function caveFloor(s, frame, u, v, d) {
     rough *= 1.63;
     unit = m > 0.41 ? 'lava-bench' : 'flow-channel';
   } else if (id === 'natural-bridge') {
-    const scour = 0.75 * mound(d / 0.59) * windowed(u, s.a * 0.67, s.a * 0.36);
+    const scour = 0.75 * mound(d / 0.59) * windowed(u, (s.host?.a ?? s.a) * 0.67, (s.host?.a ?? s.a) * 0.36);
     lift -= scour;
     unit = m < 0.5 ? 'dry-channel' : 'bedrock-bench';
     if (m < 0.5) cover = 'gravel';
@@ -244,16 +272,26 @@ function caveFloor(s, frame, u, v, d) {
   // Buttresses overlap the slab ends laterally and taper out into the
   // regional bed longitudinally. Approaches stay open at the portals.
   const thin = id === 'rock-arch' || id === 'natural-bridge';
-  const rim = thin ? g.half * 0.47 + 7 : s.a * 0.151;
+  const coreA = s.host?.a ?? s.a,
+    coreB = s.host?.b ?? s.b;
+  const rim = thin ? g.half * 0.54 + 7 : coreA * 0.151;
   const outside = g.blind && u > 0 ? g.half + 42 : g.half;
   const lobe =
     ramp01(m - 1) * (0.36 * noise(seed + 221, u / 46, v / 45) + 0.12 * noise(seed + 222, u / 16, v / 12));
   const reach = rim * (1 + lobe + (thin ? 0.21 * lobe : 0));
-  const run = windowed(a, outside + reach, reach);
-  const width = s.b * (1 + 0.36 * lobe);
+  const distal = ramp01((m - 1) / 1.6);
+  const finShift = thin ? distal * (0.06 * v + 3.15 * noise(seed + 234, v / 41, 0)) : 0;
+  const run = windowed(u - finShift, outside + reach, reach);
+  const width = coreB * (1 + 0.36 * lobe);
   const shelf = windowed(v, width * (thin ? 0.86 : 0.84), width * (thin ? 0.44 : 0.49));
   const outsideGrade = g.blind && u > g.half ? 1 : wall;
-  const contact = outsideGrade * run * shelf;
+  // The joint continues beyond the arch as a series of notched
+  // remnants. Do not disturb the overlap with the actual load-bearing cap.
+  const broken = thin
+    ? distal *
+      (0.15 + 0.49 * ramp01((noise(seed + 235, v / 29, 0) + 0.2) * 2) + 0.095 * noise(seed + 236, v / 9, 0))
+    : 0;
+  const contact = outsideGrade * run * shelf * (1 - broken);
   const upper =
     contact > 0
       ? capLevel(s, u, v, d, frame) + 1.35 + 0.46 * noise(seed + 116, u / 12, v / 9) + lobe * g.height * 0.25
@@ -335,7 +373,6 @@ export function vaultFaces(s, box = s.box) {
   if (!s?.volume) return [];
   const { rows, steps } = s.volume;
   const out = [];
-  const occupied = (i, j) => i >= 0 && j >= 0 && i < rows && j < steps && !aperture(s, i, j) && !endCut(s, i, j);
   const vertex = (node, key) => [node.p[0], node[key], node.p[1]];
   function emit(a, b, c, part, i, j, slot) {
     if (
@@ -345,36 +382,48 @@ export function vaultFaces(s, box = s.box) {
       Math.max(a[2], b[2], c[2]) < box[1]
     )
       return;
-    out.push({ a, b, c, part, id: (i * steps + j) * 12 + slot });
+    out.push({ a, b, c, part, id: (i * steps + j) * 32 + slot });
+  }
+  function panel(a, b, c, i, j, slot) {
+    const nodes = cutTriangle(a, b, c);
+    if (!nodes.length) return;
+    const hi = nodes.map(n => vertex(n, 'top')),
+      lo = nodes.map(n => vertex(n, 'ceiling'));
+    for (let k = 2; k < nodes.length; k++) {
+      emit(hi[0], hi[k], hi[k - 1], 'roof', i, j, slot++);
+      emit(lo[0], lo[k - 1], lo[k], 'soffit', i, j, slot++);
+    }
+    for (let k = 0; k < nodes.length; k++) {
+      const t = (k + 1) % nodes.length;
+      const edge = nodes[k].edge & nodes[t].edge;
+      if (!edge) continue;
+      const part =
+        edge & 12 ? 'contact' : edge & 3 || Math.abs(nodes[k].u) > s.volume.half * 0.72 ? 'portal' : 'shaft';
+      emit(hi[k], hi[t], lo[k], part, i, j, slot++);
+      emit(lo[t], lo[k], hi[t], part, i, j, slot++);
+    }
   }
   for (let i = 0; i < rows; i++) {
-    const row = vaultTable(s).rows[i];
-    const p = formPoint(s, row.u, row.middle),
-      r = row.width + 12;
-    if (p[0] + r < box[0] || p[0] - r > box[2] || p[1] + r < box[1] || p[1] - r > box[3]) continue;
+    const stations = vaultTable(s).rows;
+    const left = stations[i],
+      right = stations[i + 1];
+    const p = formPoint(s, left.u, left.middle);
+    const q = formPoint(s, right.u, right.middle);
+    const r = Math.max(left.width, right.width);
+    if (
+      Math.max(p[0], q[0]) + r < box[0] ||
+      Math.min(p[0], q[0]) - r > box[2] ||
+      Math.max(p[1], q[1]) + r < box[1] ||
+      Math.min(p[1], q[1]) - r > box[3]
+    )
+      continue;
     for (let j = 0; j < steps; j++) {
-      if (!occupied(i, j)) continue;
-      const nodes = [
-        vaultNode(s, i, j),
-        vaultNode(s, i + 1, j),
-        vaultNode(s, i + 1, j + 1),
-        vaultNode(s, i, j + 1)
-      ];
-      const hi = nodes.map(n => vertex(n, 'top')),
-        lo = nodes.map(n => vertex(n, 'ceiling'));
-      emit(hi[0], hi[3], hi[1], 'roof', i, j, 0);
-      emit(hi[2], hi[1], hi[3], 'roof', i, j, 1);
-      emit(lo[0], lo[1], lo[3], 'soffit', i, j, 2);
-      emit(lo[2], lo[3], lo[1], 'soffit', i, j, 3);
-      for (let k = 0; k < 4; k++) {
-        const x = i + [0, 1, 0, -1][k],
-          y = j + [-1, 0, 1, 0][k];
-        if (occupied(x, y)) continue;
-        const t = (k + 1) % 4,
-          part = y < 0 || y >= steps ? 'contact' : x < 0 || x >= rows || endCut(s, x, y) ? 'portal' : 'shaft';
-        emit(hi[k], hi[t], lo[k], part, i, j, 4 + 2 * k);
-        emit(lo[t], lo[k], hi[t], part, i, j, 5 + 2 * k);
-      }
+      const A = vaultNode(s, i, j),
+        B = vaultNode(s, i + 1, j);
+      const C = vaultNode(s, i, j + 1),
+        D = vaultNode(s, i + 1, j + 1);
+      panel(A, B, C, i, j, 0);
+      panel(D, C, B, i, j, 16);
     }
   }
   return out;

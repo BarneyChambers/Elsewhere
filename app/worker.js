@@ -88,7 +88,7 @@ self.onmessage = async ({ data: q, ports }) => {
       for(const w of worlds) {
         const examples=w.formationExamples(q.model,{around:q.origin,limit:seed?1:2});
         for (const s of examples) {
-          const rows=s.volume?w.formationRoute(s.id):w.formationSection(s.id,{samples:61});
+          const rows=s.volume?w.formationRoute(s.id):w.formationSection(s.id,{samples:61,across:!!s.structure});
           const heights=rows.map(r=>r.top);
           const relief=Math.round(Math.max(...heights)-Math.min(...heights));
           payload.push({seed:w.seed,p:s.p,id:s.id,rock:s.rock,rows,relief});

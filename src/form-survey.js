@@ -2,6 +2,7 @@
 // terrain, in the site frame, before any screen or sector clipping.
 import { TAU, line, point, polygon, dist } from './math.js';
 import { vaultRoute, vaultDeposits } from './rock-volume.js';
+import { structuralTraces, structuralBeds } from './structures.js';
 import { formPoint } from './landform-math.js';
 import { formationModels, formationSample } from './landforms.js';
 
@@ -143,6 +144,40 @@ function chartFormation(s) {
           { 'formation:id': s.id, contour: 'elevation', ele: String(h) },
           extra('contour')
         )
+      )
+    );
+  }
+  if (s.structure) {
+    for (const [i, { p, kind }] of structuralTraces(s).entries()) {
+      fs.push(
+        line(
+          s.id + '/deformation/' + i,
+          p,
+          { 'formation:id': s.id, geological: kind, landform: s.model, 'tectonics:plate': s.climate.plate },
+          extra(kind)
+        )
+      );
+    }
+    const p = Array.from({ length: 101 }, (_, i) => formPoint(s, 0, s.b * 0.68 * (i / 50 - 1)));
+    const section = p.map(pt => formationSample(s, ...pt, s.level));
+    const beds = structuralBeds(s, section[50]);
+    fs.push(
+      line(
+        s.id + '/section',
+        p,
+        {
+          'formation:id': s.id,
+          geological: 'cross-section',
+          'structure:spacing': s.structure.spacing.toFixed(3),
+          'structure:marker': section.map(q => q.marker.toFixed(2)).join(','),
+          'structure:sequence': beds
+            .slice(9, 13)
+            .map(b => b.rock)
+            .join(','),
+          'surface:profile': section.map(q => q.top.toFixed(2)).join(','),
+          'sediment:thickness': section.map(q => q.fill.toFixed(2)).join(',')
+        },
+        extra('section')
       )
     );
   }

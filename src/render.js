@@ -2077,6 +2077,11 @@ function drawLandformCharts(ctx,fs,project,z) {
       }
       ctx.strokeStyle=wet?'#48889c':part==='contour'?'#845c36ab':'#694428';
       ctx.lineWidth=part==='contour'?(z<15?.68:1.05):1.45;
+      if(part==='fault'||part==='fold-axis'||part==='section'){
+        ctx.strokeStyle=part==='fault'?'#9f392d':part==='fold-axis'?'#485e6c':'#3d6658';
+        ctx.setLineDash(part==='section'?[1,5]:part==='fault'?[9,2]:[11,3,2,3]);
+        ctx.lineWidth=part==='section'?1.3:2.2;
+      }
       if(part==='passage'){
         ctx.lineWidth=4.8;
         ctx.strokeStyle='#fff8dfcf';
