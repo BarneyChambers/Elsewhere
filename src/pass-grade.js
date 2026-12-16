@@ -9,8 +9,8 @@ const passLimits = {
   trunk: 0.075,
   primary: 0.08,
   secondary: 0.095,
-  tertiary: 0.105,
-  unclassified: 0.11
+  tertiary: 0.12,
+  unclassified: 0.125
 };
 const passStep = 28;
 
@@ -74,7 +74,8 @@ function gradeBand(stations, ground, limit, town) {
   let bed = forward.map((h, i) => (h + backward[i]) / 2);
   // Round changes in grade without rounding the survey or moving a town.
   // The slopes after each pass are convex combinations of adjacent slopes.
-  for (let lap = 0; lap < 8; lap++) {
+  // Lower-speed hill roads have tighter bends and shorter vertical curves.
+  for (let lap = 0; lap < (limit >= 0.1 ? 2 : 8); lap++) {
     const next = bed.slice();
     for (let i = 1; i < last; i++) {
       if (town[i]) continue;
@@ -133,10 +134,21 @@ function passSurvey(w, f, limit) {
     return null;
   const heights = gradeBand(stations, ground, limit, town);
   const delta = heights.map((h, i) => h - ground[i]);
-  // A local road already benched into a hillside can retain its shape
-  // points and street fixtures when no substantial excavation is needed.
-  if (f.tier === 2 && !delta.some(d => Math.abs(d) > 12)) return null;
   const works = passStructures(stations, delta);
+  // A climbing lane with no structures retains every original bend,
+  // property access and fixture. Interpolation between two surveyed
+  // points respects the grade bound even with the intermediate knots removed.
+  if (f.tier === 2 && !works.some(Boolean)) {
+    const pick = array => index.map(i => array[i]);
+    return {
+      path: f.p,
+      heights: pick(heights),
+      delta: pick(delta),
+      works: pick(works),
+      index: index.map((_, i) => i),
+      limit
+    };
+  }
   return { path, heights, delta, index, limit, works };
 }
 
