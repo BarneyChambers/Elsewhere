@@ -172,6 +172,13 @@ Align roads and railway lines through hills, bays, bends and motorway interchang
 - **Tools** [continuity-audit](tools/continuity-audit.mjs) · [metro-audit](tools/metro-audit.mjs) · [mountain-audit](tools/mountain-audit.mjs) · [network-audit](tools/network-audit.mjs) · [pedestrian-audit](tools/pedestrian-audit.mjs) · [street-edge-audit](tools/street-edge-audit.mjs)
 - **Docs** [Mountain-roads.md](docs/Mountain-roads.md) · [Bridge-approaches.md](docs/Bridge-approaches.md)
 
+### Utilities Way
+
+Follow the shared survey from the road junction to the ten facilities. Check the service lanes in both travel modes and the location of equipment inside each plot.
+
+- **Source** [utilities](src/utilities.js) · [power-yard](src/power-yard.js) · [water-yard](src/water-yard.js) · [service-yard](src/service-yard.js) · [utility-panel](app/utility-panel.js)
+- **Tests** [utilities](tests/utilities.test.js) · [power-yard](tests/power-yard.test.js) · [water-yard](tests/water-yard.test.js) · [service-yard](tests/service-yard.test.js)
+
 ### Ports and campuses
 
 Fit working quays, cranes and freight spurs. Reserve a campus and calculate walks between its gates and buildings. Draw plans for the facilities and waterworks.

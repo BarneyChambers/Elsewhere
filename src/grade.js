@@ -4,6 +4,7 @@ import { canyonDetail } from './canyons.js';
 import { karstDetail } from './karst.js';
 import { hydroGround } from './hydropower.js';
 import { polderGround } from './lowlands.js';
+import { utilityAt, utilityGrade } from './utilities.js';
 import { ghostGround } from './ghost.js';
 import { clamp, mix, dist, dist2, centerBox, centroid, lerp, sub, dot, normal, length } from './math.js';
 import { findSites } from './network.js';
@@ -132,7 +133,9 @@ export class BuiltGround {
     this.shelf.clear();
   }
   height(x, z) {
-    return ghostGround(this.w, x, z, this.baseHeight(x, z));
+    const s = utilityAt(this.w, x, z);
+    const h = ghostGround(this.w, x, z, this.baseHeight(x, z));
+    return s ? utilityGrade(s, x, z, h) : h;
   }
   baseHeight(x, z) {
     const h = polderGround(

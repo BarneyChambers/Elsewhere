@@ -1413,7 +1413,7 @@ function hitTest(p) {
       )
         score = 23;
     } else if (contains(p, f.p) && !f.holes?.some(h => contains(p, h))) {
-      score = f.landmark ? 7 : t.building ? 11 : 30 + Math.log(Math.max(1, Math.abs(area(f.p))));
+      score = f.landmark ? 7 : t.building || (f.yard && f.yard.type !== 'lot') ? 11 : f.yard ? 24 : 30 + Math.log(Math.max(1, Math.abs(area(f.p))));
     }
     if (f.transit && f.kind === 'line' && !['access', 'transfer', 'boarding'].includes(f.transit.kind)) score -= 2;
     if (score < best) {
@@ -1479,7 +1479,7 @@ function inspectFeature(f, back = null, selection = null) {
   const aviation = inspectAirport(f);
   const illustrated = !!(
     landmark || split || transit || f.fall || f.canyon || f.karst || f.delta ||
-    f.port || f.campus || f.hydro || f.polder || f.abbey || f.ghost
+    f.port || f.campus || f.hydro || f.polder || f.abbey || f.ghost || f.yard
   );
   $('inspect').classList.toggle('has-facts', illustrated || !!profile || aviation);
   $('tag-group').hidden = false;
@@ -1513,6 +1513,9 @@ function inspectFeature(f, back = null, selection = null) {
   if (f.campus) {
     $('tag-group').open = false;
     inspectUniversity(f);
+  } else if (f.yard) {
+    $('tag-group').open = false;
+    inspectUtility(f);
   } else if (f.ghost) {
     $('tag-group').open = false;
     inspectGhost(f);

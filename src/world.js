@@ -6,6 +6,7 @@ import { universityDestinations } from './university.js';
 import { karstIn, karstDestinations, karstAt, primaryKarst } from './karst.js';
 import { canyonIn, canyonDestinations, canyonAt, primaryCanyon } from './canyons.js';
 import { abbeyDestinations } from './abbey.js';
+import { utilitiesIn, utilityAt, primaryUtilities, utilityDestinations } from './utilities.js';
 import { ghostAt, ghostTownsIn, primaryGhostTown, ghostDestinations } from './ghost.js';
 import { hillsideHomes } from './hillside-home.js';
 import { cityLevels, interchangeTour } from './interchange.js';
@@ -151,6 +152,7 @@ export class World {
       relief: 420,
       formations: 26,
       ghosts: 192,
+      utilities: 96,
       limestone: 2048,
       canyonCells: 2048,
       places: 19800,
@@ -184,6 +186,7 @@ export class World {
     this._limestoneCell = null;
     this._canyonCell = null;
     this._ghostCell = null;
+    this._utilityCell = null;
     this._hydroCell = null;
     for (const v of Object.values(this)) if (v instanceof LRU) v.clear();
   }
@@ -442,21 +445,30 @@ export class World {
     }
     return null;
   }
+  utilityDistrict(origin) {
+    if (origin) return utilityAt(this, ...origin);
+    if (this._utilityDistrict === undefined) this._utilityDistrict = primaryUtilities(this);
+    return this._utilityDistrict;
+  }
   infrastructureDestinations(origin) {
     const towns = [this.home, ...coastalPlaces(this).filter(t => t.metro)];
     this._infrastructure ??= [
       ...portDestinations(this.containerPort()),
       ...towns.flatMap(t => universityDestinations(this.university(t))),
       ...hydroDestinations(this.hydroStation()),
-      ...lowlandDestinations(this.lowlands())
+      ...lowlandDestinations(this.lowlands()),
+      ...utilityDestinations(this.utilityDistrict())
     ];
     if (origin) {
       const near = towns.some(t => dist(t.p, origin) < 44000)
         ? []
         : findSites(this, centerBox(origin, 42500), 0).filter(t => t.metro);
       const power = damsIn(this, centerBox(origin, 1700)).filter(s => s.id !== this.hydroStation()?.id);
-      if (near.length || power.length)
+      const district = this.utilityDistrict(origin);
+      const works = district && district.id !== this.utilityDistrict()?.id ? utilityDestinations(district) : [];
+      if (near.length || power.length || works.length)
         return [
+          ...works,
           ...near.flatMap(t => universityDestinations(this.university(t))),
           ...power.flatMap(hydroDestinations),
           ...this._infrastructure
@@ -703,7 +715,7 @@ export class World {
     function append(f, detail = z) {
       // Route queries use the regional road zoom even when their two
       // endpoints are on a local footpath or an individual front step.
-      if (opts.roadsOnly && z >= 13 && f?.tags.highway && (f.abbey || f.ghost || f.hydro || f.polder)) detail = 19;
+      if (opts.roadsOnly && z >= 13 && f?.tags.highway && (f.abbey || f.yard || f.ghost || f.hydro || f.polder)) detail = 19;
       if (fixtures && f?.tags.building && f.kind === 'area' && hits(f.box, fixtures.box))
         fixtures.buildings.push(f);
       if (
@@ -732,6 +744,7 @@ export class World {
         opts.poisOnly &&
         !(
           f.landmark ||
+          f.yard?.type === 'lot' ||
           (f.ghost && ['town', 'pit', 'works'].includes(f.ghost.kind)) ||
           (f.polder && ['polder', 'quarter', 'pump', 'mill', 'waterbus', 'beacon'].includes(f.polder.kind)) ||
           f.port?.kind === 'port' ||
@@ -763,6 +776,7 @@ export class World {
           !f.hydro &&
           !f.polder &&
           !f.abbey &&
+          !f.yard &&
           !f.ghost &&
           !f.delta &&
           t.waterway !== 'waterfall' &&
@@ -881,6 +895,8 @@ export class World {
             .filter(Boolean)
         : [];
     for (const a of abbeys) if (hits(a.box, b)) for (const f of a.parts) append(f);
+    const utilities = z >= 12 ? utilitiesIn(this, pad(b, 2100)) : [];
+    for (const s of utilities) if (hits(s.box, b)) for (const f of s.parts) append(f);
     const ghosts = z >= 11 ? ghostTownsIn(this, pad(b, 2100)) : [];
     for (const s of ghosts) if (hits(s.box, b)) for (const f of s.parts) append(f);
     if (z >= 10 && !opts.roadsOnly && !opts.poisOnly)
@@ -1030,7 +1046,7 @@ export class World {
       // Reserve the whole former town, including the last edge of its
       // concave boundary. A track must not enter through the open end of
       // a polyline or cut across a deserted yard on a short route query.
-      for (const { claim } of ghosts) corridors.add(claim.box, { area: claim.p, buffer: claim.box });
+      for (const { claim } of [...ghosts, ...utilities]) corridors.add(claim.box, { area: claim.p, buffer: claim.box });
       if (gradeAccess) corridors.gradeAccess = gradeAccess;
       // A street beside a railway may have a usable pavement on just one
       // side. Generate the same paths as the map, only on failed approaches.
@@ -1065,12 +1081,13 @@ export class World {
         for (const s of schemes) yards.push(s.pool, s.works);
         if (polder) yards.push(polder.claim);
         for (const a of abbeys) yards.push(a.claim);
-        for (const s of ghosts) yards.push(s.claim);
+        for (const s of [...ghosts, ...utilities]) yards.push(s.claim);
         for (const f of cultivatedLand(this, rural, z, towns, trunks, waters, sites, yards)) {
           // Hedges belong to the uncut field. A reclaimed plot has a
           // ditch on its boundary and must not inherit a mainland hedge.
           if (polder && f.tags.barrier === 'hedge' && hits(polder.claim.box, f.box)) continue;
           if (f.tags.barrier === 'hedge' && abbeys.some(a => hits(a.claim.box, f.box))) continue;
+          if (f.tags.barrier === 'hedge' && utilities.some(s => hits(s.claim.box, f.box))) continue;
           if (f.tags.barrier === 'hedge' && ghosts.some(s => hits(s.claim.box, f.box))) continue;
           if (fixtures && f.kind === 'line' && f.tags.highway) fixtures.paths.push(f);
           append(f);

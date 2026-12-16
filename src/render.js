@@ -458,6 +458,11 @@ function enabledOnMap(f, layers) {
     if (part === 'trail') return layers.roads !== false;
     return layers.land !== false && layers.terrain !== false;
   }
+  if (f.yard) {
+    if (f.tags.highway) return layers.roads !== false;
+    if (f.yard.type === 'lot' || f.kind === 'line') return layers.land !== false;
+    return layers.buildings !== false;
+  }
   if (f.abbey || f.ghost) {
     if (t.building) return layers.buildings !== false;
     if (f.kind === 'area') return layers.land !== false;
@@ -520,6 +525,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
     quayRoads = [],
     hydroWorks = [],
     reclaimed = [],
+    yardSites = [],
     historicSites = [],
     dockCargo = [],
     cranes = [],
@@ -592,6 +598,10 @@ export function renderMap(ctx, features, camera, opts = {}) {
     const t = f.tags;
     if (f.canyon) {
       canyons.push(f);
+      continue;
+    }
+    if (f.yard && !t.highway) {
+      yardSites.push(f);
       continue;
     }
     if (f.abbey) {
@@ -962,6 +972,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
       }
       ctx.restore();
     }
+    if (cls === 'building' && yardSites.length) drawUtilityYards(ctx, yardSites, project, px);
     if (cls === 'building' && historicSites.length) {
       if (karst.length) drawKarst(ctx, karst, project, px, z);
       drawHistoricSites(ctx, historicSites, project, px, z);
@@ -1406,6 +1417,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
       dockCargo,
       hydroWorks,
       reclaimed,
+      yardSites,
       historicSites,
       placeLabels: opts.placeLabels,
       world: opts.world,
@@ -1549,6 +1561,76 @@ function drawWaterfall(ctx, f, project, px) {
 }
 // Broken outlines distinguish abandoned shells from the remaining
 // roofed buildings. The quarry bands follow the actual haul-road runs.
+// Colour the process equipment and draw the network as a second pass.
+// Broken strokes distinguish buried mains from suspended cables.
+function drawUtilityYards(ctx, fs, project, px, plans = false) {
+  const points = (ps, close) => {
+    ctx.beginPath();
+    ctx.moveTo(...project(ps[0]));
+    for (let i = 1; i < ps.length; i++) ctx.lineTo(...project(ps[i]));
+    if (close) ctx.closePath();
+  };
+  function stroke(color, width) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.stroke();
+  }
+  const yards = { wind:'#dbe3c6', solar:'#d8e2cb', glass:'#c9e2cc', water:'#d4e2e3',
+    sewage:'#d9ded3', heat:'#e8d7cc', waste:'#e5d9ba', radio:'#e3ddc9' };
+  const ink = {
+    settler:'#82c1d0', reservoir:'#a1b8bc', clarifier:'#80aeac', aeration:'#88afae',
+    panels:'#486882', switch:'#a58e79', transformer:'#787c77', gantry:'#ad7662',
+    cell:'#a09160', dish:'#fbf9ed', glasshouse:'#a3d2c3', tunnel:'#e3f0d0', skip:'#b88258'
+  };
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  for (const f of fs) {
+    if (f.yard.type !== 'lot') continue;
+    points(f.p,true);
+    ctx.fillStyle = yards[f.yard.code] || '#e3dcce';
+    ctx.fill();
+    stroke('#998e79',.9);
+  }
+  for (const f of fs) {
+    const a = f.yard;
+    if (f.kind !== 'line' || (a.type === 'road' && !plans)) continue;
+    const buried = f.tags.location === 'underground';
+    points(f.p);
+    if (buried) ctx.setLineDash([3,3]);
+    const tint = f.tags.substance === 'water' ? '#217e9a' : a.type === 'main' ? '#bb5c39' : '#62576b';
+    if (a.type === 'road') stroke('#fffffa', Math.max(1.8, px * Number(f.tags.width)));
+    else stroke(tint, plans ? 1.7 : clamp(px*1.15,.9,2.1));
+    ctx.setLineDash([]);
+  }
+  for (const f of fs) {
+    const a = f.yard;
+    if (a.type === 'lot' || f.kind === 'line') continue;
+    const [x,y] = project(a.centre);
+    const r = Math.max(2,px*2.8);
+    if (f.kind === 'point') {
+      ctx.beginPath();
+      ctx.arc(x,y,r,0,Math.PI*2);
+    } else points(f.p,true);
+    ctx.fillStyle = ink[a.type] || '#baa799';
+    ctx.fill();
+    stroke('#655e57',clamp(px*.45,.7,1.45));
+    if (['tower','lattice','cellular','turbine'].includes(a.type)) {
+      const wind = a.type === 'turbine', n = wind ? 3 : 4;
+      const radius = wind ? Math.max(5,px*a.blade) : Math.max(3,r*1.65);
+      ctx.beginPath();
+      for (let i=0;i<n;i++) {
+        const angle = Math.PI*2*i/n+(wind ? -Math.PI/2 : Math.PI/4);
+        ctx.moveTo(x,y);
+        ctx.lineTo(x+radius*Math.cos(angle),y+radius*Math.sin(angle));
+      }
+      stroke('#fffaf0',3.5);
+      stroke(wind ? '#3f6a68' : '#514356',1.8);
+    }
+  }
+  ctx.restore();
+}
+
 function drawGhostTown(ctx, fs, project, px, z) {
   const historic = fs.filter((f) => f.ghost);
   ctx.save();
@@ -2299,6 +2381,7 @@ function drawLabels(
     dockCargo,
     hydroWorks,
     reclaimed,
+    yardSites,
     historicSites,
     placeLabels,
     world,
@@ -2363,6 +2446,22 @@ function drawLabels(
   }
   for (const stripe of zebras) reserve(...stripe);
   if (layers.labels === false) return drawDirections(ctx, roads, px, project, w, h, reserve);
+  for (const f of yardSites) {
+    const plot = f.yard.type === 'lot';
+    if (!f.tags.name || (plot ? z < 14.1 : z < 17.9 || f.kind === 'line')) continue;
+    const [x,y] = project(f.yard.centre);
+    ctx.font = '600 12px "Noto Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const w = ctx.measureText(f.tags.name).width + 14;
+    if (!reserve(x,y,w,21,3)) continue;
+    if (plot) {
+      ctx.fillStyle = '#244d49ed';
+      ctx.fillRect(x-w/2,y-11,w,22);
+      ctx.fillStyle = '#fffdf7';
+      ctx.fillText(f.tags.name,x,y);
+    } else label(f.tags.name,x,y,'#394a47');
+  }
   for (const f of historicSites) {
     const kind = f.abbey?.kind || f.ghost?.kind;
     if (!(

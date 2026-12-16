@@ -1,5 +1,13 @@
 # Infrastructure
 
+## Utilities Way
+
+Open **Places → Infrastructure** and look for **Utilities Way**. Choose any of the ten facilities. The illustrated plan faces the entrance. The coloured square in the key shows where the plot sits on the road. Click a piece of equipment to locate it on the plan. Dashed lines mark buried connections.
+
+One side of the road links the wind farm, transmission corridor, switchyard, solar farm and communications station. Across the road, compare the drinking water and wastewater plants, trace the district heat supply from Copperline to the glasshouses and follow the lorry loop at Materials Recovery Park.
+
+On Halcyon, Utilities Way joins Wrenington Avenue. Other seeds select a local rural road with space for the full site. Use `world.utilityDistrict()` for the featured survey and `world.utilityDistrict([x, y])` for a local one. Each plot provides a starting point, viewing direction and list of mapped parts. The networks show the physical connections. Generation, treatment and heat delivery are not simulated over time.
+
 Open **Places → Explore → Infrastructure**. Select a place to open its plan. The link in the address bar remembers the seed, the camera and the selection. Choose another stop on the plan's list or return to the filtered results.
 
 ## Container port

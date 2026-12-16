@@ -77,6 +77,16 @@ const searchAliases = {
   polder: 'polders|reclaimed land',
   monastery: 'monasteries|abbey|abbeys|cliff monastery|cliff monasteries',
   ghost_town: 'ghost town|ghost towns|abandoned settlement|abandoned settlements|abandoned village',
+  substation: 'substations|switchyard|switchyards',
+  transmission: 'power lines|transmission lines|pylons|power line',
+  water_works: 'waterworks|drinking water|water treatment|water treatment works',
+  wastewater: 'wastewater treatment|sewage|sewage works',
+  wind_farm: 'wind farm|wind farms|wind turbines',
+  solar_farm: 'solar farm|solar farms|solar panels',
+  district_heating: 'district heating|heating plant|heat station',
+  recycling: 'landfill|recycling centre|waste facility|waste',
+  radio_station: 'communication towers|radio masts|radio mast|cell tower|satellite dishes',
+  glasshouses: 'glasshouse|greenhouse|greenhouses|polytunnels',
   old_quarry: 'quarry|quarries|clay pit|clay pits|abandoned quarry|old quarry',
   former_works: 'abandoned works|old works|brickworks|stone works',
   windmill: 'windmills|drainage mill',
@@ -281,6 +291,11 @@ export function nearby(world, origin, query = '', options = {}) {
             waterbus: 'waterbus'
           }[f.polder.kind]) ||
         (f.hydro && { dam: 'dam', pool: 'reservoir', hall: 'turbine_hall' }[f.hydro.kind]) ||
+        (f.yard?.type === 'lot' && {
+          grid:'substation', pylons:'transmission', water:'water_works', sewage:'wastewater',
+          wind:'wind_farm', solar:'solar_farm', heat:'district_heating', waste:'recycling',
+          radio:'radio_station', glass:'glasshouses'
+        }[f.yard.code]) ||
         (f.ghost && { town: 'ghost_town', pit: 'old_quarry', works: 'former_works' }[f.ghost.kind]) ||
         (f.port?.kind === 'port' && 'container_port') ||
         t.shop ||
@@ -312,6 +327,7 @@ export function nearby(world, origin, query = '', options = {}) {
       const p =
         f.abbey?.door ||
         f.abbey?.centre ||
+        f.yard?.start ||
         f.ghost?.door ||
         f.ghost?.centre ||
         f.polder?.door ||
