@@ -75,3 +75,20 @@ test('every fitted stair part is bound to a renderer and a reproducible built ex
     assert.equal(row.hasDefinition, true, key);
   }
 });
+
+test('step chests belong to the appropriate joinery and are not generic cupboards on return stairs', () => {
+  const tags = { building: 'house', 'building:material': 'wood' };
+  let painted = 0, natural = 0;
+  for (let seed = 0; seed < 512; seed++) {
+    recordDwelling({ wealth: .86, density: .96, lang: 'en', year: 1735, heat: .06, wet: .96 }, seed, tags);
+    const d = stairDesign(tags, seed, { levels: 3, rise: 3.26 });
+    assert(!d.chest);
+    if (d.frame !== 'timber') continue;
+    assert(d.section && d.section.going > .23 && d.section.rise <= .19);
+    assert(d.section.cap >= .9 && d.section.cap <= 1);
+    assert(d.section.spindle > .02 && d.section.spindle < .047);
+    if (d.section.paint) painted++;
+    else natural++;
+  }
+  assert(painted && natural);
+});

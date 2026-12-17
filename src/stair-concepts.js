@@ -41,7 +41,9 @@ export function stairDesign(tags, seed, { levels, rise, business, hall } = {}) {
   else frame = r(9) < .73 ? 'timber' : 'steel';
 
   const wood = frame === 'timber', solid = frame === 'masonry' || frame === 'stone';
-  const chest = wood && domestic && (crafted === 'tatami' || dense > .62 && r(25) < .56 || r(13) < .14);
+  // A step chest is a specialised piece of carpentry. A tall return over a
+  // hallway or a busy public stair must never acquire one by accident.
+  const chest = wood && domestic && levels === 2 && rise <= 3.9 && crafted === 'tatami' && (dense > .6 || r(25) < .42);
   const open = !wayfinding && !chest && (frame === 'folded' || frame === 'steel' || frame === 'cane' || wood && modern && r(3) < .32) ||
     frame === 'steel' && !!mill && levels <= 3;
   const runner = wood && !open && !chest && !publicStair && wet < .8 && (b?.heat ?? .4) < .76 && r(7) < .24 + .71 * wealth;
@@ -55,13 +57,26 @@ export function stairDesign(tags, seed, { levels, rise, business, hall } = {}) {
   // A request, never a claim about a finished floor. The spatial solve can
   // reject a shape on any property, including at an internal courtyard.
   let plan = 'return';
-  if (!clinic && levels <= 3 && rise <= 3.9) {
+  if (chest) plan = 'straight';
+  else if (!clinic && levels <= 3 && rise <= 3.9) {
     if (publicStair && levels === 2 && !mill && r(27) < .47) plan = 'fork';
     else if (levels === 2 && r(26) < (mill || chest || open ? .65 : .29)) plan = 'straight';
     else if (domestic && levels === 2 && r(28) < .51) plan = 'elbow';
     else if (domestic && !runner && !chest && (wood || frame === 'steel') && r(29) < .26) plan = 'wind';
   }
-  return { version: STAIR_VERSION, seed, year, renewed, frame, rail, open: !!open, runner, chest, glazed,
+  // Target joinery in metres. The site solver may need the compact return.
+  // Keep the grip height relative to the line through the tread nosings.
+  const paint = wood && !open && !chest && crafted !== 'tatami' && crafted !== 'lattice' &&
+    (renewed && year < 1945 || runner || r(32) < .48);
+  const section = {
+    rise: wayfinding ? .164 + .008 * r(43) : .169 + .015 * r(43),
+    going: wayfinding ? .281 + .016 * r(44) : .249 + .027 * r(44),
+    cap: .914 + r(45) * .049, spindle: .031 + r(46) * .007,
+    post: .088 + r(47) * .018, board: .029 + .009 * r(48),
+    trim: .019 + r(49) * .008, paint,
+    cut: wood && (open || !chest && (rail === 'turned' || r(50) < .39))
+  };
+  return { version: STAIR_VERSION, seed, year, renewed, frame, rail, section, open: !!open, runner, chest, glazed,
     wayfinding, clinic, side, trim, wear, plan, eye: frame === 'folded' || r(30) < .49 };
 }
 
@@ -97,7 +112,8 @@ export function stairConcepts(s) {
     }
     if (!d.open) ids.push(c.riser);
     if (d.frame === 'timber') {
-      ids.push(c.string, c.openString);
+      ids.push(c.string);
+      if (d.section?.cut) ids.push(c.openString);
       if (d.side === 'lined') ids.push(c.apron);
       if (turn) ids.push(c.newelStairs);
     }
