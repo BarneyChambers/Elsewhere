@@ -76,7 +76,12 @@ const installations = {
   'room-style#floorTextiles': 'rug doormat',
   'interior-services#interiorLights': 'switch pendant ceilingFixture',
   'bedchamber#bedchamber': 'bed nightTable futon tableLamp lampShade pillow',
-  'interior-fixtures#drawFitting': 'shower toilet basin',
+  'interior-fixtures#drawFitting': 'toilet basin bathroomSink medicineCabinet',
+  'bath-linen#bathLinen': 'towelBar handTowel bathroomHook bathTowel bathMat',
+  'shower-fitting#showerFitting': 'shower showerHead showerBath',
+  'shower-fitting#curtain': 'showerCurtain curtainRing',
+  'shower-fitting#drain': 'drainCover',
+  'shower-fitting#tub': 'bathtub',
   'kitchen#kitchen': 'kitchen kitchenCabinet counterTop sink faucet hood oven stool dishTowel cuttingBoard kettle saucepan dishRack coffeeMaker kitchenette',
   'sitting-room#sittingRoom': 'wardrobe cabinet table diningTable diningChair chair armchair sofa coffeeTable floorLamp radiator bench throwPillow',
   'fitting-tools#mug': 'mug',
@@ -159,6 +164,8 @@ export function coverage() {
       if (generators.some(g => g.selector.startsWith('installed.'))) {
         row.tests.push('tests/dwellings.test.js', 'Elsewhere-3D/tests/installed-geometry.test.mjs');
         row.placement = 'Installed-interiors.md';
+        if (generators.some(g => /^src\/(shower-fitting|bath-linen)\.js/.test(g.geometry)))
+          row.tests.push('Elsewhere-3D/tests/shower.test.mjs');
       }
     }
     counts[status] = (counts[status] ?? 0) + 1;

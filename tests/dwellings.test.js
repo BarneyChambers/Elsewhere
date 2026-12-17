@@ -47,7 +47,7 @@ test('offices and converted properties share the floor service contract with hom
 });
 
 test('the installed geometry contract rejects empty witnesses and does not infer fittings from hobbies', () => {
-  assert.equal(atlas.INSTALLATION_VERSION, 1);
+  assert.equal(atlas.INSTALLATION_VERSION, 2);
   assert.equal(atlas.installationCatalog.gallery, 300004031);
   assert.equal(atlas.installationCatalog.basin, 300052632);
   assert.throws(() => atlas.installationRecord('music', 0, 485));
@@ -198,4 +198,36 @@ test('an apartment fit-out distinguishes circulation, fittings and services by A
     assert.deepEqual(atlas.installationRecord(key, 21, 27),
       { selector: 'installed.' + key, id: String(id), first: 21, count: 6 });
   }
+});
+
+test('wet rooms, screened stalls and shower baths have distinct fittings and measured envelopes', () => {
+  const keys = {
+    bathtub: 300052625, showerBath: 300255978, drainCover: 300423694, showerHead: 300375078,
+    showerCurtain: 300203998, curtainRing: 300375238, medicineCabinet: 300427338,
+    towelBar: 300172736, handTowel: 300426959, bathroomHook: 300077940,
+    bathTowel: 300216634, bathMat: 300420859, bathroomSink: 300420872
+  };
+  for (const [key, id] of Object.entries(keys)) {
+    assert.equal(atlas.installationCatalog[key], id);
+    assert.equal(atlas.installationRecord(key, 7, 10).id, String(id));
+  }
+  const surfaces = new Set(), types = new Set();
+  let cold = 0, warm = 0;
+  for (let seed = 0; seed < 2048; seed++) {
+    const b = { seed, fittingsYear: 1956 + seed % 70, heat: .18, people: 4, wealth: .63, wet: .47 };
+    const fit = atlas.washroomFit(b, .878, 1.20);
+    assert.deepEqual(atlas.washroomFit(b, .878, 1.20), fit);
+    assert.equal(atlas.washroomFit(b, .85, .92).kind, 'level');
+    assert.equal(atlas.washroomFit(b, .878, 1.19).kind, 'stall');
+    assert.equal(atlas.washroomFit(b, .878, 1.20, true).kind, 'stall');
+    assert.equal(atlas.washroomFit(b, .518, 1.20), null);
+    assert.equal(atlas.washroomFit(b, .85, NaN), null);
+    types.add(fit.kind);
+    surfaces.add(fit.metal);
+    if (fit.kind === 'bath') cold++;
+    if (atlas.washroomFit({ ...b, heat: .86 }, .878, 1.20).kind === 'bath') warm++;
+  }
+  assert.deepEqual(types, new Set(['stall', 'bath']));
+  assert.deepEqual(surfaces, new Set(['nickel', 'bronze', 'black']));
+  assert(warm > 80 && cold > warm + 210 && cold < 1200);
 });

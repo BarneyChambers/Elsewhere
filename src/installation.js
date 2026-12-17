@@ -4,7 +4,7 @@ import { householdBrief } from './dwellings.js';
 // An installation is evidence from an occupied floor, after the spatial
 // solve. Neither an intent in householdBrief nor a rejected candidate
 // grants a selector. IDs are Getty AAT concepts, never array ordinals.
-export const INSTALLATION_VERSION = 1;
+export const INSTALLATION_VERSION = 2;
 export const installationCatalog = Object.freeze({
   gallery: 300004031, opening: 300002765, guard: 300002019, balustrade: 300001989,
   baluster: 300003287, handrail: 300002022, beam: 300001497, partition: 300002538,
@@ -13,6 +13,10 @@ export const installationCatalog = Object.freeze({
   tableLamp: 300037644, deskLamp: 300182550, bulb: 300037663, radiator: 300052261,
   bedroom: 300004364, bed: 300038697, nightTable: 300039745, wardrobe: 300039237,
   futon: 300424702, cabinet: 300038888, bathroom: 300004197, shower: 300004239,
+  bathtub: 300052625, showerBath: 300255978, drainCover: 300423694, showerHead: 300375078,
+  showerCurtain: 300203998, curtainRing: 300375238, medicineCabinet: 300427338,
+  towelBar: 300172736, handTowel: 300426959, bathroomHook: 300077940,
+  bathTowel: 300216634, bathMat: 300420859, bathroomSink: 300420872,
   toilet: 300052638, basin: 300052632, faucet: 300079037, sink: 300052634,
   kitchen: 300004514, kitchenCabinet: 300427791, counterTop: 300375691, refrigerator: 300215748,
   hood: 300375097, oven: 300003650, table: 300039548, diningTable: 300039648,
@@ -40,6 +44,22 @@ export const installationCatalog = Object.freeze({
   bunkBed: 300038704, dryingRack: 300435395,
   bulletinBoard: 300266704, hallStand: 300079639, coatTree: 300375675, umbrellaStand: 300039852
 });
+
+// A room already solved for a screen can take a compact single-ended
+// bath only if the longer rim will fit. Public users keep the stall.
+// The draw is local to the fit. Do not consume the household sequence.
+export function washroomFit(brief, width, length, communal = false) {
+  if (!Number.isFinite(width) || !Number.isFinite(length) || width < .81 || length < .90) return null;
+  const { seed, heat = .5, wealth = .5, wet = .5, people = 1, fittingsYear: year = 1990 } = brief;
+  const odds = .075 + .295 * (1 - heat) + .052 * wet + .096 * wealth +
+    (people >= 3 ? .058 : 0) + (brief.craft === 'tatami' ? .123 : 0);
+  const bath = length >= 1.2 && width >= .856 && !communal && roll(seed, 481) < odds;
+  const kind = length < 1.17 ? 'level' : bath ? 'bath' : 'stall';
+  const metal = year >= 2007 && roll(seed, 482) < .55 ? 'black' :
+    year < 1988 && roll(seed, 483) < .4 ? 'bronze' : 'nickel';
+  const handset = kind !== 'level' || wealth > .48 || roll(seed, 484) < .37;
+  return { kind, metal, handset, linear: kind !== 'bath' && (year >= 1998 || brief.renovated === true) };
+}
 
 export function installationRecord(key, first, end) {
   if (!Object.hasOwn(installationCatalog, key) || !Number.isSafeInteger(first) ||
