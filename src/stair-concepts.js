@@ -2,7 +2,7 @@ import { clamp, roll } from './math.js';
 import { fabricFor } from './fabric.js';
 import { householdBrief } from './dwellings.js';
 
-export const STAIR_VERSION = 1;
+export const STAIR_VERSION = 2;
 const medical = new Set(['doctors', 'dentist', 'hospital', 'clinic', 'pharmacy', 'optician', 'veterinary', 'laboratory']);
 const publicUse = new Set(['commercial', 'retail', 'school', 'college', 'office', 'bank', 'station', 'library',
   'museum', 'hotel', 'townhall', 'university', 'public', 'industrial', 'warehouse', 'church', 'factory', 'workshop']);
@@ -61,10 +61,14 @@ export function stairDesign(tags, seed, { levels, rise, business, hall } = {}) {
   else if (!clinic && levels <= 3 && rise <= 3.9) {
     if (publicStair && levels === 2 && !mill && r(27) < .47) plan = 'fork';
     else if (levels === 2 && r(26) < (mill || chest || open ? .65 : .29)) plan = 'straight';
-    else if (domestic && levels === 2 && r(28) < .51) plan = 'elbow';
+    else if (domestic && levels === 2 && r(28) < .51) {
+      plan = wood && !open && !runner && r(51) < .58 ? 'winder' : 'elbow';
+    }
     // The spiral turns through 270 degrees. Its exit does not align with
     // the next start, so keep this single-flight construction in duplexes.
     else if (domestic && levels === 2 && !runner && !chest && (wood || frame === 'steel') && r(29) < .41) plan = 'wind';
+    else if (domestic && levels === 2 && frame === 'stone' && rail === 'metal' &&
+      year < 1910 && !renewed && r(52) < .66) plan = 'wind';
   }
   // Target joinery in metres. The site solver may need the compact return.
   // Keep the grip height relative to the line through the tread nosings.
@@ -85,6 +89,7 @@ export function stairDesign(tags, seed, { levels, rise, business, hall } = {}) {
 // A request can be rejected at the door, in a garage or by the circulation
 // solve. Only report installed features of the route that actually fitted.
 export const stairCatalog = Object.freeze({
+  carriage: 300003290, turret: 300003339, quarterTurn: 300003240,
   threeQuarter: 300003259, niche: 300002704, voussoir: 300001177, spandrelWall: 300002665,
   pilaster: 300002737, impost: 300001158,
   bullnose: 300003316, commode: 300003315, faceString: 300003343, wallString: 300003355, hanging: 300003320,
@@ -108,15 +113,27 @@ export function stairNiche(s) {
   return !!d && !d.clinic && (d.frame === 'stone' && d.year < 1935 || d.frame === 'masonry' && d.glazed);
 }
 
+// Open timber flights show the actual bearer and bracket assembly. The
+// width test applies to the individual flight, never to the whole shaft.
+export function stairCarriage(s) {
+  const d = s?.design;
+  if (d?.frame !== 'timber' || !d.open || s.kind === 'wind' || s.kind === 'fork') return false;
+  const width = s.kind === 'straight' ? 2 * s.half : s.kind === 'elbow' ? s.turn : s.half - (s.gap || 0);
+  return width >= 1.2;
+}
+
 export function stairConcepts(s) {
   const d = s?.design;
   if (!s?.kind || d?.version !== STAIR_VERSION || !(s.levels >= 2 && s.steps > 0 && s.run > 0)) return [];
   const c = stairCatalog, turn = s.kind !== 'straight', wind = s.kind === 'wind';
   const ids = [c.stairs, c.staircase, c.stairway, c.flight, c.step, c.tread, c.landing, c.stairwell, c.handrail];
-  if (wind) ids.push(c.threeQuarter, c.spiral, c.solidNewel, c.winder, c.wreath);
-  else {
+  if (wind) {
+    ids.push(c.threeQuarter, c.spiral, c.solidNewel, c.winder, c.wreath);
+    if (d.frame === 'stone') ids.push(c.turret, c.stone, c.riser);
+  } else {
     ids.push(c.flier, c.nosing);
     if (!turn) ids.push(c.straight);
+    else if (s.kind === 'elbow' && s.winders) ids.push(c.quarterTurn, c.winder);
     else if (s.kind === 'elbow') ids.push(c.quarterpace);
     else {
       ids.push(c.halfTurn, c.halfpace);
@@ -126,6 +143,7 @@ export function stairConcepts(s) {
     if (!d.open) ids.push(c.riser);
     if (d.frame === 'timber') {
       ids.push(c.string, c.faceString);
+      if (stairCarriage(s)) ids.push(c.carriage);
       if (s.roundStart) ids.push(c.commode, c.bullnose);
       if (s.wallLow || s.wallHigh) ids.push(c.wallString);
       if (d.section?.cut) ids.push(c.openString);

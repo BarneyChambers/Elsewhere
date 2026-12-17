@@ -12,7 +12,7 @@ test('stair construction follows the building, even where the facade has no Gett
     const context = { levels: seed % 4 + 2, rise: 3.2 };
     const a = stairDesign(tags, seed, context);
     assert.deepEqual(stairDesign(structuredClone(tags), seed, context), a);
-    assert.equal(a.version, 1);
+    assert.equal(a.version, STAIR_VERSION);
     materials.add(a.frame);
     rails.add(a.rail);
     screens.add(a.side);
@@ -109,4 +109,24 @@ test('stone niches require enough space behind both arms and glass panels are no
   assert(!has('baluster', { design: { ...d, frame: 'folded', rail: 'metal' } }));
   assert(has('threeQuarter', { kind: 'wind' }));
   assert(!has('threeQuarter', { kind: 'elbow' }));
+});
+test('carriages, stone bosses and turning treads depend on the fitted flight', () => {
+  const match = (s, k) => stairConcepts(s).includes(String(stairCatalog[k]));
+  const timber = stairDesign({building: 'house', 'building:material': 'wood'}, 2, {levels: 2, rise: 3.2});
+  const base = {kind: 'straight', levels: 2, steps: 18, run: 4.86, half: .74, rise: 3.2,
+    design: {...timber, frame: 'timber', open: true, side: 'open', rail: 'slat'}};
+  assert(match(base, 'carriage'));
+  assert(!match({...base, half: .51}, 'carriage'));
+  assert(!match({...base, design: {...base.design, frame: 'steel'}}, 'carriage'));
+  const stone = {...base, kind: 'wind', core: .175, half: 1.36,
+    design: {...base.design, frame: 'stone', rail: 'metal', open: false}};
+  assert(match(stone, 'turret') && match(stone, 'riser') && match(stone, 'solidNewel'));
+  assert(!match(stone, 'carriage') && !match(stone, 'railBolt'));
+  assert(!match({...stone, design: base.design}, 'turret'));
+  const landing = {...base, kind: 'elbow', turn: 1.38};
+  assert(match(landing, 'quarterpace') && !match(landing, 'quarterTurn'));
+  const turning = {...landing, winders: 4, design: {...base.design, open: false}};
+  assert(match(turning, 'quarterTurn') && match(turning, 'winder'));
+  assert(!match(turning, 'quarterpace') && !match(turning, 'halfpace'));
+  assert(!match({...turning, kind: 'dogleg'}, 'quarterTurn'));
 });
