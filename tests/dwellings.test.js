@@ -72,3 +72,23 @@ test('a paired gallery requires an upper residential conversion with a real roof
   }
   assert(seen > 0 && seen < 280);
 });
+
+test('the office installation composes bounded period-appropriate desks on independent streams', () => {
+  const kits = new Set(), left = new Set(), right = new Set();
+  for (let i = 0; i < 512; i++) {
+    const brief = atlas.householdBrief(studyParcel(i, { use: 'commercial' }).f.tags);
+    const kit = atlas.officeStation(brief, 1.74, 3);
+    assert.deepEqual(atlas.officeStation(brief, 1.74, 3), kit);
+    assert.notEqual(kit.seed, atlas.officeStation(brief, 1.74, 4).seed);
+    assert.equal(atlas.officeStation({ ...brief, fittingsYear: 1960 }, 1.74, 3).machine, 'typewriter');
+    assert.equal(atlas.officeStation({ ...brief, fittingsYear: 2020 }, 1.74, 3).machine, 'flat');
+    assert.notEqual(atlas.officeStation(brief, 1.54, 3).left, 'printer');
+    if (kit.machine === 'typewriter') assert.notEqual(kit.left, 'printer');
+    if (kit.right === 'fan') assert(brief.heat > .38);
+    kits.add([kit.machine, kit.left, kit.right, kit.pinned].join('/'));
+    left.add(kit.left); right.add(kit.right);
+  }
+  assert(kits.size > 32);
+  for (const name of ['trays', 'printer', 'binders', 'reports']) assert(left.has(name), name);
+  for (const name of ['phone', 'fan', 'pencils', 'cup']) assert(right.has(name), name);
+});

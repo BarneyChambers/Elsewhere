@@ -1,3 +1,4 @@
+import { hashInt, pick, roll } from './math.js';
 import { householdBrief } from './dwellings.js';
 
 // An installation is evidence from an occupied floor, after the spatial
@@ -20,7 +21,16 @@ export const installationCatalog = Object.freeze({
   console: 300432282, controller: 300432283, speaker: 300250653, guitar: 300042025,
   desk: 300039338, monitor: 300422213, officeChair: 300164515, files: 300038936,
   locker: 300249762, bench: 300038494, board: 300422959, counter: 300121378,
-  workbench: 300161823, barstool: 300038422
+  workbench: 300161823, barstool: 300038422,
+  tileFloor: 300014867, baseboard: 300002681, curtainRod: 300375278, fluorescent: 300182921,
+  ceilingFixture: 300181215, lampShade: 300037661, doormat: 300186842, pillow: 300236074,
+  throwPillow: 300250455, mug: 300043248, dishTowel: 300216638, cuttingBoard: 300215863,
+  kettle: 300195349, saucepan: 300042987, dishRack: 300411571, coffeeMaker: 300215520,
+  phone: 300424521, printer: 300024535, binder: 300252997, paperTray: 300428867,
+  pencil: 300022439, deskFan: 300375264, typewriter: 300189134, keyboard: 300422212,
+  mouse: 300168291, wallClock: 300041592, recordPlayer: 300310108, record: 300028643,
+  headphones: 300266751, microphone: 300266322, amplifier: 300024543, pictureFrame: 300404391,
+  poster: 300027221, recordSleeve: 300429821
 });
 
 export function installationRecord(key, first, end) {
@@ -38,4 +48,21 @@ export function galleryLevel(tags, storeys) {
   const level = storeys - 2;
   const brief = householdBrief(tags, level);
   return brief?.conversion && !brief.radial ? level : null;
+}
+
+// A fit-out can outlast several tenants. Offices on the same floor
+// share a refit year. Give each desk its own purchasing and wear history.
+// Left and right accessory spaces are exclusive to keep them usable.
+export function officeStation(brief, width, index) {
+  const seed = hashInt(brief.seed ^ Math.imul(index + 1, 0x451fc7ab));
+  const year = brief.fittingsYear, r = n => roll(seed, n);
+  const refit = Math.max(0, year - Math.floor((1 - brief.wealth) * r(1) * 8));
+  const machine = year < 1978 || refit < 1988 && r(2) < .67 ? 'typewriter' :
+    year >= 2014 || refit >= 2002 && r(3) < .83 ? 'flat' : 'crt';
+  const left = width >= 1.68 && machine !== 'typewriter' && r(4) < .17 ?
+    'printer' : pick(['binders', 'reports', 'trays', 'reports'], seed, 5);
+  const right = brief.heat > .38 && r(6) < brief.heat * .39 ? 'fan' :
+    pick(['cup', 'phone', 'pencils', 'phone'], seed, 7);
+  return { seed, machine, left, right, pinned: Math.floor(6 * r(8)),
+    color: Math.floor(r(9) * 5), paper: 1 + Math.floor(r(10) * (2 + brief.wear * 4)) };
 }

@@ -56,6 +56,14 @@ ROOTS = (
     "300387677",  # Sound devices, including musical instruments
     "300419973",  # Game equipment, including consoles and controllers
     "300027221",  # Posters
+    "300168214",  # Drafting, drawing and writing equipment
+    "300197578",  # Document containers, including ring binders
+    "300257019",  # Sound transmission and reproduction, including earphones
+    "300024543",  # Amplifiers
+    "300028633", "300429821",  # Sound recordings and their sleeves
+    "300199765",  # Culinary equipment, including tableware
+    "300042983", "300195349",  # Pans and kettles
+    "300216632",  # Towels
     "300053001",  # Processes and Techniques, including construction, restoration
     "300056445",  # Architecture genres
     "300121970",  # Building plan attributes
