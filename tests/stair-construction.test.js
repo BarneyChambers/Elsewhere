@@ -83,6 +83,7 @@ test('step chests belong to the appropriate joinery and are not generic cupboard
     recordDwelling({ wealth: .86, density: .96, lang: 'en', year: 1735, heat: .06, wet: .96 }, seed, tags);
     const d = stairDesign(tags, seed, { levels: 3, rise: 3.26 });
     assert(!d.chest);
+    assert.equal(d.plan, 'return');
     if (d.frame !== 'timber') continue;
     assert(d.section && d.section.going > .23 && d.section.rise <= .19);
     assert(d.section.cap >= .9 && d.section.cap <= 1);

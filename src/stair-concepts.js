@@ -62,7 +62,9 @@ export function stairDesign(tags, seed, { levels, rise, business, hall } = {}) {
     if (publicStair && levels === 2 && !mill && r(27) < .47) plan = 'fork';
     else if (levels === 2 && r(26) < (mill || chest || open ? .65 : .29)) plan = 'straight';
     else if (domestic && levels === 2 && r(28) < .51) plan = 'elbow';
-    else if (domestic && !runner && !chest && (wood || frame === 'steel') && r(29) < .26) plan = 'wind';
+    // The spiral turns through 270 degrees. Its exit does not align with
+    // the next start, so keep this single-flight construction in duplexes.
+    else if (domestic && levels === 2 && !runner && !chest && (wood || frame === 'steel') && r(29) < .41) plan = 'wind';
   }
   // Target joinery in metres. The site solver may need the compact return.
   // Keep the grip height relative to the line through the tread nosings.
