@@ -128,6 +128,10 @@ test('a stack of apartments shares its service wall and circulation, not its occ
     assert.equal(plan.version, atlas.APARTMENT_VERSION);
     assert.deepEqual(atlas.apartmentBlock(structuredClone(f.tags), 5), plan);
     assert.ok(plan.clear >= 1.5 && plan.clear <= 2.4);
+    assert.ok(['hallStand', 'umbrellaStand', 'coatTree'].includes(plan.reception));
+    const climate = atlas.householdBrief(f.tags);
+    if (climate.wet > .72) assert.equal(plan.reception, 'umbrellaStand');
+    if (climate.heat < .29 && climate.wet <= .72) assert.equal(plan.reception, 'hallStand');
     spans.add(Math.round(plan.clear * 100));
     const flat = (level, slot, w = 7.9, d = 7.2) =>
       atlas.flatBrief(plan, atlas.householdBrief(f.tags, level), slot, w, d);
@@ -187,7 +191,8 @@ test('an apartment fit-out distinguishes circulation, fittings and services by A
   const expected = {
     corridor: 300004294, entranceHall: 300004263, mailbox: 300003853, wainscot: 300002691,
     threshold: 300002800, peephole: 300003036, plumbingPipe: 300430511, pipeFitting: 300375079,
-    bunkBed: 300038704, dryingRack: 300435395
+    bunkBed: 300038704, dryingRack: 300435395,
+    bulletinBoard: 300266704, hallStand: 300079639, coatTree: 300375675, umbrellaStand: 300039852
   };
   for (const [key, id] of Object.entries(expected)) {
     assert.deepEqual(atlas.installationRecord(key, 21, 27),

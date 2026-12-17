@@ -37,7 +37,8 @@ export const installationCatalog = Object.freeze({
   slidingDoor: 300002855, pocketDoor: 300127735, recessedPull: 300078186, doorTrack: 300423610,
   corridor: 300004294, entranceHall: 300004263, mailbox: 300003853, wainscot: 300002691,
   threshold: 300002800, peephole: 300003036, plumbingPipe: 300430511, pipeFitting: 300375079,
-  bunkBed: 300038704, dryingRack: 300435395
+  bunkBed: 300038704, dryingRack: 300435395,
+  bulletinBoard: 300266704, hallStand: 300079639, coatTree: 300375675, umbrellaStand: 300039852
 });
 
 export function installationRecord(key, first, end) {
@@ -142,7 +143,11 @@ export function apartmentBlock(tags, storeys) {
   const facade = 6.75 + 2.7 * b.wealth + 1.28 * (1 - b.density) + roll(seed, 3);
   const lining = b.year < 1950 || b.craft === 'carved' || b.craft === 'timber' ? 'panel' :
     warm || b.craft === 'zellij' ? 'tile' : b.wear > .44 ? 'paint' : 'plaster';
-  return { version: APARTMENT_VERSION, seed, clear, depth, facade, lining, mixed, warm };
+  // An entrance can absorb rain gear, heavy outdoor clothes or a simple
+  // stand. The fitter still has to prove an accessible return to the stair.
+  const reception = b.wet > .72 ? 'umbrellaStand' : b.heat < .29 ? 'hallStand' :
+    roll(seed, 4) < b.wet * .55 ? 'umbrellaStand' : roll(seed, 5) < .5 ? 'coatTree' : 'hallStand';
+  return { version: APARTMENT_VERSION, seed, clear, depth, facade, lining, mixed, warm, reception };
 }
 
 export function flatBrief(block, floor, slot, width, depth) {
