@@ -227,16 +227,28 @@ export function subwayEntrance(w, station, roads, corridors, plans) {
         for (const side of path ? [0] : [-1, 1]) {
           const p = add(base, verge, side * Math.max(1.8, rightOfWay(road) - 0.43));
           const metres = dist(centre, p);
-          if (metres < 18 || metres > entranceRadius) continue;
+          if (metres < 24 || metres > entranceRadius) continue;
           candidates.push({ p, cost: metres + (path ? 0 : 9) });
         }
       }
     }
   }
   candidates.sort((a, b) => a.cost - b.cost || a.p[0] - b.p[0] || a.p[1] - b.p[1]);
-  const best = candidates.find(c => clearStationApproach(w, c.p, plans, corridors));
-  if (best)
-    return point(
+  // A platform beyond the street grid receives a small independent pavilion.
+  // Sample its site in fixed compass order, so both sides of a tile agree.
+  let best = candidates.find(c => clearStationApproach(w, c.p, plans, corridors));
+  for (let r = 28; r <= 162 && !best; r += 12) {
+    for (let i = 0; i < 20; i++) {
+      const a = Math.PI * i / 10;
+      const p = add(centre, [Math.cos(a), Math.sin(a)], r);
+      if (land(w, ...p) > 0 && clearStationApproach(w, p, plans, corridors)) {
+        best = { p };
+        break;
+      }
+    }
+  }
+  best ??= candidates[0] ?? { p: add(centre, [1, 0], 28) };
+  return point(
       station.id + '/entrance',
       best.p,
       { railway: 'subway_entrance', ref: station.tags.ref, layer: '0' },

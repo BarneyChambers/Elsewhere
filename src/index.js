@@ -3,6 +3,7 @@ export { structuralBeds, structuralTraces } from './structures.js';
 export { massRoute, runoutClasts } from './mass-movement.js';
 export { vaultFaces, vaultRoute, vaultDeposits, vaultInterval, depositRadius } from './rock-volume.js';
 export { formPoint, formLocal, landformShape } from './landform-math.js';
+export { UNDERWORLD_VERSION, undergroundDemand } from './underworld.js';
 export { GENERATOR_ID } from './revision.js';
 export { SAVE_SCHEMA, MAX_SAVE_BYTES, saveWorld, readWorldSave, restoreWorld } from './saves.js';
 export { World, createWorld, VERSION, metersPerPixel, chunkSize } from './world.js';

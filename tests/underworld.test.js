@@ -1,0 +1,68 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { World, undergroundDemand } from '../src/index.js';
+
+test('only populous or unusually busy settlements commission an underground system', () => {
+  const world = new World('Halcyon');
+  assert.equal(world.underworld({ t: 2, population: 35000, r: 490 }), null);
+  assert.equal(undergroundDemand({ population: 98000, r: 650 }).target, 0);
+  assert.ok(undergroundDemand(world.home).target >= 190);
+  assert.ok(undergroundDemand({ population: 15500000, r: 17000 }).target >= 490);
+});
+
+function connected(network) {
+  const ids = new Set(network.stations.map(s => s.id));
+  const reachable = new Set([network.stations[0].id]);
+  const neighbours = new Map([...ids].map(id => [id, []]));
+  for (const f of network.tunnels) {
+    const { from, to } = f.underworld;
+    neighbours.get(from).push(to);
+    neighbours.get(to).push(from);
+  }
+  for (const id of reachable) for (const next of neighbours.get(id)) reachable.add(next);
+  assert.deepEqual(reachable, ids);
+  assert.equal(ids.size, network.stations.length);
+}
+
+test('through lines, orbital routes and transfers form one physical railway', () => {
+  const network = new World('Halcyon').underworld();
+  assert.ok(network.stations.length > 200);
+  assert.ok(network.lines.some(line => line.loop));
+  assert.ok(network.stations.some(s => s.platforms.length > 1));
+  assert.ok(network.stations.some(s => s.platforms.some(deck => !deck.open[0])));
+  connected(network);
+});
+
+test('graded bores meet both portals, cross below older lines and respect 4% ruling gradient', () => {
+  const w = new World('Halcyon');
+  const network = w.underworld();
+  const stations = new Map(network.stations.map(s => [s.id, s]));
+  for (const s of network.stations) {
+    assert.ok(Number.isFinite(s.y));
+    for (let i = 1; i < s.platforms.length; i++) assert.ok(s.platforms[i-1].y - s.platforms[i].y >= 11.999);
+  }
+  for (const f of network.tunnels) {
+    const {line, from, to, heights} = f.underworld;
+    const deck = id => stations.get(id).platforms.find(d => d.line.id === line.id);
+    assert.equal(heights[0], deck(from).y);
+    assert.equal(heights.at(-1), deck(to).y);
+    for (let i = 1; i < f.p.length; i++) {
+      const d = Math.hypot(f.p[i][0] - f.p[i-1][0], f.p[i][1] - f.p[i-1][1]);
+      assert.ok(Math.abs(heights[i] - heights[i-1]) <= 0.04 * d + 1e-7);
+    }
+  }
+});
+
+test('a street crop loads the same entrance, station and rail bed as the city survey', () => {
+  const w = new World('Survey-5e84131d');
+  const station = w.query([5210, 242, 5350, 385], 19).find(f => f.underworld?.kind === 'station');
+  assert.ok(station);
+  const s = station.underworld;
+  const [x, z] = s.entry;
+  const crop = new World(w.seed).query([x-0.1, z-0.1, x+0.1, z+0.1], 19);
+  assert.deepEqual(crop.find(f => f.id === station.id), station);
+  assert.equal(crop.find(f => f.stationId === s.id).tags.name, s.name);
+  assert.ok(s.ground - s.y >= 12);
+  const whole = w.underworld();
+  assert.equal(whole.stations.find(q => q.id === s.id).y, s.y);
+});

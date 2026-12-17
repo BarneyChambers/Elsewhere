@@ -1181,7 +1181,12 @@ export function renderMap(ctx, features, camera, opts = {}) {
     stroke(surface, 'white', n * 0.53, [8, 8]);
     ctx.lineCap = 'round';
   }
-  if (layers.roads !== false && z >= 11) stroke(subways, '#70707080', z >= 14 ? 1.3 : 0.82, [5, 4]);
+  if (layers.roads !== false && z >= 9 && subways.length) {
+    const weight = z < 11 ? 1.4 : z < 14 ? 2 : 1.65;
+    stroke(subways, '#fffaf0b3', weight + 1.5);
+    for (const route of subways)
+      stroke([route], route.tags.colour || '#476875', weight, z >= 14 ? [7, 3] : null);
+  }
   if (layers.roads !== false && z < 12)
     stroke(roads.overview, '#b5b4b3', 0.55 * 2 ** ((z - Math.floor(z)) * 0.58));
   // Forecourts and the public link between terminals carry the airport

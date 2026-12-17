@@ -17,6 +17,7 @@ import { utilitiesIn, utilityAt, primaryUtilities, utilityDestinations } from '.
 import { ghostAt, ghostTownsIn, primaryGhostTown, ghostDestinations } from './ghost.js';
 import { hillsideHomes } from './hillside-home.js';
 import { cityLevels, interchangeTour } from './interchange.js';
+import { undergroundNetwork, undergroundWindow, undergroundEntrance } from './underworld.js';
 import { GENERATOR_ID } from './revision.js';
 import { BuiltGround, elevationProfile, builtFeature } from './grade.js';
 import {hillsideAt} from './countryside.js';
@@ -169,6 +170,7 @@ export class World {
       floodplainCells: 2048,
       places: 19800,
       conurbations: 9,
+      railSurveys: 4,
       shorelines: 40,
       ferries: 256,
       subdivisions: 3,
@@ -666,6 +668,9 @@ export class World {
   startingFacilities() {
     return facilitiesFor(this, this.home);
   }
+  underworld(town = this.home) {
+    return undergroundNetwork(this, town);
+  }
   cityNetwork(town = this.home, { roadsOnly = false } = {}) {
     if (!town.metro) return [];
     const roads = metroLayout(this, town, roadsOnly).network;
@@ -823,7 +828,7 @@ export class World {
       // road network. They need the same shoreline clearance as the streets.
       if (
         basins.length &&
-        !t.bridge &&
+        !t.bridge && !f.underworld &&
         (f.kind === 'point' || t.highway === 'service' || t.highway === 'footway' || t.highway === 'cycleway')
       ) {
         for (const lake of basins)
@@ -947,7 +952,7 @@ export class World {
     for (const m of regional) if (m.metro && !seenSites.has(m.id)) towns.push(m);
     const waters = rivers(this, surroundings, z),
       trunks = transport(this, surroundings, tier, !opts.display || z >= 8, z === 7 && !opts.poisOnly);
-    const stationBox = z >= 17 && !opts.poisOnly && !opts.roadsOnly ? pad(b, entranceRadius) : null;
+    const stationBox = z >= 17 && !opts.poisOnly && !opts.roadsOnly ? pad(b, entranceRadius + 48) : null;
     const subways = [];
     const passages = [],
       passageBox = (z >= 14 || opts.walkAccess) && !opts.poisOnly ? pad(b, passageRadius) : null;
@@ -961,16 +966,18 @@ export class World {
         else append(f);
       }
     if (z >= 8)
-      for (const t of towns)
+      for (const t of towns) {
+        const colours = !opts.roadsOnly && undergroundWindow(this, t, b, z, stationBox, append, subways);
         if (t.metro) {
           const layout = metroLayout(this, t);
           // A shared bay approach is already emitted with the town anchors.
-          for (const f of layout.network) if (!f.sharedAvenue && hits(surroundings, f.box)) trunks.push(f);
+          for (const f of layout.network) if (!f.sharedAvenue && hits(surroundings, f.box)) {
+            const colour = colours && colours.get(f.id);
+            trunks.push(colour ? { ...f, tags: { ...f.tags, colour } } : f);
+          }
           if (passageBox) for (const f of layout.stops) if (inside(f.p[0], passageBox)) passages.push(f);
-          if (stationBox)
-            for (const f of layout.stops)
-              if (f.tags.station === 'subway' && inside(f.p[0], stationBox)) subways.push(f);
         }
+      }
     // Keep the opposite side of a subway station available when only its
     // entrance lies in this crop. Ward and section buffers surround this box.
     const streetBox = subways.length ? stationBox : b;
@@ -1297,7 +1304,10 @@ export class World {
             (f.source && (z >= 16 || walkAccess) && (adjoiningDeck(f, cut[i - 1]) || adjoiningDeck(f, cut[i + 1])))
         );
       }
-      for (const station of subways) append(subwayEntrance(this, station, cut, corridors, plans));
+      for (const record of subways) {
+        const exit = subwayEntrance(this, record.stop, cut, corridors, plans);
+        undergroundEntrance(this, record, exit, append);
+      }
       if (z >= 14)
         for (const f of ways)
           if (f.turningHead && dist2(f.turningHead, f.p.at(-1)) < 0.01)

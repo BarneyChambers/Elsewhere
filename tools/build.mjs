@@ -107,6 +107,8 @@ const coreFiles = [
   'university',
   'port',
   'metro',
+  'railway-survey',
+  'underworld',
   'interchange',
   'detail',
   'search',

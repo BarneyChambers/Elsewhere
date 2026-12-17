@@ -1,0 +1,120 @@
+// The survey uses integer millimetres. Composing neighbouring speed limits
+// in either direction then gives exactly the same level for a cold sector,
+// a warm sector and an entire city, even on a closed orbital.
+import { bounds, centerBox, dist, Grid, hits, intersection, pad, segDist2 } from './math.js';
+
+const deckGap = 12000;
+function boreNear(a, b, c, d, clearance) {
+  const limit = clearance * clearance;
+  return segDist2(a, c, d) <= limit || segDist2(b, c, d) <= limit ||
+    segDist2(c, a, b) <= limit || segDist2(d, a, b) <= limit || !!intersection(a, b, c, d);
+}
+
+// Crossings refer only to an older survey. The dependency graph therefore
+// cannot contain a cycle of mutually incompatible vertical constraints.
+export function railwaySurvey(w, routes) {
+  const occupation = new Grid(128), paths = new Map();
+  for (const { decks, bores } of routes) {
+    const volumes = [];
+    function volume(a, b, first, last, r) {
+      const box = pad(bounds([a, b]), r);
+      for (const prior of occupation.query(box)) {
+        if (!hits(box, prior.box) || !boreNear(a, b, prior.a, prior.b, r + prior.r)) continue;
+        for (const x of [first, last]) {
+          x.over.add(prior.first);
+          x.over.add(prior.last);
+        }
+      }
+      volumes.push({ a, b, first, last, box, r });
+    }
+    const cover = decks[0].line.type === 'tram' ? 15500 : decks[0].line.year < 1925 ? 18200 : 21600;
+    const knot = (p, sample) => ({ p, sample, over: new Set(), low: sample ? -cover : Infinity, cover });
+    const stops = decks.map(deck => {
+      const k = knot(deck.centre, true);
+      volume(k.p, k.p, k, k, 40);
+      paths.set(deck, [k]);
+      return k;
+    });
+    const ordered = [];
+    for (const [i, f] of bores.entries()) {
+      const nodes = [stops[i]];
+      ordered.push(stops[i]);
+      let d = 0;
+      for (let j = 1; j < f.p.length; j++) {
+        const a = f.p[j - 1], b = f.p[j], span = dist(a, b);
+        d += span;
+        const start = nodes.at(-1);
+        const end = j === f.p.length - 1 ? stops[(i + 1) % stops.length] : knot(b, d >= 260);
+        if (end.sample) d = 0;
+        nodes.push(end);
+        if (j !== f.p.length - 1) ordered.push(end);
+        start.next = end;
+        end.prev = start;
+        start.cost = Math.floor(39 * span);
+        volume(a, b, start, end, 6.2);
+      }
+      paths.set(f, nodes);
+    }
+    if (bores.length < decks.length) ordered.push(stops.at(-1));
+    for (const v of volumes) occupation.add(v.box, v);
+    // A lower bound lets us discard the whole remainder of a direction
+    // once even a sea-level valley there could no longer affect this point.
+    for (const k of ordered) for (const upper of k.over) k.low = Math.min(k.low, upper.low - deckGap);
+    for (let lap = 0; lap < (stops[0].prev ? 2 : 1); lap++) {
+      for (const k of ordered) if (k.next) k.next.low = Math.min(k.next.low, k.low + k.cost);
+      for (let i = ordered.length - 1; i >= 0; i--) {
+        const k = ordered[i];
+        if (k.prev) k.prev.low = Math.min(k.prev.low, k.low + k.prev.cost);
+      }
+    }
+  }
+
+  // The maximum feasible grade is the lower envelope of each anchor's
+  // permitted rise. Evaluate just the part that could change this sector.
+  function constrain(k, ceiling) {
+    if (k.y != null) return Math.min(ceiling, k.y);
+    if (k.sample) {
+      if (k.limit == null) {
+        const h = Math.max(0, w.groundAt(...k.p));
+        k.limit = Math.floor(h * 1000) - k.cover;
+      }
+      ceiling = Math.min(ceiling, k.limit);
+    }
+    for (const upper of k.over) if (upper.low - deckGap < ceiling) {
+      ceiling = Math.min(ceiling, solve(upper) - deckGap);
+    }
+    return ceiling;
+  }
+  function solve(k) {
+    if (k.y != null) return k.y;
+    let best = constrain(k, Infinity);
+    for (const direction of ['next', 'prev']) {
+      let cost = 0, a = k;
+      while (a[direction] && a[direction] !== k) {
+        cost += direction === 'next' ? a.cost : a.prev.cost;
+        a = a[direction];
+        if (a.low + cost >= best) break;
+        best = cost + constrain(a, best - cost);
+        if (a.y != null) break;
+      }
+    }
+    return (k.y = best);
+  }
+  return {
+    station(s) {
+      if (s.y == null) {
+        for (const deck of s.platforms) deck.y = solve(paths.get(deck)[0]) / 1000;
+        s.y = s.platforms[0].y;
+      }
+      return s;
+    },
+    tunnel(f) {
+      if (!f.structure) {
+        const heights = paths.get(f).map(node => solve(node) / 1000);
+        f.underworld.heights = heights;
+        f.structure = { path: f.p, heights };
+      }
+      return f;
+    }
+  };
+}

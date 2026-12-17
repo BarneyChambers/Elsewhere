@@ -41,6 +41,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | --- | --- | --- |
 | Estimate local harvests | [landscape](src/landscape.js) → [field survey](app/field-survey.js) → [ground survey](app/survey.js) → [3D · sectors](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/tiles.js) → [3D · inspection](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/inspection.js) | [field survey](tests/field-survey.test.js) · [3D · fieldwork](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/fieldwork.test.mjs) |
 | Survey an island crossing | [isles](src/isles.js) → [survey](src/isle-survey.js) → [grade](src/grade.js) → [island sections](app/isle-panel.js) → [3D islands](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/isles.js) | [surveys](tests/isles.test.js) · [playable levels](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/isles.test.mjs) |
+| Survey an underground railway | [settlement](src/metro.js) → [network](src/underworld.js) → [profiles](src/railway-survey.js) → [street access](src/detail.js) → [world](src/world.js) | [connectivity and clearance](tests/underworld.test.js) |
 | Generate a district | [index](src/index.js) → [world](src/world.js) → [network](src/network.js) → [metro](src/metro.js) → [blocks](src/blocks.js) | [world](tests/world.test.js) · [neighbourhoods](tests/neighbourhoods.test.js) |
 | Draw a map frame | [viewer](app/viewer.js) → [worker](app/worker.js) → [display](src/display.js) → [frame-data](app/frame-data.js) → [render](src/render.js) | [frame-data](tests/frame-data.test.js) · [rendering](tests/rendering.test.js) |
 | Find a street address | [names](src/names.js) → [addresses](src/addresses.js) → [commerce](src/commerce.js) → [search](src/search.js) | [street-names](tests/street-names.test.js) · [addresses](tests/addresses.test.js) · [commerce](tests/commerce.test.js) |
@@ -203,6 +204,9 @@ Use BuiltGround for surveyed decks, thresholds and level changes. Follow split h
 
 Align roads and railway lines through hills, bays, bends and motorway interchanges. Resolve shared alignments, crossings, platforms and the graph for routing.
 
+- **Source** [railway network](src/underworld.js) · [bore profiles and clearance](src/railway-survey.js)
+- **Tests** [underground geography](tests/underworld.test.js)
+- **Docs** [station research](docs/underworld-references.md)
 - **Source** [alignment](src/alignment.js) · [climbs](src/climbs.js) · [pass grades](src/pass-grade.js) · [verge](src/road-verge.js) · [express](src/express.js) · [topology](src/topology.js) · [detail](src/detail.js) · [traffic rules](src/traffic-rules.js) · [path](src/path.js)
 - **Source** [street network](src/traffic-network.js) · [street life](src/street-life.js) · [clearance](src/street-clearance.js) · [demand](src/street-demand.js) · [parking](src/street-parking.js) · [street archive](src/street-archive.js)
 - **Tests** [traffic network](tests/traffic-network.test.js) · [street life](tests/street-life.test.js) · [traffic](tests/traffic.test.js) · [road repairs](tests/road-repairs.test.js)
