@@ -30,7 +30,10 @@ export const installationCatalog = Object.freeze({
   pencil: 300022439, deskFan: 300375264, typewriter: 300189134, keyboard: 300422212,
   mouse: 300168291, wallClock: 300041592, recordPlayer: 300310108, record: 300028643,
   headphones: 300266751, microphone: 300266322, amplifier: 300024543, pictureFrame: 300404391,
-  poster: 300027221, recordSleeve: 300429821
+  poster: 300027221, recordSleeve: 300429821,
+  suite: 300004050, apartment: 300004063, studioApartment: 300004071, kitchenette: 300004517,
+  den: 300004416, libraryRoom: 300004433, musicRoom: 300004520, privateStudy: 300081781,
+  guestRoom: 300248355
 });
 
 export function installationRecord(key, first, end) {
@@ -65,4 +68,32 @@ export function officeStation(brief, width, index) {
     pick(['cup', 'phone', 'pencils', 'phone'], seed, 7);
   return { seed, machine, left, right, pinned: Math.floor(6 * r(8)),
     color: Math.floor(r(9) * 5), paper: 1 + Math.floor(r(10) * (2 + brief.wear * 4)) };
+}
+
+// Area excludes open courts, parking and stair space. Each tenant first
+// gets a proposal. Only a client with the measured wall openings, landings
+// and play capsule can decide which additional rooms actually fit.
+export function floorWings(brief, area, level) {
+  if (brief.radial || !Number.isFinite(area) || area < 144) return [];
+  const { seed, density, wealth, activity, people, rural, riser } = brief;
+  const count = Math.min(4, 1 + Math.floor((area - 144) / 88));
+  const subdivision = !rural && area >= 210 && (level > 0 || brief.use === 'apartments') &&
+    (density > .78 || roll(seed, 971) < .26 + density * .49 - wealth * .18);
+  const extra = [];
+  const hobbies = { music: 'musicRoom', reading: 'libraryRoom', collecting: 'libraryRoom',
+    writing: 'privateStudy', study: 'privateStudy', photography: 'privateStudy' };
+  for (let i = 0; i < count; i++) {
+    const key = hashInt(seed ^ Math.imul(0x1c594df3, i + 1));
+    const split = subdivision && (i === 0 || i === 2 && area >= 365 && roll(key, 1) < density);
+    const guest = 'guestRoom';
+    const options = [guest, people > 2 || rural ? guest : 'den', 'privateStudy', 'libraryRoom',
+      wealth > .6 ? 'musicRoom' : 'den'];
+    const used = new Set(extra.map(w => w.role));
+    const preferred = hobbies[activity];
+    const role = split ? 'studioApartment' :
+      preferred && !used.has(preferred) ? preferred :
+        pick(options.filter(r => !used.has(r)), key, 4) || guest;
+    extra.push({ role, seed: key, side: (i % 2 ? -1 : 1) * (riser > 0 ? 1 : -1) });
+  }
+  return extra;
 }

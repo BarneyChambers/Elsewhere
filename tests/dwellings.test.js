@@ -92,3 +92,28 @@ test('the office installation composes bounded period-appropriate desks on indep
   for (const name of ['trays', 'printer', 'binders', 'reports']) assert(left.has(name), name);
   for (const name of ['phone', 'fan', 'pencils', 'cup']) assert(right.has(name), name);
 });
+
+test('large floors request separate rooms by household and available space without changing the base record', () => {
+  const rooms = new Set();
+  for (let seed = 0; seed < 512; seed++) {
+    const b = atlas.householdBrief(studyParcel(seed, { use: 'apartments' }).f.tags, 2);
+    const before = JSON.stringify(b);
+    assert.deepEqual(atlas.floorWings(b, 72, 2), []);
+    assert.deepEqual(atlas.floorWings({ ...b, radial: true }, 487, 2), []);
+    const extra = atlas.floorWings(b, 480, 2);
+    assert.deepEqual(extra, atlas.floorWings(b, 480, 2));
+    assert.equal(JSON.stringify(b), before);
+    assert.ok(extra.length >= 2 && extra.length <= 4);
+    assert.equal(new Set(extra.map(w => w.seed)).size, extra.length);
+    for (const wing of extra) {
+      rooms.add(wing.role);
+      assert.ok(atlas.installationCatalog[wing.role]);
+      assert.ok(wing.side === 1 || wing.side === -1);
+    }
+    const shared = { ...b, density: .95, wealth: .24, rural: false };
+    assert.equal(atlas.floorWings(shared, 410, 2)[0].role, 'studioApartment');
+    assert.ok(!atlas.floorWings({ ...shared, rural: true }, 380, 0).some(w => w.role === 'studioApartment'));
+  }
+  for (const key of ['den', 'privateStudy', 'musicRoom', 'libraryRoom', 'guestRoom', 'studioApartment'])
+    assert.ok(rooms.has(key), key);
+});
