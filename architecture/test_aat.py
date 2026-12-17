@@ -57,6 +57,14 @@ class ImportTests(unittest.TestCase):
         self.assertTrue({"300002126", "300002147", "300002167"} <= descendants(["300002098"], parents))
         self.assertTrue({"300343664", "300250984", "300081138", "300054608"} <= selected)
 
+    def test_fittings_follow_their_own_review_branches(self):
+        nodes = load("ontology.json.gz")["concepts"]
+        selected = {n["id"] for n in nodes if n["selected"]}
+        ids = {"300004031", "300037772", "300038379", "300039640", "300427791",
+               "300215748", "300375263", "300375097", "300422959", "300432283",
+               "300042025", "300422213", "300041592", "300003650"}
+        self.assertFalse(ids - selected, "Unreviewed fitted elements")
+
     def test_wikidata_joins(self):
         ids = {node["id"] for node in load("ontology.json.gz")["concepts"]}
         evidence = load("evidence.json.gz")

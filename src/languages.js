@@ -299,7 +299,7 @@ function makeLexicon(l, heads, tails, streets, minor, major, nouns, brands, shop
   if (a.length !== categories.length) throw Error('Incomplete language ' + l);
   categories.forEach((k, i) => (places[k] = a[i]));
   const business = {};
-  const types = 'restaurant bakery pharmacy supermarket bank books florist bar clothes shop doctors'.split(' ');
+  const types = 'restaurant bakery pharmacy supermarket bank books florist bar clothes shop doctors dentist optician'.split(' ');
   const b = words(shops);
   if (b.length !== types.length) throw Error('Incomplete business names ' + l);
   types.forEach((k, i) => (business[k] = b[i]));
@@ -325,7 +325,7 @@ makeLexicon(
   '@大通り|@街道|@通り',
   '@駅|@公園|@小学校|@病院|@神社|ホテル@|喫茶@|@線|@海岸|@灯台|@マリーナ|@港|@桟橋|@空港',
   'ひかり|桜庭|青空|すみれ|大和|あかり|夕凪|みどり|あおい|つばき|白鳥|小春|ひなた|若葉|つばめ|なぎさ|桃花',
-  '@食堂|@ベーカリー|@薬局|@スーパー|@銀行|@書店|@花店|酒場@|@洋服店|@商店|@医院',
+  '@食堂|@ベーカリー|@薬局|@スーパー|@銀行|@書店|@花店|酒場@|@洋服店|@商店|@医院|@歯科医院|@眼鏡店',
   '',
   'E'
 );
@@ -338,7 +338,7 @@ makeLexicon(
   '@大道|@大街|@北路|@南路',
   '@站|@公园|@小学|@医院|@寺|@宾馆|@咖啡馆|@线|@海滩|@灯塔|@游艇港|@港|@码头|@机场',
   '春风|明珠|悦来|如意|金龙|兴隆|四季|百合|长春|同心|阳光|春晓|天和|金叶|向阳|和丰|吉祥',
-  '@餐厅|@面包店|@药房|@超市|@银行|@书店|@花店|@酒吧|@服饰|@商店|@诊所',
+  '@餐厅|@面包店|@药房|@超市|@银行|@书店|@花店|@酒吧|@服饰|@商店|@诊所|@口腔诊所|@眼镜店',
   'G',
   'S'
 );
@@ -351,7 +351,7 @@ makeLexicon(
   '@ मार्ग|@ मुख्य मार्ग|@ रोड',
   '@ स्टेशन|@ उद्यान|@ विद्यालय|@ अस्पताल|@ मंदिर|होटल @|@ कैफ़े|@ रेल मार्ग|@ तट|@ प्रकाशस्तंभ|@ नौका घाट|@ बंदरगाह|@ घाट|@ हवाई अड्डा',
   'सूरज|उत्सव|मिलन|कृष्णा|आशा|संगम|दीपक|शांति|चाँदनी|गुलमोहर|गंगा|गणेश|अपना|कमल|तारा|सुबह|उज्ज्वल',
-  '@ भोजनालय|@ बेकरी|@ मेडिकल|@ बाज़ार|@ बैंक|@ पुस्तक भंडार|@ पुष्पालय|@ बार|@ वस्त्रालय|@ स्टोर|@ क्लिनिक',
+  '@ भोजनालय|@ बेकरी|@ मेडिकल|@ बाज़ार|@ बैंक|@ पुस्तक भंडार|@ पुष्पालय|@ बार|@ वस्त्रालय|@ स्टोर|@ क्लिनिक|@ दंत चिकित्सालय|@ चश्मा घर',
   'NH ',
   'NE '
 );
@@ -364,7 +364,7 @@ makeLexicon(
   'طريق @|شارع @ الرئيسي',
   'محطة @|حديقة @|مدرسة @|مستشفى @|مسجد @|فندق @|مقهى @|خط @|شاطئ @|منارة @|مرسى @|ميناء @|رصيف @|مطار @',
   'الواحة|الوردة|النجمة|البحر|الأمل|الشام|الشروق|الياسمين|النور|الريف|دار القمر|الشرق|المدينة|الأصيل|السنابل|الغزال',
-  'مطعم @|مخبز @|صيدلية @|أسواق @|بنك @|مكتبة @|زهور @|استراحة @|أزياء @|متجر @|عيادة @',
+  'مطعم @|مخبز @|صيدلية @|أسواق @|بنك @|مكتبة @|زهور @|استراحة @|أزياء @|متجر @|عيادة @|عيادة أسنان @|نظارات @',
   'R',
   'A'
 );
@@ -377,7 +377,7 @@ makeLexicon(
   '@ সড়ক|@ মহাসড়ক|@ সরণি',
   '@ স্টেশন|@ উদ্যান|@ বিদ্যালয়|@ হাসপাতাল|@ মন্দির|হোটেল @|@ ক্যাফে|@ রেলপথ|@ সৈকত|@ বাতিঘর|@ নৌঘাট|@ বন্দর|@ ঘাট|@ বিমানবন্দর',
   'রূপালী|আশা|পদ্মা|সাগর|তারকা|মিলন|সূর্য|বন্ধু|জোনাকি|মধুমতি|নতুন|তারা|শাপলা|বসন্ত|ঝিলিক|আনন্দ',
-  '@ রেস্তোরাঁ|@ বেকারি|@ ফার্মেসি|@ সুপারমার্কেট|@ ব্যাংক|@ বইঘর|@ ফুলঘর|@ বার|@ বস্ত্রালয়|@ স্টোর|@ ক্লিনিক',
+  '@ রেস্তোরাঁ|@ বেকারি|@ ফার্মেসি|@ সুপারমার্কেট|@ ব্যাংক|@ বইঘর|@ ফুলঘর|@ বার|@ বস্ত্রালয়|@ স্টোর|@ ক্লিনিক|@ ডেন্টাল ক্লিনিক|@ চশমা ঘর',
   'N',
   'E'
 );
@@ -390,7 +390,7 @@ makeLexicon(
   'Avenida @|Estrada @',
   'Estação de @|Parque de @|Escola de @|Hospital de @|Igreja de @|Hotel @|Café @|Linha de @|Praia de @|Farol de @|Marina de @|Porto de @|Cais de @|Aeroporto de @',
   'Horizonte|Esquina|Aurora|Primavera|Estrela|Central|Boa Vista|Sol Nascente|Jardim|Praça|Atlântico|Pôr do Sol|Sabor|Brisa|Alvorada|Mirante',
-  'Restaurante @|Padaria @|Farmácia @|Supermercado @|Banco @|Livraria @|Florista @|Bar @|Moda @|Casa @|Clínica @',
+  'Restaurante @|Padaria @|Farmácia @|Supermercado @|Banco @|Livraria @|Florista @|Bar @|Moda @|Casa @|Clínica @|Clínica Dentária @|Ótica @',
   'N',
   'A'
 );
@@ -403,7 +403,7 @@ makeLexicon(
   'Jalan Raya @|Jalan @',
   'Stasiun @|Taman @|Sekolah @|Rumah Sakit @|Masjid @|Hotel @|Kedai Kopi @|Jalur @|Pantai @|Mercusuar @|Marina @|Pelabuhan @|Dermaga @|Bandara @',
   'Melati|Bintang|Purnama|Pelangi|Maju Jaya|Makmur|Nusantara|Sejahtera|Sinar Baru|Sahabat|Murni|Bahagia|Harapan|Sentosa|Permata|Dewi',
-  'Warung @|Toko Roti @|Apotek @|Pasar @|Bank @|Toko Buku @|Toko Bunga @|Kedai @|Busana @|Toko @|Klinik @',
+  'Warung @|Toko Roti @|Apotek @|Pasar @|Bank @|Toko Buku @|Toko Bunga @|Kedai @|Busana @|Toko @|Klinik @|Klinik Gigi @|Optik @',
   'N',
   'T'
 );
@@ -416,7 +416,7 @@ makeLexicon(
   'شاہراہ @|@ روڈ',
   '@ اسٹیشن|@ پارک|@ اسکول|@ ہسپتال|مسجد @|ہوٹل @|کیفے @|@ ریلوے لائن|ساحل @|@ روشنی مینار|@ مرینا|بندرگاہ @|@ گھاٹ|@ ہوائی اڈہ',
   'سحر|چاند|ستارہ|فردوس|گلاب|روشنی|خوشبو|دوست|بہار|شبنم|صدف|پھول|نیا سویرا|جنت|عروج|آبشار',
-  '@ ریستوران|@ بیکری|@ فارمیسی|@ مارکیٹ|@ بینک|@ کتب خانہ|@ پھول گھر|@ کیفے|@ کپڑے|@ اسٹور|@ کلینک',
+  '@ ریستوران|@ بیکری|@ فارمیسی|@ مارکیٹ|@ بینک|@ کتب خانہ|@ پھول گھر|@ کیفے|@ کپڑے|@ اسٹور|@ کلینک|@ ڈینٹل کلینک|@ عینک گھر',
   'N-',
   'M-'
 );
@@ -429,7 +429,7 @@ makeLexicon(
   '@ улица|@ магистраль',
   'Станция @|Парк «@»|Школа «@»|Больница «@»|Храм «@»|Гостиница «@»|Кофейня «@»|Линия «@»|Пляж «@»|Маяк «@»|Яхт-клуб «@»|Порт @|Причал @|Аэропорт @',
   'Заря|Лето|Уют|Звезда|Север|Весна|Берёзка|Надежда|Солнце|Теремок|Огонёк|Мир|Восход|Сказка|Успех|Лилия|Радуга',
-  'Ресторан «@»|Пекарня «@»|Аптека «@»|Супермаркет «@»|Банк «@»|Книжный магазин «@»|Цветы «@»|Бар «@»|Одежда «@»|Магазин «@»|Клиника «@»',
+  'Ресторан «@»|Пекарня «@»|Аптека «@»|Супермаркет «@»|Банк «@»|Книжный магазин «@»|Цветы «@»|Бар «@»|Одежда «@»|Магазин «@»|Клиника «@»|Стоматология «@»|Оптика «@»',
   'Р-',
   'М-'
 );
@@ -442,7 +442,7 @@ makeLexicon(
   '@ Caddesi|@ Bulvarı',
   '@ İstasyonu|@ Parkı|@ İlkokulu|@ Hastanesi|@ Camii|@ Oteli|@ Kafe|@ Hattı|@ Plajı|@ Feneri|@ Marina|@ Limanı|@ İskelesi|@ Havalimanı',
   'Yıldız|Lale|Çınar|Güneş|Deniz|Mavi|İnci|Bereket|Dostlar|Bahar|Gül|Umut|Derya|Köşe|Doğa|Yakamoz|Pınar',
-  '@ Lokantası|@ Fırını|@ Eczanesi|@ Market|@ Bankası|@ Kitabevi|@ Çiçekçisi|@ Bar|@ Giyim|@ Mağazası|@ Kliniği',
+  '@ Lokantası|@ Fırını|@ Eczanesi|@ Market|@ Bankası|@ Kitabevi|@ Çiçekçisi|@ Bar|@ Giyim|@ Mağazası|@ Kliniği|@ Diş Kliniği|@ Optik',
   'D',
   'O-'
 );
@@ -455,7 +455,7 @@ makeLexicon(
   'Viale @|Corso @|Via @',
   'Stazione di @|Parco di @|Scuola di @|Ospedale di @|Chiesa di @|Albergo @|Caffè @|Linea di @|Spiaggia di @|Faro di @|Marina di @|Porto di @|Molo di @|Aeroporto di @',
   'Aurora|Centrale|La Rosa|Da Marco|Stella|Sole|Bella Vista|La Terrazza|Il Girasole|La Piazza|Il Ponte|Il Giardino|Le Palme|Luna|Il Gabbiano|Le Rose',
-  'Trattoria @|Panificio @|Farmacia @|Supermercato @|Banca @|Libreria @|Fiori @|Bar @|Moda @|Emporio @|Studio medico @',
+  'Trattoria @|Panificio @|Farmacia @|Supermercato @|Banca @|Libreria @|Fiori @|Bar @|Moda @|Emporio @|Studio medico @|Studio dentistico @|Ottica @',
   'SS',
   'A'
 );
@@ -582,7 +582,6 @@ export function localFacility(l, s, type, town) {
   const alt = {
     pub: 'bar',
     fast_food: 'restaurant',
-    dentist: 'doctors',
     convenience: 'supermarket'
   };
   const pattern = a.business[type] || a.business[alt[type]] || a.business.shop;

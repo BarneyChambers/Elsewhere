@@ -45,3 +45,30 @@ test('offices and converted properties share the floor service contract with hom
     }
   }
 });
+
+test('the installed geometry contract rejects empty witnesses and does not infer fittings from hobbies', () => {
+  assert.equal(atlas.INSTALLATION_VERSION, 1);
+  assert.equal(atlas.installationCatalog.gallery, 300004031);
+  assert.equal(atlas.installationCatalog.basin, 300052632);
+  assert.throws(() => atlas.installationRecord('music', 0, 485));
+  assert.throws(() => atlas.installationRecord('guitar', 16, 16));
+  assert.throws(() => atlas.installationRecord('table', -1, 87));
+  assert.throws(() => atlas.installationRecord('toString', 0, 3));
+  assert.deepEqual(atlas.installationRecord('desk', 11, 75), {
+    selector: 'installed.desk', id: '300039338', first: 11, count: 64
+  });
+});
+
+test('a paired gallery requires an upper residential conversion with a real roof storey', () => {
+  let seen = 0;
+  for (let i = 0; i < 280; i++) {
+    const { f } = studyParcel(i, { levels: 4, use: 'apartments' });
+    if (!f.tags['elsewhere:dwelling']) continue;
+    assert.equal(atlas.galleryLevel(f.tags, 2), null);
+    const lower = atlas.householdBrief(f.tags, 2);
+    const level = atlas.galleryLevel(f.tags, 4);
+    assert.equal(level, lower.conversion && !lower.radial ? 2 : null);
+    if (level) seen++;
+  }
+  assert(seen > 0 && seen < 280);
+});

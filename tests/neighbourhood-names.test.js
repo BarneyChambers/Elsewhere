@@ -61,3 +61,21 @@ test('specialities respect the sign language, while explicit brands keep their s
     }
   }
 });
+
+test('medical premises have distinct local signs in every language, including the Louvault clinic', () => {
+  const clinic = 'p0/0/0/ward/2t~bbaaaba/lot6-2/business';
+  const w = new World('Salt-1XQQGTC');
+  const office = w.query(centerBox([14.704,125.945],35),19).find(f => f.id === clinic);
+  assert.equal(office.tags.amenity, 'doctors');
+  assert.equal(office.tags.name, 'Cabinet médical Lorier');
+  assert.equal(office.tags['addr:street'], 'Rue de Fleurac');
+  assert.equal(office.tags['addr:housenumber'], '6');
+  for (let l = 0; l < 17; l++) {
+    const t = { l, name: 'Town' };
+    const sign = type => venueName(t, 2224014, { type }, [800, 520], new Set());
+    const names = ['doctors','dentist','optician','pharmacy','shop'].map(sign);
+    assert.equal(new Set(names).size, names.length, l + ' ' + names.join(' / '));
+    assert(names.every(text => text && !text.includes('@') && !text.includes('undefined')));
+    assert.equal(venueName(t, 2224014, { type: 'doctors', brand: 'Riverside' }, [0,0], new Set()), 'Riverside');
+  }
+});

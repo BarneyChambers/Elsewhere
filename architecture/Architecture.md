@@ -2,6 +2,8 @@
 
 Inspect a house in the atlas to see its construction year estimate, plan, supports, openings and Getty links. Use the same seed and coordinates in Elsewhere 3D. The game reads the resolved choices from the atlas pinned in its submodule. Neither client downloads a vocabulary at runtime.
 
+[Fitted interiors](Installed-interiors.md) describes the rendered observations for furniture, services and shared gallery volumes. Use the occupied-floor tests for these selectors. A parcel plan alone cannot certify that a particular fixture fits.
+
 ## Reproduce a design
 
 These commands run in Elsewhere. Each number is a Getty AAT ID. The first query intersects the tent hierarchy with felt. The second selects houses with a jali.

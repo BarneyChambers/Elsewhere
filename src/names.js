@@ -356,6 +356,9 @@ const familyNames = [
 ].map(s => s.split(' '));
 const trades = {
   bakery: ['Boulangerie @', 'Bäckerei @', '@ Bakery', 'Panadería @', '@ Bageri'],
+  doctors: ['Cabinet médical @', 'Arztpraxis @', '@ Medical Centre', 'Centro Médico @', '@ Vårdcentral'],
+  dentist: ['Cabinet dentaire @', 'Zahnarztpraxis @', '@ Dental Practice', 'Clínica Dental @', '@ Tandvård'],
+  optician: ['Optique @', 'Optik @', '@ Opticians', 'Óptica @', '@ Optik'],
   pharmacy: ['Pharmacie @', '@ Apotheke', '@ Pharmacy', 'Farmacia @', 'Apotek @'],
   books: ['Librairie @', 'Buchhandlung @', '@ Books', 'Librería @', '@ Bokhandel'],
   restaurant: ['Restaurant @', 'Gasthaus @', '@ Kitchen', 'Restaurante @', 'Restaurang @'],

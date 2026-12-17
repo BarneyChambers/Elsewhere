@@ -99,3 +99,22 @@ test('map, worker query and full survey keep the same architectural record on re
   }
   assert(n > 15);
 });
+
+test('fitted AAT selectors carry their own version, mesh route and replayable floor witness', async () => {
+  const { installationCatalog, INSTALLATION_VERSION } = await import('../src/installation.js');
+  const manifest = readArchive('coverage');
+  assert.equal(manifest.installationVersion, INSTALLATION_VERSION);
+  const ids = new Set();
+  for (const [key, id] of Object.entries(installationCatalog)) {
+    const row = manifest.rows[id];
+    assert.equal(row.status, 'implemented', key);
+    assert(row.tests.includes('Elsewhere-3D/tests/installed-geometry.test.mjs'));
+    const route = row.generators.find(r => r.selector === 'installed.' + key);
+    assert(route, key);
+    assert.equal(route.example, 'tests/installation-witnesses.json#' + key);
+    assert.match(route.geometry, /^src\/[a-z-]+\.js#[a-zA-Z]+$/);
+    assert(!ids.has(id), key);
+    ids.add(id);
+  }
+  assert.equal(manifest.counts.implemented, Object.values(manifest.rows).filter(r => r.generators.length).length);
+});

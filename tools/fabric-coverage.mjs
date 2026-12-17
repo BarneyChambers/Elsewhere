@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { FABRIC_VERSION, fabricCatalog, roundCatalog, fabricConcepts } from '../src/fabric.js';
 import { roofDetailCatalog } from '../src/roof-details.js';
 import { roofLifeCatalog } from '../src/roof-life.js';
+import { INSTALLATION_VERSION, installationCatalog } from '../src/installation.js';
 import { stairCatalog } from '../src/stair-concepts.js';
 import { masonryCatalog } from '../src/masonry.js';
 import { courtCatalog } from '../src/courts.js';
@@ -17,7 +18,7 @@ import { readArchive, studyParcel } from './fabric-lab.mjs';
 const facets = {
   ...fabricCatalog, round: roundCatalog, masonry: masonryCatalog,
   detail: roofDetailCatalog, terrace: roofLifeCatalog, stair: stairCatalog, court: courtCatalog, rain: rainCatalog,
-  entrance: entranceCatalog
+  entrance: entranceCatalog, installed: installationCatalog
 };
 const routes = {
   tradition: ['aat-styles#districtBays', 'architecture-integration'],
@@ -38,8 +39,36 @@ const routes = {
   terrace: ['aat-terraces#drawTerrace', 'aat-terraces'],
   stair: ['aat-stairs#stairGuard', 'aat-interiors']
 };
+const installations = {
+  'gallery#galleryStructure': 'gallery opening guard balustrade baluster handrail',
+  'gallery#galleryLights': 'bulb',
+  'partitions#partitions': 'partition divider files',
+  'interior#roomBatch': 'curtain refrigerator',
+  'ceiling#studioCeiling': 'beam fan',
+  'ceiling#officeCeiling': 'blinds',
+  'room-style#floorTextiles': 'rug',
+  'interior-services#interiorLights': 'switch pendant',
+  'bedchamber#bedchamber': 'bedroom bed nightTable futon tableLamp',
+  'interior-fixtures#drawFitting': 'bathroom shower toilet basin',
+  'kitchen#kitchen': 'kitchen kitchenCabinet counterTop sink faucet hood oven stool',
+  'sitting-room#sittingRoom': 'wardrobe cabinet table diningTable diningChair chair armchair sofa coffeeTable floorLamp radiator bench',
+  'collections#tvUnit': 'television console',
+  'collections#controller': 'controller',
+  'collections#speaker': 'speaker',
+  'collections#acoustic': 'guitar',
+  'collections#shelving': 'bookcase',
+  'workstations#workstation': 'desk monitor officeChair deskLamp',
+  'service-fittings#serviceFitting': 'locker board counter workbench barstool'
+};
 const main = new Set(['flat', 'gabled', 'hipped', 'half-hipped', 'pyramidal']);
 function binding(facet, key) {
+  if (facet === 'installed') {
+    const matches = Object.keys(installations).filter(path => installations[path].split(' ').includes(key));
+    if (matches.length !== 1) throw Error('Expected one fitting renderer for ' + key);
+    const [file, fn] = matches[0].split('#');
+    return { selector: facet + '.' + key, geometry: 'src/' + file + '.js#' + fn,
+      test: 'tests/installed-geometry.test.mjs', example: 'tests/installation-witnesses.json#' + key };
+  }
   let [generator, test] = routes[facet] || routes.structure;
   if (facet === 'roof' && main.has(key)) generator = 'buildings#building';
   if (facet === 'tradition' && key === 'mongol') [generator, test] = routes.round;
@@ -85,15 +114,19 @@ export function coverage() {
     if (generators.length) {
       if (!c.selected) throw Error('Missing review root for ' + c.id);
       if (witnesses.has(c.id)) row.parcelSeed = witnesses.get(c.id);
-      else if (!generators.every(g => g.selector.startsWith('stair.'))) throw Error('No grammar witness for ' + c.id);
+      else if (!generators.every(g => /^(stair|installed)\./.test(g.selector))) throw Error('No grammar witness for ' + c.id);
       row.notes = 'Architecture.md';
+      if (generators.some(g => g.selector.startsWith('installed.'))) {
+        row.tests.push('tests/dwellings.test.js', 'Elsewhere-3D/tests/installed-geometry.test.mjs');
+        row.placement = 'Installed-interiors.md';
+      }
     }
     counts[status] = (counts[status] ?? 0) + 1;
     bindings.delete(c.id);
   }
   if (bindings.size) throw Error('Unknown AAT identifiers ' + [...bindings.keys()].join(', '));
-  const digest = createHash('sha256').update(JSON.stringify(facets)).digest('hex');
-  return { version: FABRIC_VERSION, digest, date: ontology.source.consulted, roots: ontology.roots, counts, local, rows };
+  const digest = createHash('sha256').update(JSON.stringify([facets, INSTALLATION_VERSION, installations])).digest('hex');
+  return { version: FABRIC_VERSION, installationVersion: INSTALLATION_VERSION, digest, date: ontology.source.consulted, roots: ontology.roots, counts, local, rows };
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {

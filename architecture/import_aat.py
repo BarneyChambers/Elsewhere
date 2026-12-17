@@ -45,6 +45,17 @@ ROOTS = (
     "300008550",  # Systems, including HVAC, electrical, plumbing and conveying
     "300205012",  # Coverings and hangings
     "300428218",  # Lighting equipment
+    # Fitted rooms bring their own equipment. Preserve every narrower
+    # concept, including unfamiliar variants the game cannot yet place.
+    "300037335",  # Furnishings, including seating, storage and sleeping
+    "300163291",  # Cooling, heating and humidifying equipment
+    "300248096",  # Stove components, including extraction hoods
+    "300041575",  # Clocks
+    "300435411",  # Writing boards
+    "300235731",  # Computer equipment
+    "300387677",  # Sound devices, including musical instruments
+    "300419973",  # Game equipment, including consoles and controllers
+    "300027221",  # Posters
     "300053001",  # Processes and Techniques, including construction, restoration
     "300056445",  # Architecture genres
     "300121970",  # Building plan attributes
