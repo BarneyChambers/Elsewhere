@@ -20,6 +20,7 @@ export { FABRIC_VERSION, fabricCatalog, fabricFor, fabricConcepts, designLot } f
 export { stairConcepts } from './stair-concepts.js';
 export { INSTALLATION_VERSION, installationCatalog, installationRecord, galleryLevel, officeStation, floorWings, pocketEntry } from './installation.js';
 export { DWELLING_VERSION, householdBrief } from './dwellings.js';
+export { APARTMENT_VERSION, apartmentBlock, flatBrief } from './installation.js';
 export { builtFeature, structureAt, splitFloor } from './grade.js';
 export { roadBatter, earthworkSampler, vergeReach } from './road-verge.js';
 export { landmarkKinds } from './landmarks.js';

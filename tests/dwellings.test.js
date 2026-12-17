@@ -118,6 +118,46 @@ test('large floors request separate rooms by household and available space witho
     assert.ok(rooms.has(key), key);
 });
 
+test('a stack of apartments shares its service wall and circulation, not its occupants', () => {
+  const types = new Set(), jobs = new Set(), finishes = new Set(), spans = new Set();
+  for (let seed = 41; seed < 115; seed++) {
+    const { f } = studyParcel(seed, { use: 'apartments', levels: 5, width: 21, depth: 17,
+      context: { density: .88, wealth: .49, rural: false, year: 1982 } });
+    const plan = atlas.apartmentBlock(f.tags, 5);
+    if (!plan) continue;
+    assert.equal(plan.version, atlas.APARTMENT_VERSION);
+    assert.deepEqual(atlas.apartmentBlock(structuredClone(f.tags), 5), plan);
+    assert.ok(plan.clear >= 1.5 && plan.clear <= 2.4);
+    spans.add(Math.round(plan.clear * 100));
+    const flat = (level, slot, w = 7.9, d = 7.2) =>
+      atlas.flatBrief(plan, atlas.householdBrief(f.tags, level), slot, w, d);
+    assert.equal(flat(2, 'east/0', 3.1), null);
+    assert.equal(flat(2, 'east/0', NaN), null);
+    const first = flat(1, 'east/0');
+    assert.equal(flat(1, 'east/0', 6.1, 5.97).rooms, 1);
+    assert.notEqual(first.seed, flat(1, 'east/2').seed);
+    for (let level = 1; level <= 4; level++) {
+      const home = flat(level, 'east/0');
+      assert.deepEqual(home, flat(level, 'east/0'));
+      assert.equal(home.stack, first.stack);
+      assert.equal(home.rooms, first.rooms);
+      assert.ok(home.people >= 1 && home.people <= home.rooms * 2);
+      if (level > 1) assert.notEqual(home.seed, first.seed);
+      types.add(home.rooms);
+      jobs.add(home.activity);
+      finishes.add(home.finish);
+    }
+    assert.notEqual(first.stack, flat(2, 'west/1').stack);
+    assert.ok(atlas.pocketEntry(first, 'apartment', 2.56, 1.38, 'stud'));
+  }
+  assert.ok(spans.size >= 8 && jobs.size >= 8 && types.size >= 2 && finishes.size >= 3);
+  for (const use of ['house', 'detached']) {
+    const { f } = studyParcel(102, { use, levels: 4 });
+    assert.equal(atlas.apartmentBlock(f.tags, 4), null);
+  }
+  assert.equal(atlas.apartmentBlock({}, 4), null);
+});
+
 test('pocket entries use the measured return, leaving a pull and clear opening on each side', () => {
   const brief = { seed: 73, wealth: .72, wear: .31, fittingsYear: 1983 };
   const labels = { slidingDoor: 300002855, pocketDoor: 300127735, recessedPull: 300078186, doorTrack: 300423610 };
@@ -141,4 +181,16 @@ test('pocket entries use the measured return, leaving a pull and clear opening o
     finishes.add(a.finish);
   }
   assert(finishes.size >= 3);
+});
+
+test('an apartment fit-out distinguishes circulation, fittings and services by AAT ID', () => {
+  const expected = {
+    corridor: 300004294, entranceHall: 300004263, mailbox: 300003853, wainscot: 300002691,
+    threshold: 300002800, peephole: 300003036, plumbingPipe: 300430511, pipeFitting: 300375079,
+    bunkBed: 300038704, dryingRack: 300435395
+  };
+  for (const [key, id] of Object.entries(expected)) {
+    assert.deepEqual(atlas.installationRecord(key, 21, 27),
+      { selector: 'installed.' + key, id: String(id), first: 21, count: 6 });
+  }
 });

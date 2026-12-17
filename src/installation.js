@@ -1,4 +1,4 @@
-import { hashInt, pick, roll } from './math.js';
+import { clamp, hash, hashInt, pick, roll } from './math.js';
 import { householdBrief } from './dwellings.js';
 
 // An installation is evidence from an occupied floor, after the spatial
@@ -34,7 +34,10 @@ export const installationCatalog = Object.freeze({
   suite: 300004050, apartment: 300004063, studioApartment: 300004071, kitchenette: 300004517,
   den: 300004416, libraryRoom: 300004433, musicRoom: 300004520, privateStudy: 300081781,
   guestRoom: 300248355,
-  slidingDoor: 300002855, pocketDoor: 300127735, recessedPull: 300078186, doorTrack: 300423610
+  slidingDoor: 300002855, pocketDoor: 300127735, recessedPull: 300078186, doorTrack: 300423610,
+  corridor: 300004294, entranceHall: 300004263, mailbox: 300003853, wainscot: 300002691,
+  threshold: 300002800, peephole: 300003036, plumbingPipe: 300430511, pipeFitting: 300375079,
+  bunkBed: 300038704, dryingRack: 300435395
 });
 
 export function installationRecord(key, first, end) {
@@ -105,7 +108,7 @@ export function floorWings(brief, area, level) {
 export function pocketEntry(brief, role, pier, opening, material) {
   if (!brief || brief.radial || !Number.isFinite(pier) || !Number.isFinite(opening) ||
       opening < 1.18 || opening > 1.38 || material === 'glass' ||
-      !['studioApartment', 'guestRoom', 'bedroom', 'bathroom', 'treatment', 'privateStudy',
+      !['apartment', 'studioApartment', 'guestRoom', 'bedroom', 'bathroom', 'treatment', 'privateStudy',
         'musicRoom', 'fitting'].includes(role)) return null;
   const clear = opening - .116, reveal = .168, width = clear + .024;
   const travel = clear + .012 - reveal, leaves = pier >= travel + .057 ? 1 : 2;
@@ -119,4 +122,43 @@ export function pocketEntry(brief, role, pier, opening, material) {
   return { finish, leaves, pocket, width, travel, reveal, handle: role === 'treatment' ? 1.03 : 1.006,
     steel: coast || wet > .66 || role === 'treatment' || role === 'bathroom' || fittingsYear > 1990,
     tone: Math.floor(roll(seed, 173) * 4) };
+}
+// A block shares its structure across storeys. Keep the bay seed separate
+// from the tenant seed so loading an upper floor first cannot move a pipe.
+// Dimensions are in metres. The client checks the stair, geometry and
+// working entrances before accepting a row of dwellings.
+export const APARTMENT_VERSION = 1;
+export function apartmentBlock(tags, storeys) {
+  if (!tags || !Number.isInteger(storeys) || storeys < 2 || storeys > 128) return null;
+  const b = householdBrief(tags);
+  if (!b || b.radial || b.rural) return null;
+  const mixed = ['retail', 'commercial'].includes(b.use);
+  if (b.use !== 'apartments' && b.use !== 'residential' &&
+      !(mixed && storeys >= 5 && b.density > .66 && !b.conversion)) return null;
+  const seed = hashInt(b.seed ^ 0x42415953);
+  const warm = b.heat > .56 && (b.wet > .42 || b.coast);
+  const clear = Math.round((1.51 + .38 * roll(seed, 1) + .22 * b.wealth + (warm ? .18 : 0)) * 100) / 100;
+  const depth = 6.2 + 1.9 * b.wealth + 1.04 * (1 - b.density) + roll(seed, 2);
+  const facade = 6.75 + 2.7 * b.wealth + 1.28 * (1 - b.density) + roll(seed, 3);
+  const lining = b.year < 1950 || b.craft === 'carved' || b.craft === 'timber' ? 'panel' :
+    warm || b.craft === 'zellij' ? 'tile' : b.wear > .44 ? 'paint' : 'plaster';
+  return { version: APARTMENT_VERSION, seed, clear, depth, facade, lining, mixed, warm };
+}
+
+export function flatBrief(block, floor, slot, width, depth) {
+  if (block?.version !== APARTMENT_VERSION || !floor || typeof slot !== 'string' || !slot ||
+      !Number.isFinite(width) || !Number.isFinite(depth) || width < 5.72 || depth < 5.68) return null;
+  const stack = hash(slot, block.seed), seed = hash(slot, floor.seed);
+  const r = i => roll(seed, i);
+  const rooms = width >= 10.78 && depth >= 6.65 ? 3 :
+    width >= 7.66 && depth >= 6.12 && (width * depth > 62 || roll(stack, 3) < .71) ? 2 : 1;
+  const wealth = clamp(floor.wealth + (r(1) - .5) * .36);
+  const people = 1 + Math.floor(Math.min(rooms * 2, 1.42 + floor.density + rooms) * r(2) ** 1.3);
+  const activity = pick(['music', 'gaming', 'writing', 'study', 'graphics', 'reading', 'cooking',
+    'garden', 'records', 'textiles', 'collecting', 'travel'], seed, 3);
+  const finish = floor.craft === 'tatami' && r(4) < .73 ? 'mat' : block.warm && r(4) > .28 ? 'tile' :
+    pick(['oak', 'pine', 'tile', 'linoleum'], seed, 5);
+  const fittingsYear = Math.max(floor.year, Math.min(2025, floor.fittingsYear + Math.floor(r(6) * 22 - 11)));
+  const wear = clamp(floor.wear + (r(7) - .5) * .4 - (fittingsYear > 2012 ? .13 : 0));
+  return { ...floor, stack, seed, rooms, wealth, people, activity, finish, fittingsYear, wear };
 }
