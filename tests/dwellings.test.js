@@ -117,3 +117,28 @@ test('large floors request separate rooms by household and available space witho
   for (const key of ['den', 'privateStudy', 'musicRoom', 'libraryRoom', 'guestRoom', 'studioApartment'])
     assert.ok(rooms.has(key), key);
 });
+
+test('pocket entries use the measured return, leaving a pull and clear opening on each side', () => {
+  const brief = { seed: 73, wealth: .72, wear: .31, fittingsYear: 1983 };
+  const labels = { slidingDoor: 300002855, pocketDoor: 300127735, recessedPull: 300078186, doorTrack: 300423610 };
+  for (const [key, id] of Object.entries(labels)) assert.equal(atlas.installationCatalog[key], id);
+  const design = (role, pier, material = 'stud') =>
+    atlas.pocketEntry(brief, role, pier, 1.38, material);
+  assert.equal(design('bathroom', .46), null);
+  assert.equal(design('meeting', 2.4, 'glass'), null);
+  assert.equal(design('studioApartment', Number.NaN), null);
+  assert.equal(design('prep', 3.4), null);
+  const finishes = new Set();
+  for (const [role, pier, count] of [['studioApartment', 3.9, 1], ['treatment', 2.5, 1],
+    ['bathroom', .83, 2], ['bedroom', 1.77, 1]]) {
+    const a = design(role, pier);
+    assert.deepEqual(a, design(role, pier));
+    assert.equal(a.leaves, count);
+    assert(a.pocket <= pier);
+    assert(a.travel > 1 && a.travel <= a.pocket * count);
+    assert(a.handle > .9 && a.handle < 1.2);
+    assert(a.reveal >= .14);
+    finishes.add(a.finish);
+  }
+  assert(finishes.size >= 3);
+});

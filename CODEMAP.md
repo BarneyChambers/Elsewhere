@@ -177,7 +177,7 @@ Reserve corridors and sites. Fit parcels, homes, courtyard gardens and landmarks
 
 - **Source** [fabric](src/fabric.js) · [roof details](src/roof-details.js) · [roof terraces](src/roof-life.js) · [masonry](src/masonry.js) · [stair concepts](src/stair-concepts.js)
 - **Source** [enclosed courts](src/courts.js) · [weather drainage](src/rain.js) · [entrance joinery](src/entrance.js)
-- **Source** [household and material requirements](src/dwellings.js) · [fitted geometry, office equipment, shared floors and galleries](src/installation.js)
+- **Source** [household and material requirements](src/dwellings.js) · [fitted geometry, office equipment, shared floors, pocket doors and galleries](src/installation.js)
 - **Tests** [household transport](tests/dwellings.test.js)
 - **Tools** [study parcels](tools/fabric-lab.mjs) · [coverage builder](tools/fabric-coverage.mjs) · [diversity](tools/fabric-diversity.mjs) · [Getty importer](architecture/import_aat.py) · [evidence importer](architecture/import_evidence.py)
 - **Tests** [fabric](tests/fabric.test.js) · [ontology](architecture/test_aat.py)

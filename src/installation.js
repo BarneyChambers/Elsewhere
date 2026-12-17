@@ -33,7 +33,8 @@ export const installationCatalog = Object.freeze({
   poster: 300027221, recordSleeve: 300429821,
   suite: 300004050, apartment: 300004063, studioApartment: 300004071, kitchenette: 300004517,
   den: 300004416, libraryRoom: 300004433, musicRoom: 300004520, privateStudy: 300081781,
-  guestRoom: 300248355
+  guestRoom: 300248355,
+  slidingDoor: 300002855, pocketDoor: 300127735, recessedPull: 300078186, doorTrack: 300423610
 });
 
 export function installationRecord(key, first, end) {
@@ -96,4 +97,26 @@ export function floorWings(brief, area, level) {
     extra.push({ role, seed: key, side: (i % 2 ? -1 : 1) * (riser > 0 ? 1 : -1) });
   }
   return extra;
+}
+
+// Frame dimensions are metres. A pocket takes its full travel in the
+// completed return, with space for the rear stop. A short run needs two
+// staggered tracks. Keep both recessed pulls in front of the split jamb.
+export function pocketEntry(brief, role, pier, opening, material) {
+  if (!brief || brief.radial || !Number.isFinite(pier) || !Number.isFinite(opening) ||
+      opening < 1.18 || opening > 1.38 || material === 'glass' ||
+      !['studioApartment', 'guestRoom', 'bedroom', 'bathroom', 'treatment', 'privateStudy',
+        'musicRoom', 'fitting'].includes(role)) return null;
+  const clear = opening - .116, reveal = .168, width = clear + .024;
+  const travel = clear + .012 - reveal, leaves = pier >= travel + .057 ? 1 : 2;
+  const pocket = travel / leaves + .057;
+  if (pocket > pier) return null;
+  const { craft, seed, wealth, fittingsYear, wet, coast } = brief;
+  const finish = role === 'treatment' ? 'clinical' : role === 'bathroom' ? 'wet' :
+    craft === 'tatami' || craft === 'lattice' ? 'lattice' :
+      fittingsYear < 1975 || craft === 'log' || craft === 'carved' ? 'fielded' :
+        wealth > .55 && roll(seed, 172) < .75 ? 'walnut' : 'paint';
+  return { finish, leaves, pocket, width, travel, reveal, handle: role === 'treatment' ? 1.03 : 1.006,
+    steel: coast || wet > .66 || role === 'treatment' || role === 'bathroom' || fittingsYear > 1990,
+    tone: Math.floor(roll(seed, 173) * 4) };
 }

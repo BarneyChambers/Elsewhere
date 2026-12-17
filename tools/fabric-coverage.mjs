@@ -43,6 +43,8 @@ const installations = {
   'gallery#galleryStructure': 'gallery opening guard balustrade baluster handrail',
   'gallery#galleryLights': 'bulb',
   'partitions#partitions': 'partition divider files bedroom bathroom',
+  'pocket-panels#pocketLeaf': 'slidingDoor pocketDoor recessedPull',
+  'pocket-panels#doorTrack': 'doorTrack',
   'interior#roomBatch': 'curtain refrigerator curtainRod baseboard suite apartment studioApartment den libraryRoom musicRoom privateStudy guestRoom',
   'ceiling#studioCeiling': 'beam fan',
   'ceiling#officeCeiling': 'blinds fluorescent wallClock',
