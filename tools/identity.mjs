@@ -3,7 +3,8 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const project = new URL('../', import.meta.url);
-const ignore = new Set(['render.js', 'style.js', 'revision.js', 'saves.js']);
+// The wire descriptor consumes the generator ID and never generates geography.
+const ignore = new Set(['render.js', 'style.js', 'revision.js', 'saves.js', 'world-contract.js']);
 
 // Bind serialized worlds to the implementation that can regenerate them.
 // Using normalized sources makes a clean Windows checkout agree with a
