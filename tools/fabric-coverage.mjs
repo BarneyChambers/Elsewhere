@@ -8,7 +8,7 @@ import { FABRIC_VERSION, fabricCatalog, roundCatalog, fabricConcepts } from '../
 import { roofDetailCatalog } from '../src/roof-details.js';
 import { roofLifeCatalog } from '../src/roof-life.js';
 import { INSTALLATION_VERSION, installationCatalog } from '../src/installation.js';
-import { stairCatalog } from '../src/stair-concepts.js';
+import { STAIR_VERSION, stairCatalog } from '../src/stair-concepts.js';
 import { masonryCatalog } from '../src/masonry.js';
 import { courtCatalog } from '../src/courts.js';
 import { rainCatalog } from '../src/rain.js';
@@ -36,8 +36,14 @@ const routes = {
   rain: ['aat-rain#rainDetail', 'aat-rain'],
   entrance: ['aat-entrance#entranceDetail', 'aat-entrance'],
   detail: ['aat-roofs#drawAatRoof', 'aat-roofs'],
-  terrace: ['aat-terraces#drawTerrace', 'aat-terraces'],
-  stair: ['aat-stairs#stairGuard', 'aat-interiors']
+  terrace: ['aat-terraces#drawTerrace', 'aat-terraces']
+};
+const stairs = {
+  'stairs#stairMesh': 'stairs staircase stairway stairwell landing halfTurn halfpace dogleg openNewel straight quarterpace doubleReturn',
+  'stair-parts#flight': 'flight step riser tread string nosing flier openString apron stone spandrel carpet runner rods flying',
+  'stair-rails#guardFlight': 'handrail bracket baluster cap collar newel landingNewel newelStairs railing drop railBolt newelBolt geometrical',
+  'stair-landing#landingLight': 'wallLamp sconce',
+  'stair-wind#spiral': 'spiral solidNewel winder wreath'
 };
 const installations = {
   'gallery#galleryStructure': 'gallery opening guard balustrade baluster handrail',
@@ -80,10 +86,15 @@ const installations = {
 };
 const main = new Set(['flat', 'gabled', 'hipped', 'half-hipped', 'pyramidal']);
 function binding(facet, key) {
-  if (facet === 'installed') {
-    const matches = Object.keys(installations).filter(path => installations[path].split(' ').includes(key));
+  if (facet === 'installed' || facet === 'stair') {
+    const table = facet === 'stair' ? stairs : installations;
+    const matches = Object.keys(table).filter(path => table[path].split(' ').includes(key));
     if (matches.length !== 1) throw Error('Expected one fitting renderer for ' + key);
     const [file, fn] = matches[0].split('#');
+    if (facet === 'stair') return {
+      selector: 'stair.' + key, geometry: 'src/' + file + '.js#' + fn,
+      test: 'tests/stair-construction.test.mjs', example: 'tests/stair-witnesses.json#' + key
+    };
     return { selector: facet + '.' + key, geometry: 'src/' + file + '.js#' + fn,
       test: 'tests/installed-geometry.test.mjs', example: 'tests/installation-witnesses.json#' + key };
   }
@@ -134,6 +145,10 @@ export function coverage() {
       if (witnesses.has(c.id)) row.parcelSeed = witnesses.get(c.id);
       else if (!generators.every(g => /^(stair|installed)\./.test(g.selector))) throw Error('No grammar witness for ' + c.id);
       row.notes = 'Architecture.md';
+      if (generators.some(g => g.selector.startsWith('stair.'))) {
+        row.tests.push('tests/stair-construction.test.js', 'Elsewhere-3D/tests/stair-construction.test.mjs');
+        row.notes = 'Stairs.md';
+      }
       if (generators.some(g => g.selector.startsWith('installed.'))) {
         row.tests.push('tests/dwellings.test.js', 'Elsewhere-3D/tests/installed-geometry.test.mjs');
         row.placement = 'Installed-interiors.md';
@@ -143,8 +158,8 @@ export function coverage() {
     bindings.delete(c.id);
   }
   if (bindings.size) throw Error('Unknown AAT identifiers ' + [...bindings.keys()].join(', '));
-  const digest = createHash('sha256').update(JSON.stringify([facets, INSTALLATION_VERSION, installations])).digest('hex');
-  return { version: FABRIC_VERSION, installationVersion: INSTALLATION_VERSION, digest, date: ontology.source.consulted, roots: ontology.roots, counts, local, rows };
+  const digest = createHash('sha256').update(JSON.stringify([facets, INSTALLATION_VERSION, installations, STAIR_VERSION, stairs])).digest('hex');
+  return { version: FABRIC_VERSION, stairVersion: STAIR_VERSION, installationVersion: INSTALLATION_VERSION, digest, date: ontology.source.consulted, roots: ontology.roots, counts, local, rows };
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {

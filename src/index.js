@@ -17,7 +17,7 @@ export { levelAt } from './topology.js';
 export { renderMap, loadSymbols } from './render.js';
 export { architectureAt } from './architecture.js';
 export { FABRIC_VERSION, fabricCatalog, fabricFor, fabricConcepts, designLot } from './fabric.js';
-export { stairConcepts } from './stair-concepts.js';
+export { STAIR_VERSION, stairDesign, stairCatalog, stairConcepts } from './stair-concepts.js';
 export { INSTALLATION_VERSION, installationCatalog, installationRecord, galleryLevel, officeStation, floorWings, pocketEntry } from './installation.js';
 export { DWELLING_VERSION, householdBrief } from './dwellings.js';
 export { APARTMENT_VERSION, apartmentBlock, flatBrief } from './installation.js';

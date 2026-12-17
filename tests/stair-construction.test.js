@@ -1,0 +1,77 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { STAIR_VERSION, stairDesign, stairConcepts, stairCatalog } from '../src/stair-concepts.js';
+import { recordDwelling } from '../src/dwellings.js';
+import { readArchive, studyParcel } from '../tools/fabric-lab.mjs';
+
+test('stair construction follows the building, even where the facade has no Getty signature', () => {
+  const materials = new Set(), rails = new Set(), screens = new Set(), plans = new Set();
+  let protectedFloors = 0, runners = 0, old = 0;
+  for (let seed = 0; seed < 4096; seed++) {
+    const tags = studyParcel(seed).f.tags;
+    const context = { levels: seed % 4 + 2, rise: 3.2 };
+    const a = stairDesign(tags, seed, context);
+    assert.deepEqual(stairDesign(structuredClone(tags), seed, context), a);
+    assert.equal(a.version, 1);
+    materials.add(a.frame);
+    rails.add(a.rail);
+    screens.add(a.side);
+    plans.add(a.plan);
+    assert(a.wear >= 0 && a.wear <= 1);
+    if (a.frame === 'stone') assert(!a.open && !a.runner);
+    if (a.frame === 'cane') assert.equal(a.rail, 'cane');
+    if (a.runner) {
+      assert(!a.open && a.frame === 'timber');
+      runners++;
+    }
+    if (a.year < 1880 && !a.renewed) {
+      old++;
+      assert(!['steel', 'precast'].includes(a.frame));
+    }
+    if (context.levels > 3) {
+      assert.equal(a.plan, 'return');
+      protectedFloors++;
+    }
+    // An intention does not confer credit for a staircase.
+    assert.deepEqual(stairConcepts({ design: a }), []);
+  }
+  assert(materials.size >= 6 && rails.size >= 4 && screens.size >= 3 && plans.size >= 3);
+  assert(protectedFloors > 1500 && old > 50 && runners > 20);
+  assert.equal(new Set(Object.values(stairCatalog)).size, Object.keys(stairCatalog).length);
+});
+
+test('medical buildings get a legible closed flight and homes can use the space below the treads', () => {
+  const tags = { building: 'house', 'building:material': 'wood' };
+  const context = { levels: 2, rise: 3.1 };
+  let chests = 0;
+  for (let seed = 0; seed < 128; seed++) {
+    recordDwelling({ heat: .4, wet: .5, wealth: .5, density: .95, lang: 'ja', year: 1770 }, seed, tags);
+    const d = stairDesign(tags, seed, context);
+    if (d.chest) {
+      assert.equal(d.frame, 'timber');
+      assert(!d.open);
+      chests++;
+    }
+    const clinic = stairDesign(tags, seed, { ...context, business: 'doctors' });
+    assert(!clinic.open && !clinic.chest && !clinic.runner);
+    assert.equal(clinic.wayfinding, true);
+    assert.equal(clinic.plan, 'return');
+    assert.equal(clinic.rail, 'metal');
+  }
+  assert(chests > 18);
+});
+
+test('every fitted stair part is bound to a renderer and a reproducible built example', () => {
+  const coverage = readArchive('coverage');
+  assert.equal(coverage.stairVersion, STAIR_VERSION);
+  for (const [key, id] of Object.entries(stairCatalog)) {
+    const row = coverage.rows[id];
+    assert.equal(row.status, 'implemented', key);
+    const link = row.generators.find(r => r.selector === 'stair.' + key);
+    assert.ok(link && link.geometry.includes('#'), key);
+    assert.equal(link.example, 'tests/stair-witnesses.json#' + key);
+    assert.equal(link.test, 'tests/stair-construction.test.mjs');
+    assert.equal(row.notes, 'Stairs.md');
+    assert.equal(row.hasDefinition, true, key);
+  }
+});
