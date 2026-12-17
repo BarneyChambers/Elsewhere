@@ -62,7 +62,7 @@ export function stairDesign(tags, seed, { levels, rise, business, hall } = {}) {
     if (publicStair && levels === 2 && !mill && r(27) < .47) plan = 'fork';
     else if (levels === 2 && r(26) < (mill || chest || open ? .65 : .29)) plan = 'straight';
     else if (domestic && levels === 2 && r(28) < .51) {
-      plan = wood && !open && !runner && r(51) < .58 ? 'winder' : 'elbow';
+      plan = wood && !open && !runner && (year < 1945 || dense > .72 || renewed) && r(51) < .58 ? 'winder' : 'elbow';
     }
     // The spiral turns through 270 degrees. Its exit does not align with
     // the next start, so keep this single-flight construction in duplexes.
@@ -163,7 +163,7 @@ export function stairConcepts(s) {
     ids.push(c.newel, c.landingNewel);
     if (d.rail === 'turned') {
       ids.push(c.cap, c.collar);
-      if (turn && !wind) ids.push(c.drop);
+      if (turn && !wind && !s.winders) ids.push(c.drop);
     }
     if (d.rail === 'metal' && !wind) ids.push(c.railBolt, c.newelBolt);
   }

@@ -129,4 +129,7 @@ test('carriages, stone bosses and turning treads depend on the fitted flight', (
   assert(match(turning, 'quarterTurn') && match(turning, 'winder'));
   assert(!match(turning, 'quarterpace') && !match(turning, 'halfpace'));
   assert(!match({...turning, kind: 'dogleg'}, 'quarterTurn'));
+  const post = {...turning, design: {...turning.design, rail: 'turned'}};
+  assert(!match(post, 'drop'));
+  assert(match({...post, winders: 0}, 'drop'));
 });
