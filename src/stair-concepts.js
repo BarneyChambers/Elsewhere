@@ -85,6 +85,8 @@ export function stairDesign(tags, seed, { levels, rise, business, hall } = {}) {
 // A request can be rejected at the door, in a garage or by the circulation
 // solve. Only report installed features of the route that actually fitted.
 export const stairCatalog = Object.freeze({
+  threeQuarter: 300003259, niche: 300002704, voussoir: 300001177, spandrelWall: 300002665,
+  pilaster: 300002737, impost: 300001158,
   bullnose: 300003316, commode: 300003315, faceString: 300003343, wallString: 300003355, hanging: 300003320,
   stairs: 300003228, halfTurn: 300003232, halfpace: 300003233, dogleg: 300003235,
   flight: 300003291, step: 300003312, riser: 300003325, tread: 300003326, string: 300003340,
@@ -98,12 +100,20 @@ export const stairCatalog = Object.freeze({
   doubleReturn: 300073907, spiral: 300003243, solidNewel: 300003279, winder: 300003330, wreath: 300073952
 });
 
+// The reveal sits in the support under each return. Require enough
+// thickness for the recess behind the supporting beam and side piers.
+export function stairNiche(s) {
+  if (s?.kind !== 'fork' || !(s.bay > 1.06 && s.run - s.bay > .48 && s.half - s.split > 1.23)) return false;
+  const d = s.design;
+  return !!d && !d.clinic && (d.frame === 'stone' && d.year < 1935 || d.frame === 'masonry' && d.glazed);
+}
+
 export function stairConcepts(s) {
   const d = s?.design;
   if (!s?.kind || d?.version !== STAIR_VERSION || !(s.levels >= 2 && s.steps > 0 && s.run > 0)) return [];
   const c = stairCatalog, turn = s.kind !== 'straight', wind = s.kind === 'wind';
   const ids = [c.stairs, c.staircase, c.stairway, c.flight, c.step, c.tread, c.landing, c.stairwell, c.handrail];
-  if (wind) ids.push(c.spiral, c.solidNewel, c.winder, c.wreath);
+  if (wind) ids.push(c.threeQuarter, c.spiral, c.solidNewel, c.winder, c.wreath);
   else {
     ids.push(c.flier, c.nosing);
     if (!turn) ids.push(c.straight);
@@ -124,6 +134,7 @@ export function stairConcepts(s) {
     }
     if (d.side === 'lined' || s.wallLow || s.wallHigh) ids.push(c.bracket);
     if (d.frame === 'stone') ids.push(c.stone, c.spandrel);
+    if (stairNiche(s)) ids.push(c.niche, c.voussoir, c.spandrelWall, c.pilaster, c.impost);
     if (d.runner) ids.push(c.carpet, c.runner, c.rods);
     if (turn) ids.push(c.wallLamp, c.sconce);
   }
@@ -138,6 +149,7 @@ export function stairConcepts(s) {
     }
     if (d.rail === 'metal' && !wind) ids.push(c.railBolt, c.newelBolt);
   }
-  if (d.rail !== 'parapet') ids.push(c.baluster, c.railing);
+  if (d.rail !== 'parapet') ids.push(c.railing);
+  if (d.rail !== 'parapet' && d.frame !== 'folded') ids.push(c.baluster);
   return ids.map(String);
 }

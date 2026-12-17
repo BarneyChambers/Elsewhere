@@ -45,7 +45,9 @@ const stairs = {
   'stair-timber#starter': 'bullnose commode',
   'stair-rails#guardFlight': 'handrail bracket baluster cap collar newel landingNewel newelStairs railing drop railBolt newelBolt geometrical',
   'stair-landing#landingLight': 'wallLamp sconce',
-  'stair-wind#spiral': 'spiral solidNewel winder wreath'
+  'stair-casework#stoneRecess': 'niche pilaster impost',
+  'stair-casework#arcade': 'voussoir spandrelWall',
+  'stair-wind#spiral': 'threeQuarter spiral solidNewel winder wreath'
 };
 const installations = {
   'gallery#galleryStructure': 'gallery opening guard balustrade baluster handrail',

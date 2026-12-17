@@ -93,3 +93,20 @@ test('step chests belong to the appropriate joinery and are not generic cupboard
   }
   assert(painted && natural);
 });
+
+test('stone niches require enough space behind both arms and glass panels are not balusters', () => {
+  const d = stairDesign({ building: 'retail' }, 4, { levels: 2, rise: 3.26 });
+  const s = { design: { ...d, year: 1840, frame: 'stone', side: 'lined' }, kind: 'fork',
+    levels: 2, steps: 10, run: 2.54, half: 2.3, split: .91, bay: 1.41 };
+  const has = (k, change = {}) => stairConcepts({ ...s, ...change }).includes(String(stairCatalog[k]));
+  for (const key of ['niche', 'impost', 'voussoir', 'spandrelWall', 'pilaster']) {
+    assert(has(key), key);
+    assert(!has(key, { bay: 0 }));
+    assert(!has(key, { kind: 'dogleg' }));
+    assert(!has(key, { half: 1.74 }));
+    assert(!has(key, { design: { ...d, frame: 'steel' } }));
+  }
+  assert(!has('baluster', { design: { ...d, frame: 'folded', rail: 'metal' } }));
+  assert(has('threeQuarter', { kind: 'wind' }));
+  assert(!has('threeQuarter', { kind: 'elbow' }));
+});
