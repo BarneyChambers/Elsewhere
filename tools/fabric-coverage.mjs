@@ -40,7 +40,9 @@ const routes = {
 };
 const stairs = {
   'stairs#stairMesh': 'stairs staircase stairway stairwell landing halfTurn halfpace dogleg openNewel straight quarterpace doubleReturn',
-  'stair-parts#flight': 'flight step riser tread string nosing flier openString apron stone spandrel carpet runner rods flying',
+  'stair-parts#flight': 'flight step riser tread nosing flier stone spandrel carpet runner rods flying hanging',
+  'stair-timber#timberFrame': 'string openString apron faceString wallString',
+  'stair-timber#starter': 'bullnose commode',
   'stair-rails#guardFlight': 'handrail bracket baluster cap collar newel landingNewel newelStairs railing drop railBolt newelBolt geometrical',
   'stair-landing#landingLight': 'wallLamp sconce',
   'stair-wind#spiral': 'spiral solidNewel winder wreath'

@@ -85,6 +85,7 @@ export function stairDesign(tags, seed, { levels, rise, business, hall } = {}) {
 // A request can be rejected at the door, in a garage or by the circulation
 // solve. Only report installed features of the route that actually fitted.
 export const stairCatalog = Object.freeze({
+  bullnose: 300003316, commode: 300003315, faceString: 300003343, wallString: 300003355, hanging: 300003320,
   stairs: 300003228, halfTurn: 300003232, halfpace: 300003233, dogleg: 300003235,
   flight: 300003291, step: 300003312, riser: 300003325, tread: 300003326, string: 300003340,
   landing: 300069164, stairwell: 300004324, handrail: 300002022, bracket: 300033605,
@@ -114,18 +115,20 @@ export function stairConcepts(s) {
     }
     if (!d.open) ids.push(c.riser);
     if (d.frame === 'timber') {
-      ids.push(c.string);
+      ids.push(c.string, c.faceString);
+      if (s.roundStart) ids.push(c.commode, c.bullnose);
+      if (s.wallLow || s.wallHigh) ids.push(c.wallString);
       if (d.section?.cut) ids.push(c.openString);
-      if (d.side === 'lined') ids.push(c.apron);
+      if (d.side === 'lined' && !d.open) ids.push(c.apron);
       if (turn) ids.push(c.newelStairs);
     }
-    if (d.side === 'lined') ids.push(c.bracket);
+    if (d.side === 'lined' || s.wallLow || s.wallHigh) ids.push(c.bracket);
     if (d.frame === 'stone') ids.push(c.stone, c.spandrel);
     if (d.runner) ids.push(c.carpet, c.runner, c.rods);
     if (turn) ids.push(c.wallLamp, c.sconce);
   }
   if (d.frame === 'folded') {
-    ids.push(c.flying);
+    ids.push(c.flying, c.hanging);
     if (turn) ids.push(c.geometrical);
   } else {
     ids.push(c.newel, c.landingNewel);
