@@ -124,3 +124,22 @@ test('lakes have a common surface, mouths reach zero and displaced tributaries s
   for (const { p, elevation } of valley.riverProfile('river/-1/-1').points)
     assert.equal(valley.terrainAt(...p).elevation, Math.round(elevation));
 });
+
+test('lateral reaches preserve both banks and stage across cached segment blocks', () => {
+  const w = new World('Halcyon');
+  // Independent reference values from the complete polyline scan in 95b1f1e.
+  const checks = [
+    [18681.771818474765, 15701.35364961163, 162.74625570171486, 0.3958242875256479],
+    [26096.008192004134, 11986.03768070261, 152.02441129450366, -1.0542788616590828],
+    [31063.958024215215, 6015.60471483532, 141.04447039011006, 0.3692345649272655]
+  ];
+  for (const points of [checks, checks.toReversed()]) {
+    w.clear();
+    for (const [x, y, level, edge] of points) {
+      const channel = w.watercourseAt(x, y, 50);
+      assert.equal(channel.id, 'river/-1/-1');
+      assert.ok(Math.abs(channel.elevation - level) < 1e-6);
+      assert.ok(Math.abs(channel.bankDistance - edge) < 1e-6);
+    }
+  }
+});

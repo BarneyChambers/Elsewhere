@@ -929,17 +929,46 @@ function closeToCourse(p, course, t, best) {
   const first = Math.max(0, Math.floor(at) - span),
     last = Math.min(steps, Math.ceil(at) + span);
   const points = (course.detailed ??= []);
-  let a = (points[first] ??= pos((first / steps) * end));
-  for (let k = first + 1; k <= last; k++) {
-    const b = (points[k] ??= pos((k / steps) * end));
-    const edge = sub(b, a),
-      u = clamp(dot(sub(p, a), edge) / (dot(edge, edge) || 1));
-    const d2 = dist2(p, add(a, edge, u));
-    if (d2 < best) {
-      best = d2;
-      t = ((k - 1 + u) / steps) * end;
+  // A displaced tributary needs a search over the complete reach. Cache
+  // consecutive segment bounds on the same evictable course. They include
+  // both end points, and follow source order to preserve ties at bends.
+  const blocks = course.lateral ? (course.bounds ??= []) : null;
+  const x = p[0], y = p[1];
+  for (let i = first; i < last; ) {
+    const stop = blocks ? Math.min(last, i + 24) : last;
+    if (blocks) {
+      let box = blocks[i / 24];
+      if (!box) {
+        let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+        for (let k = i; k <= stop; k++) {
+          const q = (points[k] ??= pos((k / steps) * end));
+          left = Math.min(left, q[0]);
+          top = Math.min(top, q[1]);
+          right = Math.max(right, q[0]);
+          bottom = Math.max(bottom, q[1]);
+        }
+        box = blocks[i / 24] = [left, top, right, bottom];
+      }
+      const dx = Math.max(0, box[0] - x, x - box[2]);
+      const dy = Math.max(0, box[1] - y, y - box[3]);
+      if (dx * dx + dy * dy > best + 1e-5) {
+        i = stop;
+        continue;
+      }
     }
-    a = b;
+    let a = (points[i] ??= pos((i / steps) * end));
+    while (i < stop) {
+      const k = ++i;
+      const b = (points[k] ??= pos((k / steps) * end));
+      const dx = b[0] - a[0], dy = b[1] - a[1];
+      const u = clamp(((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1));
+      const d2 = (x - (a[0] + dx * u)) ** 2 + (y - (a[1] + dy * u)) ** 2;
+      if (d2 < best) {
+        best = d2;
+        t = ((k - 1 + u) / steps) * end;
+      }
+      a = b;
+    }
   }
   return { t, gap: Math.sqrt(best) };
 }

@@ -276,3 +276,19 @@ test('Northwick leaves room around the whole pavilion, shop doors and adjoining 
     assert.deepEqual(crop.find(f => f.id === walk.id), walk);
   }
 });
+
+test('street surveys omit remote loop lines and retain complete tracks at actual crossings', () => {
+  const entrance = [-270.6930601284272, 2568.3290297350427];
+  const id = 'p0/0/0/underworld/';
+  const local = capital.query(centerBox(entrance, 2), 19);
+  // Line 7 encloses the campus in its overall bounds but lies 8 km away.
+  assert.ok(!local.some(f => f.id === id + '7'));
+  const all = capital.query(centerBox(entrance, 30), 19);
+  const line = all.find(f => f.id === id + '15');
+  assert.ok(line);
+  const midpoint = lerp(line.p[0], line.p[1], 0.5);
+  assert.ok(dist(line.p[0], midpoint) > 10);
+  const cropped = capital.query(centerBox(midpoint, 0.1), 19);
+  assert.deepEqual(cropped.find(f => f.id === line.id)?.p, line.p);
+  assert.ok(local.some(f => f.underworld?.kind === 'tunnel'));
+});

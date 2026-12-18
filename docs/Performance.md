@@ -8,6 +8,20 @@ The viewer builds short canvas paths, joins them before painting, and keeps a sc
 
 For pans at the same zoom, the worker can refer to an unchanged feature by its index in the previous frame. Each patch names that frame. A missing reference triggers a complete request. The viewer also keeps up to three finished views for repeat visits within an estimated 80 MiB budget, reduced to 24 MiB on devices reporting 4 GB or less. Changing the seed or layers clears those views. Restoring a frame restores selection data as well as the canvas. Exports still use complete geometry. None of these changes alters the world generator ID.
 
+### Small elevated queries in Halcyon
+
+For a reproducible check, create a fresh Halcyon world and call
+`query(centerBox(building.campus.door, 2), 19, {elevations:true})` on
+the first five university buildings in order. On one Windows workstation
+the four warm queries at the default cache size took 10–13 ms each
+(previously 12.6–13.6 s at 95b1f1e). With `cacheScale: .04` they
+took 34–99 ms. These are local measurements under load, not timing gates.
+
+The route bounds test can reject an entire distant metro line. Where a
+span can intersect the padded query, the complete line remains available
+for grading and clipping. Bounding groups along displaced streams also
+skip distant segments without changing their order or water levels.
+
 ### Measured results
 
 At zooms 14 and 15, blocks in the display cache now share a dictionary of repeated building fields. The worker assigns the public packet indices in the same visible order as before. When the last block using a string leaves the cache, its slot can be reused. Large, mostly empty tables are compacted after packing the viewport. The memory limit includes the dictionary.

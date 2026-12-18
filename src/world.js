@@ -129,6 +129,25 @@ export const chunkSize = z => Math.pow(2, Math.max(8, 25 - Math.floor(z)));
 export function createWorld(seed = 'Halcyon', options = {}) {
   return new World(seed, options);
 }
+// Include a stroke margin at map scale and the bore width at street
+// scale. A segment can cross the window with both endpoints outside it.
+// Keep complete routes and their original ordering when any span hits.
+function trackInWindow(points, box, zoom) {
+  const [west, north, east, south] = pad(box, Math.max(7, 5 * metersPerPixel(zoom)));
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i];
+    if ((a[0] < west && b[0] < west) || (a[0] > east && b[0] > east) ||
+        (a[1] < north && b[1] < north) || (a[1] > south && b[1] > south)) continue;
+    // Project the rectangle on the normal of the segment. Together
+    // with its x and y bounds these are all separating axes.
+    const dx = b[0] - a[0], dy = b[1] - a[1];
+    const lo = dx * ((dx > 0 ? north : south) - a[1]) - dy * ((dy > 0 ? east : west) - a[0]);
+    const hi = dx * ((dx > 0 ? south : north) - a[1]) - dy * ((dy > 0 ? west : east) - a[0]);
+    if (lo <= 0 && hi >= 0) return true;
+  }
+  return false;
+}
+
 export class World {
   constructor(seed = 'Halcyon', options = {}) {
     this.seed = String(seed);
@@ -826,6 +845,10 @@ export class World {
         fixtures.paths.push(f);
       if (!f || f.detail > detail || !hits(f.box, b)) return;
       const t = f.tags;
+      // A single loop line encloses thousands of streets. A box hit alone
+      // would send its entire geometry to the worker and grade every track
+      // sample even when the nearest rail is kilometres from this crop.
+      if (t.railway === 'subway' && f.kind === 'line' && !trackInWindow(f.p, b, z)) return;
       if (opts.display && t.place !== 'country' && atlas?.hidden.has(f.id)) return;
       // Footpaths, house drives and street furniture are added after the main
       // road network. They need the same shoreline clearance as the streets.
