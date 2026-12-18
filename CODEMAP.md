@@ -51,6 +51,8 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Follow live streets | [street network](src/traffic-network.js) → [street life](src/street-life.js) → [clearance](src/street-clearance.js) → [street panel](app/street-panel.js) | [network](tests/traffic-network.test.js) · [movement](tests/street-life.test.js) |
 | Check a mountain pass | [alignment](src/alignment.js) → [pass grades](src/pass-grade.js) → [elevations](src/grade.js) → [profile chart](app/river.js) | [pass grades](tests/pass-grade.test.js) · [hillside roads](tests/hillside-roads.test.js) |
 | Connect streets and trains | [network](src/network.js) → [alignment](src/alignment.js) → [detail](src/detail.js) → [topology](src/topology.js) → [path](src/path.js) | [rail-crossings](tests/rail-crossings.test.js) · [transport](tests/transport.test.js) |
+| Compare walking, cycling and step-free journeys | [planner](app/viewer.js) → [worker](app/worker.js) → [access rules](src/travel-modes.js) → [graph](src/path.js) → [3D · field map](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/map.js) | [travel modes](tests/travel-modes.test.js) · [planner layout](tests/routes.cjs) |
+| Follow the pavement across a side street | [street plan](src/detail.js) → [shared track and kerb cuts](src/active-streets.js) → [export](src/export.js) → [3D · tactile paving](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/active-street.js) | [continuous paths](tests/active-streets.test.js) |
 | Check sharp turns at the edge of town | [city](src/city.js) → [fringe](src/fringe.js) → [topology](src/topology.js) → [3D · tiles](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/tiles.js) | [town-fringe](tests/town-fringe.test.js) · [mountain-districts](tests/mountain-districts.test.js) · [3D · roadbed](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/roadbed.test.mjs) |
 | Follow a geological section | [plates](src/tectonics.js) → [surveys](src/landforms.js) → [contours](src/form-survey.js) → [Places](app/geomorphology.js) → [3D · grade](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/relief.js) |
 | Sample the ground | [geography](src/geography.js) → [relief](src/relief.js) → [drainage](src/drainage.js) → [foothills](src/foothills.js) → [grade](src/grade.js) → [world](src/world.js) → [3D · ground](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/ground.js) | [elevation](tests/elevation.test.js) · [3D · ground-surface](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/ground-surface.test.mjs) |
@@ -218,6 +220,9 @@ Align roads and railway lines through hills, bays, bends and motorway interchang
 - **Tools** [passenger boarding](tools/railway-boarding.mjs)
 - **Docs** [surface railway survey](docs/Railways.md)
 - **Source** [alignment](src/alignment.js) · [climbs](src/climbs.js) · [pass grades](src/pass-grade.js) · [verge](src/road-verge.js) · [express](src/express.js) · [topology](src/topology.js) · [detail](src/detail.js) · [traffic rules](src/traffic-rules.js) · [path](src/path.js)
+- **Source** [travel modes](src/travel-modes.js) · [continuous streets](src/active-streets.js)
+- **Tests** [cycle and step-free routes](tests/travel-modes.test.js) · [pavement connections](tests/active-streets.test.js)
+- **Docs** [journey planning](docs/Journeys.md)
 - **Source** [street network](src/traffic-network.js) · [street life](src/street-life.js) · [clearance](src/street-clearance.js) · [demand](src/street-demand.js) · [parking](src/street-parking.js) · [street archive](src/street-archive.js)
 - **Tests** [traffic network](tests/traffic-network.test.js) · [street life](tests/street-life.test.js) · [traffic](tests/traffic.test.js) · [road repairs](tests/road-repairs.test.js)
 - **Tests** [atlas-corridors](tests/atlas-corridors.test.js) · [bay-arteries](tests/bay-arteries.test.js) · [bay-junctions](tests/bay-junctions.test.js) · [boarding-links](tests/boarding-links.test.js) · [branch-platform](tests/branch-platform.test.js) · [bus-platforms](tests/bus-platforms.test.js) · [central-avenues](tests/central-avenues.test.js) · [mainline-platforms](tests/mainline-platforms.test.js)
@@ -275,8 +280,8 @@ Check the identity of the generator before restoring a world. Clip a district, p
 
 - **Source** [saves](src/saves.js) · [revision](src/revision.js) · [export](src/export.js) · [multiplayer identity and sectors](src/world-contract.js)
 - **Tests** [world contract](tests/world-contract.test.js)
-- **Tests** [exports](tests/exports.test.js) · [saves](tests/saves.test.js) · [world-files.cjs](tests/world-files.cjs)
-- **Tools** [identity](tools/identity.mjs) · [artifact](tools/artifact.mjs) · [offline notices](tools/notices.mjs) · [export](tools/export.mjs) · [feature-inventory](tools/feature-inventory.mjs) · [turn-xml.py](tools/turn-xml.py) · [carto/Dockerfile](carto/Dockerfile) · [carto/draw.mjs](carto/draw.mjs) · [carto/mapnik_render.py](carto/mapnik_render.py) · [carto/render.sh](carto/render.sh)
+- **Tests** [exports](tests/exports.test.js) · [district turns](tests/district-streets.test.js) · [saves](tests/saves.test.js) · [world-files.cjs](tests/world-files.cjs)
+- **Tools** [identity](tools/identity.mjs) · [artifact](tools/artifact.mjs) · [offline notices](tools/notices.mjs) · [export](tools/export.mjs) · [district survey](tools/district-survey.mjs) · [independent reader](tools/district-check.py) · [feature-inventory](tools/feature-inventory.mjs) · [turn-xml.py](tools/turn-xml.py) · [carto/Dockerfile](carto/Dockerfile) · [carto/draw.mjs](carto/draw.mjs) · [carto/mapnik_render.py](carto/mapnik_render.py) · [carto/render.sh](carto/render.sh)
 - **Docs** [carto/README.md](carto/README.md) · [OSM-and-generation.md](docs/OSM-and-generation.md) · [feature-inventory.json](docs/feature-inventory.json) · [carto-layers.csv](docs/carto-layers.csv)
 
 ### Release and pairing

@@ -231,6 +231,7 @@ export class BuiltGround {
       return f.structure.start - floorFinish;
     const c = centroid(f.p),
       h = this.height(...c, ...constraints);
+    if (f.frontGrade) return h + clamp(this.height(...f.frontGrade,...constraints)-h, -0.94, 0.94);
     const door = ids?.get(f.id + '/door')?.p[0] ?? (/\/lot\d+-\d+$/.test(f.id) ? lerp(f.p[0], f.p[1], 0.5) : null);
     // Grade a street house from the front pavement. Opposite rows then
     // agree on the road height, even on steep hillsides. With a 48 m

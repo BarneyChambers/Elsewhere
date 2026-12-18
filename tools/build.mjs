@@ -114,6 +114,7 @@ const coreFiles = [
   'railway-survey',
   'underworld',
   'interchange',
+  'active-streets',
   'detail',
   'rail-platforms',
   'search',
@@ -133,6 +134,7 @@ const coreFiles = [
   'street-archive',
   'street-clearance',
   'street-life',
+  'travel-modes',
   'path'
 ];
 // A native import can work in tests while its module is absent from both

@@ -118,14 +118,7 @@ self.onmessage = async ({ data: q, ports }) => {
           : q.format === 'geojson'
             ? JSON.stringify(toGeoJSON(model))
             : q.format === 'streets'
-              ? JSON.stringify({
-                  units: 'm',
-                  seed: q.seed,
-                  version: model.version,
-                  generatorId: model.generatorId,
-                  bounds: q.bounds,
-                  ...roadGraph(model.features, { noded: true })
-                })
+              ? JSON.stringify(toStreets(model))
               : JSON.stringify(model);
       payload = { blob: new Blob([str], { type: q.format === 'osm' ? 'application/xml' : 'application/json' }) };
     } else if (q.cmd === 'route') {

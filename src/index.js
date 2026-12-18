@@ -13,7 +13,7 @@ export { streetPatch, streetTiles, StreetNetwork } from './traffic-network.js';
 export { StreetLife, streetStep, streetRadius } from './street-life.js';
 export { streetDemand } from './street-demand.js';
 export { validStreetSnapshot } from './street-archive.js';
-export { roadGraph, pathfind, route } from './path.js';
+export { roadGraph, pathfind, route, toStreets } from './path.js';
 export { levelAt } from './topology.js';
 export { renderMap, loadSymbols } from './render.js';
 export { architectureAt } from './architecture.js';

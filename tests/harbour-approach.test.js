@@ -39,7 +39,16 @@ function checkAccess(seed, x, y, remaining) {
 
 test('the seafront uses the existing avenue in both directions with one pair of pavements', () => {
   const roads = checkAccess('Survey-6b2d9feb', -402, 76, 0);
-  const walks = roads.filter(f => f.id.includes('/spine/16/pavement'));
+  const corridor = roads.filter(f => f.id.includes('/spine/16/pavement'));
+  const walks = corridor.filter(f => f.kind === 'line');
+  const kerbs = corridor.filter(f => f.kind !== 'line');
+  assert.ok(kerbs.length > 0);
+  for (const k of kerbs) {
+    assert.equal(k.kind, 'point');
+    assert.equal(k.tags.kerb, 'lowered');
+    assert.equal(k.tags.tactile_paving, 'yes');
+    assert.ok(walks.some(walk => k.id.startsWith(walk.id + '/side/')));
+  }
   assert.equal(walks.length, 2);
   assert.ok(!roads.some(f => f.id.includes('/waterfront/access')));
 });

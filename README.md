@@ -212,7 +212,18 @@ node tools/export.mjs exports Halcyon 0 -165 3200 2600
 | `streets.json` | Nodes and edges for local navigation |
 | `region.geojson` | Inspection in GIS tools |
 | `region.osm` | OSM XML for an isolated import and reference rendering |
-| `manifest.json` | Bounds, feature counts, version and checksum |
+| `manifest.json` | Bounds, feature counts, version, byte length and SHA-256 for each file |
+
+The [independent reader](tools/district-check.py) uses Python 3 and its standard library. It checks the native map, geographic projection, winding, holes, XML members, road directions and approach-specific turn restrictions. To check the district above, run `python tools/district-check.py exports`. To exercise all four formats across twenty districts, use a new directory.
+
+```sh
+node tools/district-survey.mjs qa/districts
+python tools/district-check.py --corpus --controls qa/districts
+```
+
+The [survey](tools/district-survey.mjs) includes urban streets, stations, a small crop, two motorway interchanges, ports and a waterfall without a road. It writes `cases.json` containing expected journeys and feature lookups for independent clients. Nine altered records exercise structural rejection separately from file hashes. The reader checks the exported geometry and references within the crop. It cannot establish that every world outside these samples has valid topology.
+
+A street node has a position in metres east and south. Each `next` entry holds the destination node, distance in metres and way ID. The edge table adds travel seconds and the one-way flag. At a restricted junction, look up `turns.arrivals[at][from]`, subtract the node count, then read the list of blocked destination nodes in `turns.states[index].blocked`. Indices are local to the file. The same street data works with `pathfind` after a JSON round trip.
 
 > **Fictional geography.** Exports place the local map at synthetic geographic coordinates. Never upload these features to OpenStreetMap. The interactive viewer interprets a selection of Carto styles. The optional [reference renderer](carto/) runs the upstream stylesheet separately.
 

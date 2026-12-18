@@ -60,6 +60,7 @@ test('coastal road and two pavements share three correctly tagged OSM rail nodes
   assert.equal(new Set(markers.map(f => key(f.p[0]))).size, 3);
   const items = xml.filter(s => s.includes('<node ') && /k="railway" v="(level_)?crossing"/.test(s));
   assert.equal(items.length, 3);
+  const paths = [];
   for (const node of items) {
     const id = node.match(/<node id="(\d+)"/)[1];
     const ways = xml.filter(s => s.includes('<nd ref="' + id + '"/>'));
@@ -70,14 +71,26 @@ test('coastal road and two pavements share three correctly tagged OSM rail nodes
     );
     const road = ways.filter(s => s.includes('k="highway"'));
     assert.equal(road.length, 1);
-    assert.equal(road[0].includes('v="footway"'), node.includes('v="crossing"'));
+    const kind = road[0].match(/k="highway" v="([^"]+)"/)[1];
+    const path = kind === 'footway' || kind === 'cycleway';
+    assert.equal(path, node.includes('v="crossing"'));
+    if (path) paths.push(kind);
+    if (kind === 'cycleway') {
+      assert.match(road[0], /k="foot" v="designated"/);
+      assert.match(road[0], /k="bicycle" v="designated"/);
+    }
   }
+  assert.deepEqual(paths.sort(), ['cycleway', 'footway']);
   for (const mode of ['walk', 'drive']) {
     const g = roadGraph(ex.features, { mode });
     const byId = new Map(ex.features.map(f => [f.id, f.tags]));
     assert.ok(g.edges.length && g.edges.every(e => !byId.get(e.way).railway));
     assert.equal(
       g.edges.some(e => byId.get(e.way).highway === 'footway'),
+      mode === 'walk'
+    );
+    assert.equal(
+      g.edges.some(e => byId.get(e.way).highway === 'cycleway'),
       mode === 'walk'
     );
   }

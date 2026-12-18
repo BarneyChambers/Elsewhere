@@ -24,6 +24,10 @@ Surface transport uses [regional road numbers](../src/express.js) and [local roa
 
 Follow a [surface train](../docs/Railways.md) from its [ordered stops and platform edges](../src/rail-platforms.js) through the [boarding survey](../tools/railway-boarding.mjs) to the [3D shelters](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/rail-platform.js).
 
+Compare [street journeys](../docs/Journeys.md) using the same [access rules](../src/travel-modes.js) in the [atlas](../app/viewer.js) and [field map](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/map.js).
+
+Follow [busy street pavements](../src/active-streets.js) through a [side road or marked crossing](../tests/active-streets.test.js). The [3D street](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/active-street.js) places tactile strips and signed cycle routes at the same points.
+
 For metropolitan railways, follow the [Underworld contract](../docs/Underworld.md) from [line planning](../src/underworld.js) through the [vertical survey](../src/railway-survey.js) to [playable station geometry](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/underworld-station.js). The [railway checks](../tests/underworld.test.js) and [network audit](../tools/underworld.mjs) cover this system separately from the 100 visits.
 
 ## Geography index

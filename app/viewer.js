@@ -17,6 +17,10 @@ const glyphs = {
   drive:
     'M3 10l2.6-6h12.8l2.6 6M3 10h18a1 1 0 0 1 1 1v6H2v-6a1 1 0 0 1 1-1ZM5 13.5h2m10 0h2M4 17v2.5h3V17m10 0v2.5h3V17',
   walk: 'M15 4a1.7 1.7 0 1 1-3.4 0A1.7 1.7 0 1 1 15 4ZM5.5 12.5l1-3.5 5-2 2.5 1 2 3.5 3.5 1M12 7.5l-1.5 6 4.5 3 1 5M10.5 14l-1.8 4-4 3',
+  cycle:
+    'M9 16a4 4 0 1 1-8 0 4 4 0 1 1 8 0Zm14 0a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM5 16l4-8h6l-4 8H5Zm6 0L8 5H6m8-1h2l3 12',
+  wheelchair:
+    'M11 4a1.65 1.65 0 1 1-3.3 0A1.65 1.65 0 1 1 11 4ZM9 8l1 6h6l3 6 2-1M10 10h5m-9 1a5.5 5.5 0 1 0 8 6',
   route:
     'M8 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm14 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM8 6h9a3 3 0 1 1 0 6H7a3 3 0 1 0 0 6h9',
   expand: 'M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6',
@@ -379,8 +383,8 @@ function paintOverlay() {
     ctx.strokeStyle = '#fff';
     ctx.lineWidth = 8;
     ctx.stroke();
-    const walk = travelMode === 'walk';
-    ctx.strokeStyle = walk ? '#08735e' : '#1475ed';
+    const walk = travelMode === 'walk' || travelMode === 'wheelchair';
+    ctx.strokeStyle = { walk:'#08735e', wheelchair:'#5349a4', cycle:'#9b3170', drive:'#1475ed' }[travelMode];
     ctx.lineWidth = walk ? 4.3 : 5.1;
     if (walk) ctx.setLineDash([3.2, 7.4]);
     ctx.stroke();
@@ -1766,7 +1770,10 @@ function updateRoute() {
     button.setAttribute('aria-pressed', String(button.dataset.travel === travelMode));
   const msg = $('route-status');
   if (!waypoints.length)
-    msg.textContent = travelMode === 'walk' ? 'Choose a starting path or street' : 'Choose a starting road';
+    msg.textContent = {
+      walk:'Choose a starting path or street', drive:'Choose a starting road',
+      cycle:'Choose a starting cycleway or street', wheelchair:'Choose a starting pavement'
+    }[travelMode];
   else if (waypoints.length === 1) msg.textContent = 'Now choose the destination';
   else {
     msg.textContent = 'Finding a route…';
@@ -1800,8 +1807,7 @@ function pickRoute(p) {
 }
 function showRoute(path) {
   if (!routeMode || waypoints.length !== 2) return;
-  const msg = $('route-status'),
-    walk = travelMode === 'walk';
+  const msg = $('route-status');
   if (path && path.p.length > 1) {
     journey = path;
     if (airportTrip) fitAirportTrip(path.p);
@@ -1810,9 +1816,13 @@ function showRoute(path) {
       minutes < 60
         ? minutes + ' min'
         : Math.floor(minutes / 60) + ' h' + (minutes % 60 ? ' ' + (minutes % 60) + ' min' : '');
-    msg.textContent = measure(path.metres) + (walk ? ' on foot' : ' by road') + ' · ~' + duration;
+    const label = { walk:'on foot', drive:'by road', cycle:'by bicycle', wheelchair:'step-free' }[travelMode];
+    msg.textContent = measure(path.metres) + ' ' + label + ' · ~' + duration;
   } else {
-    msg.textContent = walk ? 'No walking route. Try a nearby path.' : 'No driving route. Try a nearby road.';
+    msg.textContent = {
+      walk:'No walking route. Try a nearby path.', drive:'No driving route. Try a nearby road.',
+      cycle:'No cycling route. Try a nearby cycleway.', wheelchair:'No step-free route. Try a level path.'
+    }[travelMode];
   }
   requestPaint();
 }

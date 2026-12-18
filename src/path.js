@@ -1,6 +1,6 @@
 import { key, dist, dist2, pad, bounds, nearest } from './math.js';
 import { levelAt, motorwayConflict, nodeLines, walkConnection } from './topology.js';
-import { driveable, direction } from './traffic-rules.js';
+import { accessibleGrade, cycleSpeed, pathBarriers, streetMode, travelDirection } from './travel-modes.js';
 import { structureAt } from './grade.js';
 
 export class Heap {
@@ -38,21 +38,23 @@ export class Heap {
     return out[0];
   }
 }
-export function roadGraph(features, { mode = 'drive', noded = false } = {}) {
-  const walk = mode === 'walk';
+export function roadGraph(features, options = {}) {
+  return routingGraph(features,options,false);
+}
+function routingGraph(features, { mode = 'drive', noded = false, groundAt }, deferGrade) {
+  mode = streetMode(mode);
+  const accessible = mode === 'wheelchair', cycle = mode === 'cycle', walk = mode === 'walk' || accessible;
+  const barriers = pathBarriers(features,mode), platforms = [];
+  const factors = cycle ? Object.create(null) : null;
   const usable = features.filter(f => {
     const t = f.tags;
     if (f.kind !== 'line' || !t.highway) return false;
-    if (!walk) return driveable(t);
-    return (
-      t.foot !== 'no' &&
-      t.access !== 'private' &&
-      (t.access !== 'no' || t.foot === 'yes') &&
-      !['motorway', 'motorway_link'].includes(t.highway)
-    );
+    if (accessible && (f.boarding || f.roadAnchor)) platforms.push(f.p.at(f.boardingEnd ? -1 : 0));
+    return travelDirection(t,mode) != null;
   });
-  if (walk && !noded) for (const [i, f] of usable.entries()) usable[i] = walkConnection(f);
-  const ways = noded ? usable : nodeLines(usable).lines;
+  if ((walk || cycle) && !noded) for (const [i, f] of usable.entries()) usable[i] = walkConnection(f);
+  const spacers = (walk || cycle) && !noded ? features.filter(f => f.kind === 'point' && f.tags.barrier === 'kerb') : [];
+  const ways = noded ? usable : nodeLines(usable,{ spacers }).lines;
   const nodes = [],
     lookup = new Map(),
     edges = [],
@@ -73,17 +75,20 @@ export function roadGraph(features, { mode = 'drive', noded = false } = {}) {
       motorway = kind === 'motorway' || kind === 'motorway_link';
     if (motorway) controlled.set(f.id, kind);
     if (kind === 'motorway_link') slips = true;
-    const dir = walk ? 0 : direction(f.tags);
+    const dir = walk ? 0 : travelDirection(f.tags,mode);
+    const speed = accessible ? 3.6 : walk ? 4.8 : cycle ? cycleSpeed(f.tags) : Number(f.tags.maxspeed) || 30;
+    if (cycle) factors[f.id] = 18 / speed;
     for (let i = 1; i < f.p.length; i++) {
+      const from = f.p[i-1], to = f.p[i];
+      if (barriers?.(f,from,to) || (accessible && !deferGrade && !accessibleGrade(f,from,to,groundAt))) continue;
       const a = idOf(f.p[dir < 0 ? i : i - 1], f),
         b = idOf(f.p[dir < 0 ? i - 1 : i], f);
       if (a === b) continue;
       const horizontal = dist(nodes[a].p, nodes[b].p);
       const len =
-        f.structure && (f.stratum || f.structure.path)
+        f.structure && (f.stratum || f.structure.path || ((accessible || cycle) && (f.tags.bridge || f.tags.tunnel)))
           ? Math.hypot(horizontal, structureAt(f.structure, nodes[b].p) - structureAt(f.structure, nodes[a].p))
           : horizontal;
-      const speed = walk ? 4.8 : Number(f.tags.maxspeed) || 30;
       const one = dir !== 0;
       edges.push({ a, b, metres: len, seconds: (len * 3.6) / speed, oneway: one, way: f.id });
       if (f.stratum) edges.at(-1).level = f.stratum.level;
@@ -94,13 +99,41 @@ export function roadGraph(features, { mode = 'drive', noded = false } = {}) {
         else if (!f.boardingEnd && i === 1) edges.at(-1).boarding = true;
       }
       if (motorway) fastEdges.push(edges.at(-1));
-      nodes[a].next.push([b, len, f.id]);
-      if (!one) nodes[b].next.push([a, len, f.id]);
+      if (accessible && deferGrade) {
+        // A city-wide search can span thousands of unrelated streets.
+        // Sample an edge only when snapping or actually reaching it.
+        // The public graph above remains a fully checked plain data set.
+        let pass;
+        const check = () => pass ??= accessibleGrade(f,from,to,groundAt);
+        edges.at(-1).grade = check;
+        nodes[a].next.push([b,len,f.id,undefined,check]);
+        nodes[b].next.push([a,len,f.id,undefined,check]);
+      } else {
+        nodes[a].next.push([b, len, f.id]);
+        if (!one) nodes[b].next.push([a, len, f.id]);
+      }
     }
   }
   const graph = { nodes, edges };
+  if (cycle || accessible) graph.mode = mode;
+  if (cycle) graph.factors = factors;
+  if (platforms.length) graph.platforms = platforms;
   if (slips) graph.turns = motorwayTurns(nodes, controlled, fastEdges);
   return graph;
+}
+// The live graph indexes each junction and incoming approach with Maps.
+// JSON would silently drop those entries and allow prohibited slip turns.
+export function toStreets({ features, bounds, seed, version, generatorId }) {
+  const { nodes, edges, turns } = roadGraph(features, { noded: true });
+  const file = { units: 'm', seed, bounds, version, generatorId, nodes, edges };
+  if (turns) {
+    file.turns = {
+      states: turns.states,
+      arrivals: Object.fromEntries(Array.from(turns.arrivals, ([at, paths]) => [at, Object.fromEntries(paths)])),
+      ways: Object.fromEntries(turns.ways)
+    };
+  }
+  return file;
 }
 // A physical junction can be approached from either side. Only split
 // the search states that have prohibited onward movements. Include the
@@ -144,7 +177,7 @@ function snapCandidates(graph, p, limit, level) {
       continue;
     const q = nearest(p, a, b),
       d = dist2(p, q);
-    if (d > limit * limit) continue;
+    if (d > limit * limit || (e.grade && !e.grade())) continue;
     // Partial legs on a steep stair or graded road need the same slope
     // correction as a complete edge, even on the ground level.
     const along = dist(a, q),
@@ -159,10 +192,17 @@ function snapCandidates(graph, p, limit, level) {
   const boarding = candidates.find(c => c.d <= 0.05 &&
     ((c.e.boarding && c.at <= 0.05) || (c.e.boardingEnd && c.e.metres - c.at <= 0.05)));
   if (boarding) return [boarding];
+  // A platform removed by a gradient or access check cannot borrow a
+  // convenient street several metres away, even with a generous map snap.
+  if (graph.platforms?.some(q => dist2(q,p) < 0.05**2)) return [];
+  // Keep an exact track or pavement selection on that route.
+  if (graph.mode && candidates[0]?.d <= 0.05) limit = Math.min(limit,candidates[0].d + 0.02);
   // A neighbouring slip can lie within the normal fallback distance.
   // Never snap an on-carriageway endpoint onto it to evade a turn ban.
   const first = candidates[0];
-  if (first?.d < 1 && graph.turns?.ways.has(first.e.way)) limit = Math.min(limit, first.d + 0.02);
+  const ways = graph.turns?.ways;
+  if (first?.d < 1 && ways && (ways instanceof Map ? ways.has(first.e.way) : Object.hasOwn(ways, first.e.way)))
+    limit = Math.min(limit, first.d + 0.02);
   return candidates.filter(c => c.d <= limit).slice(0, 5);
 }
 function routeBetween(graph, start, end) {
@@ -188,10 +228,13 @@ function routeBetween(graph, start, end) {
   const at = i => (i === source ? start.p : i === target ? end.p : nodes[vertex(i)].p);
   const best = new Float64Array(n + 2).fill(Infinity),
     parent = new Int32Array(n + 2).fill(-1);
+  // Normalise bicycle time to metres at the fastest speed. A straight
+  // line is still a lower bound. Keep the actual length for partial legs.
+  const travelled = graph.factors ? new Float64Array(n+2) : best;
   const closed = new Uint8Array(n + 2),
     open = new Heap(),
     way = [];
-  function visit(a, [b, len, id, opposite]) {
+  function visit(a, [b, len, id, opposite, check]) {
     if (turns && len > 0.0001) {
       if (
         a >= nodes.length &&
@@ -199,14 +242,20 @@ function routeBetween(graph, start, end) {
         turns.states[a - nodes.length].blocked.includes(b === target ? opposite : b)
       )
         return;
-      if (b !== target) b = turns.arrivals.get(b)?.get(a === source ? opposite : vertex(a)) ?? b;
+      if (b !== target) {
+        const from = a === source ? opposite : vertex(a);
+        const arrivals = turns.arrivals;
+        const state = arrivals instanceof Map ? arrivals.get(b)?.get(from) : arrivals[b]?.[from];
+        b = state ?? b;
+      }
     }
-    const next = best[a] + len;
-    if (closed[b] || best[b] <= next) return;
+    const next = best[a] + len * (graph.factors?.[id] ?? 1);
+    if (closed[b] || best[b] <= next || (check && !check())) return;
     parent[b] = a;
     if (len > 0.0001) way[b] = id;
     else way[b] = null;
     best[b] = next;
+    if (graph.factors) travelled[b] = travelled[a] + len;
     open.put(b, next + dist(at(b), end.p));
   }
   best[source] = 0;
@@ -224,7 +273,7 @@ function routeBetween(graph, start, end) {
         if (!path.length || dist2(q, path.at(-1)) > 1e-10) path.push(q);
         if (way[i]) {
           if (way[i] !== ways.at(-1)) ways.push(way[i]);
-          distances.set(way[i], (distances.get(way[i]) || 0) + best[i] - best[parent[i]]);
+          distances.set(way[i], (distances.get(way[i]) || 0) + travelled[i] - travelled[parent[i]]);
         }
       }
       // A snap can begin or end mid-edge. Charge only the distance
@@ -236,7 +285,7 @@ function routeBetween(graph, start, end) {
         seconds += (distances.get(e.way) * e.seconds) / e.metres;
         distances.delete(e.way);
       }
-      return { p: path.reverse(), ways: ways.reverse(), metres: best[a], seconds, snap: [start.d, end.d] };
+      return { p: path.reverse(), ways: ways.reverse(), metres: travelled[a], seconds, snap: [start.d, end.d] };
     }
     const v = a === source ? a : vertex(a);
     if (incoming.has(v)) visit(a, incoming.get(v));
@@ -266,11 +315,15 @@ export function route(
   { mode = 'drive', buffer = 1300, maxSnap = 650, startLevel = 0, endLevel = 0 } = {}
 ) {
   if (!Number.isFinite(buffer) || buffer <= 0) throw new RangeError('Expected a positive search buffer');
+  mode = streetMode(mode);
+  const groundAt = mode === 'wheelchair' && world.groundAt ? world.groundAt.bind(world) : undefined;
+  const activeTravel = mode === 'wheelchair' || mode === 'cycle';
   for (const margin of [buffer, Math.min(4200, buffer * 2.35)]) {
     const b = pad(bounds([start, end]), margin);
-    const graph = roadGraph(
-      world.query(b, 13, { roadsOnly: true, accessPoints: [start, end], walkAccess: mode === 'walk' }),
-      { mode }
+    const graph = routingGraph(
+      world.query(b, 13, { roadsOnly: true, accessPoints: [start, end], walkAccess: mode !== 'drive', activeTravel }),
+      { mode, groundAt },
+      true
     );
     const result = pathfind(graph, start, end, { maxSnap, startLevel, endLevel });
     if (result) return result;

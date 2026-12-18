@@ -1,5 +1,5 @@
 import { booleanRings, ringExterior, pieceFeature, subtractLand } from './geometry.js';
-import { boxMid, hits, lerp, dist2, area, segDist2, line, Grid, key } from './math.js';
+import { boxMid, hits, inside, lerp, dist2, area, segDist2, line, Grid, key } from './math.js';
 import { levelAt, motorwayConflict, nodeLines, subwayService, walkConnection } from './topology.js';
 import { VERSION } from './world.js';
 
@@ -70,7 +70,9 @@ export function clipFeatures(features, b) {
     if (!hits(f.box, b)) continue;
     const contained = f.box[0] >= b[0] && f.box[1] >= b[1] && f.box[2] <= b[2] && f.box[3] <= b[3];
     if (f.kind === 'point') {
-      out.push(f);
+      // A station or waterfall can overlap the query with an extended
+      // footprint even though the exported symbol lies outside the crop.
+      if (inside(f.p[0], b)) out.push(f);
       continue;
     }
     if (f.kind === 'line') {
@@ -200,6 +202,7 @@ export function extract(world, b, { zoom = 19, anchor = ANCHOR, origin = boxMid(
     f =>
       f.tags.railway === 'station' ||
       f.tags.railway === 'switch' ||
+        f.tags.barrier === 'kerb' ||
       f.tags.highway === 'crossing' ||
       f.tags.highway === 'traffic_signals'
   );

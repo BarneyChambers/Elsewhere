@@ -883,7 +883,7 @@ export class World {
           if (hits(f.box, lake.box) && (f.kind === 'point' ? contains(f.p[0], lake.p) : overlaps(f.p, lake.p)))
             return;
       }
-      if (opts.roadsOnly && !t.highway) return;
+      if (opts.roadsOnly && !t.highway && !(opts.activeTravel && (t.barrier || t.kerb || t.entrance))) return;
       if (
         opts.poisOnly &&
         !(
@@ -1236,6 +1236,7 @@ export class World {
         access && access.map(box => pad(box, farmEnds && farmEnds.includes(box) ? 2100 : 680));
       const relevant = f =>
         !access ||
+        opts.activeTravel ||
         (walkAccess && (f.tags.railway === 'rail' || f.tags.waterway)) ||
         neighbourhoods.some(box => hits(f.box, box));
       const constraints = local
@@ -1357,6 +1358,8 @@ export class World {
                   : this.blocks.get(block.id, () => develop(block, t, corridors, 19, this));
                 for (const f of fs) {
                   if (!access || f.tags.service === 'parking_aisle') append(f);
+                  else if (opts.activeTravel && f.kind === 'point' && (f.tags.barrier || f.tags.kerb || f.tags.entrance))
+                    append(f, 19);
                   else if (
                     walkAccess &&
                     f.tags.highway === 'footway' &&
@@ -1403,7 +1406,13 @@ export class World {
             append(point(f.id + '/turn', f.turningHead, { highway: 'turning_circle', diameter: '15' }));
       if (z >= 16)
         for (const f of streetDetails(this, cut, towns, b, z, fixtures, corridors, !!corridors)) append(f);
-      else if (walkAccess) {
+      else if (walkAccess && opts.activeTravel) {
+        // A rider can use a protected track midway through a trip. A
+        // step-free journey must also see every connecting pavement and
+        // crossing, even outside the two small door-to-street windows.
+        for (const f of streetDetails(this, cut, towns, b, 17, null, corridors, true))
+          if (f.boarding || f.tags.footway || f.tags.highway === 'cycleway' || f.tags.barrier === 'kerb') append(f, 17);
+      } else if (walkAccess) {
         // Keep the detailed pavement network around the two trip ends.
         // Intercity searches still follow streets between those windows.
         const seen = new Set();

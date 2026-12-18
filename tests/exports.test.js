@@ -6,6 +6,15 @@ import { polygon, line, point, area, centerBox, dist2, overlaps, hits } from '..
 function sample(features) {
   return extract({ seed: 'test', query: () => features }, [-80, -80, 80, 80]);
 }
+test('a point with a large placement box exports only when its actual marker is in the district', () => {
+  const a = point('off-crop', [-82, 10], { railway: 'station' }, { box: [-85, 1, -70, 30] });
+  const b = point('edge', [80, 0], { natural: 'waterfall' }, { box: [76, -8, 110, 30] });
+  const bundle = sample([a, b]);
+  assert.deepEqual(bundle.features.map(f => f.id), ['edge']);
+  assert.deepEqual(toGeoJSON(bundle).features.map(f => f.id), ['edge']);
+  assert.doesNotMatch(toOSM(bundle), /station/);
+});
+
 test('cropped entries are attached to one building vertex and keep their tagged OSM node', () => {
   const door = [10.0001, -9.9999];
   const block = polygon(

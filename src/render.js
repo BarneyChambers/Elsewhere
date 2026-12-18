@@ -817,7 +817,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
     else if (t.highway === 'motorway_junction') junctions.push(f);
     else if (t.place) places.push(f);
     else if (
-      t.entrance ||
+      f.ramp || f.cycleSign || t.entrance ||
       t.highway === 'street_lamp' ||
       t.highway === 'crossing' ||
       t.highway === 'traffic_signals'
@@ -1467,7 +1467,28 @@ export function renderMap(ctx, features, camera, opts = {}) {
     for (const f of furniture) {
       const t = f.tags,
         p = project(f.p[0]);
-      if (t.highway === 'crossing') {
+      if (f.ramp) {
+        if (z < 18) continue;
+        const { u,side } = f.ramp;
+        ctx.save();
+        ctx.translate(...p);
+        ctx.rotate(Math.atan2(u[1],u[0]));
+        ctx.fillStyle = '#c18e42';
+        ctx.fillRect(-2.65, side > 0 ? 0 : -1.9, 5.3, 1.9);
+        ctx.restore();
+      } else if (f.cycleSign) {
+        if (z < 18) continue;
+        ctx.save();
+        ctx.font = 'bold 9px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const w = ctx.measureText(t.ref).width + 6;
+        ctx.fillStyle = '#246293';
+        ctx.fillRect(p[0]-w/2,p[1]-6,w,12);
+        ctx.fillStyle = '#fff';
+        ctx.fillText(t.ref,p[0],p[1]+0.5);
+        ctx.restore();
+      } else if (t.highway === 'crossing') {
         // Work in the road painter's CSS pixels, including fractional zoom.
         // The canvas transform scales both road and crossing for high DPI.
         const paint = roadPaint(f.roadClass || 'tertiary', z, false);

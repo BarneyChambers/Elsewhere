@@ -33,7 +33,16 @@ test('Lövgatan and Vikgatan occupy distinct streets and the addresses still rea
   assert.equal(avenue.tags.name, 'Lövgatan');
   assert.ok(run(inner, avenue, 2) < 24);
   assert.ok(run(inner, avenue, 5, crop) === 0);
-  const pavement = scene.filter(f => f.id.startsWith(avenue.id + '/pavement'));
+  const corridor = scene.filter(f => f.id.startsWith(avenue.id + '/pavement'));
+  const pavement = corridor.filter(f => f.kind === 'line');
+  const kerbs = corridor.filter(f => f.kind !== 'line');
+  assert.ok(kerbs.length > 0);
+  for (const k of kerbs) {
+    assert.equal(k.kind, 'point');
+    assert.equal(k.tags.kerb, 'lowered');
+    assert.equal(k.tags.tactile_paving, 'yes');
+    assert.ok(pavement.some(walk => k.id.startsWith(walk.id + '/side/')));
+  }
   assert.equal(pavement.length, 2);
   for (const f of pavement) assert.equal(run(f, inner, 3.5, crop), 0);
   const frontages = new Map(scene.filter(f => f.tags.building && inside(centroid(f.p), box)).map(f => [f.id, f]));

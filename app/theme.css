@@ -769,8 +769,9 @@ dd {
   background: #eef3f1;
 }
 #route-modes button {
-  padding: 0 12px;
+  padding: 0 9px;
   gap: 6px;
+  white-space: nowrap;
   border-radius: 6px;
   height: 34px;
   font-size: 13px;
@@ -790,6 +791,20 @@ dd {
   width: 34px;
   height: 34px;
   padding: 0;
+}
+@media (max-width: 880px) {
+  #route-modes button {
+    padding: 0 6px;
+  }
+  #route-modes i {
+    display: none;
+  }
+  #directions {
+    gap: 6px;
+  }
+  #route-status {
+    max-width: 180px;
+  }
 }
 #notice {
   top: auto;
@@ -916,10 +931,16 @@ body.clean #scale {
     padding: 8px 9px;
   }
   #route-status {
-    grid-column: 1 / -1;
+    grid-column: 1;
     grid-row: 2;
     max-width: none;
     padding: 1px 5px 3px;
+  }
+  #route-modes {
+    grid-column: 1 / -1;
+  }
+  #route-actions {
+    justify-self: end;
   }
   #route-modes button {
     flex: 1;

@@ -28,10 +28,11 @@ import {
   point,
   line
 } from './math.js';
-import { clearOfCorridors, corridorIndex, develop, rightOfWay } from './blocks.js';
+import { activeStreet, clearOfCorridors, corridorIndex, develop, rightOfWay } from './blocks.js';
 import { land } from './terrain.js';
 import { roadWidth } from './traffic-rules.js';
 import { walkConnection } from './topology.js';
+import { activeCrossing, activePavement, junctionKerbs } from './active-streets.js';
 const rank = {
   trunk: 5,
   primary: 4,
@@ -133,7 +134,7 @@ export function busPlatforms(w, f, towns, box, corridors, append, sidewalks) {
     // At stop-only zoom, reproduce the same short section of pavement.
     if (sidewalks === undefined && pavementDistrict(f, towns)?.t < 2 && f.tags.foot !== 'no') {
       for (const side of [-1, 1]) {
-        if (pavementKind(hash(f.id, w.s), side) !== 'footway') continue;
+        if (!activeStreet(f) && pavementKind(hash(f.id, w.s), side) !== 'footway') continue;
         const edge = offset(f.p, (rightOfWay(f) - 1.45) * side);
         if (pavedSegment(towns, edge[i - 1], edge[i])) walks.push([edge[i - 1], edge[i]]);
       }
@@ -863,8 +864,10 @@ function deckPavements(w, deck, before, after, towns, out) {
   const a = hash(before.id, w.s),
     b = hash(after.id, w.s);
   for (const side of [-1, 1]) {
-    const kind = pavementKind(a, side);
-    if (!kind || kind !== pavementKind(b, side) || (kind === 'cycleway' && deck.tags.bicycle === 'no')) continue;
+    const active = activePavement(w,deck,side);
+    const kind = activePavement(w,before,side)?.highway || pavementKind(a, side);
+    const next = activePavement(w,after,side)?.highway || pavementKind(b, side);
+    if (!kind || kind !== next || (kind === 'cycleway' && deck.tags.bicycle === 'no')) continue;
     const d = (rightOfWay(deck) - 1.45) * side,
       from = offset(before.p.slice(-3), d),
       to = offset(after.p.slice(0, 3), d);
@@ -876,8 +879,8 @@ function deckPavements(w, deck, before, after, towns, out) {
       line(
         deck.id + '/pavement' + side,
         ps,
-        { ...pavementTags(kind), bridge: deck.tags.bridge, layer: deck.tags.layer },
-        { detail: 16 }
+        { ...(active?.highway === kind ? active : pavementTags(kind)), bridge: deck.tags.bridge, layer: deck.tags.layer },
+        { detail: 16, ...(active && { pavement:deck.id }), ...(active && deck.structure && { structure:deck.structure }) }
       )
     );
   }
@@ -968,11 +971,13 @@ export function streetDetails(
     if (!town) continue;
     const walkable = major && !f.tags.tunnel && f.tags.access !== 'private' && f.tags.foot !== 'no';
     const sidewalks = walkable && town.t < 2 ? [] : null;
+    const continuous = sidewalks && activeStreet(f);
     if (z >= 16 && sidewalks) {
       // Explicit pavements on urban stretches only. Avoid fragments approaching
       // the water, and don't create lanes on the motorway itself.
       for (const side of [-1, 1]) {
-        const kind = pavementKind(k, side);
+        const active = continuous && activePavement(w,f,side);
+        const kind = active?.highway || pavementKind(k, side);
         if (kind) {
           const cycle = kind === 'cycleway';
           const d = (rightOfWay(f) - 1.45) * side,
@@ -981,10 +986,14 @@ export function streetDetails(
             start = 0;
           const finish = () => {
             if (path.length > 1) {
-              const pavement = line(f.id + '/pavement' + side + '/' + start, path, pavementTags(kind), {
-                detail: 16
+              const pavement = line(f.id + '/pavement' + side + '/' + start, path, active || pavementTags(kind), {
+                detail: 16, ...(active && { pavement:f.id })
               });
               out.push(pavement);
+              if (active && z >= 17) {
+                corridors ??= corridorIndex(roads, pad(box, 65));
+                junctionKerbs(f,pavement,box,corridors,out);
+              }
               if (start === 1) corner(f, pavement, f.p[0], path[0]);
               if (start + path.length === ps.length + 1) corner(f, pavement, f.p.at(-1), path.at(-1));
             }
@@ -994,7 +1003,7 @@ export function streetDetails(
             const a = ps[j - 1],
               b = ps[j];
             if (pavedSegment(towns, a, b)) {
-              if (!cycle && (z >= 17 || boarding)) (sidewalks[j] ??= []).push([a, b]);
+              if ((!cycle || active) && (z >= 17 || boarding)) (sidewalks[j] ??= []).push([a, b]);
               if (!path.length) {
                 start = j;
                 path.push(a);
@@ -1029,7 +1038,7 @@ export function streetDetails(
       }
       grid.add(b, { f, b, a, q });
       if (z < 17 || !towns.some(t => dist2(t.p, lerp(a, q, 0.5)) < (t.metro ? 25400 : 0.99 * t.r) ** 2)) continue;
-      if (l > 82 && walkable && roll(k, survey?.segments?.[i] ?? i) < 0.43) {
+      if (l > 82 && walkable && (continuous || roll(k, survey?.segments?.[i] ?? i) < 0.43)) {
         corridors ??= corridorIndex(roads, pad(box, 65));
         const crossing = crossingPoint(f, a, q, l, corridors);
         if (crossing) {
@@ -1040,15 +1049,23 @@ export function streetDetails(
           // actual walkable segments of this road. The middle vertex is
           // also the tagged crossing on the vehicle way.
           const pair = sidewalks?.[i];
-          if (pair?.length === 2 && pair.every(([a, b], j) => segDist2(stripe[j], a, b) < 1e-6))
+          if (pair?.length === 2 && pair.every(([a, b], j) => segDist2(stripe[j], a, b) < 1e-6)) {
+            const tags = { highway:'footway', footway:'crossing', crossing:'uncontrolled' };
+            if (continuous) {
+              tags.width = '2.4';
+              tags.tactile_paving = 'yes';
+              if (f.tags.bicycle !== 'no') tags.bicycle = 'yes';
+              activeCrossing(w,f,a,q,mark,corridors,out);
+            }
             out.push(
               line(
                 mark.id + '/link',
                 [stripe[0], p, stripe[1]],
-                { highway: 'footway', footway: 'crossing', crossing: 'uncontrolled' },
-                { detail: 17 }
+                tags,
+                { detail: 17, ...(continuous && { pavement:f.id }) }
               )
             );
+          }
         }
       }
       if (fixtures && z >= 18 && l >= 38) verges.push({ f, a, q, i, major, n: Math.floor(l / 38) });

@@ -38,6 +38,7 @@ import {
   Grid
 } from './math.js';
 import { profiles, facilityName, venueName } from './names.js';
+import { roadWidth } from './traffic-rules.js';
 
 const realWidths = {
   motorway_link: 6,
@@ -54,6 +55,14 @@ export function rightOfWay(f) {
   if (f.tags.railway) return 8.9;
   if (f.tags.waterway) return f.width * 0.5 + 3;
   return realWidths[f.tags.highway] || 2;
+}
+// A two-lane high street has enough reservation for a continuous
+// pavement and a shared, kerb-separated track on its opposite side.
+export function activeStreet(f) {
+  const t = f.tags;
+  return ['primary','secondary'].includes(t.highway) && t.name && +t.lanes === 2 && +t.maxspeed <= 50 &&
+    !t.tunnel && (!t.oneway || t.oneway==='no') && !f.pass && t.foot !== 'no' &&
+    !['private','customers','no'].includes(t.access) && rightOfWay(f) - roadWidth(t)/2 >= 2.45;
 }
 export function clearOfCorridors(ps, box, corridors, entrance) {
   // Test polygon edges as well as the vertices. A large warehouse can
@@ -1253,6 +1262,12 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
       if (!packed) {
         fid = id + '/lot' + suffix;
         const home = polygon(fid, outline, tags, holes ? { holes } : undefined);
+        // A deep shop or warehouse can span several sectors. Record the
+        // actual doorstep even when a crop sees only its back wall.
+        if (town.t < 2 && activeStreet(road) && !road.tags.bridge &&
+            Math.max(home.box[2]-home.box[0],home.box[3]-home.box[1]) > 28 &&
+            dist2(origin,roadPt) < 14**2 && dist2(town.p,roadPt) < (town.metro ? 25400 : 0.9*town.r)**2)
+          home.frontGrade = add(origin,v,-1);
         if (inRow) (rowEdges[k] ??= [])[i] = { site, home, interval: lot.interval, suffix };
         if (!inRow || !packLot || detail >= 16) out.push(home);
       }
