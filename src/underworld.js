@@ -28,7 +28,7 @@ import {
 } from './math.js';
 import { distinctName } from './names.js';
 import { land } from './terrain.js';
-import { railwaySurvey, clearRailwayAccess } from './railway-survey.js';
+import { railwayBranches, railwaySurvey, clearRailwayAccess } from './railway-survey.js';
 import { subwayEntrance } from './detail.js';
 import { metroLayout } from './metro.js';
 
@@ -261,6 +261,7 @@ function undergroundPlan(w, t) {
 export function undergroundNetwork(w, t) {
   const plan = undergroundPlan(w, t);
   if (!plan || !plan.network.stations.length) return null;
+  plan.branches ??= railwayBranches(t.s, plan.network, plan.index);
   const solver = plan.solver ??= railwaySurvey(w, plan.survey);
   for (const s of plan.network.stations) solver.station(s);
   for (const f of plan.network.tunnels) solver.tunnel(f);
@@ -275,10 +276,14 @@ export function undergroundWindow(w, t, box, zoom, stationBox, append, stations)
   if (!plan) return;
   for (const f of plan.features) if (f.kind === 'line' || zoom >= 12) append(f);
   if (stationBox) {
+    plan.branches ??= railwayBranches(t.s, plan.network, plan.index);
     for (const f of plan.index.query(box)) {
       if (f.station) {
         if (inside(f.station.centre, stationBox)) stations.push({ ...f, plan });
-      } else if (hits(f.box, box) && f.p.some((p, i) => i && hits(pad(bounds([p, f.p[i - 1]]), 7), box))) {
+      } else if (hits(f.box, box) && (
+        (plan.branches.has(f) && hits(plan.branches.get(f), box)) ||
+        f.p.some((p, i) => i && hits(pad(bounds([p, f.p[i - 1]]), 7), box))
+      )) {
         const solver = plan.solver ??= railwaySurvey(w, plan.survey);
         append(solver.tunnel(f));
       }

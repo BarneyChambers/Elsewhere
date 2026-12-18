@@ -4,7 +4,7 @@ import { World, undergroundDemand, roadWidth, saveWorld, restoreWorld } from '..
 
 import { site } from '../src/network.js';
 import { coastalPlaces } from '../src/coast.js';
-import { add, centerBox, dist, lerp, normal, rectangle, ringsIntersect, segDist2, sub, unit } from '../src/math.js';
+import { add, bounds, centerBox, dist, hits, inside, lerp, normal, pad, rectangle, ringsIntersect, segDist2, sub, unit } from '../src/math.js';
 
 test('only populous or unusually busy settlements commission an underground system', () => {
   const world = new World('Halcyon');
@@ -79,6 +79,68 @@ test('wayfinding reads the same line and stop identities without surveying track
   assert.ok(diagram.lines.every(line => line.stops.every(id =>
     diagram.stations.some(s => s.id === id && s.lines.includes(line.id)))));
   assert.ok(diagram.stations.every(s => !('y' in s) && !('platforms' in s)));
+});
+
+test('Northwick and Finchway share a hidden twin-portal complex even in a crop behind the railway', () => {
+  const f = capital.underworld().tunnels.find(b => b.id === 'p0/0/0/underworld/11/bore0');
+  const b = f.underworld.branch;
+  assert.equal(b?.portals.length, 2);
+  const u = unit(sub(f.p[b.i], f.p[b.i - 1]));
+  const far = add(add(b.portals[0].p, u, 68), normal(u), b.side * 98);
+  assert.ok(f.p.slice(1).every((q, i) => segDist2(far, f.p[i], q) > 70 ** 2));
+  const crop = new World('Halcyon').query(centerBox(far, .01), 19);
+  assert.equal(crop.filter(g => g.id === f.id).length, 1);
+  assert.deepEqual(crop.find(g => g.id === f.id), f);
+  const both = capital.query(pad(bounds([far, b.portals[0].p]), 10), 19);
+  assert.equal(both.filter(g => g.id === f.id).length, 1);
+});
+
+test('deep complexes clear every other railway, station shaft and earlier complex', () => {
+  const { tunnels, stations } = capital.underworld();
+  const codes = new Set(), types = new Set(), depths = new Set(), rooms = [];
+  for (const f of tunnels) {
+    const { branch, heights } = f.underworld;
+    if (!branch) continue;
+    const { i, side, portals, code } = branch;
+    assert.equal(branch.id, f.id + '/branch');
+    assert.ok(!codes.has(code));
+    codes.add(code);
+    types.add(branch.type);
+    depths.add(branch.depth);
+    const a = f.p[i - 1], b = f.p[i], u = unit(sub(b, a));
+    assert.ok(side === -1 || side === 1);
+    assert.equal(portals.length, 2);
+    for (const { p, t, y } of portals) {
+      assert.ok(t > 0 && t < 1);
+      assert.ok(dist(p, a) >= 11 && dist(p, b) >= 11);
+      assert.deepEqual(p, lerp(a, b, t));
+      assert.ok(Math.abs(y - (heights[i - 1] * (1 - t) + heights[i] * t)) < 1e-7);
+    }
+    assert.ok(dist(add(portals[0].p, u, 52), portals[1].p) < 1e-7);
+    assert.ok(Math.abs(portals[1].y - portals[0].y) < 3.5);
+    const centre = add(add(portals[0].p, u, 26), normal(u), side * 51.5);
+    const room = rectangle(centre, u, 86, 95), box = bounds(room);
+    assert.ok(room.every(p => inside(p, f.box)));
+    for (const s of stations) {
+      if (!inside(s.centre, pad(box, 180))) continue;
+      assert.ok(dist(centre, s.centre) > 180);
+      assert.ok(room.every((p, j) => segDist2(s.centre, p, room.at(j - 1)) > 180 ** 2));
+    }
+    for (const other of tunnels) {
+      if (!hits(box, other.box)) continue;
+      for (let j = 1; j < other.p.length; j++) {
+        if (other === f && j === i) continue;
+        const x = other.p[j - 1], y = other.p[j];
+        const rail = rectangle(lerp(x, y, 0.5), unit(sub(y, x)), dist(x, y), 12.4);
+        assert.ok(!ringsIntersect(rail, room), branch.id + ' intersects ' + other.id);
+      }
+    }
+    assert.ok(!rooms.some(r => hits(box, r.box) && ringsIntersect(room, r.room)));
+    rooms.push({ box, room });
+  }
+  assert.ok(rooms.length > tunnels.length * 0.3 && rooms.length < tunnels.length * 0.45);
+  assert.deepEqual(types, new Set(['bunker', 'power', 'lab', 'depot', 'drain', 'military']));
+  assert.deepEqual(depths, new Set([16, 24, 32, 40]));
 });
 
 test('short approach vertices never lead a bore backwards through its own platform', () => {

@@ -53,6 +53,7 @@ for (const [seed, i, j] of seeds.length ? seeds.map(seed => bay ? [seed, 'bay'] 
   const surveyKB = Math.ceil(Buffer.byteLength(JSON.stringify(n)) / 1024);
   const stations = new Map(n.stations.map(s => [s.id, s]));
   const edges = new Map(n.stations.map(s => [s.id, []]));
+  const branchCodes = new Set(), branchTypes = {}, branchDepths = {};
   const grid = new Grid(150), errors = [];
   const stale = reason => errors.push(reason);
   if (stations.size !== n.stations.length) stale('duplicate station ID');
@@ -70,7 +71,22 @@ for (const [seed, i, j] of seeds.length ? seeds.map(seed => bay ? [seed, 'bay'] 
     for (const other of n.stations) if (other !== s) near = Math.min(near, dist(s.centre, other.centre));
   }
   for (const f of n.tunnels) {
-    const { from, to, line, heights } = f.underworld;
+    const { from, to, line, heights, branch } = f.underworld;
+    if (branch) {
+      const { code, type, depth, portals, i } = branch;
+      if (branchCodes.has(code)) stale('duplicate installation ' + code);
+      branchCodes.add(code);
+      branchTypes[type] = (branchTypes[type] || 0) + 1;
+      branchDepths[depth] = (branchDepths[depth] || 0) + 1;
+      const a = f.p[i - 1], b = f.p[i];
+      if (portals.length !== 2 || Math.abs(dist(portals[0].p, portals[1].p) - 52) > 1e-6 ||
+        Math.abs(portals[0].y - portals[1].y) > 3.5) stale('branch spacing ' + branch.id);
+      for (const { p, y, t } of portals) {
+        const expected = (1 - t) * heights[i - 1] + t * heights[i];
+        if (!(Math.abs(y - expected) < 1e-6 && segDist2(p, a, b) < 1e-8 && Math.min(dist(p, a), dist(p, b)) >= 11))
+          stale('branch opening ' + branch.id);
+      }
+    }
     if (!stations.has(from) || !stations.has(to)) {
       stale('missing endpoint ' + f.id);
       continue;
@@ -142,6 +158,7 @@ for (const [seed, i, j] of seeds.length ? seeds.map(seed => bay ? [seed, 'bay'] 
     }
   }
   const stats = { ...summary, stations: stations.size, lines: n.lines.length, bores: n.tunnels.length,
+    branches: branchCodes.size, branchTypes, branchDepths,
     interchanges: n.stations.filter(s => s.platforms.length > 1).length,
     km: Math.round(metres / 1000), crossings, nearestMetres: Math.round(near),
     depth: [Math.round(low), Math.round(high)], gradient: +slope.toFixed(4),

@@ -1,13 +1,82 @@
 // The survey uses integer millimetres. Composing neighbouring gradient limits
 // in either direction then gives exactly the same level for a cold sector,
 // a warm sector and an entire city, even on a closed orbital.
-import { add, bounds, dist, Grid, hits, intersection, lerp, normal, pad, segDist2, sub, unit } from './math.js';
+import {
+  add, bounds, contains, dist, Grid, hash, hits, intersection, lerp, normal, pad,
+  pick, rectangle, ringsIntersect, roll, segDist2, sub, unit
+} from './math.js';
 
 const deckGap = 12000;
+const nominalCover = line => line.type === 'tram' ? 15500 : line.year < 1925 ? 18200 : 21600;
 function boreNear(a, b, c, d, clearance) {
   const limit = clearance * clearance;
   return segDist2(a, c, d) <= limit || segDist2(b, c, d) <= limit ||
     segDist2(c, a, b) <= limit || segDist2(d, a, b) <= limit || !!intersection(a, b, c, d);
+}
+
+// Reserve the entire plan of a deep installation before grading any tracks.
+// Use the same construction order on every cold query. The only penetration
+// allowed is into the host segment through the two trackside doors.
+export function railwayBranches(seed, { stations, tunnels }, index) {
+  const occupied = new Grid(160), boxes = new Map();
+  const prefixes = { bunker: 'B', power: 'P', lab: 'L', depot: 'D', drain: 'R', military: 'M' };
+  const serial = new Map();
+  function reserve(a, b, radius, f, i) {
+    const box = pad(bounds([a, b]), radius);
+    occupied.add(box, { box, a, b, radius, f, i });
+  }
+  // Include even the furthest possible entrance shaft and its access hall.
+  for (const s of stations) reserve(s.centre, s.centre, 180);
+  for (const f of tunnels)
+    for (let i = 1; i < f.p.length; i++) reserve(f.p[i - 1], f.p[i], 6.2, f, i);
+  for (const f of tunnels) {
+    const id = f.id + '/branch', key = hash(id, seed);
+    const firstSide = roll(key) < 0.5 ? 1 : -1;
+    const spans = [];
+    let length = 0;
+    for (let i = 1; i < f.p.length; i++) {
+      const d = dist(f.p[i - 1], f.p[i]);
+      if (d >= 74) spans.push({ i, d, mid: length + d / 2 });
+      length += d;
+    }
+    // Longer bores and the deeper tunnel standard leave more space for
+    // secure installations. Keep their locations independent of tile order.
+    const chance = 0.25 + 0.35 * Math.min(1, length / 4800) +
+      (nominalCover(f.underworld.line) > 20000 ? 0.03 : 0);
+    if (roll(key, 41) >= chance) continue;
+    const target = length * (0.3 + 0.4 * roll(key, 1));
+    spans.sort((a, b) => Math.abs(a.mid - target) - Math.abs(b.mid - target));
+    search: for (const { i, d } of spans) {
+      const a = f.p[i - 1], b = f.p[i], u = unit(sub(b, a));
+      for (const side of [firstSide, -firstSide]) {
+        // Relative to the first portal the occupied floor spans -17..69
+        // along the tracks, 4..99 to the side. Allow an extra metre all round.
+        const centre = add(lerp(a, b, 0.5), normal(u), side * 51.5);
+        const ring = rectangle(centre, u, 88, 97), box = bounds(ring);
+        const blocked = occupied.test(box, g => {
+          if (!hits(g.box, box) || (g.f === f && g.i === i)) return false;
+          if (g.ring) return ringsIntersect(g.ring, ring);
+          return contains(g.a, ring) || contains(g.b, ring) ||
+            ring.some((p, j) => boreNear(p, ring.at(j - 1), g.a, g.b, g.radius));
+        });
+        if (blocked) continue;
+        const type = pick(Object.keys(prefixes), key, 2);
+        const draw = roll(key, 4);
+        const depth = draw < 0.30 ? 16 : draw < 0.65 ? 24 : draw < 0.88 ? 32 : 40;
+        const n = (serial.get(type) || 0) + 1;
+        serial.set(type, n);
+        const code = prefixes[type] + '-' + String(n).padStart(2, '0');
+        const portals = [0.5 - 26 / d, 0.5 + 26 / d].map(t => ({ p: lerp(a, b, t), t }));
+        f.underworld.branch = { id, i, side, portals, type, depth, code };
+        f.box = bounds([[f.box[0], f.box[1]], [f.box[2], f.box[3]], ...ring]);
+        occupied.add(box, { ring, box });
+        boxes.set(f, box);
+        index.add(box, f);
+        break search;
+      }
+    }
+  }
+  return boxes;
 }
 
 // A bore above the ticket hall can still cross the vertical switchback.
@@ -60,7 +129,7 @@ export function railwaySurvey(w, routes) {
       }
       volumes.push({ a, b, first, last, box, r });
     }
-    const cover = decks[0].line.type === 'tram' ? 15500 : decks[0].line.year < 1925 ? 18200 : 21600;
+    const cover = nominalCover(decks[0].line);
     const knot = (p, sample) => ({ p, sample, over: new Set(), low: sample ? -cover : Infinity, cover });
     const stops = decks.map(deck => {
       const k = knot(deck.centre, true);
@@ -166,6 +235,12 @@ export function railwaySurvey(w, routes) {
           start = i;
         }
         f.underworld.heights = heights;
+        const branch = f.underworld.branch;
+        if (branch) {
+          const i = branch.i;
+          for (const portal of branch.portals)
+            portal.y = heights[i - 1] + (heights[i] - heights[i - 1]) * portal.t;
+        }
         f.structure = { path: f.p, heights };
       }
       return f;

@@ -43,6 +43,7 @@ Horizontal coordinates are pairs of metres `[east, south]`. All `y`, `ground` an
 | Street entrance | Feature `<station-id>/entrance` has `tags.railway = 'subway_entrance'`, `stationId`, and `underworld = {version: 1, kind: 'entrance', station}`. Deduplicate by station ID when both records appear |
 | Street approach | An optional `<station-id>/approach` footway runs from the first tread to a public path or kerb. Entrances directly on a public footway and detached pavilions can omit this feature |
 | Physical tunnel | Feature `<line-id>/bore<n>` carries horizontal vertices in `f.p`. Its `underworld` contains `version: 1`, `kind: 'tunnel'`, `id`, `line`, `from`, `to` (station IDs), `lining` and one absolute track-bed height per vertex in `heights`. Use `structureAt(f.structure, point)` between vertices |
+| Hidden installation | Some physical tunnels include `f.underworld.branch` with `id` (`<bore-id>/branch`), `code` (unique within this network), `type`, `depth`, `side`, `i` and `portals`. These sites are absent from the passenger diagram |
 
 Physical records are available in full queries from zoom 17. Road-only and POI-only filters omit them. Cartographic subway lines and station pins remain available separately. Construct tunnel geometry only from physical tunnel records. The rendered deck starts and ends 32 m from the station centre, matching the two bore portals.
 
@@ -57,6 +58,14 @@ The generator keeps established urban railway axes, stop IDs and names. New orbi
 The founding line's year influences station styles `brick`, `tile`, `deco`, `palace`, `concrete`, `steel`, `cavern` and `glass`. Tunnel linings are `brick`, `bored`, `concrete`, `box` or `rock`. Station histories are `shelter`, `evacuation`, `checkpoint`, `clinic`, `overrun`, `camp`, `barricade`, `disused`, `fire`, `flood`, `derailment` and `horde`. The game owns the visual and gameplay interpretation.
 
 The entrance survey keeps the station centre fixed and turns the stairwell to face it. From the first tread, count metres towards the centre and then along the perpendicular `[-south, east]`. The 8 by 4 m opening occupies `[0, 8]` by `[-1, 3]`. A half-metre margin and 2.5 m forecourt extend that reservation to `[-2.5, 8.5]` by `[-1.5, 3.5]`. The survey checks the rotated footprint against carriageways, bridge abutments, private gardens, buildings and their driveways. When the entrance faces away from the street, a paved approach can turn around the railings.
+
+## Hidden installations
+
+A selected bore has one installation of type `bunker`, `power`, `lab`, `depot`, `drain` or `military`. Both portals are on the segment from `f.p[i - 1]` to `f.p[i]`. Each portal's `p` lies on the centreline, `t` is the fraction along that segment and `y` is its interpolated track-bed elevation. The portals lie 26 m either side of the segment midpoint and at least 11 m from each joint.
+
+Take the first portal as origin. The installation extends from −17 to +69 m along the track's forward unit vector `u` and from 4 to 99 m along `side * [-u[1], u[0]]`. Its lower floor sits at `portals[0].y - depth`, with possible drops of 16, 24, 32 and 40 m. The survey reserves an extra metre around the footprint. A query touching only the back of the installation still returns its parent tunnel once.
+
+Longer bores and the deeper track standard increase the chance of a branch. In construction order, the survey tries both sides of straight spans. It rejects sites within 180 m of any station or overlapping another bore or earlier installation, even at different levels. The deepest floor has a 12% chance. In Halcyon's Northwick network, 155 of 412 bores have an installation, including 21 with a 40 m descent. The laboratory on the U12 between Northwick and Finchway has code `L-25` and a 32 m descent. The U9 bunker beyond Finchway has code `B-07` and a 40 m descent.
 
 ## Verification
 
