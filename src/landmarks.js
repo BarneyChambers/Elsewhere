@@ -241,7 +241,7 @@ export function reserveLandmarks(w, t, districts, wet, waterAreas, visit) {
     }
     if (!best) continue;
     (best.d.reserved ??= new Set()).add(best.base);
-    sites.push(drawEstate(t, best, kind));
+    sites.push(drawEstate(w, t, best, kind));
   }
   return sites;
 }
@@ -334,7 +334,7 @@ function gardenApproach(plot, main, parts) {
 
 // Local coordinates use 100 units from the site centre to the setback. -Y
 // always faces the street. Distinct paths meet at shared real coordinates.
-function drawEstate(t, plot, kind) {
+function drawEstate(w, t, plot, kind) {
   const { c, q, u, v, road } = plot,
     id = t.id + '/landmark/' + kind;
   const seed = hash(id, t.s),
@@ -398,7 +398,7 @@ function drawEstate(t, plot, kind) {
   function ring(path, width, drive = false) {
     avenue(path.concat([path[0]]), width, drive);
   }
-  let main, gardenDoor;
+  let main, gardenDoor, towerSpan;
   function building(path, tags, focus, entry, holes = []) {
     const ps = path.map(at);
     if (area(ps) < 0) ps.reverse();
@@ -659,6 +659,7 @@ function drawEstate(t, plot, kind) {
       },
       { landmark: kind, focus: c, detail: 11 }
     );
+    towerSpan = span * scale;
     const radius = span + 20;
     pave([
       [-radius, -radius + 10],
@@ -961,6 +962,46 @@ function drawEstate(t, plot, kind) {
   }
   // Append after the numbered walks, plantings and gate to retain their IDs.
   if (gardenDoor) parts.push(gardenDoor);
+  if (towerSpan) {
+    // The shaft sits in one quadrant of the local cross. Its
+    // dimensions are in metres, independent of the size of the estate.
+    const here = (x, y) => add(add(c, u, x), v, y),
+      arrival = here(6, 4),
+      shaft = here(6, 6.6),
+      height = Math.round(Number(main.tags.height) * 0.918 + 3),
+      base = w.groundAt(...arrival),
+      elevation = base + height,
+      lift = id + '/lift',
+      deck = id + '/deck',
+      floor = rect(0, 0, 26, 26).map(([x, y]) => here(x, y)),
+      upper = { stratum: { level: Math.round(elevation * 100) }, structure: { start: elevation } };
+    main.arrival = arrival;
+    main.viewing = { lift, deck, shaft, span: towerSpan, height, base, elevation, floor };
+    main.tags['observation:height'] = String(height);
+    const landing = { highway: 'elevator', wheelchair: 'yes', access: 'yes', ref: 'A' };
+    parts.push(
+      line(
+        lift + '/walk',
+        [here(6, 0), arrival],
+        { highway: 'footway', width: '2.4', surface: 'paving_stones', wheelchair: 'yes' },
+        generated(14)
+      ),
+      point(lift + '/0', arrival, { ...landing, level: '0', entrance: 'main' }, { ...generated(16), lift }),
+      point(
+        lift + '/1',
+        arrival,
+        { ...landing, level: '1', layer: '1', ele: elevation.toFixed(2) },
+        { ...generated(17), lift, ...upper }
+      ),
+      polygon(
+        deck,
+        floor,
+        { man_made: 'observation_deck', level: '1', layer: '1', access: 'yes', wheelchair: 'yes',
+          ele: elevation.toFixed(2), min_height: String(height - 1), height: String(height), area: 'yes' },
+        { ...generated(16), lift, ...upper }
+      )
+    );
+  }
   // The survey point remains in the building. The visit ends at the
   // public street on both gated and ungated residential estates.
   if (priv) main.arrival = q.slice();

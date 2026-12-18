@@ -34,7 +34,7 @@ test('a seeded tour visits the six actual sites and keeps the same plans across 
     );
     assert.ok(fs.some(f => f.site === s.id && f.tags.highway && dist2(s.front, f.p[0]) < 1e-8));
     assert.ok(fs.filter(f => f.tags.building && f.id !== s.id).every(f => !overlaps(ground.p, f.p)));
-    const arrival = s.type === 'residence' ? s.front : s.p;
+    const arrival = s.type === 'residence' ? s.front : s.type === 'observation_tower' ? s.feature.arrival : s.p;
     for (const query of [s.type, 'landmarks', s.name]) {
       const found = w.nearby(arrival, query, { radius: 60 })[0];
       assert.equal(found.id, s.id);

@@ -178,6 +178,8 @@ Select language, place and street names, boundaries and labels. Resolve addresse
 
 Reserve corridors and sites. Fit parcels, homes, courtyard gardens and landmarks, then choose a regional architecture.
 
+For the [tower plaza and public lift](src/landmarks.js), check [arrival, levels and support clearances](tests/tower-supports.test.js) against the [3D platform](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/observation-deck.js).
+
 - **Source** [fabric](src/fabric.js) · [roof details](src/roof-details.js) · [roof terraces](src/roof-life.js) · [masonry](src/masonry.js) · [stair concepts](src/stair-concepts.js)
 - **Source** [enclosed courts](src/courts.js) · [weather drainage](src/rain.js) · [entrance joinery](src/entrance.js)
 - **Source** [household and material requirements](src/dwellings.js) · [fitted geometry, office equipment, apartment stacks, household fit-outs, pocket doors and galleries](src/installation.js)

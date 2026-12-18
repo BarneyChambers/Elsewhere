@@ -89,3 +89,54 @@ test('indoor wings still export as building parts inside a parent outline', () =
   assert.equal((xml.match(/k="building:part" v="yes"/g) || []).length, 2);
   assert.doesNotMatch(xml, /v="column"/);
 });
+
+for (const [seed, expected] of [['Survey-ad0c9d70', 394], ['barney', 189]]) {
+  test(seed + ' visitors reach the ground lift without joining the deck at a crossing', () => {
+    const w = new World(seed),
+      bay = coastalPlaces(w).find(t => t.id === 'bay'),
+      site = w.landmarkSites(bay).find(s => s.type === 'observation_tower'),
+      { viewing, arrival } = site.feature,
+      { lift, elevation, height, shaft, deck } = viewing,
+      data = extract(w, centerBox(site.p, 160), { zoom: 19 }),
+      xml = toOSM(data),
+      platform = data.features.find(f => f.id === deck),
+      bottom = data.features.find(f => f.id === lift + '/0'),
+      top = data.features.find(f => f.id === lift + '/1');
+    if (expected === 394) assert.ok(dist(site.p, [-58918.694, 288676.424]) < 0.001);
+    assert.equal(+site.feature.tags.height, expected);
+    assert.equal(height, expected === 394 ? 365 : 177);
+    assert.equal(elevation, w.groundAt(...arrival) + height);
+    assert.ok(contains(arrival, platform.p) && contains(shaft, platform.p));
+    assert.equal(platform.structure.start, elevation);
+    assert.equal(top.structure.start, platform.structure.start);
+    assert.ok(top.stratum.level !== 0 && !bottom.stratum);
+    assert.equal(top.tags.level, '1');
+    assert.equal(bottom.tags.level, '0');
+    assert.equal(bottom.tags.entrance, 'main');
+    for (const f of [bottom, top]) {
+      assert.deepEqual(f.p[0], arrival);
+      assert.equal(f.lift, lift);
+      assert.equal(f.tags.wheelchair, 'yes');
+    }
+    const nodes = [...xml.matchAll(/<node [^>]+>(?:(?!<node )[\s\S])*?<\/node>/g)]
+      .map(m => m[0]).filter(n => n.includes('k="highway" v="elevator"'));
+    assert.equal(nodes.length, 2);
+    for (const node of nodes) {
+      const id = /id="(-?\d+)"/.exec(node)[1];
+      assert.equal(xml.includes('<nd ref="' + id + '"'), node.includes('k="level" v="0"'));
+    }
+    const result = nearby(w, site.p, 'tower', { radius: 20 })[0];
+    assert.deepEqual(result.p, arrival);
+    assert.ok(dist(arrival, site.p) > 6);
+    for (const start of [site.p, site.front, site.parts.find(f => f.id.endsWith('/garden-walk')).p[0]]) {
+      const walk = route(w, start, arrival, { mode: 'walk', maxSnap: 0.1, buffer: 500 });
+      assert.ok(walk?.ways.includes(lift + '/walk'));
+      assert.ok(dist(walk.p.at(-1), arrival) < 0.01);
+      assert.ok(!walk.p.some(p => dist(p, shaft) < 2.5));
+    }
+    assert.ok(!route(w, site.front, arrival, { mode: 'drive', maxSnap: 0.1, buffer: 500 }));
+    const small = extract(w, centerBox(arrival, 1), { zoom: 19 });
+    assert.equal(small.features.find(f => f.id === deck).structure.start, elevation);
+    assert.equal(small.features.filter(f => f.tags.highway === 'elevator').length, 2);
+  });
+}

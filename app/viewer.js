@@ -1148,7 +1148,7 @@ function refreshPlaces() {
             categoryLabel(a.type) +
             ' · ' +
             (a.type === 'observation_tower'
-              ? a.feature.tags.height + ' m tall'
+              ? a.feature.tags.height + ' m tall · Lift to deck at ' + a.feature.viewing.height + ' m'
               : 'Built ' + a.feature.tags.start_date);
           row(a.name, description, a.p, a.z, a.type, a);
         }
