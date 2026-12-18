@@ -6,6 +6,7 @@ import { add, bounds, hash, line, point, polygon, roll, sub } from './math.js';
 import { streetName } from './names.js';
 import { aviationSite, completeAviation, passengerFacade } from './aviation.js';
 import { airfieldCover } from './airstrips.js';
+import { terminalRoundabout } from './terminal-roundabout.js';
 
 function commercialStrips(yard, turf) {
   const { site, spec, plan, at, local, taxi, links, w, flip } = yard;
@@ -695,6 +696,7 @@ export function commercialCampus(t, plan, spec, fullPlot = false) {
   serviceCourt(yard, -1, bays, 0, paired);
   if (paired) serviceCourt(yard, 1, spec.bays - bays, bays, true);
   commercialStrips(yard, turf);
+  if (through) terminalRoundabout(site);
   site.terminal = halls[0].p;
   site.box = bounds([...boundary, gate]);
   return completeAviation(site, plan, spec, halls[0].drive, halls[0].walk, halls);

@@ -24,7 +24,7 @@ flowchart LR
 1. Reproduce it with the same seed, coordinates and feature ID. `World.query([west, north, east, south], 19, { elevations: true })` works in **metres east and south**. The camera zoom can be fractional. The generator samples whole zoom levels.
 2. Distinguish `terrainAt(x, y)` from `groundAt(x, y)` and `elevationProfile(feature, index)`. Check the surveyed structure as well as the land beneath it. An elevated road and a pavement can share a plan location. [Elevation conventions](docs/Elevations.md) explain the fallback for ordinary features.
 3. Recheck across a crop edge and below street zoom. A feature occupying several windows keeps one ID. Review routing, search, exported geometry, the inspector and the matching 3D sector. [Validation](docs/Validation.md) covers the broader checks.
-4. The offline build concatenates the modules listed in [build.mjs](tools/build.mjs). Add new engine files in dependency order. Viewer helpers share a scope. A missing import edge in the code map can mean the packer supplies the symbol.
+4. The offline build concatenates the modules listed in [build.mjs](tools/build.mjs). Add new engine files in dependency order. The viewer and workers share one copy of the engine source. The packer checks that the assembled worker matches the original exactly. Viewer helpers share a scope. A missing import edge in the code map can mean the packer supplies the symbol.
 
 ## Systems
 
@@ -265,7 +265,9 @@ Fit working quays, cranes and freight spurs. Reserve a campus and calculate walk
 Choose catchments and runway sites, protect approaches and construct airstrips, terminal campuses, hangars and taxiways.
 
 - **Source** [aviation](src/aviation.js) · [airstrips](src/airstrips.js) · [facilities](src/facilities.js) · [commercial](src/commercial.js) · [app/aviation-panel.js](app/aviation-panel.js) · [boarding](src/boarding.js)
+- **Source** [terminal roundabouts](src/terminal-roundabout.js)
 - **Tests** [airport-taxiways](tests/airport-taxiways.test.js) · [aviation](tests/aviation.test.js) · [aviation.cjs](tests/aviation.cjs) · [facility-neighbours](tests/facility-neighbours.test.js) · [hangar-access](tests/hangar-access.test.js) · [passenger-airports](tests/passenger-airports.test.js) · [boarding](tests/boarding.test.js)
+- **Tests** [terminal roundabouts](tests/terminal-roundabout.test.js)
 - **Tools** [aviation-audit](tools/aviation-audit.mjs) · [facility-benchmark](tools/facility-benchmark.mjs)
 - **Docs** [Aviation.md](docs/Aviation.md) · [Fairport.md](docs/Fairport.md)
 
@@ -307,6 +309,8 @@ Build the offline app. Compare the source checkout with the 3D gitlink and submo
 Measure generation and browser performance. Audit regression sites and inspect historical review sheets, classifications and change evidence.
 
 - **Tests** [checks.cjs](tests/checks.cjs) · [compare-reviews](tests/compare-reviews.test.js) · [feature-inventory](tests/feature-inventory.test.js) · [quality-audits](tests/quality-audits.test.js) · [readiness](tests/readiness.test.js) · [reviews.cjs](tests/reviews.cjs) · [street_form.py](tests/street_form.py) · [test_street_form.py](tests/test_street_form.py)
+- **Tests** [browser timing statistics](tests/browser-timing.test.js)
+- **Tools** [browser metrics](tools/browser-timing.mjs) · [latency checks](tools/latency-review.mjs) · [phone preview](tools/phone-review.mjs) · [retained heaps and cache reuse](tools/memory-review.mjs)
 - **Tools** [browser review](tools/browser-review.mjs) · [Firefox driver](tools/firefox-review.mjs) · [offline engine checks](tools/offline-engines.mjs) · [recovery checks](tools/recovery-review.mjs) · [mobile and keyboard checks](tools/mobile-review.mjs)
 - **Tools** [benchmark](tools/benchmark.mjs) · [browser-benchmark.cjs](tools/browser-benchmark.cjs) · [build-reviews](tools/build-reviews.mjs) · [compare-reviews](tools/compare-reviews.mjs) · [control-sites.json](tools/control-sites.json) · [fetch-upstream](tools/fetch-upstream.mjs) · [readiness](tools/readiness.mjs) · [review](tools/review.mjs)
 - **Tools** [review-checks](tools/review-checks.mjs) · [survey-locations](tools/survey-locations.mjs) · [catalog](docs/reviews/catalog.js) · [checks.css](docs/reviews/checks.css) · [checks.html](docs/reviews/checks.html) · [checks](docs/reviews/checks.js) · [index.html](docs/reviews/index.html) · [review.css](docs/reviews/review.css)

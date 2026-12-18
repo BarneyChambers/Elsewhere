@@ -121,6 +121,7 @@ const coreFiles = [
   'boarding',
   'aviation',
   'airstrips',
+  'terminal-roundabout',
   'commercial',
   'facilities',
   'wilderness',
@@ -196,25 +197,35 @@ const viewerTemplate = read('app/shell.html').replace(
   '<!--NOTICES-->',
   () => noticeMarkup(atlasNotices(base))
 );
+// The viewer and its workers use the same engine. Keep one copy in the
+// document script so a saved HTML world remains fully self-contained.
+const engineMark = '/* Elsewhere shared engine */';
+const workerSource = 'viewerScript.split(' + JSON.stringify(engineMark) + ', 2)[1]+' +
+  JSON.stringify('\n' + workerApp);
 const bundle =
   '(()=>{\n' +
   'const viewerTemplate=' +
   JSON.stringify(viewerTemplate).replaceAll('<', '\\u003c') +
   ';\n' +
   'const viewerScript=document.currentScript.textContent, viewerStyle=document.querySelector("style").textContent;\n' +
-  engine +
+  engineMark + engine + engineMark +
   '\n' +
   render +
   '\nglobalThis.Elsewhere={' +
   api +
   '};\n' +
   'const workerSource=' +
-  JSON.stringify(worker) +
+  workerSource +
   ';\n' +
   viewerApp +
   '\n})();';
-new Script(bundle);
+const script = bundle.replaceAll('</script>', '<\\/script>');
+new Script(script);
 new Script(worker);
+// Fail the build on a delimiter collision or escaping change before it can
+// silently produce a different worker in a reopened file or embedded atlas.
+if (new Script(workerSource).runInNewContext({ viewerScript: script }) !== worker)
+  throw Error('The standalone page could not reconstruct its exact worker source.');
 let css = read('app/theme.css');
 for (const name of ['noto-sans', 'noto-ext', 'noto-cyr', 'noto-ar', 'noto-hi', 'noto-bn', 'noto-jp', 'noto-sc'])
   css = css.replace(
@@ -223,7 +234,7 @@ for (const name of ['noto-sans', 'noto-ext', 'noto-cyr', 'noto-ar', 'noto-hi', '
   );
 const page = viewerTemplate
   .replace('/*CSS*/', () => css)
-  .replace('/*APP*/', () => bundle.replaceAll('</script>', '<\\/script>'));
+  .replace('/*APP*/', () => script);
 writeFileSync(join(base, 'Elsewhere.html'), page);
 const details = atlasDetails(base, publicAPI.GENERATOR_ID, publicAPI.SAVE_SCHEMA);
 recordArtifact(base, 'atlas-manifest.json', details, page);

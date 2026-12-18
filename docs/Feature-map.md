@@ -18,6 +18,8 @@ At the [Eberburg tower](../src/landmarks.js) in **Survey-ad0c9d70**, walk from t
 
 For [controlled boarding](../src/boarding.js), compare the two **Survey-401e579a** terminals with the small **Halcyon** field near [330001, 38288]. Follow each gate to the private transfer point in [the atlas](../tests/boarding.test.js) and [3D](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/airfields.test.mjs). The public walking route ends at the terminal entrance.
 
+At the [terminal roundabout](../src/terminal-roundabout.js) in **Aviation-c1cfcef3ed** near [17611, 21760], take the T1 exit and return by the one-way forecourt. [Six shared lane joins](../tests/terminal-roundabout.test.js) feed the [3D junction](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/terminal-roundabout.js). Check [both vehicle bodies and the outer walk](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/terminal-roundabout.test.mjs) against the mirrored layout in **Aviation-2b3123d8fa** near [−23365, 15506].
+
 For ordinary streets and homes, follow [architectural generation](../architecture/Architecture.md) from the [lot rules](../src/fabric.js) into [building geometry](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/buildings.js). Compare the [atlas checks](../tests/fabric.test.js) with the [3D seed renders](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/architecture-integration.test.mjs).
 
 Surface transport uses [regional road numbers](../src/express.js) and [local road classes](../src/network.js). [Mainline turnouts](../src/topology.js) share the physical node with every branch and keep the diverging service IDs. The [rail export checks](../tests/shared-mainlines.test.js) verify these connections in small crops.

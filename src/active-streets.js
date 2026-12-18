@@ -18,7 +18,7 @@ export function activePavement(w,f,side) {
     segregated:'no', oneway:'no', ref:'C'+(100+n%9000) };
 }
 
-function droppedKerbs(id, centre, road, tangent, crossing, out) {
+export function droppedKerbs(id, centre, road, tangent, crossing, out, detail=17) {
   const v = normal(tangent), factor = dot(crossing,v);
   if (Math.abs(factor) < 0.64) return;
   const reach = roadWidth(road.tags)/(2*factor);
@@ -26,7 +26,7 @@ function droppedKerbs(id, centre, road, tangent, crossing, out) {
     const p = add(centre,crossing,reach*side);
     out.push(point(id+'/kerb'+side,p,{
       barrier:'kerb', kerb:'lowered', height:'0.01', tactile_paving:'yes', wheelchair:'yes'
-    },{ detail:17, ramp:{ u:tangent, side, host:road.id } }));
+    },{ detail, ramp:{ u:tangent, side, host:road.id } }));
   }
 }
 

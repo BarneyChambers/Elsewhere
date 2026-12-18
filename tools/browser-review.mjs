@@ -5,7 +5,8 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
-import { revision, sha256 } from './artifact.mjs';
+import { atlasDetails, verifyArtifact } from './artifact.mjs';
+import { SAVE_SCHEMA } from '../src/saves.js';
 import { GENERATOR_ID } from '../src/revision.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -20,21 +21,25 @@ export function localView(camera = {}) {
 
 export async function evidence(name) {
   const bytes = await readFile(artifact);
+  const receipt = JSON.parse(await readFile(join(root, 'dist', 'atlas-manifest.json'), 'utf8'));
+  const details = atlasDetails(root, GENERATOR_ID, SAVE_SCHEMA);
+  verifyArtifact(receipt, details, bytes);
   const parent = join(root, 'dist', 'review');
   await mkdir(parent, { recursive: true });
   const out = await mkdtemp(join(parent, name + '-'));
   const identity = {
-    revision: revision(root),
+    revision: details.source,
     generator: GENERATOR_ID,
-    sha256: sha256(bytes),
+    inventory: details.inventory,
+    sha256: receipt.sha256,
     started: new Date().toISOString(),
     node: process.version,
     platform: process.platform + '/' + process.arch,
   };
-  async function record(results) {
+  async function record(results, summary = results) {
     const data = { ...identity, results };
     await writeFile(join(out, 'report.json'), JSON.stringify(data, null, 2) + '\n');
-    console.log(out, JSON.stringify(data, null, 2));
+    console.log(out, JSON.stringify({ ...identity, results: summary }, null, 2));
   }
   return { out, record };
 }
@@ -49,11 +54,12 @@ export async function until(test, label, timeout = 60000) {
   throw Error('Timed out waiting for ' + label);
 }
 
-export async function chrome(run) {
+export async function chrome(run, { softwareCanvas = false } = {}) {
   const { chromium } = createRequire(import.meta.url)('playwright');
   const browser = await chromium.launch({
     channel: process.env.BROWSER_CHANNEL || 'chrome',
     headless: true,
+    args: softwareCanvas ? ['--disable-accelerated-2d-canvas'] : [],
   });
   try {
     return await run(browser);

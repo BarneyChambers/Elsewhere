@@ -2,7 +2,19 @@
 
 The worker generates the world. The main thread keeps a painted map under the pointer while the next area loads. The most expensive request is often a dense city just as individual buildings appear. Both a street close-up and a wider regional view can be much cheaper.
 
+## Interactive checks
+
+The [browser review](Browser-review.md) covers fresh starts, completed drags and
+keyboard pans, and phone previews with CPU throttling. It records view timings
+against the exact local HTML and keeps incomplete views separate. On opening a
+narrow city map, the viewer draws the actual arterial roads, rivers and terrain
+while the workers prepare street detail. This preview is temporary. It cannot
+enter the repeat-view cache or be exported as a completed image.
+
 ## Map drawing and repeat visits
+
+Run the [retained memory check](Browser-review.md#retained-memory-and-reuse)
+for an offline tour with repeated seed changes and exact camera reversals.
 
 The viewer builds short canvas paths, joins them before painting, and keeps a screen-space index for label placement and junctions. Generation can run while fonts and symbols load. The map worker and relief worker share the terrain preview for the detailed pass. They fall back to serial generation when the second worker is unavailable.
 

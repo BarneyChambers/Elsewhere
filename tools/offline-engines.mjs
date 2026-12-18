@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { readWorldSave } from '../src/saves.js';
 import { GENERATOR_ID } from '../src/revision.js';
 import { checkOffline, chrome, evidence, localView, offlinePage, until } from './browser-review.mjs';
@@ -56,10 +57,49 @@ async function check(name, driver) {
   return { version, first, next, downloadBytes: Buffer.byteLength(text), requests, errors };
 }
 
+// Save the previously zoomed map, then navigate, save and reopen its new
+// copy too. The script must survive both trips through the HTML serializer.
+async function portableWorld(page) {
+  const code = () => page.evaluate(async () => {
+    const source = document.scripts[document.scripts.length - 1].textContent;
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(source));
+    return Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, '0')).join('');
+  });
+  const script = await code();
+  const saved = [];
+  for (let step = 1; step <= 2; step++) {
+    const hash = await page.evaluate(() => location.hash);
+    const path = join(out, 'world-' + step + '.html');
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('#save-html')]);
+    await download.saveAs(path);
+    const copy = pathToFileURL(path);
+    copy.searchParams.set('capture', 'off');
+    await page.goto(copy.href);
+    const pasted = await until(async () => {
+      const data = await page.evaluate(frame);
+      if (data) return JSON.parse(data);
+    }, 'restored offline world');
+    assert.equal(pasted.hash, hash);
+    assert.ok(pasted.colours >= 8);
+    assert.equal(await code(), script);
+    const state = await readWorldSave(await page.locator('#world-state').textContent());
+    assert.equal(state.seed, 'Halcyon');
+    assert.equal(state.camera.z, 15 + step);
+    saved.push({ ...pasted, bytes: (await readFile(path)).byteLength });
+    if (step === 1) {
+      await page.click('#plus');
+      await page.waitForFunction(before => location.hash !== before &&
+        document.querySelector('#map').getAttribute('aria-busy') === 'false', hash);
+      await page.click('[data-panel=export]');
+    }
+  }
+  return { script, saved };
+}
+
 const chromium = await chrome(async browser => {
   const { page, requests, errors } = await offlinePage(browser, viewport);
   await page.goto(url);
-  return check('chromium', {
+  const result = await check('chromium', {
     version: browser.version(), requests, errors,
     evaluate: fn => page.evaluate(fn),
     screenshot: path => page.screenshot({ path }),
@@ -70,6 +110,9 @@ const chromium = await chrome(async browser => {
       return readFile(path, 'utf8');
     },
   });
+  result.portable = await portableWorld(page);
+  checkOffline({ requests, errors });
+  return result;
 });
 const gecko = await firefox(out, url, viewport, driver => check('firefox', driver));
 await record({ viewport, chromium, gecko });

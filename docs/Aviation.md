@@ -37,10 +37,16 @@ Try `Aviation-c1cfcef3ed` for a different transfer. At Shivpur, **Route from T1 
 
 | From | To | On foot | By road |
 | --- | --- | ---: | ---: |
-| T1 | T2 | 1.24 km | 3.74 km |
+| T1 | T2 | 1.24 km | 3.76 km |
 | T2 | T1 | 1.24 km | 1.17 km |
 
 ![The T1 to T2 drive follows the one-way drop-off roads at Shivpur](images/aviation-transfer.webp)
+
+### Taking the terminal roundabout
+
+At Shivpur near [17611, 21760] and Muara Harapan near [−23365, 15506], the through road serves two one-way forecourts. Give way to circulating traffic and follow the arrows counter-clockwise at 20 km/h. Take the through road for T1, the outer loop for T2 or the signed exit for the city. The order of these exits changes when the site faces the other way.
+
+On foot or by bicycle, take the marked crossing on the arrival road. A 2.5 m shared path circles the junction outside the vehicle lanes. The two-way approaches have a refuge between their zebras and tactile strips at all four kerbs. The far pavement joins the path between the terminal doors. The minor approach at `Aviation-624b35ab87` keeps its two separate turning loops.
 
 ### Why some cities have two halls
 

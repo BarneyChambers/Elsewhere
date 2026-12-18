@@ -188,6 +188,14 @@ function updateHUD() {
     '   Y ' +
     Math.round(pos[1]).toLocaleString('en-GB') +
     ' m';
+  $('plus').disabled = z >= 19;
+  $('minus').disabled = z <= 4;
+  if (shot?.outline) {
+    $('district').textContent = 'Preview';
+    $('district').title = 'Street details are loading';
+    $('language').hidden = true;
+    return;
+  }
   if (performance.now() - lastUpdate > 130 || !lastUpdate) {
     const point = [state.x, state.y];
     const towns =
@@ -214,7 +222,9 @@ function updateHUD() {
     const surface = biome.water ? word(biome.water) : biome.name;
     $('biome').querySelector('span').textContent = surface;
     $('biome').querySelector('i').style.background = biome.water ? '#8acada' : biome.color;
-    $('biome').title = biome.seafloor
+    // Computing the graded surface can build a whole street plan. Narrow
+    // layouts hide this tooltip, so skip that query until it is visible.
+    if ($('biome').offsetWidth) $('biome').title = biome.seafloor
       ? surface + ' · ' + (-biome.bedElevation).toFixed(2) + ' m deep · ' + biome.seafloor.join(' · ')
       : biome.ocean
       ? surface
@@ -226,8 +236,6 @@ function updateHUD() {
         '% moisture index';
     lastUpdate = performance.now();
   }
-  $('plus').disabled = z >= 19;
-  $('minus').disabled = z <= 4;
 }
 function resize() {
   const r = ratio(),
@@ -239,7 +247,7 @@ function resize() {
   map.height = Math.round(h * r);
   ctx.setTransform(r, 0, 0, r, 0, 0);
   requestPaint();
-  schedule(0, true);
+  schedule(0, true, !shot && !pending);
 }
 function paintOverlay() {
   ctx.save();
@@ -545,13 +553,13 @@ function stopMapRequest() {
   $('progress').hidden = true;
   map.setAttribute('aria-busy', 'false');
 }
-function schedule(ms = 56, force = false) {
+function schedule(ms = 56, force = false, immediate = false) {
   clearTimeout(updateTimer);
   // A completed nearby view can be restored without the normal drag debounce.
   const tolerance = metersPerPixel(state.z) * 1e-5;
   if (ms && recentMaps.frames.some(({ frame: { cam } }) => cam.z === state.z &&
       Math.abs(cam.x - state.x) <= tolerance && Math.abs(cam.y - state.y) <= tolerance)) ms = 0;
-  updateTimer = setTimeout(() => {
+  const update = () => {
     writeLink();
     if (!mapWorker) {
       map.setAttribute('aria-busy', 'false');
@@ -592,10 +600,16 @@ function schedule(ms = 56, force = false) {
     const bounds = centerBox([cam.x, cam.y], (cam.w / 2 + 80) * m, (cam.h / 2 + 80) * m);
     // Fill an empty large view with the arterial network first. A pan or
     // another zoom while that runs can supersede the expensive second pass.
-    const preview = !shot && z >= 14 && z < 16 && (bounds[2] - bounds[0]) * (bounds[3] - bounds[1]) > 46e6;
-    latest = { cmd: preview ? 'preview' : 'map', id: ++id, bounds, seed: state.seed, z, cam };
+    const outline = !readyFonts && !shot && z >= 14 && z < 16 && w <= 620;
+    const preview = !outline && !shot && z >= 14 && z < 16 &&
+      (bounds[2] - bounds[0]) * (bounds[3] - bounds[1]) > 46e6;
+    latest = { cmd: preview ? 'preview' : 'map', id: ++id, bounds, seed: state.seed, z, cam, outline };
     loadNext();
-  }, ms);
+  };
+  // A first draw has no gesture to debounce. Let the workers start while
+  // the main thread loads type and symbols and populates the district strip.
+  if (immediate) update();
+  else updateTimer = setTimeout(update, ms);
 }
 function stillVisible(request) {
   if (request.obsolete) return false;
@@ -2420,6 +2434,26 @@ window.addEventListener('hashchange', () => {
   loadSeed(state.seed, false);
 });
 const streetView=createStreetView();
+// Show arterial roads and rivers on narrow screens while the workers build
+// the full map. Use the same streets and coordinates as the detailed view.
+function outlineView(world, q) {
+  const center = [q.cam.x, q.cam.y];
+  const home = world.home;
+  const city = dist(home.p, center) < 15000 ? home :
+    findSites(world, centerBox(center, 24900), 0)
+      .filter(t => t.metro && dist(t.p, center) < 23400)
+      .sort((a, b) => dist2(a.p, center) - dist2(b.p, center))[0];
+  const fs = [];
+  if (city?.metro) {
+    fs.push(point(city.id, city.p, city.tags, { region: city.k, regional: true }));
+    const { network, districts } = metroLayout(world, city, true);
+    for (const group of [network, districts])
+      for (const feature of group) if (hits(feature.box, q.bounds)) fs.push(feature);
+  }
+  fs.push(...world.riversIn(q.bounds, 10));
+  return { fs, relief: world.terrainRaster(q.bounds, 10) };
+}
+
 async function startViewer() {
   let failure;
   const saved = $('world-state').textContent;
@@ -2440,11 +2474,31 @@ async function startViewer() {
     fileError(failure);
   }
   resize();
-  readyFonts = Promise.all([
+  const fonts = () => Promise.all([
     document.fonts.load('14px "Noto Sans"', 'Mā港町春节नमस्ते বাংলা العربية اردو Русский'),
     document.fonts.load('600 16px "Noto Sans"'),
     loadSymbols()
   ]).catch(console.warn);
+  if (pending?.outline) {
+    try {
+      const view = outlineView(lookupWorld, pending);
+      shot = rasterize({ cam: pending.cam, ...view, preview: true, outline: true });
+    } catch (error) {
+      // The full request is already running, even if a preview is unavailable.
+      console.warn('Skipping initial map preview', error);
+    }
+  }
+  // Let the small preview paint before decoding all the symbol and font
+  // assets. A background tab can stop receiving animation frames entirely.
+  if (shot?.outline) {
+    readyFonts = new Promise(resolve => {
+      const timeout = setTimeout(resolve, 250);
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        clearTimeout(timeout);
+        resolve();
+      }));
+    }).then(fonts);
+  } else readyFonts = fonts();
 }
 bindRecovery();
 bindNavigation();

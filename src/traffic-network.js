@@ -103,7 +103,9 @@ export function streetPatch(features, box) {
     }
     if (h === 'traffic_signals' && f.kind === 'point') signals.push(f);
     if (f.kind !== 'line' || !h || ['private', 'customers', 'no', 'destination'].includes(t.access)) continue;
-    if (driveable(t) && roadRanks[h]) roads.push(f);
+    // Only the public loops at a terminal distributor carry through
+    // traffic. Service yards and car-park aisles remain off the network.
+    if (driveable(t) && (roadRanks[h] || (h==='service' && f.rotary?.kind==='feeder'))) roads.push(f);
     else if ((h === 'pedestrian' || h === 'footway') && t.foot !== 'no' && !f.boarding) paths.push(f);
   }
   for (const node of signals) {
@@ -155,7 +157,7 @@ export function streetPatch(features, box) {
             line.forward = inboundAt(cb.arms, unit(sub(b, a)));
           }
         }
-        if (!walk && !line.deck && width >= 5.5 && width < 12 && kph <= 60 && !f.isle && dist(a, b) > 30) {
+        if (!walk && !line.deck && width >= 5.5 && width < 12 && kph <= 60 && !f.isle && !f.rotary && dist(a, b) > 30) {
           survey ??= vergeSurvey(features, box);
           if (one >= 0) line.fwdBays = survey(line, false);
           if (one <= 0) line.revBays = survey(line, true);
