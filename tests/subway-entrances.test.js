@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { World, route, extract, toGeoJSON, toOSM } from '../src/index.js';
+import { World, route, extract, roadGraph, pathfind, toGeoJSON, toOSM } from '../src/index.js';
 import { metroLayout } from '../src/metro.js';
 import { renderMap } from '../src/render.js';
 import { bounds, centerBox, contains, dist, Grid, line, point, rectangle, segDist2 } from '../src/math.js';
@@ -8,6 +8,30 @@ import { subwayEntrance } from '../src/detail.js';
 import { land } from '../src/terrain.js';
 
 const seed = 'Survey-5e84131d';
+
+test('a verge light clears the complete Clevemouth approach and its exported street node', () => {
+  const w = new World('Halcyon'), box = centerBox([-10038,-7260], 54);
+  const id = 'p0/0/0/metro/transit5.0/stop90/approach';
+  const fs = w.query(box, 19), walk = fs.find(f => f.id === id);
+  const end = walk.p.at(-1), street = walk.roadAnchor;
+  assert.ok(dist(end, street) > 4);
+  const lamp = fs.find(f => f.id === 'p0/0/0/ward/9m~a/s/lamp/2/1');
+  assert.ok(lamp && segDist2(lamp.p[0], end, street) >= 1);
+  assert.deepEqual(w.query(centerBox(lamp.p[0], 0.1), 19).find(f => f.id === lamp.id), lamp);
+  const data = extract(w, box), link = data.features.find(f => f.id === id);
+  assert.deepEqual(link.p.at(-1), street);
+  const graph = roadGraph(data.features, { mode: 'walk', noded: true });
+  for (const [a,b] of [[street, walk.p[0]], [walk.p[0], street]]) {
+    const trip = pathfind(graph, a, b, { maxSnap: 0.01 });
+    assert.ok(trip?.ways.includes(id));
+  }
+  const xml = toOSM(data).split('\n');
+  const node = xml.find(row => row.includes('k="railway" v="subway_entrance"')).match(/<node id="(\d+)"/)[1];
+  const path = xml.find(row => row.includes('<nd ref="' + node + '"') && row.includes('k="highway" v="footway"'));
+  const junction = [...path.matchAll(/<nd ref="(\d+)"/g)].at(-1)[1];
+  assert.ok(xml.some(row => row !== path && row.includes('<nd ref="' + junction + '"') && row.includes('k="highway"')));
+});
+
 test('a completely obstructed site never reuses a rejected kerb or cuts an unsurveyed shaft', () => {
   const w = new World('Halcyon'), centre = [0, 0];
   const stop = point('metro/stop', centre, { ref: 'M1' });

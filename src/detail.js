@@ -31,6 +31,7 @@ import {
 import { clearOfCorridors, corridorIndex, develop, rightOfWay } from './blocks.js';
 import { land } from './terrain.js';
 import { roadWidth } from './traffic-rules.js';
+import { walkConnection } from './topology.js';
 const rank = {
   trunk: 5,
   primary: 4,
@@ -64,11 +65,12 @@ function vergeClearances(features, box) {
     const nominal = service ? 1.5 : t.highway === 'cycleway' ? 1.2 : 1;
     const radius = Math.max(nominal, Number(t.width) / 2 || 0);
     const tree = radius ** 2,
-      lamp = (service ? 1.5 : 0.5) ** 2;
+      lamp = f.roadAnchor || f.boarding ? tree : (service ? 1.5 : 0.5) ** 2;
+    const { p } = walkConnection(f);
     const first = f.kind === 'point' ? 0 : 1;
-    for (let i = first; i < f.p.length; i++) {
-      const a = f.p[i ? i - 1 : 0],
-        b = f.p[i],
+    for (let i = first; i < p.length; i++) {
+      const a = p[i ? i - 1 : 0],
+        b = p[i],
         buffer = pad(bounds([a, b]), radius);
       if (hits(buffer, box)) index.add(buffer, { a, b, tree, lamp });
     }

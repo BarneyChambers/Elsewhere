@@ -21,6 +21,17 @@ function siteFacts(site) {
   const m = height.toLocaleString('en-GB', { maximumFractionDigits: 2 }) + ' m';
   data.replaceChildren(el('h3', null, word(site.landform) + ' · ' + m));
   row('Cover', site.water ? word(site.water) : word(site.cover));
+  const bed = site.seafloor && sounding(lookupWorld, site.p);
+  if (bed) {
+    row('Water depth', bed.depth.toFixed(2) + ' m');
+    row('Seafloor', bed.forms.map(k => word(k.replaceAll('-', ' '))).join(' · '));
+    row('Bedrock', word(bed.rock));
+    row('Bed cover', word(bed.sediment));
+    if (bed.vent) row('Vent field', bed.vent);
+    if (bed.edifice) row('Volcanic track', bed.edifice);
+    data.insertAdjacentHTML('beforeend', soundingsChart(bed));
+    data.append(el('small', null, 'Depth increases downwards. Gaps in the section lie outside the sea.'));
+  }
   if (!site.water) {
     const hill = lookupWorld.hillsideAt(x, y);
     const gx = (lookupWorld.groundAt(x + 16, y) - lookupWorld.groundAt(x - 16, y)) / 32;

@@ -1,6 +1,6 @@
 import { formationFeatures, formationMarker } from './form-survey.js';
 import { formationAt, formationWater, formationsIn, formationById, formationSection, formationExamples, formationRoute, subsurfaceAt } from './landforms.js';
-import { seafloorAt } from './bathymetry.js';
+import { seafloorAt, hydrothermalVentsIn } from './bathymetry.js';
 import { rockClimate } from './tectonics.js';
 import { parentMaterial } from './material.js';
 import { islandAt, islandsIn, islandSample, islandDestinations, onIslandShelf } from './isles.js';
@@ -339,6 +339,9 @@ export class World {
   }
   formationExamples(model,options) {
     return formationExamples(this,model,options);
+  }
+  hydrothermalVentsIn(box) {
+    return hydrothermalVentsIn(this, box);
   }
   seafloorAt(x,y) {
     return seafloorAt(this,x,y);

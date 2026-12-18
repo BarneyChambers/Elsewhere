@@ -1,5 +1,5 @@
 import { key, dist, dist2, pad, bounds, nearest } from './math.js';
-import { levelAt, motorwayConflict, nodeLines } from './topology.js';
+import { levelAt, motorwayConflict, nodeLines, walkConnection } from './topology.js';
 import { driveable, direction } from './traffic-rules.js';
 import { structureAt } from './grade.js';
 
@@ -51,13 +51,7 @@ export function roadGraph(features, { mode = 'drive', noded = false } = {}) {
       !['motorway', 'motorway_link'].includes(t.highway)
     );
   });
-  // Paving ends at the kerb. Join only the walking graph to the centreline
-  // of this exact street so no footway is drawn across a live lane.
-  if (walk && !noded) for (const [i, f] of usable.entries()) {
-    if (!f.roadAnchor || dist2(f.p.at(-1), f.roadAnchor) < 1e-8) continue;
-    const p = [...f.p, f.roadAnchor];
-    usable[i] = { ...f, p, box: bounds(p) };
-  }
+  if (walk && !noded) for (const [i, f] of usable.entries()) usable[i] = walkConnection(f);
   const ways = noded ? usable : nodeLines(usable).lines;
   const nodes = [],
     lookup = new Map(),

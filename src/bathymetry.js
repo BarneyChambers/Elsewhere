@@ -73,6 +73,55 @@ export function volcanicTrack(w, i, j) {
   });
 }
 
+const ventPitch = 16000;
+function axialCracks(s, u, v) {
+  return noise(s + 18646, (u + 0.18 * v) / 152000, (v - 0.18 * u) / 24400);
+}
+
+// Leave the ends of each axial interval clear. Even the widest mound fits
+// wholly inside its interval. Prefer fractured patches of young axial rock.
+// Geological setting https://oceanservice.noaa.gov/facts/vents.html
+function ventSite(w, row) {
+  return (w._vents ??= new LRU(128)).get(row, () => {
+    const s = gridHash(w.s + 18649, 0, row);
+    if (roll(s, 0) < 0.23) return null;
+    let best = Infinity,
+      p;
+    for (let k = 0; k < 12; k++) {
+      const v = ventPitch * (row + 0.05 + 0.9 * roll(s, 10 + k));
+      const u = oceanSection(w, v).centre + (roll(s, 22 + k) - 0.5) * 6300;
+      const score = Math.abs(axialCracks(w.s, u, v));
+      if (score >= best) continue;
+      best = score;
+      p = w.earth.ocean.at(u, v);
+    }
+    const [x, y] = p;
+    if (continentalField(w, x, y) > -0.48 || basinShape(w, x, y).margin < 0.5) return null;
+    const cones = volcanicTrack(w, Math.floor(x / hotspotPitch), Math.floor(y / hotspotPitch));
+    if (cones.some(c => Math.hypot(x - c.p[0], y - c.p[1]) <= c.radius + 100)) return null;
+    return { id: 'vent/' + row, p, radius: 36 + roll(s, 1) * 35, height: 9 + roll(s, 2) * 17 };
+  });
+}
+
+export function hydrothermalVentsIn(w, box) {
+  if (!Array.isArray(box) || box.length !== 4 || !box.every(n => Number.isFinite(n) && Math.abs(n) <= 2 ** 40))
+    throw new RangeError('Expected four finite coordinates in world bounds');
+  const [l, t, r, b] = box;
+  if (r < l || b < t || r - l + b - t > 32000000) throw new RangeError('Invalid or oversized vent search');
+  const { local } = w.earth.ocean;
+  const vs = [local(l, t)[1], local(l, b)[1], local(r, t)[1], local(r, b)[1]];
+  const start = Math.floor(Math.min(...vs) / ventPitch),
+    end = Math.floor(Math.max(...vs) / ventPitch);
+  const result = [];
+  for (let row = start; row <= end; row++) {
+    const site = ventSite(w, row);
+    if (!site) continue;
+    const [x, y] = site.p;
+    if (l <= x && x <= r && t <= y && y <= b) result.push({ ...site, p: [x, y] });
+  }
+  return result;
+}
+
 export function marineRelief(w, x, y, margin) {
   const s = w.s,
     bed = basinShape(w, x, y);
@@ -87,7 +136,7 @@ export function marineRelief(w, x, y, margin) {
   // Temperature and subsidence both increase the contrast between young,
   // cracked axial basalt and the sedimented plains. Breaks in the ridge
   // are oblique, offset scarps. Median valley incises the centre line.
-  const cracks = noise(s + 18646, (u + 0.18 * v) / 152000, (v - 0.18 * u) / 24400);
+  const cracks = axialCracks(s, u, v);
   const rift = abyssRamp(1 - Math.abs(cross) / 16100);
   const fracture = spreading * abyssRamp(1 - Math.abs(cracks) / 0.086);
   const rough = noise(s + 18632, x / 4740, y / 5080);
@@ -115,6 +164,9 @@ export function marineRelief(w, x, y, margin) {
           : 'abyssal-plain'
   ];
   let depth = mix(32 + 128 * shelf + 14 * rough, abyss, slope) + 773 * cut - 336 * fan;
+  // The break straddles the change from shelf to slope on the regional
+  // depth curve. A superimposed canyon can cut through both sides.
+  if (slope >= 0.012 && slope < 0.076) forms.push('shelf-break');
   if (cut > 0.23) forms.push('submarine-canyon');
   if (fan > 0.28) forms.push('submarine-fan');
   if (spreading * slope > 0.37) forms.push('mid-ocean-ridge');
@@ -140,6 +192,18 @@ export function marineRelief(w, x, y, margin) {
       if (rise > 220) forms.push(edifice.cap < 0.87 ? 'guyot' : 'seamount');
     }
   }
+  let vent = null;
+  if (rift > 0 && slope > 0.5) {
+    const site = ventSite(w, Math.floor(v / ventPitch));
+    if (site) {
+      const q = Math.hypot(x - site.p[0], y - site.p[1]) / site.radius;
+      if (q < 1) {
+        depth -= site.height * (0.32 * abyssRamp(1 - q) + 0.68 * abyssRamp(1 - 6 * q));
+        vent = site.id;
+        forms.push('hydrothermal-vent');
+      }
+    }
+  }
   // Fine bays affect only their own shore ramp. Do not multiply the
   // kilometre-scale abyssal depth by the last metre-scale coast octave.
   const wet = Math.max(0, -margin);
@@ -160,6 +224,7 @@ export function marineRelief(w, x, y, margin) {
     forms,
     rock,
     sediment,
+    vent,
     edifice: edifice?.id || null,
     age: edifice?.age ?? clamp(1 - spreading)
   };

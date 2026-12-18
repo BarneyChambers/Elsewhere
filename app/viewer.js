@@ -209,7 +209,9 @@ function updateHUD() {
     const surface = biome.water ? word(biome.water) : biome.name;
     $('biome').querySelector('span').textContent = surface;
     $('biome').querySelector('i').style.background = biome.water ? '#8acada' : biome.color;
-    $('biome').title = biome.ocean
+    $('biome').title = biome.seafloor
+      ? surface + ' · ' + (-biome.bedElevation).toFixed(2) + ' m deep · ' + biome.seafloor.join(' · ')
+      : biome.ocean
       ? surface
       : surface +
         ' · ' +

@@ -1,6 +1,6 @@
 import { booleanRings, ringExterior, pieceFeature, subtractLand } from './geometry.js';
 import { boxMid, hits, lerp, dist2, area, segDist2, line, Grid, key } from './math.js';
-import { levelAt, motorwayConflict, nodeLines, subwayService } from './topology.js';
+import { levelAt, motorwayConflict, nodeLines, subwayService, walkConnection } from './topology.js';
 import { VERSION } from './world.js';
 
 export const ANCHOR = { lat: 50.63, lon: -30 };
@@ -187,7 +187,7 @@ function attachEntrances(fs) {
 export function extract(world, b, { zoom = 19, anchor = ANCHOR, origin = boxMid(b) } = {}) {
   if (Math.abs(anchor.lon) > 179 || Math.abs(anchor.lat) > 83)
     throw new RangeError('Choose an anchor clear of the map edges');
-  const clipped = eraseUnderlays(clipFeatures(world.query(b, zoom), b));
+  const clipped = eraseUnderlays(clipFeatures(world.query(b, zoom).map(walkConnection), b));
   const network = [],
     other = [];
   for (const f of clipped) {

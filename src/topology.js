@@ -22,6 +22,15 @@ import {
   segDist2
 } from './math.js';
 
+// Paving ends at the kerb. The passenger's walk continues across the
+// parking lane to a specific point on the host street. Use the full walk
+// for routing, export and clearance without painting over the street.
+export function walkConnection(f) {
+  if (!f.roadAnchor || dist2(f.p.at(-1), f.roadAnchor) < 1e-8) return f;
+  const p = [...f.p, f.roadAnchor];
+  return { ...f, p, box: bounds(p) };
+}
+
 export function segments(fs, step = 130, limit = null) {
   const grid = new Grid(step),
     all = [];

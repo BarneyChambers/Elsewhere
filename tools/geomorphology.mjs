@@ -441,6 +441,8 @@ export function registry() {
     'fracture-zone',
     'continental-shelf',
     'continental-slope',
+    'shelf-break',
+    'hydrothermal-vent',
     'continental-rise',
     'abyssal-plain',
     'ocean-trench',
@@ -452,15 +454,21 @@ export function registry() {
     const t = index.get(id);
     t.processes = ['plate motion', 'sedimentation', 'submarine volcanism'];
     t.prerequisites = ['marine domain', 'appropriate margin, stress or hotspot track'];
-    t.geometry.morphology = 'Signed bed relief with a separate water datum';
-    t.geometry.scale = 'regional';
-    t.fidelity = 'generated';
+    const vent = id === 'hydrothermal-vent';
+    if (vent) {
+      t.processes = ['extension', 'hydrothermal mineral deposition'];
+      t.prerequisites = ['submerged spreading axis', 'fractured basalt'];
+    }
+    t.geometry.morphology = vent ? 'Chimney on a mineral mound' : 'Signed bed relief with a separate water datum';
+    t.geometry.scale = vent ? 'local' : 'regional';
+    t.fidelity = 'integrated';
     t.implementation = {
       ...defaultEvidence(),
       generator: 'src/bathymetry.js',
-      tests: ['mid-ocean-ridge', 'continental-shelf'].includes(id) ? ['tests/plates.test.js'] : []
+      atlas: 'app/soundings.js',
+      tests: ['tests/bathymetry.test.js', 'tests/plates.test.js']
     };
-    t.limitation = 'Analytical sea floor. No ocean transport solver';
+    t.limitation = 'Analytical sea floor. No ocean transport or vent chemistry solver.';
   }
   return [...index.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }

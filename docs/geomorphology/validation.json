@@ -55,5 +55,9 @@
   "slump-block": [{"seed":"Halcyon","id":"formation/230/434/slump-block","p":[2296446,4325121]}],
   "talus-cone": [{"seed":"Halcyon","id":"formation/-129/587/talus-cone","p":[-1276720,5847394]}],
   "terracettes": [{"seed":"Halcyon","id":"formation/665/-133/terracettes","p":[6623586,-1321883]}],
-  "translational-slide": [{"seed":"Halcyon","id":"formation/24/104/translational-slide","p":[244122,1042893]}]
+  "translational-slide": [{"seed":"Halcyon","id":"formation/24/104/translational-slide","p":[244122,1042893]}],
+  "kettle-lake": [{"seed":"Halcyon","id":"formation/136/-280/kettle-lake","p":[1360190,-2778493]}],
+  "endorheic-lake": [{"seed":"Halcyon","id":"formation/-583/-119/endorheic-lake","p":[-5800225,-1181032]}],
+  "maar": [{"seed":"Halcyon","id":"formation/-24/-13/maar","p":[-236512,-122875]}],
+  "playa": [{"seed":"Halcyon","id":"formation/417/243/playa","p":[4155466,2422701]}]
 }
