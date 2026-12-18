@@ -27,3 +27,17 @@ test('one browser at a time even on launch failure or disconnect', async () => {
   await launchReview(chromium, {}, port);
   browser.emit('disconnected');
 });
+
+test('focused selection covers explicit tests, direct references and mapped routes without broadening a typo', async () => {
+  const { focusedFiles } = await import('../tools/check.cjs');
+  const map = {
+    repo: 'game',
+    files: [{ path: 'tests/a.test.mjs' }, { path: 'tests/b.test.mjs' }],
+    trails: [{ steps: ['atlas/src/base.js', 'game/src/road.js', 'game/tests/b.test.mjs', 'atlas/tests/base.test.js'] }]
+  };
+  const choose = paths => focusedFiles(map, paths, file => file.endsWith('a.test.mjs') ? "import '../src/road.js'" : '');
+  assert.deepEqual(choose(['.\\src\\road.js', 'tests/a.test.mjs']), ['tests/a.test.mjs', 'tests/b.test.mjs']);
+  assert.deepEqual(choose(['Elsewhere/src/base.js']), ['tests/b.test.mjs']);
+  assert.throws(() => choose(['src/road.js', 'src/missing.js']), /No focused tests/);
+  assert.throws(() => choose([]), /No changed paths/);
+});

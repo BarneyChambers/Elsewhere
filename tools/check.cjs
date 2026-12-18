@@ -65,7 +65,59 @@ function background() {
   }
 }
 
+// This is an iteration aid. CI always uses Node's full discovery, including
+// indirect imports, generated consumers and dynamically loaded modules.
+function focusedFiles({ repo, files, trails }, paths, read = require('node:fs').readFileSync) {
+  const { posix } = require('node:path');
+  if (!paths.length) throw Error('No changed paths. Supply source paths or explicit test files.');
+  const wanted = new Set(paths.map(file => posix.normalize(file.replaceAll('\\', '/'))));
+  const matched = new Set();
+  const tests = new Set(files.map(f => f.path).filter(path => /^tests\/[\w.-]+\.test\.m?js$/.test(path)));
+  const picks = new Set();
+  function include(source, test) {
+    if (!wanted.has(source) || !tests.has(test)) return;
+    matched.add(source);
+    picks.add(test);
+  }
+  for (const test of tests) {
+    include(test, test);
+    // Accept static imports, dynamic imports and literal paths used by
+    // readFile/URL fixtures. A stray literal can only add an extra test.
+    const text = read(test, 'utf8');
+    for (const [, spec] of text.matchAll(/['"]((?:\.\.?\/|src\/|tests\/|tools\/|docs\/|Elsewhere\/)[\w./-]+)['"]/g)) {
+      include(spec.startsWith('.') ? posix.join('tests', spec) : spec, test);
+    }
+  }
+  const prefix = repo + '/';
+  for (const { steps } of trails) {
+    const local = steps.filter(id => id?.startsWith(prefix)).map(id => id.slice(prefix.length));
+    for (const id of steps) {
+      const path = id?.startsWith(prefix) ? id.slice(prefix.length)
+        : repo === 'game' && id?.startsWith('atlas/') ? 'Elsewhere/' + id.slice(6) : null;
+      if (wanted.has(path)) for (const test of local) include(path, test);
+    }
+  }
+  const unknown = [...wanted].filter(path => !matched.has(path));
+  if (unknown.length) throw Error('No focused tests for ' + unknown.join(', ') + '. Choose explicit test files or run the full suite.');
+  return [...picks].sort();
+}
+
+function changedPaths() {
+  const list = (...args) => require('node:child_process').execFileSync('git', args,
+    { encoding: 'utf8', windowsHide: true }).split('\0').filter(Boolean);
+  return [...list('diff', '--name-only', '--no-renames', '-z', 'HEAD'),
+    ...list('ls-files', '-z', '--others', '--exclude-standard')];
+}
+
 async function run(files) {
+  if (files[0] === '--focus' || files[0] === '--list') {
+    const [mode, ...paths] = files;
+    const { scanMap } = await import('./codemap.mjs');
+    files = focusedFiles(scanMap(process.cwd()), paths.length ? paths : changedPaths());
+    console.error('Focused selection (' + files.length + ' files, direct references and mapped routes only)');
+    if (mode === '--list') return console.log(files.join('\n'));
+    console.error(files.join('\n'));
+  }
   const game = require(process.cwd() + '/package.json').name === 'elsewhere-3d';
   const args = testArgs(files, game);
   const focused = files.length > 0 && files.length <= 12;
@@ -97,6 +149,7 @@ async function run(files) {
   }
 }
 
+exports.focusedFiles = focusedFiles;
 exports.testArgs = testArgs;
 exports.launchReview = launchReview;
 exports.reserve = reserve;

@@ -1,10 +1,12 @@
 // Count the tag keys and selected categorical values seen in each sample window.
 // A window can contain a hundred cafés but still contributes one café hit.
 // This measures coverage of a known sample, never worldwide prevalence.
+import { Worker, parentPort, workerData } from 'node:worker_threads';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { World, metersPerPixel } from '../src/index.js';
 import { centerBox, hits } from '../src/math.js';
+import { reserve } from './check.cjs';
 import { surveyPlan } from './continuity-audit.mjs';
 
 const categorical = new Set(
@@ -39,20 +41,81 @@ export function inventory(windows) {
   return { windows: count, seeds: seeds.size, keys: sorted(keys), values: sorted(values) };
 }
 
-function* sample(round) {
-  const sites = JSON.parse(readFileSync(new URL('control-sites.json', import.meta.url), 'utf8'));
+function* sample(sites) {
   let world;
-  for (const p of [...sites, ...surveyPlan(round, 0, true)]) {
+  for (const p of sites) {
     if (!world || world.seed !== p.seed) world = new World(p.seed);
     const z = p.z ?? 18;
     const mpp = metersPerPixel(z);
     const bounds = p.p ? centerBox(p.p, p.r) : centerBox([p.x, p.y], 640 * mpp, 377.5 * mpp);
+    if (!bounds.every(Number.isFinite)) throw Error('Invalid camera bounds for ' + p.seed);
     yield { seed: p.seed, bounds, features: world.query(bounds, z) };
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// A World lives for one contiguous run of cameras with the same seed.
+// Assign entire runs so nearby views retain their warm caches and order.
+export async function cameraInventory(sites, workers = 1) {
+  if (!Number.isInteger(workers) || workers < 1 || workers > 3) throw Error('Expected 1–3 camera workers');
+  if (workers === 1 || !sites.length) return inventory(sample(sites));
+  const runs = [];
+  for (const site of sites) {
+    if (!runs.length || runs.at(-1)[0].seed !== site.seed) runs.push([]);
+    runs.at(-1).push(site);
+  }
+  const cursor = new Int32Array(new SharedArrayBuffer(4));
+  const pool = [];
+  try {
+    const tasks = Array.from({ length: Math.min(workers, runs.length) }, () => {
+      const worker = new Worker(new URL(import.meta.url), { workerData: { cameraRuns: runs, cursor } });
+      pool.push(worker);
+      return new Promise((resolve, reject) => {
+        let result;
+        worker.once('message', value => { result = value; });
+        worker.once('error', reject);
+        worker.once('exit', code => {
+          if (code || !result) reject(Error('Camera worker exited without a complete inventory'));
+          else resolve(result);
+        });
+      });
+    });
+    const parts = await Promise.all(tasks);
+    const windows = parts.reduce((n, part) => n + part.windows, 0);
+    if (windows !== sites.length) throw Error('Incomplete camera inventory');
+    const sum = field => {
+      const totals = new Map();
+      for (const part of parts)
+        for (const [k, n] of Object.entries(part[field])) totals.set(k, (totals.get(k) || 0) + n);
+      return Object.fromEntries([...totals.keys()].sort().map(k => [k, totals.get(k)]));
+    };
+    return { windows, seeds: new Set(sites.map(site => site.seed)).size, keys: sum('keys'), values: sum('values') };
+  } finally {
+    await Promise.all(pool.map(worker => worker.terminate()));
+  }
+}
+
+export async function surveyInventory(round, workers = 1) {
+  const sites = JSON.parse(readFileSync(new URL('control-sites.json', import.meta.url), 'utf8'));
+  const lease = await reserve(43895, 'camera survey');
+  try {
+    return { round, ...(await cameraInventory([...sites, ...surveyPlan(round, 0, true)], workers)) };
+  } finally {
+    lease.close();
+  }
+}
+
+if (parentPort && workerData?.cameraRuns) {
+  const { cursor, cameraRuns } = workerData;
+  function* next() {
+    for (;;) {
+      const run = cameraRuns[Atomics.add(cursor, 0, 1)];
+      if (!run) return;
+      yield* sample(run);
+    }
+  }
+  parentPort.postMessage(inventory(next()));
+} else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const round = Number(process.argv[2]);
   if (!Number.isSafeInteger(round) || round < 1) throw Error('Usage: node tools/feature-inventory.mjs ROUND');
-  console.log(JSON.stringify({ round, ...inventory(sample(round)) }, null, 2));
+  console.log(JSON.stringify(await surveyInventory(round, 2), null, 2));
 }
