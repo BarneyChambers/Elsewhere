@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { Script } from 'node:vm';
 import { syncIdentity } from './identity.mjs';
 import { atlasDetails, recordArtifact } from './artifact.mjs';
+import { atlasNotices, noticeMarkup } from './notices.mjs';
 syncIdentity();
 const publicAPI = await import('../src/index.js');
 const base = fileURLToPath(new URL('../', import.meta.url));
@@ -179,19 +180,9 @@ for (const [filename, source] of [
 ])
   new Script('"use strict"; {\n' + core + '\n' + source + '\n}', { filename: filename + '-declarations.js' });
 const api = Object.keys(publicAPI).join(',');
-const credits = [
-  'delaunator.LICENSE',
-  'Clipper.BSL.txt',
-  'jsbn.LICENSE',
-  'noto-sans.OFL.txt',
-  'noto-script-fonts.OFL.txt',
-  'Carto.LICENSE.txt'
-]
-  .map(name => read('vendor/' + name))
-  .join('\n');
 const viewerTemplate = read('app/shell.html').replace(
   '<!--NOTICES-->',
-  () => '<!--\n' + credits.replaceAll('--', '–') + '\n-->'
+  () => noticeMarkup(atlasNotices(base))
 );
 const bundle =
   '(()=>{\n' +

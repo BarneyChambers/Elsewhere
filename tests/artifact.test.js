@@ -1,3 +1,4 @@
+import { noticeMarkup, verifyNotices } from '../tools/notices.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { artifact, compareBuilds, verifyArtifact, inventory } from '../tools/artifact.mjs';
@@ -41,4 +42,16 @@ test('independent build receipts must match content, generator, format, source a
       assert.throws(() => compareBuilds(receipt, { ...receipt, [key]: 'different' }), new RegExp(key));
   }
   assert.throws(() => compareBuilds({}, {}), /source/);
+});
+
+test('offline notices preserve punctuation and render contributed text as text', () => {
+  const entries = [['Font <A>', 'A & B -- </pre><script>'], ['Clipper', 'Exact licence']];
+  const html = noticeMarkup(entries);
+  assert.ok(html.includes('Font &lt;A&gt;'));
+  assert.ok(html.includes('A &amp; B -- &lt;/pre&gt;&lt;script&gt;'));
+  assert.ok(!html.includes('<script>'));
+  verifyNotices(Buffer.from(html), entries);
+  assert.throws(() => verifyNotices(html.replace('Exact', 'Short'), entries), /notices/);
+  assert.throws(() => noticeMarkup([...entries, entries[0]]), /duplicate/);
+  assert.throws(() => noticeMarkup([['Test', ' ']]), /Empty/);
 });

@@ -5,6 +5,7 @@ import { existsSync, readFileSync, readdirSync, mkdirSync, writeFileSync } from 
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { git } from './pair.mjs';
+import { atlasNotices, verifyNotices } from './notices.mjs';
 
 export const sha256 = data => createHash('sha256').update(data).digest('hex');
 
@@ -79,7 +80,9 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
     const details = atlasDetails(root, GENERATOR_ID, SAVE_SCHEMA);
     if (!/^[a-f0-9]{40,64}$/.test(details.source)) throw Error('A clean Git checkout is required.');
     const receipt = json(join(root, 'dist/atlas-manifest.json'));
-    verifyArtifact(receipt, details, readFileSync(join(root, 'Elsewhere.html')));
+    const html = readFileSync(join(root, 'Elsewhere.html'));
+    verifyArtifact(receipt, details, html);
+    verifyNotices(html, atlasNotices(root));
     console.log('Verified Elsewhere.html', receipt.sha256);
   }
 }

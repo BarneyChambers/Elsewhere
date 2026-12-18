@@ -267,7 +267,7 @@ Check the identity of the generator before restoring a world. Clip a district, p
 - **Source** [saves](src/saves.js) · [revision](src/revision.js) · [export](src/export.js) · [multiplayer identity and sectors](src/world-contract.js)
 - **Tests** [world contract](tests/world-contract.test.js)
 - **Tests** [exports](tests/exports.test.js) · [saves](tests/saves.test.js) · [world-files.cjs](tests/world-files.cjs)
-- **Tools** [identity](tools/identity.mjs) · [artifact](tools/artifact.mjs) · [export](tools/export.mjs) · [feature-inventory](tools/feature-inventory.mjs) · [turn-xml.py](tools/turn-xml.py) · [carto/Dockerfile](carto/Dockerfile) · [carto/draw.mjs](carto/draw.mjs) · [carto/mapnik_render.py](carto/mapnik_render.py) · [carto/render.sh](carto/render.sh)
+- **Tools** [identity](tools/identity.mjs) · [artifact](tools/artifact.mjs) · [offline notices](tools/notices.mjs) · [export](tools/export.mjs) · [feature-inventory](tools/feature-inventory.mjs) · [turn-xml.py](tools/turn-xml.py) · [carto/Dockerfile](carto/Dockerfile) · [carto/draw.mjs](carto/draw.mjs) · [carto/mapnik_render.py](carto/mapnik_render.py) · [carto/render.sh](carto/render.sh)
 - **Docs** [carto/README.md](carto/README.md) · [OSM-and-generation.md](docs/OSM-and-generation.md) · [feature-inventory.json](docs/feature-inventory.json) · [carto-layers.csv](docs/carto-layers.csv)
 
 ### Release and pairing

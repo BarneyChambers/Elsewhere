@@ -1738,3 +1738,19 @@ body.clean #scale {
 #share-view button { padding: 10px 16px; border-radius: 7px; background: var(--wash); }
 #share-view #share-copy { background: var(--green); color: white; }
 #share-url { width: 100%; font: 14px/1.5 monospace; padding: 10px; resize: vertical; overflow-wrap: anywhere; }
+
+.licence-list {
+  margin-top: 12px;
+}
+.licence-list summary {
+  cursor: pointer;
+  padding: 7px 0;
+}
+.licences pre {
+  max-height: 45vh;
+  overflow: auto;
+  font: 13px/1.55 monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
