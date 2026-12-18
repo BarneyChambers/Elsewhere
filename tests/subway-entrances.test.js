@@ -3,10 +3,49 @@ import assert from 'node:assert/strict';
 import { World, route, extract, toGeoJSON, toOSM } from '../src/index.js';
 import { metroLayout } from '../src/metro.js';
 import { renderMap } from '../src/render.js';
-import { centerBox, contains, dist, point, segDist2 } from '../src/math.js';
+import { bounds, centerBox, contains, dist, Grid, line, point, rectangle, segDist2 } from '../src/math.js';
+import { subwayEntrance } from '../src/detail.js';
 import { land } from '../src/terrain.js';
 
 const seed = 'Survey-5e84131d';
+test('a completely obstructed site never reuses a rejected kerb or cuts an unsurveyed shaft', () => {
+  const w = new World('Halcyon'), centre = [0, 0];
+  const stop = point('metro/stop', centre, { ref: 'M1' });
+  const street = line('lane', [[-80,30],[80,30]], { highway:'residential' });
+  const obstacles = new Grid(40), reserve = rectangle(centre, [1,0], 450, 450);
+  obstacles.add(bounds(reserve), { area: reserve, buffer: bounds(reserve) });
+  assert.equal(subwayEntrance(w, stop, [street], obstacles, [], () => true).exit, null);
+  assert.equal(subwayEntrance(w, stop, [street], new Grid(40), [], () => false).exit, null);
+  assert.ok(subwayEntrance(w, stop, [street], new Grid(40), [], () => true).walk);
+});
+
+test('six previously detached pavilions have public links in both directions across cropped windows', () => {
+  const worlds = new Map();
+  for (const [name, id, centre] of [
+    ['Halcyon','p0/0/0/underworld/6/stop20',[3223.464,2403.261]],
+    [seed,'p0/0/0/underworld/8/stop12',[-8540.95,-12489.61]],
+    [seed,'p0/0/0/underworld/9/stop16',[-19978.14,4452.76]],
+    [seed,'p0/0/0/underworld/14/stop11',[-1676.81,5012.65]],
+    [seed,'p0/0/0/underworld/19/stop1',[2390.1,-17007.25]],
+    ['tidal-5','bay/metro/transit3.1/stop30',[47852.48,320497.82]]
+  ]) {
+    if (!worlds.has(name)) worlds.set(name,new World(name));
+    const w = worlds.get(name);
+    const s = w.query(centerBox(centre,1),19).find(f => f.underworld?.id === id).underworld;
+    assert.ok(dist(s.entry, s.centre) <= 170);
+    const approach = p => w.query(centerBox(p,1),19).find(f => f.id === id + '/approach');
+    const walk = approach(s.entry);
+    assert.ok(walk?.roadAnchor,id);
+    assert.deepEqual(walk.p[0],s.entry);
+    assert.deepEqual(approach(walk.p.at(-1)),walk);
+    for (const [a,b] of [[walk.roadAnchor,s.entry],[s.entry,walk.roadAnchor]]) {
+      const trip = route(w,a,b,{mode:'walk',maxSnap:0.01});
+      assert.ok(trip?.ways.includes(walk.id),id);
+      assert.ok(dist(trip.p[0],a)<0.01 && dist(trip.p.at(-1),b)<0.01);
+    }
+  }
+});
+
 test('subway entrances use nearby public streets and preserve underground stations and surface trains', () => {
   const w = new World(seed),
     model = metroLayout(w, w.home);

@@ -84,7 +84,7 @@ import { splitBridges, lakesideStreets, physicalMainlines, mainlineTurnouts } fr
 import {
   streetDetails,
   busPlatforms,
-  entranceRadius,
+  stationReach,
   riverWalks,
   stationPassage,
   passageRadius
@@ -982,7 +982,7 @@ export class World {
       trunks = transport(this, surroundings, tier, !opts.display || z >= 8, z === 7 && !opts.poisOnly);
     const walkPoints = z >= 13 && opts.roadsOnly && opts.walkAccess && opts.accessPoints;
     const stationBox = walkPoints || (z >= 17 && !opts.poisOnly && !opts.roadsOnly)
-      ? pad(b, entranceRadius + 48) : null;
+      ? pad(b, stationReach + 35) : null;
     const subways = [];
     const passages = [],
       passageBox = (z >= 14 || opts.walkAccess) && !opts.poisOnly ? pad(b, passageRadius) : null;
@@ -1009,9 +1009,17 @@ export class World {
           if (passageBox) for (const f of layout.stops) if (inside(f.p[0], passageBox)) passages.push(f);
         }
       }
-    // Keep the opposite side of a subway station available when only its
-    // entrance lies in this crop. Ward and section buffers surround this box.
-    const streetBox = subways.length ? stationBox : b;
+    // Populate the actual stops as well as the crop. Wards already add a
+    // 210 m halo. Include the remainder around each centre, even when the
+    // request touches just the opposite end of a long surface link.
+    const streetBox = b.slice();
+    for (const { station } of subways) {
+      const r = centerBox(station.centre, stationReach + 16 - 210);
+      for (let i = 0; i < 2; i++) {
+        streetBox[i] = Math.min(streetBox[i], r[i]);
+        streetBox[i + 2] = Math.max(streetBox[i + 2], r[i + 2]);
+      }
+    }
     const sites = z >= 9 ? facilitiesIn(this, pad(b, 1850)) : [];
     for (const campus of sites) {
       for (const f of campus.features) append(f);

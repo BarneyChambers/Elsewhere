@@ -29,7 +29,7 @@ import {
 import { distinctName } from './names.js';
 import { land } from './terrain.js';
 import { railwayBranches, railwaySurvey, clearRailwayAccess } from './railway-survey.js';
-import { entranceRadius, subwayEntrance } from './detail.js';
+import { stationReach, subwayEntrance } from './detail.js';
 import { metroLayout } from './metro.js';
 
 const undergroundColours = [
@@ -248,7 +248,7 @@ function undergroundGeometry(w, t, { routes, stations, demand }) {
     Object.assign(s, { year, style: pick(styles, key, 4), capacity, history, u: s.platforms[0].u });
     const f = point(s.id, s.centre, { railway: 'station', station: 'subway', subway: 'yes', public_transport:'station', name: s.name, ref: s.lines[0].ref, layer: '-2' });
     if (s.id.startsWith(t.id + '/underworld/')) features.push(f);
-    index.add(centerBox(s.centre, 218), { stop: f, station: s });
+    index.add(centerBox(s.centre, stationReach + 35), { stop: f, station: s });
   }
   const network = { id: t.id + '/underworld', version: UNDERWORLD_VERSION, stations, lines, tunnels, demand };
   return { features, index, survey, network, colours: new Map(lines.map(l => [l.id, l.colour])) };
@@ -279,7 +279,7 @@ export function undergroundWindow(w, t, box, zoom, stationBox, append, stations,
   if (walkPoints) {
     const stops = new Set();
     for (const p of walkPoints) {
-      const reach = centerBox(p, entranceRadius + 35);
+      const reach = centerBox(p, stationReach + 35);
       for (const f of plan.index.query(bounds([p])))
         if (f.station && inside(f.station.centre, reach)) stops.add(f);
     }
@@ -310,18 +310,20 @@ export function undergroundEntrance(w, { plan, station, stop }, roads, corridors
   solver.station(station);
   const { exit, walk } = subwayEntrance(w, stop, roads, corridors, plans,
     p => clearRailwayAccess(plan, station, p) && w.groundAt(...p) - station.y >= 12);
-  const entry = exit.p[0];
-  const s = { ...station, entry, ground: w.groundAt(...entry) };
-  exit.underworld = { version: UNDERWORLD_VERSION, kind: 'entrance', station: s };
-  exit.tags.name = station.name;
-  append(exit);
+  const entry = exit?.p[0];
+  const s = { ...station, ...(entry ? { entry } : { access: 'no_street' }), ground: w.groundAt(...(entry ?? station.centre)) };
+  if (exit) {
+    exit.underworld = { version: UNDERWORLD_VERSION, kind: 'entrance', station: s };
+    exit.tags.name = station.name;
+    append(exit);
+  }
   if (walk) append(line(s.id + '/approach', walk.path,
     { highway: 'footway', foot: 'yes', vehicle: 'no', surface: 'paving_stones' },
     { detail: 17, roadAnchor: walk.anchor }));
   const platform = point(s.id + '/platforms', s.centre, {
     public_transport: 'platform', location: 'underground', layer: '-2', ref: s.lines[0].ref
   }, { underworld: s, structure: { start: s.y } });
-  platform.box = pad(bounds([s.centre, entry]), 48);
+  platform.box = pad(bounds(entry ? [s.centre, entry] : [s.centre]), 48);
   append(platform);
 }
 export function undergroundDiagram(w, t) {

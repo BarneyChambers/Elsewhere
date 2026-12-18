@@ -338,8 +338,10 @@ export function nearby(world, origin, query = '', options = {}) {
                 !searchText(t.cuisine).split(';').includes(term)
       )
         continue;
+      const entrance = stopEntrance(world, f);
+      if (!entrance && t.railway === 'station' && t.station === 'subway') continue;
       const p =
-        stopEntrance(world, f) ||
+        entrance ||
         f.arrival ||
         f.abbey?.door ||
         f.abbey?.centre ||
