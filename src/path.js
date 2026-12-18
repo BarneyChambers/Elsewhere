@@ -2,6 +2,7 @@ import { key, dist, dist2, pad, bounds, nearest } from './math.js';
 import { levelAt, motorwayConflict, nodeLines, walkConnection } from './topology.js';
 import { accessibleGrade, cycleSpeed, pathBarriers, streetMode, travelDirection } from './travel-modes.js';
 import { structureAt } from './grade.js';
+import { destinationAccess, postedSpeed } from './traffic-rules.js';
 
 export class Heap {
   constructor() {
@@ -41,7 +42,7 @@ export class Heap {
 export function roadGraph(features, options = {}) {
   return routingGraph(features,options,false);
 }
-function routingGraph(features, { mode = 'drive', noded = false, groundAt }, deferGrade) {
+function routingGraph(features, { mode = 'drive', noded = false, groundAt, avoidTolls = false }, deferGrade) {
   mode = streetMode(mode);
   const accessible = mode === 'wheelchair', cycle = mode === 'cycle', walk = mode === 'walk' || accessible;
   const barriers = pathBarriers(features,mode), platforms = [];
@@ -50,7 +51,7 @@ function routingGraph(features, { mode = 'drive', noded = false, groundAt }, def
     const t = f.tags;
     if (f.kind !== 'line' || !t.highway) return false;
     if (accessible && (f.boarding || f.roadAnchor)) platforms.push(f.p.at(f.boardingEnd ? -1 : 0));
-    return travelDirection(t,mode) != null;
+    return travelDirection(t,mode,avoidTolls) != null;
   });
   if ((walk || cycle) && !noded) for (const [i, f] of usable.entries()) usable[i] = walkConnection(f);
   const spacers = (walk || cycle) && !noded ? features.filter(f => f.kind === 'point' && f.tags.barrier === 'kerb') : [];
@@ -59,7 +60,7 @@ function routingGraph(features, { mode = 'drive', noded = false, groundAt }, def
     lookup = new Map(),
     edges = [],
     controlled = new Map(),
-    fastEdges = [];
+    fastEdges = [], localEdges = [];
   let slips = false;
   function idOf(p, f) {
     const level = levelAt(f, p);
@@ -75,8 +76,10 @@ function routingGraph(features, { mode = 'drive', noded = false, groundAt }, def
       motorway = kind === 'motorway' || kind === 'motorway_link';
     if (motorway) controlled.set(f.id, kind);
     if (kind === 'motorway_link') slips = true;
-    const dir = walk ? 0 : travelDirection(f.tags,mode);
-    const speed = accessible ? 3.6 : walk ? 4.8 : cycle ? cycleSpeed(f.tags) : Number(f.tags.maxspeed) || 30;
+    const dir = walk ? 0 : travelDirection(f.tags,mode,avoidTolls);
+    const speed = accessible ? 3.6 : walk ? 4.8 : cycle ? cycleSpeed(f.tags) : postedSpeed(f.tags,dir < 0) || 30;
+    const reverse = walk || cycle || dir ? speed : postedSpeed(f.tags,true) || 30;
+    const limited = mode === 'drive' && destinationAccess(f.tags);
     if (cycle) factors[f.id] = 18 / speed;
     for (let i = 1; i < f.p.length; i++) {
       const from = f.p[i-1], to = f.p[i];
@@ -91,6 +94,8 @@ function routingGraph(features, { mode = 'drive', noded = false, groundAt }, def
           : horizontal;
       const one = dir !== 0;
       edges.push({ a, b, metres: len, seconds: (len * 3.6) / speed, oneway: one, way: f.id });
+      if (limited) localEdges.push(edges.at(-1));
+      if (reverse !== speed) edges.at(-1).reverseSeconds = len * 3.6 / reverse;
       if (f.stratum) edges.at(-1).level = f.stratum.level;
       if (walk && (f.boarding || f.roadAnchor)) {
         // Mainline walks were surveyed from the town towards the train.
@@ -110,22 +115,51 @@ function routingGraph(features, { mode = 'drive', noded = false, groundAt }, def
         nodes[b].next.push([a,len,f.id,undefined,check]);
       } else {
         nodes[a].next.push([b, len, f.id]);
-        if (!one) nodes[b].next.push([a, len, f.id]);
+        if (!one) nodes[b].next.push(reverse === speed ? [a, len, f.id] : reverseLeg(edges.at(-1),a,len));
       }
     }
   }
   const graph = { nodes, edges };
+  if (localEdges.length) graph.localWays = localRoadGroups(localEdges);
   if (cycle || accessible) graph.mode = mode;
   if (cycle) graph.factors = factors;
   if (platforms.length) graph.platforms = platforms;
   if (slips) graph.turns = motorwayTurns(nodes, controlled, fastEdges);
   return graph;
 }
+
+// A customer driveway can have several connected branches. A driver
+// may reach a destination on one of them without cutting across a
+// different private forecourt to reach the next public road.
+function localRoadGroups(edges) {
+  const parent = new Map(), groups = Object.create(null);
+  function root(i) {
+    let head = i;
+    while (parent.has(head)) head = parent.get(head);
+    if (head !== i) parent.set(i,head);
+    return head;
+  }
+  for (const {a,b} of edges) {
+    const start = root(a), end = root(b);
+    if (start !== end) parent.set(start,end);
+  }
+  for (const {a,way} of edges) groups[way] = root(a);
+  return groups;
+}
+
+// The optional sixth arc value is already timed for this direction.
+// Retain the compact three-value rows everywhere both limits agree.
+function reverseLeg(edge,to,metres,opposite) {
+  const leg = [to,metres,edge.way,opposite];
+  if (edge.reverseSeconds != null) leg.push(null,edge.reverseSeconds * metres / edge.metres);
+  return leg;
+}
 // The live graph indexes each junction and incoming approach with Maps.
 // JSON would silently drop those entries and allow prohibited slip turns.
 export function toStreets({ features, bounds, seed, version, generatorId }) {
-  const { nodes, edges, turns } = roadGraph(features, { noded: true });
+  const { nodes, edges, turns, localWays } = roadGraph(features, { noded: true });
   const file = { units: 'm', seed, bounds, version, generatorId, nodes, edges };
+  if (localWays) file.localWays = localWays;
   if (turns) {
     file.turns = {
       states: turns.states,
@@ -195,16 +229,24 @@ function snapCandidates(graph, p, limit, level) {
   // A platform removed by a gradient or access check cannot borrow a
   // convenient street several metres away, even with a generous map snap.
   if (graph.platforms?.some(q => dist2(q,p) < 0.05**2)) return [];
-  // Keep an exact track or pavement selection on that route.
-  if (candidates.length && (graph.indoor || (graph.mode && candidates[0].d <= 0.05)))
-    limit = Math.min(limit,candidates[0].d + 0.02);
+  // An exact click on a one-way street, track or pavement cannot
+  // borrow an adjacent road to evade the signed direction.
+  const first = candidates[0];
+  if (!first) return [];
+  if (graph.indoor || ((graph.mode || first.e.oneway) && first.d <= 0.05))
+    limit = Math.min(limit,first.d + 0.02);
   // A neighbouring slip can lie within the normal fallback distance.
   // Never snap an on-carriageway endpoint onto it to evade a turn ban.
-  const first = candidates[0];
   const ways = graph.turns?.ways;
-  if (first?.d < 1 && ways && (ways instanceof Map ? ways.has(first.e.way) : Object.hasOwn(ways, first.e.way)))
+  if (first.d < 1 && ways && (ways instanceof Map ? ways.has(first.e.way) : Object.hasOwn(ways, first.e.way)))
     limit = Math.min(limit, first.d + 0.02);
-  return candidates.filter(c => c.d <= limit).slice(0, 5);
+  const groups = graph.localWays;
+  // At a shared entrance the public road wins the tie. Adding the
+  // driveway first to the query must never grant drive-through access.
+  const local = groups && !candidates.some(c => c.d <= first.d + 0.02 && !Object.hasOwn(groups,c.e.way))
+    ? groups[first.e.way] : undefined;
+  return candidates.filter(c => c.d <= limit &&
+    (!groups || !Object.hasOwn(groups,c.e.way) || groups[c.e.way] === local)).slice(0, 5);
 }
 function routeBetween(graph, start, end) {
   const { nodes, turns } = graph,
@@ -219,12 +261,12 @@ function routeBetween(graph, start, end) {
   // A partial first or last edge still has a direction. At a zero-length
   // snap on the junction itself there is no approach to constrain.
   arcs.push([first.b, cost(first, start.at), first.way, first.a]);
-  if (!first.oneway || start.at < 0.0001) arcs.push([first.a, start.at, first.way, first.b]);
+  if (!first.oneway || start.at < 0.0001) arcs.push(reverseLeg(first,first.a,start.at,first.b));
   incoming.set(last.a, [target, end.at, last.way, last.b]);
   if (!last.oneway || cost(last, end.at) < 0.0001)
-    incoming.set(last.b, [target, cost(last, end.at), last.way, last.a]);
+    incoming.set(last.b, reverseLeg(last,target,cost(last,end.at),last.a));
   if (first === last && (!first.oneway || start.at <= end.at))
-    arcs.push([target, Math.abs(end.at - start.at), first.way]);
+    arcs.push(start.at > end.at ? reverseLeg(first,target,start.at-end.at) : [target,end.at-start.at,first.way]);
   const vertex = i => (i < nodes.length ? i : turns.states[i - nodes.length].at);
   const at = i => (i === source ? start.p : i === target ? end.p : nodes[vertex(i)].p);
   const best = new Float64Array(n + 2).fill(Infinity),
@@ -235,7 +277,10 @@ function routeBetween(graph, start, end) {
   const closed = new Uint8Array(n + 2),
     open = new Heap(),
     way = [];
-  function visit(a, [b, len, id, opposite, check]) {
+  let reverseTime;
+  const groups = graph.localWays;
+  function visit(a, [b, len, id, opposite, check, seconds]) {
+    if (groups && Object.hasOwn(groups,id) && groups[id] !== groups[first.way] && groups[id] !== groups[last.way]) return;
     if (turns && len > 0.0001) {
       if (
         a >= nodes.length &&
@@ -253,6 +298,8 @@ function routeBetween(graph, start, end) {
     const next = best[a] + len * (graph.factors?.[id] ?? 1);
     if (closed[b] || best[b] <= next || (check && !check())) return;
     parent[b] = a;
+    if (seconds != null) (reverseTime ??= new Map()).set(b,seconds);
+    else reverseTime?.delete(b);
     if (len > 0.0001) way[b] = id;
     else way[b] = null;
     best[b] = next;
@@ -270,12 +317,14 @@ function routeBetween(graph, start, end) {
         ways = [],
         sections = graph.indoor ? [] : null,
         distances = new Map();
+      let seconds = 0;
       for (let i = a; i !== -1; i = parent[i]) {
         const q = at(i);
         if (!path.length || dist2(q, path.at(-1)) > 1e-10) path.push(q);
         if (way[i]) {
           if (way[i] !== ways.at(-1)) ways.push(way[i]);
-          distances.set(way[i], (distances.get(way[i]) || 0) + travelled[i] - travelled[parent[i]]);
+          if (reverseTime?.has(i)) seconds += reverseTime.get(i);
+          else distances.set(way[i], (distances.get(way[i]) || 0) + travelled[i] - travelled[parent[i]]);
           // Retain both ends of a vertical lift even when the ordinary
           // map trace correctly collapses their identical coordinates.
           if (sections) sections.push({ way: way[i], a: at(parent[i]), b: q, metres: travelled[i] - travelled[parent[i]] });
@@ -283,7 +332,6 @@ function routeBetween(graph, start, end) {
       }
       // A snap can begin or end mid-edge. Charge only the distance
       // actually traversed, at the speed of that direction and mode.
-      let seconds = 0;
       for (const e of graph.edges) {
         if (!distances.size) break;
         if (!distances.has(e.way)) continue;
@@ -318,7 +366,7 @@ export function route(
   world,
   start,
   end,
-  { mode = 'drive', buffer = 1300, maxSnap = 650, startLevel = 0, endLevel = 0 } = {}
+  { mode = 'drive', buffer = 1300, maxSnap = 650, startLevel = 0, endLevel = 0, avoidTolls = false } = {}
 ) {
   if (!Number.isFinite(buffer) || buffer <= 0) throw new RangeError('Expected a positive search buffer');
   mode = streetMode(mode);
@@ -328,7 +376,7 @@ export function route(
     const b = pad(bounds([start, end]), margin);
     const graph = routingGraph(
       world.query(b, 13, { roadsOnly: true, accessPoints: [start, end], walkAccess: mode !== 'drive', activeTravel }),
-      { mode, groundAt },
+      { mode, groundAt, avoidTolls },
       true
     );
     const result = pathfind(graph, start, end, { maxSnap, startLevel, endLevel });

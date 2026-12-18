@@ -1,6 +1,6 @@
 import { add, segDist2, centerBox, clamp, dist, dot, hits, key, lerp, normal, pad, sub, unit } from './math.js';
 import { levelAt, motorwayConflict, nodeLines } from './topology.js';
-import { approaches, direction, driveable, roadWidth } from './traffic-rules.js';
+import { approaches, direction, driveDirection, destinationAccess, postedSpeed, roadWidth } from './traffic-rules.js';
 import { vergeSurvey } from './street-parking.js';
 import { structureAt } from './grade.js';
 
@@ -105,7 +105,8 @@ export function streetPatch(features, box) {
     if (f.kind !== 'line' || !h || ['private', 'customers', 'no', 'destination'].includes(t.access)) continue;
     // Only the public loops at a terminal distributor carry through
     // traffic. Service yards and car-park aisles remain off the network.
-    if (driveable(t) && (roadRanks[h] || (h==='service' && f.rotary?.kind==='feeder'))) roads.push(f);
+    if (driveDirection(t) != null && !destinationAccess(t) &&
+        (roadRanks[h] || (h==='service' && f.rotary?.kind==='feeder'))) roads.push(f);
     else if ((h === 'pedestrian' || h === 'footway') && t.foot !== 'no' && !f.boarding) paths.push(f);
   }
   for (const node of signals) {
@@ -119,10 +120,15 @@ export function streetPatch(features, box) {
     for (const f of nodeLines(lines, { limit: box }).lines) {
       const t = f.tags,
         h = t.highway,
-        one = walk ? 0 : direction(t);
-      const kph = walk ? 5 : clamp(+t.maxspeed || roadDefaults[h] || 30, 5, 140);
+        one = walk ? 0 : driveDirection(t);
+      const kph = walk ? 5 : clamp(postedSpeed(t,one < 0) || roadDefaults[h] || 30, 5, 140);
+      const reverseKph = walk || one ? kph : clamp(postedSpeed(t,true) || roadDefaults[h] || 30, 5, 140);
       const width = walk ? 1.7 : roadWidth(t) || 6.2;
-      const offset = walk || one ? 0 : width < 5 ? 0.58 : width * (+t.lanes >= 4 ? 0.32 : 0.235);
+      // A ban in one direction does not move the paint. Only a true
+      // single-lane one-way street runs down the geometric centre.
+      const single = direction(t) && !(+t.lanes > 1);
+      const divided = +t.lanes >= 4 || (+t.lanes === 3 && (t['lanes:forward'] || t['lanes:backward']));
+      const offset = walk || single ? 0 : width < 5 ? 0.58 : width * (divided ? 0.32 : 0.235);
       for (let j = 1; j < f.p.length; j++) {
         const pair = clippedLane(f.p[j - 1], f.p[j], box);
         if (!pair) continue;
@@ -130,6 +136,7 @@ export function streetPatch(features, box) {
           la = levelAt(f, a),
           lb = levelAt(f, b);
         const line = { a, b, way: f.id, h, kph, width, offset, one };
+        if (kph !== reverseKph) line.reverseKph = reverseKph;
         if (t.name || t.ref) line.name = t.name || t.ref;
         if (walk) line.walk = true;
         if (walk && t.footway === 'sidewalk' && !t.bridge && !t.tunnel && !+t.layer) {
@@ -235,7 +242,7 @@ export class StreetNetwork {
           u,
           n: normal(u),
           len: dist(from.p, to.p),
-          limit: lane.kph / 3.6,
+          limit: (rev ? lane.reverseKph ?? lane.kph : lane.kph) / 3.6,
           offset: lane.offset,
           width: lane.width,
           priority: roadRanks[lane.h] || 0,

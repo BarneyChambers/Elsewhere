@@ -1,7 +1,7 @@
 // Rules shared by the interactive planner and the sector worker. Keep a
 // pedal bicycle distinct from a motorbike, including on one-way streets.
 import { bounds, dist, Grid, intersection, lerp, pad, segDist2 } from './math.js';
-import { direction, driveable } from './traffic-rules.js';
+import { direction, driveDirection } from './traffic-rules.js';
 import { levelAt } from './topology.js';
 import { structureAt } from './grade.js';
 
@@ -58,8 +58,9 @@ function pedalDirection(t) {
 }
 
 // Undefined excludes a street. Zero means it is usable in both directions.
-export function travelDirection(t,mode) {
-  if (mode === 'drive') return driveable(t) ? direction(t) : undefined;
+export function travelDirection(t,mode,avoidTolls = false) {
+  if (t.highway === 'construction' || t.highway === 'proposed') return;
+  if (mode === 'drive') return driveDirection(t,avoidTolls);
   if (t.highway === 'motorway' || t.highway === 'motorway_link') return;
   if (mode === 'cycle') return pedalDirection(t);
   if (prohibited.has(t.foot) || t.access === 'private' || (t.access === 'no' && t.foot !== 'yes')) return;

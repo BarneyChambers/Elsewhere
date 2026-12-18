@@ -21,6 +21,10 @@ Displayed times include the connecting paths, time aboard and an average wait of
 | Cycle | Quickest estimated ride | Bicycle access, contraflow signs and one-way traffic |
 | Step-free | Shortest accessible path | Kerbs, gradients, surface, width, stairways and pedestrian access |
 
+Drive uses the posted speed in the direction of travel to estimate time. The estimate includes the part of the first and last streets you actually use. An unsigned link uses 30 km/h. The planner permits arrival or departure on a connected group of customer or destination streets. It excludes through journeys across those yards. A point on their junction with the public road counts as a public endpoint. Passing traffic stays out of the yards.
+
+In the JavaScript API, pass `{ avoidTolls: true }` to `route` or `roadGraph` to exclude signed toll directions for a car. This applies to tagged source data. The generated world currently has no toll roads, toll prices or toll collection. Street JSON retains the rules used to make the graph, including different travel times in each direction and destination groups.
+
 A bicycle may use an explicitly signed shared path. A footpath requiring dismounting is unavailable as a riding link. Motorways, motorway slips, motor roads and private land are excluded. Protected tracks have an estimated speed of 18 km/h. Ordinary streets use 16 km/h and busy traffic lanes use 13 km/h. Rough surfaces, narrow tracks and lower posted limits can slow a journey. A longer protected ride can save time. The displayed distance always measures the chosen route.
 
 Step-free journeys use 3.6 km/h on level and gently sloping paths. The planner rejects known gaps narrower than 90 cm, raised kerbs, lips over 2 cm, grades over 5%, unsuitable surfaces and stops marked as having limited access. It avoids the carriageway on busy routes. A dropped kerb can join the paths on either side of a marked crossing. Route estimates describe the generated paths and their sampled heights. A missing measurement remains unknown.

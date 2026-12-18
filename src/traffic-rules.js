@@ -31,20 +31,54 @@ export function roadWidth(t) {
   return carriagewayWidths[h] ?? (n === 2 ? 7.1 : undefined);
 }
 
-// Both the public router and the traffic planner start here. The latter
-// also avoids destination-only entrances and the last metres of driveways.
-export function driveable(t) {
-  return (
-    t.highway &&
-    t.motor_vehicle !== 'no' &&
-    t.vehicle !== 'no' &&
-    t.access !== 'private' &&
-    t.access !== 'no' &&
-    !['cycleway', 'path', 'footway', 'pedestrian', 'steps', 'track', 'elevator'].includes(t.highway)
-  );
-}
 export const direction = t =>
-  t.oneway === '-1' ? -1 : t.oneway === 'yes' || t.oneway === '1' || t.oneway === 'true' ? 1 : 0;
+  t.oneway === '-1' ? -1 :
+  t.oneway === 'yes' || t.oneway === '1' || t.oneway === 'true' ||
+    (t.oneway == null && t.junction === 'roundabout') ? 1 : 0;
+
+const nonMotor = new Set(['cycleway','path','footway','pedestrian','steps','track','elevator','construction','proposed']);
+const denyMotor = access => access === 'no' || access === 'private';
+const localMotor = access => access === 'destination' || access === 'customers';
+export function destinationAccess(t) {
+  return localMotor(t.access) || localMotor(t.vehicle) || localMotor(t.motor_vehicle) || localMotor(t.motorcar);
+}
+export function roadToll(t, reverse = false) {
+  const value = t[reverse ? 'toll:backward' : 'toll:forward'] ?? t['toll:motorcar'] ?? t.toll;
+  return value === 'yes' || value === '1' || value === 'true';
+}
+export function postedSpeed(t, reverse = false) {
+  const value = Number(t[reverse ? 'maxspeed:backward' : 'maxspeed:forward'] ?? t.maxspeed);
+  if (Number.isFinite(value) && value > 0) return value;
+}
+
+// Sign follows the stored geometry. Zero admits both directions. An
+// explicit directional restriction cannot open an otherwise private way.
+export function driveDirection(t, avoidTolls = false) {
+  if (!t.highway || nonMotor.has(t.highway) || denyMotor(t.access) || denyMotor(t.vehicle) ||
+      denyMotor(t.motor_vehicle) || denyMotor(t.motorcar)) return;
+  const one = direction(t);
+  const forward = one >= 0 && !denyMotor(t['access:forward']) && !denyMotor(t['vehicle:forward']) &&
+    !denyMotor(t['motor_vehicle:forward']) && !denyMotor(t['motorcar:forward']) &&
+    Number(t['lanes:forward']) !== 0 && !(avoidTolls && roadToll(t));
+  const reverse = one <= 0 && !denyMotor(t['access:backward']) && !denyMotor(t['vehicle:backward']) &&
+    !denyMotor(t['motor_vehicle:backward']) && !denyMotor(t['motorcar:backward']) &&
+    Number(t['lanes:backward']) !== 0 && !(avoidTolls && roadToll(t,true));
+  return forward ? reverse ? 0 : 1 : reverse ? -1 : undefined;
+}
+export const driveable = t => driveDirection(t) != null;
+
+// An odd unassigned centre lane never counts as a through lane twice.
+export function travelLanes(t, reverse = false) {
+  const one = driveDirection(t);
+  if (one == null || (reverse ? one > 0 : one < 0)) return 0;
+  const explicit = Number(t[reverse ? 'lanes:backward' : 'lanes:forward']);
+  if (Number.isInteger(explicit) && explicit > 0) return explicit;
+  const n = Number(t.lanes);
+  if (!Number.isInteger(n) || n < 1) return 1;
+  if (direction(t)) return n;
+  const other = Number(t[reverse ? 'lanes:forward' : 'lanes:backward']);
+  return Number.isInteger(other) && other >= 0 && other < n ? n - other : Math.max(1, Math.floor(n / 2));
+}
 
 export const lights = { slot: 12, amber: 8.75, clearance: 10.95, shift: 0.37 };
 export function aspect(timing, seconds) {
@@ -63,7 +97,8 @@ export function approaches(node, roads) {
   for (const origin of node.controls || node.p) {
     for (const f of roads) {
       const t = f.tags;
-      if (f.kind !== 'line' || !driveable(t) || t.bridge || t.tunnel) continue;
+      const one = driveDirection(t);
+      if (f.kind !== 'line' || one == null || t.bridge || t.tunnel) continue;
       const w = (roadWidth(t) ?? 6.2) / 2;
       if (w > 15) continue;
       for (let i = 1; i < f.p.length; i++) {
@@ -72,7 +107,7 @@ export function approaches(node, roads) {
         if (segDist2(origin, a, b) > 0.09 ** 2) continue;
         for (const end of [a, b]) {
           const span = dist(origin, end);
-          if (span < 0.25 || (direction(t) === 1 && end === b) || (direction(t) === -1 && end === a)) continue;
+          if (span < 0.25 || (one === 1 && end === b) || (one === -1 && end === a)) continue;
           const u = unit(sub(end, origin));
           if (
             node.controls?.some(

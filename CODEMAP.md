@@ -235,7 +235,7 @@ Align roads and railway lines through hills, bays, bends and motorway interchang
 - **Tests** [rooms and floor changes](tests/indoor.test.js) · [S1 and tower surveys](tests/public-floors.test.js)
 - **Tests** [park stands](tests/park-stands.test.js) · [riding and walking](tests/cycle-parking.test.js) · [ride to work](tests/cycle-commute.test.js) · [ride to a ferry or train](tests/cycle-transit.test.js)
 - **Tests** [service changes](tests/journey.test.js) · [passenger enquiries](tests/passenger-services.test.js)
-- **Tests** [cycle and step-free routes](tests/travel-modes.test.js) · [pavement connections](tests/active-streets.test.js)
+- **Tests** [directional speeds, access, lanes and tolls](tests/drive-rules.test.js) · [cycle and step-free routes](tests/travel-modes.test.js) · [pavement connections](tests/active-streets.test.js)
 - **Docs** [journey planning](docs/Journeys.md)
 - **Source** [street network](src/traffic-network.js) · [street life](src/street-life.js) · [clearance](src/street-clearance.js) · [demand](src/street-demand.js) · [parking](src/street-parking.js) · [street archive](src/street-archive.js)
 - **Tests** [traffic network](tests/traffic-network.test.js) · [street life](tests/street-life.test.js) · [traffic](tests/traffic.test.js) · [road repairs](tests/road-repairs.test.js)
