@@ -201,7 +201,7 @@ function clearStationApproach(w, centre, p, plans, corridors) {
     }
   return true;
 }
-export function subwayEntrance(w, station, roads, corridors, plans) {
+export function subwayEntrance(w, station, roads, corridors, plans, clearBelow) {
   const centre = station.p[0],
     near = centerBox(centre, entranceRadius + 8),
     setback = station.id.includes('/metro/') ? 22 : 24;
@@ -242,18 +242,19 @@ export function subwayEntrance(w, station, roads, corridors, plans) {
   candidates.sort((a, b) => a.cost - b.cost || a.p[0] - b.p[0] || a.p[1] - b.p[1]);
   // A platform beyond the street grid receives a small independent pavilion.
   // Sample its site in fixed compass order, so both sides of a tile agree.
-  let best = candidates.find(c => clearStationApproach(w, centre, c.p, plans, corridors));
+  const clear = p => clearStationApproach(w, centre, p, plans, corridors) && clearBelow(p);
+  let best = candidates.find(c => clear(c.p));
   for (let r = 28; r <= 162 && !best; r += 12) {
     for (let i = 0; i < 20; i++) {
       const a = Math.PI * i / 10;
       const p = add(centre, [Math.cos(a), Math.sin(a)], r);
-      if (land(w, ...p) > 0 && clearStationApproach(w, centre, p, plans, corridors)) {
+      if (land(w, ...p) > 0 && clear(p)) {
         best = { p };
         break;
       }
     }
   }
-  best ??= candidates[0] ?? { p: add(centre, [1, 0], 28) };
+  best ??= candidates.find(c => clearBelow(c.p)) ?? { p: add(centre, [1, 0], 28) };
   return point(
       station.id + '/entrance',
       best.p,

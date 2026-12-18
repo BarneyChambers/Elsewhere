@@ -1,13 +1,45 @@
 // The survey uses integer millimetres. Composing neighbouring gradient limits
 // in either direction then gives exactly the same level for a cold sector,
 // a warm sector and an entire city, even on a closed orbital.
-import { bounds, centerBox, dist, Grid, hits, intersection, pad, segDist2 } from './math.js';
+import { add, bounds, dist, Grid, hits, intersection, lerp, normal, pad, segDist2, sub, unit } from './math.js';
 
 const deckGap = 12000;
 function boreNear(a, b, c, d, clearance) {
   const limit = clearance * clearance;
   return segDist2(a, c, d) <= limit || segDist2(b, c, d) <= limit ||
     segDist2(c, a, b) <= limit || segDist2(d, a, b) <= limit || !!intersection(a, b, c, d);
+}
+
+// A bore above the ticket hall can still cross the vertical switchback.
+// Use the city's index even when the street crop ends at the station pin.
+// Both the 10 x 4 m shaft and its passage start one metre off the first lane.
+export function clearRailwayAccess({ index, solver }, station, entry) {
+  const u = unit(sub(station.centre, entry)), v = normal(u);
+  const start = add(add(entry, u, -2), v, 1), landing = add(start, u, 10);
+  const end = add(add(station.centre, u, -12), v, 1);
+  const box = pad(bounds([start, end]), 8);
+  // The concourse floor is 6.3 m above the top track. Allow 5.55 m for
+  // the bore above its bed and 3.8 m for the enclosed passage below it.
+  const low = station.y + 0.75, high = station.y + 10.1;
+  for (const f of index.query(box)) {
+    if (f.station || !hits(f.box, box)) continue;
+    for (let i = 1; i < f.p.length; i++) {
+      const a = f.p[i - 1], b = f.p[i];
+      if (!boreNear(start, end, a, b, 8)) continue;
+      const y = solver.tunnel(f).underworld.heights;
+      const lo = Math.min(y[i - 1], y[i]), hi = Math.max(y[i - 1], y[i]);
+      if (hi < low) continue;
+      // Clip by elevation before testing distance. An uphill bore may
+      // start safely under the stairs and rise hundreds of metres away.
+      const [p, q] = y[i - 1] <= y[i] ? [a, b] : [b, a];
+      const lower = lo < low ? lerp(p, q, (low - lo) / (hi - lo)) : p;
+      if (boreNear(start, landing, lower, q, 8)) return false;
+      if (lo > high) continue;
+      const upper = hi > high ? lerp(p, q, (high - lo) / (hi - lo)) : q;
+      if (boreNear(landing, end, lower, upper, 8)) return false;
+    }
+  }
+  return true;
 }
 
 // Crossings refer only to an older survey. The dependency graph therefore

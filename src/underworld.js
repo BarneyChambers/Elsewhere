@@ -28,7 +28,8 @@ import {
 } from './math.js';
 import { distinctName } from './names.js';
 import { land } from './terrain.js';
-import { railwaySurvey } from './railway-survey.js';
+import { railwaySurvey, clearRailwayAccess } from './railway-survey.js';
+import { subwayEntrance } from './detail.js';
 import { metroLayout } from './metro.js';
 
 const undergroundColours = [
@@ -286,10 +287,12 @@ export function undergroundWindow(w, t, box, zoom, stationBox, append, stations)
   return plan.colours;
 }
 
-export function undergroundEntrance(w, { plan, station }, exit, append) {
+export function undergroundEntrance(w, { plan, station, stop }, roads, corridors, plans, append) {
   const solver = plan.solver ??= railwaySurvey(w, plan.survey);
+  solver.station(station);
+  const exit = subwayEntrance(w, stop, roads, corridors, plans, p => clearRailwayAccess(plan, station, p));
   const entry = exit.p[0];
-  const s = { ...solver.station(station), entry, ground: w.groundAt(...entry) };
+  const s = { ...station, entry, ground: w.groundAt(...entry) };
   exit.underworld = { version: UNDERWORLD_VERSION, kind: 'entrance', station: s };
   exit.tags.name = station.name;
   append(exit);

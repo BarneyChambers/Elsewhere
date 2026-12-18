@@ -4,7 +4,7 @@ import { World, undergroundDemand, saveWorld, restoreWorld } from '../src/index.
 
 import { site } from '../src/network.js';
 import { coastalPlaces } from '../src/coast.js';
-import { add, centerBox, normal, rectangle, ringsIntersect, sub, unit } from '../src/math.js';
+import { add, centerBox, dist, lerp, normal, rectangle, ringsIntersect, sub, unit } from '../src/math.js';
 
 test('only populous or unusually busy settlements commission an underground system', () => {
   const world = new World('Halcyon');
@@ -134,4 +134,24 @@ test('highland bores hold cover at unsurveyed vertices between gradient constrai
   for (const [i, point] of bore.p.entries()) {
     assert.ok(w.groundAt(...point) - bore.underworld.heights[i] > 7);
   }
+});
+
+test('the Bradwood approach shaft avoids an older line even outside a tight station crop', () => {
+  const centre = [-4160.938, 9150.33];
+  const id = 'p0/0/0/underworld/9/stop23';
+  const find = fs => fs.find(f => f.underworld?.id === id).underworld;
+  const s = find(new World('Halcyon').query(centerBox(centre, 1), 19));
+  const wide = capital.query(centerBox(centre, 180), 19);
+  assert.deepEqual(s, find(wide));
+  const e = unit(sub(s.centre, s.entry));
+  const shaft = rectangle(add(add(s.entry, e, 3), normal(e), 1), e, 10, 4);
+  const bore = wide.find(f => f.id === 'p0/0/0/metro/transit1.0/bore15');
+  assert.ok(bore);
+  for (let i = 1; i < bore.p.length; i++) {
+    const a = bore.p[i-1], b = bore.p[i], y = bore.underworld.heights;
+    if (Math.max(y[i-1], y[i]) < s.y + 6.3 - 5.45) continue;
+    const path = rectangle(lerp(a, b, .5), unit(sub(b, a)), dist(a, b), 10.1);
+    assert.ok(!ringsIntersect(shaft, path), 'shallower bore intersects the switchback');
+  }
+  assert.deepEqual(s, find(capital.query(centerBox(s.entry, .1), 19)));
 });

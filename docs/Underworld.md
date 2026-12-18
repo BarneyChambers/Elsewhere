@@ -80,6 +80,6 @@ All 11 eligible networks in the default 12-city audit had one connected componen
 
 ## Limits
 
-A station has one entrance. The street survey tests a 10 by 4 m opening against nearby developed buildings and looks for a freestanding pavilion if verge candidates fail. Its last fallback can be obstructed. Track reservations cover the railway itself. They do not model every basement, footing, utility, shaft or independent cave. Terrain and entrance audits sample representative points. A connected graph alone cannot establish that every room, transition and blocked street is traversable.
+A station has one entrance. The street survey tests a 10 by 4 m opening against nearby developed buildings and looks for a freestanding pavilion if verge candidates fail. It also checks the proposed passage and stair shaft against nearby graded bores, including shallower lines that clear the ticket hall but could cut across the stairs. Its last fallback can be obstructed. Track reservations cover the railway itself. They do not model every basement, footing, utility, shaft or independent cave. Terrain and entrance audits sample representative points. A connected graph alone cannot establish that every room, transition and blocked street is traversable.
 
 Opening dates and outbreak histories are seeded classifications. Full rebuilding histories, explicit airport and campus demand, express or shared-track operation, new elevated extensions and abandoned branch alignments are outside version 1.

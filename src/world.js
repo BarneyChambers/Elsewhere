@@ -85,7 +85,6 @@ import {
   streetDetails,
   busPlatforms,
   entranceRadius,
-  subwayEntrance,
   riverWalks,
   stationPassage,
   passageRadius
@@ -1307,10 +1306,7 @@ export class World {
             (f.source && (z >= 16 || walkAccess) && (adjoiningDeck(f, cut[i - 1]) || adjoiningDeck(f, cut[i + 1])))
         );
       }
-      for (const record of subways) {
-        const exit = subwayEntrance(this, record.stop, cut, corridors, plans);
-        undergroundEntrance(this, record, exit, append);
-      }
+      for (const record of subways) undergroundEntrance(this, record, cut, corridors, plans, append);
       if (z >= 14)
         for (const f of ways)
           if (f.turningHead && dist2(f.turningHead, f.p.at(-1)) < 0.01)
