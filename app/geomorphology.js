@@ -38,7 +38,7 @@ function formationSearch(model) {
     id: ++geoRequest,
     model,
     origin: [state.x, state.y],
-    compare: geoComparison.trim().slice(0, 80)
+    compare: viewSeed(geoComparison)
   });
   refreshPlaces();
   $('places').scrollTop = 0;
@@ -89,6 +89,9 @@ function browseGeomorphology(list, query) {
     seed.type = 'text';
     seed.placeholder = 'Second seed';
     seed.maxLength = 80;
+    seed.dir = 'auto';
+    seed.translate = false;
+    seed.spellcheck = false;
     seed.value = geoComparison;
     seed.setAttribute('aria-label', 'Comparison seed');
     seed.oninput = () => (geoComparison = seed.value);

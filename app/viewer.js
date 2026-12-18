@@ -92,7 +92,7 @@ function readLink() {
   if (requestedPlace?.tour === 'infrastructure' && ['court', 'sports', 'garden'].includes(params.get('gate')))
     requestedPlace.gate = params.get('gate');
   tourLink = null;
-  if (params.get('seed')) state.seed = params.get('seed').slice(0, 80);
+  if (params.get('seed')) state.seed = viewSeed(params.get('seed'));
   for (const k of ['x', 'y', 'z']) if (params.has(k) && Number.isFinite(+params.get(k))) state[k] = +params.get(k);
   state.x = clamp(state.x, -(2 ** 39), 2 ** 39);
   state.y = clamp(state.y, -(2 ** 39), 2 ** 39);
@@ -913,8 +913,8 @@ function panel(id) {
     placeMode = 'explore';
     $('search').value = '';
     $('places').scrollTop = 0;
-    $('east').value = Math.round(state.x);
-    $('south').value = Math.round(state.y);
+    $('east').value = viewNumber(state.x);
+    $('south').value = viewNumber(state.y);
     refreshPlaces();
   }
   if (id === 'export') exportInfo();
@@ -2245,7 +2245,7 @@ map.addEventListener('dblclick', e => {
 });
 $('seed-form').onsubmit = e => {
   e.preventDefault();
-  loadSeed($('seed').value);
+  loadSeed(viewSeed($('seed').value));
   focusControl(map);
 };
 $('seed').oninput = () => {

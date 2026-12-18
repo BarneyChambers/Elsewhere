@@ -21,7 +21,7 @@
   </button>
   <span class="divider"></span>
   <form id="seed-form" autocomplete="off">
-    <label for="seed">Seed</label><input id="seed" value="Halcyon" aria-label="World seed" spellcheck="false" maxlength="80">
+    <label for="seed">Seed</label><input id="seed" value="Halcyon" aria-label="World seed" spellcheck="false" dir="auto" translate="no" autocapitalize="off" maxlength="80">
     <button class="icon" type="submit" id="apply" aria-label="Generate this seed" title="Generate this seed (Enter)" hidden data-icon="enter"></button>
     <button class="icon" type="button" id="random" aria-label="Random seed" title="Random seed (R)" data-icon="dice"></button>
   </form>
@@ -98,11 +98,11 @@
     <form id="jump">
       <div class="eyebrow">Go to world coordinates</div>
       <div class="row">
-        <label>X<input type="number" id="east" step="any" aria-label="East in metres" required></label>
-        <label>Y<input type="number" id="south" step="any" aria-label="South in metres" required></label>
+        <label>X<input type="number" id="east" dir="ltr" translate="no" step="any" aria-label="East in metres" required></label>
+        <label>Y<input type="number" id="south" dir="ltr" translate="no" step="any" aria-label="South in metres" required></label>
         <button class="small" type="submit">Go</button>
       </div>
-      <small>Metres east and south of the starting city</small>
+      <small>Metres from the starting city. X increases east and Y south. Negative values go west and north.</small>
     </form>
   </section>
   <section id="streets" class="panel" hidden>
@@ -318,7 +318,7 @@
   <form method="dialog">
     <h2 id="share-heading">Share this view</h2>
     <p>Includes the seed, map position, zoom and any active tour or traffic view. Your saved progress stays private.</p>
-    <textarea id="share-url" aria-label="View link" readonly rows="4" autofocus></textarea>
+    <textarea id="share-url" aria-label="View link" dir="ltr" translate="no" spellcheck="false" readonly rows="4" autofocus></textarea>
     <p id="share-status" role="status"></p>
     <div class="row"><button type="submit">Cancel</button><button type="button" id="share-copy" class="accent">Copy link</button></div>
   </form>

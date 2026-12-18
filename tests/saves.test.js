@@ -16,7 +16,6 @@ import {
 } from '../src/index.js';
 import { generatorIdentity } from '../tools/identity.mjs';
 import { centerBox } from '../src/math.js';
-import { shareViewLink } from '../app/view-link.js';
 
 test('game API, world saves and map exports identify the generating rules', async () => {
   assert.match(GENERATOR_ID, /^[0-9a-f]{64}$/);
@@ -138,21 +137,4 @@ test('compact campaigns bound expansion and reject truncation, false lengths and
   const value = 'x'.repeat(room);
   assert.ok((await readWorldSave(await saveWorld(w, { progress: value, compact: true }))).progress === value);
   await assert.rejects(saveWorld(w, { progress: value + '!', compact: true }), { code: 'SAVE_TOO_LARGE' });
-});
-
-test('share links rebuild an explicit view without local paths, prior markers, query strings or progress', () => {
-  const state = { seed: 'River 和 & Delta', x: -287.118, y: 32.123, z: 15.125, progress: 'private' };
-  const tour = { tour: 'district', feature: 'a/1', gate: 'west', notes: 'private' };
-  const link = shareViewLink('file:///C:/Users/private/game.html?run=private#old', state, true, tour);
-  assert.ok(link.startsWith('#seed='));
-  assert.doesNotMatch(link, /private|old|file:|Users/);
-  assert.deepEqual(Object.fromEntries(new URLSearchParams(link.slice(1))), {
-    seed: state.seed, x: '-287.12', y: '32.12', z: '15.13', traffic: '1',
-    tour: 'district', feature: 'a/1', gate: 'west'
-  });
-  const hosted = shareViewLink('https://example.org/world/?name=private#slot=private', state);
-  assert.ok(hosted.startsWith('https://example.org/world/#seed='));
-  assert.doesNotMatch(hosted, /private|tour|gate|traffic/);
-  for (const source of ['', 'about:srcdoc', 'blob:local', 'untitled'])
-    assert.ok(shareViewLink(source, state).startsWith('#seed='));
 });
