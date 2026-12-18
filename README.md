@@ -246,3 +246,7 @@ The original world generator uses [OpenStreetMap tagging conventions](https://wi
 ### Published pair check
 
 On a push to either main branch and once a day, GitHub Actions compares the published atlas commit with the game’s Elsewhere gitlink. It allows 90 seconds for the second push and reports drift without changing either repository. Use the paired publisher for updates. Offline builds require no network checks.
+
+### Identify a portable build
+
+Run node tools/build.mjs to write Elsewhere.html and dist/atlas-manifest.json. Archive both together. The receipt records the package version, Git source, save schema, generator identity, an inventory of app, engine and vendor inputs and the SHA-256 of the exact HTML bytes. A source ending in -modified includes local edits. An archive with no Git checkout records archive. Do not use either as a release revision. Compare the receipt with a trusted copy when restoring an old world.

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { Script } from 'node:vm';
 import { syncIdentity } from './identity.mjs';
+import { atlasDetails, recordArtifact } from './artifact.mjs';
 syncIdentity();
 const publicAPI = await import('../src/index.js');
 const base = fileURLToPath(new URL('../', import.meta.url));
@@ -221,4 +222,6 @@ const page = viewerTemplate
   .replace('/*CSS*/', () => css)
   .replace('/*APP*/', () => bundle.replaceAll('</script>', '<\\/script>'));
 writeFileSync(join(base, 'Elsewhere.html'), page);
+const details = atlasDetails(base, publicAPI.GENERATOR_ID, publicAPI.SAVE_SCHEMA);
+recordArtifact(base, 'atlas-manifest.json', details, page);
 console.log('Elsewhere.html ·', Math.ceil(Buffer.byteLength(page) / 1024), 'KiB · no network dependencies');
