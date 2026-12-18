@@ -96,19 +96,7 @@ function writeLink() {
   // A link or history navigation updates location before hashchange runs.
   // An older queued paint must not replace the new destination in between.
   if (location.hash !== cameraHash) return;
-  const params = new URLSearchParams({
-    seed: state.seed,
-    x: state.x.toFixed(2),
-    y: state.y.toFixed(2),
-    z: state.z.toFixed(2)
-  });
-  if (active==='streets')params.set('traffic','1');
-  if (tourLink) {
-    params.set('tour', tourLink.tour);
-    params.set('feature', tourLink.feature);
-    if (tourLink.gate) params.set('gate', tourLink.gate);
-  }
-  const hash = '#' + params.toString();
+  const hash = shareViewLink('', state, active === 'streets', tourLink);
   if (hash === cameraHash) return;
   try {
     history.replaceState(null, '', hash);
@@ -1855,7 +1843,7 @@ function saving(status) {
   if (!status && active === 'export') exportInfo();
 }
 function download(blob, format) {
-  const name = state.seed.replace(/[^a-z0-9_-]/gi, '_');
+  const name = format === 'game' ? 'features' : 'map';
   const a = el('a');
   a.href = URL.createObjectURL(blob);
   a.download =
@@ -2118,14 +2106,28 @@ $('random').onclick = randomize;
 $('plus').onclick = () => zoomTo(Math.floor(zTarget + 0.002) + 1);
 $('minus').onclick = () => zoomTo(Math.ceil(zTarget - 0.002) - 1);
 $('home').onclick = $('brand').onclick = resetCamera;
-$('link').onclick = async () => {
+$('link').onclick = () => {
   writeLink();
-  const url = location.href;
+  const source = window.frameElement?.dataset?.link || location.href;
+  const url = shareViewLink(source, state, active === 'streets', tourLink);
+  $('share-url').value = url;
+  $('share-status').textContent = url.startsWith('#') ?
+    'This local link is a fragment. Paste it after the viewer address or into New game.' :
+    'Open this link with the same version of Elsewhere.';
+  $('share-view').showModal();
+  $('share-url').select();
+};
+$('share-copy').onclick = async () => {
+  const url = $('share-url').value;
   try {
     await navigator.clipboard.writeText(url);
+    if ($('share-view').open && $('share-url').value === url) $('share-view').close();
     notify('View link copied');
   } catch {
-    window.prompt('Copy the link to this seed and location', url);
+    if (!$('share-view').open || $('share-url').value !== url) return;
+    $('share-status').textContent = 'Copy the selected text with Ctrl+C or the Copy command.';
+    $('share-url').focus();
+    $('share-url').select();
   }
 };
 $('route').onclick = () => setRoute(!routeMode);
@@ -2215,6 +2217,7 @@ $('reset-layers').onclick = () => {
 $('format').onchange = $('extent').onchange = exportInfo;
 $('save').onclick = saveMap;
 window.addEventListener('keydown', e => {
+  if ($('share-view').open) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === 'Escape') {
     if (active) closePanel();

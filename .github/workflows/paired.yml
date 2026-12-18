@@ -3,18 +3,19 @@ name: Check published pair
 on:
   push:
     branches: [main]
+  pull_request:
   schedule:
     - cron: '19 5 * * *'
   workflow_dispatch:
 
 permissions: {}
 concurrency:
-  group: published-pair
+  group: published-pair-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   verify:
-    if: github.repository_owner == 'BarneyChambers'
+    if: github.repository_owner == 'BarneyChambers' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -33,3 +34,36 @@ jobs:
           done
           echo "::error::Main branches differ. Review both commits and release the matching pair with tools/publish-pair.mjs."
           exit 1
+
+  candidate:
+    if: github.event_name != 'schedule'
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.3
+      - name: Verify code map, generator and standalone distribution
+        run: |
+          node --version
+          node tools/codemap.mjs
+          node tools/build.mjs
+          node tools/artifact.mjs
+      - name: Run all atlas suites
+        run: node --test --test-concurrency=3 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=dist/atlas-tests.xml
+      - name: Check the checkout is still clean
+        run: test -z "$(git status --porcelain)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: atlas-evidence
+          path: |
+            dist/atlas-manifest.json
+            dist/atlas-tests.xml
+          if-no-files-found: warn
+          retention-days: 14

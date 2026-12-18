@@ -2,7 +2,8 @@
 // No timestamps, absolute paths or host names in the player-facing build.
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { git } from './pair.mjs';
 
 export const sha256 = data => createHash('sha256').update(data).digest('hex');
@@ -57,4 +58,28 @@ export function atlasDetails(root, generator, format) {
   }
   return { name, version, channel: 'offline', source: revision(root), generator, format,
     inventory: inventory(sources()) };
+}
+
+export function compareBuilds(first, second) {
+  for (const field of ['source', 'generator', 'format', 'inventory', 'bytes', 'sha256'])
+    if (!first?.[field] || first[field] !== second?.[field])
+      throw Error('Independent builds differ on ' + field);
+  for (const field of ['atlas', 'lock', 'worldFormat', 'build'])
+    if (first[field] !== second[field]) throw Error('Independent builds differ on ' + field);
+}
+
+if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const json = path => JSON.parse(readFileSync(path, 'utf8'));
+  if (process.argv[2] === '--compare') {
+    compareBuilds(json(process.argv[3]), json(process.argv[4]));
+    console.log('The independent build receipts match.');
+  } else {
+    const { GENERATOR_ID, SAVE_SCHEMA } = await import('../src/index.js');
+    const details = atlasDetails(root, GENERATOR_ID, SAVE_SCHEMA);
+    if (!/^[a-f0-9]{40,64}$/.test(details.source)) throw Error('A clean Git checkout is required.');
+    const receipt = json(join(root, 'dist/atlas-manifest.json'));
+    verifyArtifact(receipt, details, readFileSync(join(root, 'Elsewhere.html')));
+    console.log('Verified Elsewhere.html', receipt.sha256);
+  }
 }

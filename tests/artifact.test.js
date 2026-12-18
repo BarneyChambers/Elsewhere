@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { artifact, verifyArtifact, inventory } from '../tools/artifact.mjs';
+import { artifact, compareBuilds, verifyArtifact, inventory } from '../tools/artifact.mjs';
 
 const files = [['app/b.txt', Buffer.from('second')], ['app/a.txt', Buffer.from('first')]];
 const details = {
@@ -30,4 +30,15 @@ test('the recorded artifact must match the exact distribution and the intended c
   assert.throws(() => verifyArtifact(record, { ...details, generator: '0'.repeat(64) }, data), /generator/);
   assert.throws(() => verifyArtifact(record, { ...details, format: 'elsewhere.world/2' }, data), /format/);
   assert.throws(() => verifyArtifact({ ...record, bytes: 0 }, details, data), /bytes/);
+});
+
+test('independent build receipts must match content, generator, format, source and any game pin', () => {
+  const atlas = artifact(details, Buffer.from('ab'));
+  const game = { ...atlas, lock: 'lock', atlas: details.source, worldFormat: details.format, build: 'build' };
+  for (const receipt of [atlas, game]) {
+    compareBuilds(receipt, { ...receipt });
+    for (const key of ['source', 'generator', 'format', 'inventory', 'bytes', 'sha256', 'lock', 'atlas', 'worldFormat', 'build'])
+      assert.throws(() => compareBuilds(receipt, { ...receipt, [key]: 'different' }), new RegExp(key));
+  }
+  assert.throws(() => compareBuilds({}, {}), /source/);
 });

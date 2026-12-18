@@ -194,6 +194,10 @@ console.log(restored.world.generatorId, restored.progress.inventory);
 
 Keep the game code and its engine build with the save. Elsewhere preserves JSON progress up to an **8 MiB total file size** and leaves its meaning to your game. The viewer and 3D game pass `compact: true` to `saveWorld`. Small files are identical to ordinary saves. When a native document exceeds 8 MiB, this option wraps the original checksummed document in a gzip envelope (`elsewhere.world/gzip-1`). Keep a matching copy of the viewer or game that supports this format. Older viewers cannot open compact files. Both the input (32 MiB expanded) and final JSON file (8 MiB) must fit. Compression depends on the data. The reader checks the byte counts, gzip stream, checksum and generator before restoring. A failed export leaves the local game intact. Save checksums require Web Crypto, available in the offline viewer, Node.js and secure browser contexts. Run `node tools/build.mjs` after editing the generator to refresh the identity in the engine, viewer and exports. See [how we tested upgrades](docs/Release-evidence.md#restore).
 
+A local map link contains only the seed, position, zoom and active tour or traffic settings. **Copy view link** previews it before copying. Exported worlds also contain any saved progress. Back them up privately and keep the matching HTML.
+
+From a clean checkout, run `node tools/build.mjs` and `node tools/artifact.mjs` to compare the HTML against its source revision, inventory and SHA-256 receipt. The candidate workflow uses Node 24.22.3, runs the complete test suite and retains the receipt and test report. Compare two independently verified receipts with `node tools/artifact.mjs --compare first.json second.json`.
+
 ## Export a district
 
 Use the viewer for a PNG or local extract. For a reproducible 3.2 × 2.6 km extract around Northwick, run the command below. Arguments are output directory, seed, centre X, centre Y, width and height.

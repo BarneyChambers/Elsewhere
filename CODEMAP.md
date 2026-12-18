@@ -64,7 +64,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Explore an abandoned settlement | [material](src/material.js) → [heritage](src/heritage.js) → [ghost](src/ghost.js) → [heritage-panel](app/heritage-panel.js) → [3D · ghost](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/ghost.js) | [ghost](tests/ghost.test.js) · [3D · ghost](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/ghost.test.mjs) |
 | Place a runway | [aviation](src/aviation.js) → [airstrips](src/airstrips.js) → [commercial](src/commercial.js) → [facilities](src/facilities.js) → [3D · airfield](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/airfield.js) | [aviation](tests/aviation.test.js) · [3D · airfields](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/airfields.test.mjs) |
 | Project a district to OSM | [world](src/world.js) → [topology](src/topology.js) → [export](src/export.js) → [export](tools/export.mjs) | [exports](tests/exports.test.js) |
-| Restore a saved seed | [identity](tools/identity.mjs) → [revision](src/revision.js) → [saves](src/saves.js) → [3D · saves](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/saves.js) | [saves](tests/saves.test.js) · [3D · world](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/world.test.mjs) |
+| Restore a saved seed | [view links](app/view-link.js) → [identity](tools/identity.mjs) → [revision](src/revision.js) → [saves](src/saves.js) → [3D · saves](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/saves.js) | [saves](tests/saves.test.js) · [3D · world](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/world.test.mjs) |
 | Ship the pair | [build](tools/build.mjs) → [pair](tools/pair.mjs) → [publish-pair](tools/publish-pair.mjs) → [3D · pin](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tools/pin.mjs) → [3D · build](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tools/build.mjs) | [pair](tests/pair.test.js) · [codemap](tests/codemap.test.js) · [3D · codemap](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/codemap.test.mjs) |
 
 ## Paired release
@@ -250,7 +250,7 @@ Choose catchments and runway sites, protect approaches and construct airstrips, 
 
 Start the viewer, send work to its worker and reconstruct partial frames. Render features, labels and symbols. Survey a selected feature and show a section.
 
-- **Source** [app/shell.html](app/shell.html) · [app/theme.css](app/theme.css) · [app/viewer.js](app/viewer.js) · [app/street-panel.js](app/street-panel.js) · [app/worker.js](app/worker.js) · [app/frame-data.js](app/frame-data.js) · [app/survey.js](app/survey.js) · [field survey](app/field-survey.js) · [display](src/display.js) · [render](src/render.js)
+- **Source** [app/shell.html](app/shell.html) · [app/theme.css](app/theme.css) · [app/viewer.js](app/viewer.js) · [view links](app/view-link.js) · [app/street-panel.js](app/street-panel.js) · [app/worker.js](app/worker.js) · [app/frame-data.js](app/frame-data.js) · [app/survey.js](app/survey.js) · [field survey](app/field-survey.js) · [display](src/display.js) · [render](src/render.js)
 - **Source** [portable trail and recipe format](app/trail-pack.js)
 - **Tests** [field survey](tests/field-survey.test.js) · [trail editor and validation](tests/trail-pack.test.js)
 - **Source** [style](src/style.js)

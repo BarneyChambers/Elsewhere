@@ -1722,3 +1722,19 @@ body.clean #scale {
   #road-counts {margin-top:0;gap:6px}
   #road-counts strong {font-size:19px}
 }
+
+#share-view {
+  width: min(410px, calc(100% - 36px));
+  max-height: 90vh;
+  padding: 22px;
+  border: 0;
+  border-radius: 12px;
+  color: var(--ink);
+  box-shadow: 0 12px 48px #0e302747;
+}
+#share-view::backdrop { background: #14282573; }
+#share-view h2 { margin: 0; font-size: 20px; }
+#share-view p { line-height: 1.5; font-size: 14px; }
+#share-view button { padding: 10px 16px; border-radius: 7px; background: var(--wash); }
+#share-view #share-copy { background: var(--green); color: white; }
+#share-url { width: 100%; font: 14px/1.5 monospace; padding: 10px; resize: vertical; overflow-wrap: anywhere; }

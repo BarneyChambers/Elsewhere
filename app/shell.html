@@ -44,7 +44,7 @@
     <div class="floating">
       <button id="flow-open" data-panel="streets" data-icon="drive" aria-label="Live streets" title="Live streets (T)" aria-controls="streets"></button>
       <button id="route" data-icon="route" aria-label="Plan a route" title="Plan a route (D)" aria-controls="directions" aria-pressed="false"></button>
-      <button id="link" data-icon="link" aria-label="Copy view link" title="Copy a link to this view"></button>
+      <button id="link" data-icon="link" aria-label="Copy view link" title="Preview and copy a link to this view"></button>
       <button id="clean" data-icon="expand" aria-label="Hide controls" title="Map only (M)"></button>
     </div>
   </div>
@@ -156,13 +156,14 @@
       <input id="trail-title" maxlength="72" aria-label="Trail title" value="My field trip">
       <div class="row"><input id="trail-stop" maxlength="72" aria-label="Stop name" placeholder="Stop name"><button id="trail-add">Add centre</button></div>
       <ol id="trail-stops"></ol>
+      <p>Trail packs share the seed, route stops, notes and recipes you entered. Review them before sharing.</p>
       <div class="row"><button id="trail-save">Download pack</button><button id="trail-open">Open pack</button></div>
       <input id="trail-file" type="file" accept=".json,application/json" hidden>
       <p id="trail-info" role="status"></p>
     </details>
     <div id="world-files">
       <div class="row"><h3>World saves</h3><span id="world-version"></span></div>
-      <p>Keep the seed, camera and layers. A portable copy includes this generator so it still works after updates.</p>
+      <p>Files include the seed, camera, layers and any saved game progress. Keep them private. Portable HTML also includes this generator.</p>
       <button id="save-html" class="wide"><i data-icon="globe"></i>Save portable HTML</button>
       <div id="world-actions">
         <button id="save-json">Save JSON</button>
@@ -263,6 +264,15 @@
   </div>
   <div id="attribution">Fictional geography · <a href="https://github.com/openstreetmap-carto/openstreetmap-carto" rel="noopener" target="_blank">OpenStreetMap Carto</a></div>
 </main>
+<dialog id="share-view" aria-labelledby="share-heading">
+  <form method="dialog">
+    <h2 id="share-heading">Share this view</h2>
+    <p>Includes the seed, map position, zoom and any active tour or traffic view. Your saved progress stays private.</p>
+    <textarea id="share-url" aria-label="View link" readonly rows="4" autofocus></textarea>
+    <p id="share-status" role="status"></p>
+    <div class="row"><button type="submit">Cancel</button><button type="button" id="share-copy" class="accent">Copy link</button></div>
+  </form>
+</dialog>
 <script id="world-state" type="application/json">null</script>
 <script>/*APP*/</script>
 <!--NOTICES-->
