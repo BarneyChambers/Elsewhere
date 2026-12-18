@@ -389,11 +389,25 @@ function paintOverlay() {
     for (const leg of journey.legs || [journey]) {
       const mode = leg.mode || travelMode, walk = mode === 'walk' || mode === 'wheelchair';
       trace(leg.p);
-      ctx.strokeStyle = colours[mode];
+      ctx.strokeStyle = leg.fixture ? '#a25c00' : colours[mode];
       ctx.lineWidth = walk ? 4.3 : 5.1;
       if (walk) ctx.setLineDash([3.2, 7.4]);
       ctx.stroke();
       if (walk) ctx.setLineDash([]);
+    }
+    for (const leg of journey.legs || []) if (leg.fixture) {
+      ctx.beginPath();
+      ctx.arc(...screen(leg.from.p), 12.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#924808';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#fff';
+      ctx.stroke();
+      ctx.fillStyle = '#fff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = 'bold 12px "Noto Sans"';
+      ctx.fillText(leg.code + (leg.to.level>leg.from.level?'↑':'↓'), ...screen(leg.from.p));
     }
     for (const leg of journey.legs || []) if (leg.role === 'ride' || leg.role === 'park') {
       for (const stop of leg.parking ? [leg.parking] : [leg.from, leg.to]) {
@@ -713,9 +727,11 @@ function stopZoom() {
   zTarget = state.z;
 }
 function jumpTo(x, y, z) {
+  const fromPanel = active && keyboardNavigation;
   closePanel();
   setRoute(false);
   focusMap(x, y, z);
+  if (fromPanel) focusControl(map);
 }
 function focusMap(x, y, z) {
   stopZoom();
@@ -846,7 +862,7 @@ function forgetTourLink() {
   tourLink = null;
   writeLink();
 }
-function closePanel() {
+function closePanel(restore = false) {
   forgetTourLink();
   if (active === 'places') clearNearby();
   const closingStreets=active==='streets';
@@ -865,13 +881,15 @@ function closePanel() {
   clearSurvey();
   $('profile-range').oninput = null;
   for (const el of all('[data-panel]')) el.setAttribute('aria-expanded', 'false');
+  closedPanel(restore === true);
   requestPaint();
 }
 function panel(id) {
   if (id === active) {
-    closePanel();
+    closePanel(true);
     return;
   }
+  const trigger = document.activeElement;
   closePanel();
   if (id === 'places') {
     landmarkRows = null;
@@ -890,7 +908,7 @@ function panel(id) {
   active = id;
   if (id==='streets') { streetView.open(); writeLink(); }
   for (const el of all('[data-panel]')) el.setAttribute('aria-expanded', String(el.dataset.panel === id));
-  if (id === 'places' && map.clientWidth > 650) $('search').focus();
+  openedPanel(id, trigger);
   requestPaint();
 }
 function el(tag, cls, text) {
@@ -1755,6 +1773,8 @@ function buildToggles() {
     ['R', 'Random seed'],
     ['D', 'Route'],
     ['S', 'Survey'],
+    ['Enter', 'Pick centre'],
+    ['T', 'Live streets'],
     ['M', 'Map only'],
     ['Home', 'Start'],
     ['Esc', 'Close']
@@ -1780,16 +1800,32 @@ function setRoute(on) {
   $('directions').hidden = !on;
   $('reset-route').hidden = true;
   map.classList.toggle('routing', on);
+  if (!on) {
+    $('floor-start').value = $('floor-end').value = '0';
+    $('floor-toggle').setAttribute('aria-expanded','false');
+  }
   if (on) closePanel();
   updateRoute();
 }
 function parkingSelected() {
   return travelMode === 'cycle' && $('journey-park').checked;
 }
+function floorSelection() {
+  if (travelMode !== 'walk' && travelMode !== 'wheelchair') return;
+  const startLevel = Number($('floor-start').value), endLevel = Number($('floor-end').value);
+  if (startLevel || endLevel) return { startLevel,endLevel };
+}
 function updateRoute() {
+  updateTarget();
   journey = null;
   routeId = ++id;
-  $('journey-options').hidden = travelMode !== 'transit' && travelMode !== 'cycle';
+  const floors = floorSelection();
+  $('directions').classList.toggle('indoor',!!floors);
+  const toggle = $('floor-toggle');
+  toggle.hidden = travelMode !== 'walk' && travelMode !== 'wheelchair';
+  toggle.textContent = floors ? [floors.startLevel,floors.endLevel].map(l=>l===0?'G':l>0?'+1':'−1').join('→') : 'Floors ↕';
+  $('floor-options').hidden = toggle.hidden || toggle.getAttribute('aria-expanded') !== 'true';
+  $('journey-options').hidden = !floors && travelMode !== 'transit' && travelMode !== 'cycle';
   $('journey-level').parentElement.hidden = travelMode !== 'transit';
   $('journey-bike').parentElement.hidden = travelMode !== 'transit';
   $('journey-park').parentElement.hidden = travelMode !== 'cycle';
@@ -1805,6 +1841,8 @@ function updateRoute() {
       transit:$('journey-bike').checked ? 'Choose where to start cycling' : 'Choose where to start walking'
     }[travelMode];
   else if (waypoints.length === 1) msg.textContent = 'Now choose the destination';
+  else if (floors && dist(...waypoints) > 1200)
+    msg.textContent = 'Public floors cover 1.2 km. Try a closer point.';
   else if (parkingSelected() && dist(...waypoints) > 6200)
     msg.textContent = 'Park and walk covers 6.2 km. Try a closer point.';
   else if (travelMode !== 'transit' && dist(...waypoints) > 28000)
@@ -1818,6 +1856,7 @@ function updateRoute() {
       start: waypoints[0],
       end: waypoints[1],
       mode: travelMode,
+      floors,
       parking: parkingSelected(),
       parkBike: travelMode === 'transit' && $('journey-bike').checked,
       access: $('journey-level').checked ? 'wheelchair' : 'walk',
@@ -1832,7 +1871,7 @@ function pickRoute(p) {
     return;
   }
   if (waypoints.length > 1) setRoute(true);
-  const range = travelMode === 'transit' ? 64 : parkingSelected() ? 6.2 : 28;
+  const range = floorSelection() ? 1.2 : travelMode === 'transit' ? 64 : parkingSelected() ? 6.2 : 28;
   if (waypoints.length && dist(waypoints[0], p) > range * 1000) {
     notify('Choose an end point within ' + range + ' km.');
     return;
@@ -1856,7 +1895,7 @@ function showJourneyDetails(path) {
   list.replaceChildren();
   for (const [i, step] of notes.steps.entries()) {
     const item = document.createElement('li'), button = document.createElement('button');
-    if (path.legs[i].role === 'ride') button.className = 'service';
+    if (path.legs[i].role === 'ride' || path.legs[i].fixture) button.className = 'service';
     button.textContent = step.title;
     button.title = 'Show this point on the map';
     if (step.detail) {
@@ -1867,7 +1906,7 @@ function showJourneyDetails(path) {
     button.onclick = () => {
       setJourneyDetails(false);
       toggle.focus();
-      focusMap(...step.p, 17.5);
+      focusMap(...step.p, path.mode === 'indoor' ? 19 : 17.5);
     };
     item.append(button);
     list.append(item);
@@ -1878,7 +1917,7 @@ function showJourneyDetails(path) {
 function showRoute(path) {
   if (!routeMode || waypoints.length !== 2) return;
   const msg = $('route-status');
-  if (path && path.p.length > 1) {
+  if (path && (path.p.length > 1 || (path.mode === 'indoor' && path.legs.length > 1))) {
     journey = path;
     if (airportTrip) fitAirportTrip(path.p);
     const minutes = Math.max(1, Math.round(path.seconds / 60));
@@ -1890,6 +1929,8 @@ function showRoute(path) {
       transit:'by transit' }[travelMode];
     msg.textContent = measure(path.metres) + ' ' + label + ' · ~' + duration;
     if (path.legs) showJourneyDetails(path);
+  } else if (floorSelection()) {
+    msg.textContent = 'No public route on these floors. Pick points within 4 m of a passage.';
   } else {
     msg.textContent = {
       walk:'No walking route. Try a nearby path.', drive:'No driving route. Try a nearby road.',
@@ -2189,7 +2230,7 @@ map.addEventListener('dblclick', e => {
 $('seed-form').onsubmit = e => {
   e.preventDefault();
   loadSeed($('seed').value);
-  $('seed').blur();
+  focusControl(map);
 };
 $('seed').oninput = () => {
   $('apply').hidden = $('seed').value === state.seed;
@@ -2222,13 +2263,20 @@ $('share-copy').onclick = async () => {
     $('share-url').select();
   }
 };
-$('route').onclick = () => setRoute(!routeMode);
+$('route').onclick = () => chooseRoute(!routeMode);
 $('journey-toggle').onclick = () => setJourneyDetails($('journey-legs').hidden);
 $('journey-level').onchange = updateRoute;
 $('journey-park').onchange = updateRoute;
+$('floor-start').onchange = $('floor-end').onchange = updateRoute;
+$('floor-toggle').onclick = () => {
+  const open = $('floor-options').hidden;
+  $('floor-toggle').setAttribute('aria-expanded',String(open));
+  $('floor-options').hidden = !open;
+};
 $('journey-bike').onchange = updateRoute;
 for (const button of all('[data-travel]'))
   button.onclick = () => {
+    if (keyboardNavigation) focusControl(map);
     if (travelMode === button.dataset.travel) return;
     travelMode = button.dataset.travel;
     if (airportTrip) {
@@ -2238,19 +2286,20 @@ for (const button of all('[data-travel]'))
     }
     updateRoute();
   };
-$('reset-route').onclick = () => setRoute(true);
-$('cancel-route').onclick = () => setRoute(false);
+$('reset-route').onclick = () => chooseRoute(true);
+$('cancel-route').onclick = () => chooseRoute(false);
 function cleanView(on) {
   closePanel();
   setRoute(false);
   document.body.classList.toggle('clean', on);
   $('restore').hidden = !on;
   resize();
+  focusControl(on ? map : $('clean'));
 }
 $('clean').onclick = () => cleanView(true);
 $('restore').onclick = () => cleanView(false);
 for (const el of all('[data-panel]')) el.onclick = () => panel(el.dataset.panel);
-for (const el of all('.close')) el.onclick = closePanel;
+for (const el of all('.close')) el.onclick = () => closePanel(true);
 $('biome').onclick = () => {
   if (active !== 'places') panel('places');
   $('places').querySelector('[data-mode=biomes]').click();
@@ -2315,15 +2364,18 @@ $('format').onchange = $('extent').onchange = exportInfo;
 $('save').onclick = saveMap;
 window.addEventListener('keydown', e => {
   if ($('share-view').open) return;
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.defaultPrevented) return;
   if (e.key === 'Escape') {
-    if (active) closePanel();
-    else if (routeMode) setRoute(false);
+    e.preventDefault();
+    if (e.repeat) return;
+    if (active) closePanel(true);
+    else if (routeMode) chooseRoute(false);
     else if (document.body.classList.contains('clean')) cleanView(false);
-    document.activeElement.blur();
+    else focusControl(map);
     return;
   }
-  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || centreKeys(e)) return;
+  if (active && (e.key.startsWith('Arrow') || e.key === 'Home')) return;
   const m = metersPerPixel(state.z),
     step = (e.shiftKey ? 478 : 115) * m;
   const actions = {
@@ -2332,7 +2384,7 @@ window.addEventListener('keydown', e => {
     l: () => panel('layers'),
     e: () => panel('export'),
     '?': () => panel('help'),
-    d: () => setRoute(!routeMode),
+    d: () => chooseRoute(!routeMode),
     s: () => surveyAt([state.x, state.y]),
     r: randomize,
     m: () => cleanView(!document.body.classList.contains('clean')),
@@ -2349,6 +2401,11 @@ window.addEventListener('keydown', e => {
   if (command) {
     e.preventDefault();
     command();
+    if (!active && (e.key.startsWith('Arrow') || ['Home', '+', '=', '-'].includes(e.key))) {
+      focusControl(map);
+      cursor = null;
+      readPosition();
+    }
     if (e.key.startsWith('Arrow')) {
       stopZoom();
       requestPaint();
@@ -2390,8 +2447,11 @@ async function startViewer() {
   ]).catch(console.warn);
 }
 bindRecovery();
+bindNavigation();
 startViewer();
 function clearNearby() {
+  returnResult = null;
+  $('search-status').textContent = '';
   clearTimeout(nearbyTimer);
   nearbyId = 0;
   nearbyRows = [];
@@ -2458,8 +2518,11 @@ function requestNearby(q) {
   nearbyKey = key;
   nearbyId = ++id;
   nearbyOrigin = [state.x, state.y];
-  for (const btn of all('[data-category]'))
-    btn.classList.toggle('on', btn.dataset.category === (airportQuery ? 'aerodrome' : category));
+  for (const btn of all('[data-category]')) {
+    const selected = btn.dataset.category === (airportQuery ? 'aerodrome' : category);
+    btn.classList.toggle('on', selected);
+    btn.setAttribute('aria-pressed', String(selected));
+  }
   $('place-list').replaceChildren(el('p', null, 'Looking for places nearby…'));
   nearbyTimer = setTimeout(() => {
     if (active === 'places')
@@ -2527,6 +2590,7 @@ function showNearby(rows, error) {
     };
     list.append(button);
   }
+  describeResults(rows, list);
   requestPaint();
 }
 function openNearby(a) {
@@ -2539,6 +2603,7 @@ function openNearby(a) {
     placeMode = 'nearby';
     $('search').value = q;
     refreshPlaces();
+    rememberResult(a);
   };
   if (a.feature.landmark) {
     visitLandmark(a, back);

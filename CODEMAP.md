@@ -168,6 +168,7 @@ Turn viable sites into roads, districts, small settlements, farms and tracks. La
 - **Tests** [town-speeds](tests/town-speeds.test.js) · [vacant-streets](tests/vacant-streets.test.js) · [village-forks](tests/village-forks.test.js) · [village-frontage](tests/village-frontage.test.js) · [village-housing](tests/village-housing.test.js) · [village-industry](tests/village-industry.test.js) · [neighbourhoods](tests/neighbourhoods.test.js) · [infields](tests/infields.test.js)
 - **Tests** [recreation](tests/recreation.test.js) · [park](tests/park.test.js) · [public-park-routes](tests/public-park-routes.test.js)
 - **Tools** [arrival-audit](tools/arrival-audit.mjs) · [density-audit.py](tools/density-audit.py) · [settlement-audit](tools/settlement-audit.mjs) · [town-audit](tools/town-audit.mjs)
+- **Tools** [twelve-centre street replay](tools/street-continuity.py)
 - **Docs** [Neighbourhoods.md](docs/Neighbourhoods.md) · [V2-design.md](docs/V2-design.md) · [V2-assessment.md](docs/V2-assessment.md)
 
 ### Names and local life
@@ -225,6 +226,8 @@ Align roads and railway lines through hills, bays, bends and motorway interchang
 - **Source** [travel modes](src/travel-modes.js) · [continuous streets](src/active-streets.js)
 - **Source** [passenger journeys](src/journey.js) · [trains and ferries](src/passenger-services.js)
 - **Source** [public bicycle parking](src/cycle-parking.js)
+- **Source** [selected floors, indoor routes and public landings](src/indoor.js)
+- **Tests** [rooms and floor changes](tests/indoor.test.js) · [S1 and tower surveys](tests/public-floors.test.js)
 - **Tests** [park stands](tests/park-stands.test.js) · [riding and walking](tests/cycle-parking.test.js) · [ride to work](tests/cycle-commute.test.js) · [ride to a ferry or train](tests/cycle-transit.test.js)
 - **Tests** [service changes](tests/journey.test.js) · [passenger enquiries](tests/passenger-services.test.js)
 - **Tests** [cycle and step-free routes](tests/travel-modes.test.js) · [pavement connections](tests/active-streets.test.js)
@@ -270,7 +273,7 @@ Choose catchments and runway sites, protect approaches and construct airstrips, 
 
 Start the viewer, send work to its worker and reconstruct partial frames. Render features, labels and symbols. Survey a selected feature and show a section.
 
-- **Source** [app/shell.html](app/shell.html) · [app/theme.css](app/theme.css) · [app/viewer.js](app/viewer.js) · [view links](app/view-link.js) · [app/street-panel.js](app/street-panel.js) · [app/worker.js](app/worker.js) · [recovery and cancellation](app/recovery.js) · [app/frame-data.js](app/frame-data.js) · [app/survey.js](app/survey.js) · [field survey](app/field-survey.js) · [display](src/display.js) · [render](src/render.js)
+- **Source** [app/shell.html](app/shell.html) · [app/theme.css](app/theme.css) · [app/viewer.js](app/viewer.js) · [view links](app/view-link.js) · [app/street-panel.js](app/street-panel.js) · [app/worker.js](app/worker.js) · [recovery and cancellation](app/recovery.js) · [keyboard navigation](app/navigation.js) · [app/frame-data.js](app/frame-data.js) · [app/survey.js](app/survey.js) · [field survey](app/field-survey.js) · [display](src/display.js) · [render](src/render.js)
 - **Source** [portable trail and recipe format](app/trail-pack.js)
 - **Tests** [field survey](tests/field-survey.test.js) · [trail editor and validation](tests/trail-pack.test.js)
 - **Source** [style](src/style.js)
@@ -304,7 +307,7 @@ Build the offline app. Compare the source checkout with the 3D gitlink and submo
 Measure generation and browser performance. Audit regression sites and inspect historical review sheets, classifications and change evidence.
 
 - **Tests** [checks.cjs](tests/checks.cjs) · [compare-reviews](tests/compare-reviews.test.js) · [feature-inventory](tests/feature-inventory.test.js) · [quality-audits](tests/quality-audits.test.js) · [readiness](tests/readiness.test.js) · [reviews.cjs](tests/reviews.cjs) · [street_form.py](tests/street_form.py) · [test_street_form.py](tests/test_street_form.py)
-- **Tools** [browser review](tools/browser-review.mjs) · [Firefox driver](tools/firefox-review.mjs) · [offline engine checks](tools/offline-engines.mjs) · [recovery checks](tools/recovery-review.mjs)
+- **Tools** [browser review](tools/browser-review.mjs) · [Firefox driver](tools/firefox-review.mjs) · [offline engine checks](tools/offline-engines.mjs) · [recovery checks](tools/recovery-review.mjs) · [mobile and keyboard checks](tools/mobile-review.mjs)
 - **Tools** [benchmark](tools/benchmark.mjs) · [browser-benchmark.cjs](tools/browser-benchmark.cjs) · [build-reviews](tools/build-reviews.mjs) · [compare-reviews](tools/compare-reviews.mjs) · [control-sites.json](tools/control-sites.json) · [fetch-upstream](tools/fetch-upstream.mjs) · [readiness](tools/readiness.mjs) · [review](tools/review.mjs)
 - **Tools** [review-checks](tools/review-checks.mjs) · [survey-locations](tools/survey-locations.mjs) · [catalog](docs/reviews/catalog.js) · [checks.css](docs/reviews/checks.css) · [checks.html](docs/reviews/checks.html) · [checks](docs/reviews/checks.js) · [index.html](docs/reviews/index.html) · [review.css](docs/reviews/review.css)
 - **Tools** [review](docs/reviews/review.js)

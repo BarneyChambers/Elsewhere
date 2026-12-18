@@ -32,7 +32,10 @@
   </nav>
 </header>
 <main id="viewport">
-  <canvas id="map" aria-label="Procedural world map. Drag to move, use the wheel to zoom and click features to inspect." tabindex="0"></canvas>
+  <canvas id="map" aria-label="Procedural world map" aria-describedby="map-instructions aim-label" tabindex="0"></canvas>
+  <span id="map-instructions" class="readout">Drag or use arrow keys to pan. Pinch, use the wheel or press plus and minus to zoom. Press D for directions. Use Enter to choose the map centre.</span>
+  <span id="map-readout" class="readout" role="status"></span>
+  <div id="aim"><span id="aim-label">Enter · Inspect centre</span></div>
   <canvas id="street-overlay" aria-hidden="true" hidden></canvas>
   <div id="progress" hidden></div>
   <div id="map-job" class="floating" hidden>
@@ -63,6 +66,7 @@
       <button data-mode="biomes" aria-pressed="false">Biomes</button>
       <button data-mode="languages" aria-pressed="false">Languages</button>
     </div>
+    <span id="search-status" class="readout" role="status"></span>
     <div id="nearby-options" hidden>
       <div class="row"><label for="radius">From map centre</label><select id="radius" aria-label="Search radius"><option value="500">500 m</option><option value="1000">1 km</option><option value="2500" selected>2.5 km</option><option value="5000">5 km</option></select></div>
       <div id="hours-filter" class="row" title="Only show venues with known opening hours at this local game time">
@@ -187,9 +191,10 @@
       <li>Drag or use the arrow keys to pan.</li>
       <li>Scroll, pinch or double-click to zoom.</li>
       <li>Open Places to explore regions or find nearby cafés, shops and services.</li>
-      <li>Select a feature to inspect its tags or a river to follow it downstream.</li>
+      <li>Tap a feature to inspect it or a river to follow it downstream. With the map focused, move the centre ring with the arrow keys and press Enter.</li>
       <li>Press S to survey the map centre. Shift-click a point to inspect the ground there.</li>
-      <li>Press D and choose two points. Compare Drive, Walk, Cycle and Step-free, or choose Transit for public trains and ferries. Open the service list to find each platform and connecting walk.</li>
+      <li>Press D to plan a route. Tab to the travel modes and press Enter to choose one. Move the map and press Enter at each endpoint.</li>
+      <li>Compare Drive, Walk, Cycle and Step-free, or choose Transit for public trains and ferries. Open the service list to find each platform and connecting walk.</li>
     </ul>
     <div class="eyebrow">Shortcuts</div>
     <div id="shortcuts"></div>
@@ -265,8 +270,26 @@
     </div>
     <span id="route-status" role="status" aria-live="polite"></span>
     <div id="route-actions">
+      <button id="floor-toggle" hidden aria-controls="floor-options" aria-expanded="false" aria-label="Public floors"
+        title="Choose the starting floor and destination floor">Floors ↕</button>
       <button id="reset-route" aria-label="Start a new route" title="Start a new route" data-icon="reset" hidden></button>
       <button id="cancel-route" aria-label="Exit route mode" title="Exit route mode (Esc)" data-icon="x"></button>
+    </div>
+    <div id="floor-options" hidden>
+      <label>A
+        <select id="floor-start" aria-label="Starting floor">
+          <option value="-1">−1 Arcade</option>
+          <option value="0" selected>G Street</option>
+          <option value="1">+1 Platform / deck</option>
+        </select>
+      </label>
+      <label>B
+        <select id="floor-end" aria-label="Destination floor">
+          <option value="-1">−1 Arcade</option>
+          <option value="0" selected>G Street</option>
+          <option value="1">+1 Platform / deck</option>
+        </select>
+      </label>
     </div>
     <div id="journey-options" hidden>
       <div class="journey-access">

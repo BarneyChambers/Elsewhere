@@ -248,7 +248,35 @@ export function planServices(lines, start, end, options = {}) {
 // Both clients use the same stop names, boarding directions and distinction
 // between time on board and the estimated wait. Each view supplies its own
 // distance format and builds accessible controls from the plain text.
-export function journeyInstructions({ legs, changes, wait }, measure) {
+function indoorInstructions(legs, measure) {
+  const levelName = n => n === 0 ? 'G' : (n > 0 ? '+' : '−') + Math.abs(n);
+  const floor = stop => [levelName(stop.level),stop.label].filter(Boolean).join(' · ');
+  const title = leg => [{ lift:'Lift',stairs:'Stairs',escalator:'Escalator' }[leg.role],leg.code]
+    .filter(Boolean).join(' ');
+  const duration = seconds => seconds >= 90 ? Math.round(seconds/60)+' min' : Math.ceil(seconds)+' s';
+  const steps = legs.map((leg,i)=>{
+    if (leg.fixture) {
+      const heading = title(leg)+(leg.to.level > leg.from.level ? ' ↑ ' : ' ↓ ')+floor(leg.to);
+      const distance = leg.steps ? leg.steps+' steps' : measure(Math.abs(leg.from.y-leg.to.y))+(leg.to.y>leg.from.y?' up':' down');
+      return { title:heading, detail:[leg.name,'From '+floor(leg.from),distance,duration(leg.seconds)]
+        .filter(Boolean).join(' · '), p:leg.from.p, mode:leg.role };
+    }
+    const destination = legs[i+1] ? title(legs[i+1]) : 'destination';
+    const verb = leg.mode === 'wheelchair' ? 'Step-free' : 'Walk';
+    const action = leg.metres >= 0.5 ? verb+' '+measure(leg.metres)+' to ' : 'At ';
+    return { title:levelName(leg.level)+' · '+action+destination,
+      detail:leg.metres >= 0.5 ? duration(leg.seconds) : '', p:leg.p.at(-1), mode:leg.mode };
+  });
+  const transfers = legs.filter(l=>l.fixture);
+  return {
+    lines:legs.filter(l=>Number.isFinite(l.level)).map(l=>levelName(l.level)).join(' → '),
+    changes:transfers.length ? transfers.map(title).join(' → ') : 'Stay on this floor',
+    wait:'',steps
+  };
+}
+
+export function journeyInstructions({ mode, legs, changes, wait }, measure) {
+  if (mode === 'indoor') return indoorInstructions(legs,measure);
   const rides = legs.filter(l => l.role === 'ride');
   const parking = legs.find(l => l.role === 'park')?.parking;
   const label = l => l.ref || (l.mode === 'ferry' ? 'Ferry' : l.name || 'Train');

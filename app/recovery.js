@@ -61,7 +61,8 @@ function beginWorker() {
   }
 }
 function retryMap() {
-  map.focus({ preventScroll: true });
+  const origin = active ? $(active).querySelector('h2') : map;
+  origin.focus({ preventScroll: true });
   if (!createWorker()) {
     $('retry-map').focus();
     return;

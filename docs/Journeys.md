@@ -25,6 +25,23 @@ A bicycle may use an explicitly signed shared path. A footpath requiring dismoun
 
 Step-free journeys use 3.6 km/h on level and gently sloping paths. The planner rejects known gaps narrower than 90 cm, raised kerbs, lips over 2 cm, grades over 5%, unsuitable surfaces and stops marked as having limited access. It avoids the carriageway on busy routes. A dropped kerb can join the paths on either side of a marked crossing. Route estimates describe the generated paths and their sampled heights. A missing measurement remains unknown.
 
+## Public floors
+
+Select **Walk** or **Step-free**, open **Floors ↕**, then choose the floor at A and B. Use **G** for ground, **−1** for the S1 arcade and **+1** for a boarding platform or observation deck. Set both ends to **G** to return to the street planner. Closing the route panel also resets the floors.
+
+In `Halcyon`, zoom in around [−1911, 1150]. For a step-free route from ground to **+1**, pick [−1917.97, 1144.55] and [−1904.44, 1156.29]. Open the list headed **G → −1 → +1**. Take lift D down, cross the arcade and take lift A up to the platform. Select any instruction to inspect the exact location. Try setting A to **−1** to start in the arcade instead.
+
+`planIndoor(world, start, end, { mode: 'wheelchair', startLevel: 0, endLevel: 1 })` searches the detailed local survey for a public passage. Use `walk` to include stairways and escalators. Endpoints must be within 1.2 km of one another. The search extends 96 m around them by default. Set `buffer` up to 300 m to include more distant entrances. The closest path on the requested floor must be within `maxSnap`, normally 4 m.
+
+S1 lifts connect the pavement to the underground arcade (−1) and the boarding platform (+1). Observation towers have a plaza (0) and an upper gallery (+1). Coordinates can be identical on different floors. Read `legs` in order, even if the combined map line `p` has only one point. A lift leg gives the exact `fixture` ID, the letter on its sign, and `from` and `to` records with level, point and height. Time includes a 12 s allowance for calling the lift and opening its doors, plus travel at 2 m/s.
+
+For custom surveys, build `indoorGraph(features, { mode, groundAt, closed })` once and reuse it with `indoorRoute(graph, start, end, { startLevel, endLevel })`. Supply closed feature IDs in `closed`. The graph survives a JSON round trip. Its [fixtures](../tests/indoor.test.js) use these conventions.
+
+* Give each corridor a numeric level. A tagged indoor wall or room boundary admits traffic only at an open door on that floor. A public room requires explicit public access and a door. Supply a `focus` point inside it or use its centroid.
+* A point elevator needs at least two public `landings` with numeric `level`, horizontal point `p` and elevation `y`. Step-free service requires a lift marked `wheelchair=yes`.
+* A stair line needs two such landings at its endpoints and a positive `step_count`. An escalator instead uses `conveying` to describe the permitted direction. A crossing halfway up a flight gives no access.
+* Both landings must join actual paths. Removing a surveyed transfer, closing a door or clipping a flight can disconnect a trip. The planner returns `null` if it cannot join the requested floors.
+
 ## Parking a bicycle
 
 Choose **Cycle** and tick **Park and walk**. Follow the pink line to the bicycle stands and the dashed line to the destination. Select the parking street above the map to see both legs. You can also search for **bike rack** near a place.

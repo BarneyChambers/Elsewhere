@@ -48,3 +48,27 @@ generator and features. It also checks a late and an empty PNG result before a
 successful image download. It rejects a truncated world, downloads the original
 world and reopens it at the same camera. Inspect the failure and restored-view
 screenshots together with the report.
+
+## Touch and keyboard
+
+```sh
+node tools/mobile-review.mjs
+node tools/mobile-review.mjs 320
+```
+
+The first command runs 320 × 568, 390 × 844, 568 × 320 landscape, 620 × 720,
+768 × 1,024, 1,024 × 768 and 1,440 × 900 viewports. Pass a single listed width
+to repeat one case. Each viewport gets a fresh keyboard session and a fresh
+touch session. Chrome supplies the input and viewport emulation.
+
+Each session explores Halcyon, inspects the map centre, finds a nearby café,
+opens its details and returns to the result. It then plans a walk and saves a
+JSON world. The check reads the file back, compares the seed and camera, checks
+for overflowing controls and saves screenshots of each stage. Keyboard traversal
+uses real Tab and Enter events and checks for obscured focus at each step.
+
+Try the same trip by tabbing to the map. Use the arrow keys to pan, Enter to
+inspect the centre, P for places and Escape to return. Press D, Tab to the
+travel modes and press Enter on Walk. Enter chooses each endpoint. Press E to
+export. A return from a nearby inspection restores the matching row after the
+results arrive.

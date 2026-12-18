@@ -26,6 +26,8 @@ Follow a [surface train](../docs/Railways.md) from its [ordered stops and platfo
 
 Compare [street journeys](../docs/Journeys.md) using the same [access rules](../src/travel-modes.js) in the [atlas](../app/viewer.js) and [field map](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/map.js).
 
+Choose [public floors](../docs/Journeys.md) and follow [indoor routes](../src/indoor.js) between [lift landings](../tests/public-floors.test.js) or check [doors, stairs and moving flights](../tests/indoor.test.js). The [3D walk](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/indoor-route.test.mjs) uses the same fixtures.
+
 Plan a [public transport journey](../src/journey.js) on [surface lines and ferries](../src/passenger-services.js). The [connection tests](../tests/journey.test.js) check wait times, private access and broken links. The [game](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/itinerary.js) guides the next walk after each ride.
 
 Find a [public stand](../src/blocks.js) and [ride to work](../src/cycle-parking.js). The [Clamaumont test](../tests/cycle-commute.test.js) checks the cycleway, the parking entrance and the separate walking link to a shop in the exported network.
@@ -112,6 +114,8 @@ For metropolitan railways, follow the [Underworld contract](../docs/Underworld.m
 | 050 | Multi-storey transport interchanges | Visit | [meridian](../src/meridian.js) · [isle-rail](../src/isle-rail.js) | [transit](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/transit.js) · [train-trip](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/train-trip.js) | [Atlas](../tests/isles.test.js) · [3D](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/island-transit.test.mjs) | **Three levels at Central**. Walk between the lower arcade, the T3 tram and the M2 platform. Board in either direction at Central. |
 
 ### Street networks
+
+Compare [the original centres](../docs/Neighbourhoods.md) with [fresh OSM street counts](../tools/street-continuity.py). The [paired driving check](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tools/through-streets.mjs) follows a through street in both directions in each centre.
 
 | No. | Feature | Use | Atlas | 3D | Checks | What to look for |
 | --- | --- | --- | --- | --- | --- | --- |

@@ -197,6 +197,38 @@ const { chromium } = require('playwright');
     await page.getByRole('checkbox',{name:'Park and walk'}).uncheck();
     await waitFor(/by bicycle/);
     console.log('Cycle to a public stand and continue on foot.');
+    await page.goto('about:blank');
+    await page.goto(file + '#seed=Halcyon&x=-1911&y=1150&z=19');
+    await page.locator('#map[aria-busy="false"]').waitFor();
+    await page.keyboard.press('d');
+    await btn('Step-free').click();
+    await btn('Public floors').click();
+    await page.getByLabel('Destination floor').selectOption('1');
+    const station = await map.boundingBox(), stationScale = 100000 / 2**19;
+    for (const [x,y] of [[-1917.969,1144.548],[-1904.445,1156.294]]) {
+      await page.mouse.click(station.x+station.width/2+(x+1911)/stationScale,station.y+station.height/2+(y-1150)/stationScale);
+    }
+    await waitFor(/step-free/);
+    const lifts = page.getByRole('button',{name:/Lift D → Lift A/});
+    await lifts.click();
+    assert.equal(await stops.count(),5);
+    assert.match(await stops.nth(1).innerText(),/Lift D ↓ −1 · Arcade/);
+    assert.match(await stops.nth(2).innerText(),/Step-free 8 m to Lift A/);
+    assert.match(await stops.nth(3).innerText(),/Lift A ↑ \+1 · Platform/);
+    await page.screenshot({path:path.join(target,'station-floors.png')});
+    await page.setViewportSize({width:320,height:680});
+    const panel = page.locator('#directions');
+    assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    assert.ok(await list.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await page.screenshot({path:path.join(target,'station-mobile.png')});
+    await page.getByLabel('Starting floor').selectOption('-1');
+    await waitFor(/step-free/);
+    await page.locator('#journey-toggle').click();
+    assert.equal(await stops.count(),3);
+    assert.match(await stops.nth(1).innerText(),/Lift A ↑ \+1 · Platform/);
+    await btn('Cycle').click();
+    assert.ok(await page.locator('#floor-options').isHidden());
+    console.log('Step-free lifts, independent start and destination floors checked.');
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

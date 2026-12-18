@@ -196,7 +196,8 @@ function snapCandidates(graph, p, limit, level) {
   // convenient street several metres away, even with a generous map snap.
   if (graph.platforms?.some(q => dist2(q,p) < 0.05**2)) return [];
   // Keep an exact track or pavement selection on that route.
-  if (graph.mode && candidates[0]?.d <= 0.05) limit = Math.min(limit,candidates[0].d + 0.02);
+  if (candidates.length && (graph.indoor || (graph.mode && candidates[0].d <= 0.05)))
+    limit = Math.min(limit,candidates[0].d + 0.02);
   // A neighbouring slip can lie within the normal fallback distance.
   // Never snap an on-carriageway endpoint onto it to evade a turn ban.
   const first = candidates[0];
@@ -267,6 +268,7 @@ function routeBetween(graph, start, end) {
     if (a === target) {
       const path = [],
         ways = [],
+        sections = graph.indoor ? [] : null,
         distances = new Map();
       for (let i = a; i !== -1; i = parent[i]) {
         const q = at(i);
@@ -274,6 +276,9 @@ function routeBetween(graph, start, end) {
         if (way[i]) {
           if (way[i] !== ways.at(-1)) ways.push(way[i]);
           distances.set(way[i], (distances.get(way[i]) || 0) + travelled[i] - travelled[parent[i]]);
+          // Retain both ends of a vertical lift even when the ordinary
+          // map trace correctly collapses their identical coordinates.
+          if (sections) sections.push({ way: way[i], a: at(parent[i]), b: q, metres: travelled[i] - travelled[parent[i]] });
         }
       }
       // A snap can begin or end mid-edge. Charge only the distance
@@ -285,7 +290,8 @@ function routeBetween(graph, start, end) {
         seconds += (distances.get(e.way) * e.seconds) / e.metres;
         distances.delete(e.way);
       }
-      return { p: path.reverse(), ways: ways.reverse(), metres: travelled[a], seconds, snap: [start.d, end.d] };
+      return { p: path.reverse(), ways: ways.reverse(), metres: travelled[a], seconds, snap: [start.d, end.d],
+        ...(sections && { sections: sections.reverse() }) };
     }
     const v = a === source ? a : vertex(a);
     if (incoming.has(v)) visit(a, incoming.get(v));

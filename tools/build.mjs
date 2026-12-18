@@ -136,6 +136,7 @@ const coreFiles = [
   'street-life',
   'travel-modes',
   'path',
+  'indoor',
   'journey',
   'cycle-parking',
   'passenger-services'
@@ -175,6 +176,7 @@ const viewerApp = code('app/view-link.js') + '\n' + code('app/soundings.js') + '
   'aviation-panel',
   'street-panel',
   'recovery',
+  'navigation',
   'viewer'
 ]
   .map(n => read('app/' + n + '.js'))

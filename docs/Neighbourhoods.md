@@ -38,3 +38,26 @@ The numbers compare the same 1.6 km squares in the [original street survey](stre
 Across the first eleven centres the median four-arm share rose from **2.8% to 10.48%**. The median density of dead ends stayed at **6.64 per km²** and the share of short stretches fell from **13.89% to 10.87%**. Wintersea kept its planned grid. The result still falls below the 17.86–23.60% four-arm share in the four urban Luxembourg examples. Those places are a limited comparison and other cities can have very different street patterns.
 
 To repeat the street counts, run `python tools/density-audit.py` with the dependencies in [Validation](Validation.md). [Crossing tests](../tests/historic-junctions.test.js) also check that the new junctions have distinct arms and that the grid keeps its previous structure.
+
+## Replaying the twelve centres
+
+Run `python -B tools/street-continuity.py` in the atlas checkout. Python 3.10 or newer and Node are sufficient. It exports the original 2.2 km windows around [0, −165], reads shared OSM node references and counts the inner 1.6 km using [the original span measure](../tests/street_form.py). It prints the before and after counts as JSON. The [baseline](street-form.csv) remains unchanged.
+
+The 18 December 2026 replay found longer median spans, more four-arm junctions and fewer short connectors in all eleven low-continuity centres than at `293f948`. Nine also held or reduced the density of dead ends. Halcyon and Tango acquired more dead ends, so the check excludes them from its nine improvements. Across those eleven centres, median dead-end density rose from 6.64 to 7.03 per km². Median four-arm share rose from 2.80% to 10.48%, median span increased from 85.07 to 89.38 m and the share under 30 m fell from 13.89% to 9.98%. Wintersea retained its grid.
+
+| Centre | Four or more arms (%) | Dead ends per km² | Median length (m) | Under 30 m (%) | Complete spans |
+| :-- | --: | --: | --: | --: | --: |
+| `Halcyon` | 10.93 | 10.16 | 83.62 | 12.18 | 427 |
+| `barney` | 9.21 | 6.64 | 94.40 | 9.97 | 321 |
+| `Survey-6fa9cce3` | 12.44 | 3.91 | 98.07 | 9.97 | 291 |
+| `Survey-00af9e7b` | 8.66 | 7.03 | 88.68 | 12.42 | 322 |
+| `Survey-10d7022a` | 10.48 | 0.78 | 99.18 | 7.85 | 331 |
+| `Survey-22e0779f` | 10.34 | 7.42 | 89.38 | 9.70 | 371 |
+| `Caldera` | 9.81 | 5.08 | 87.54 | 10.32 | 378 |
+| `Solace` | 8.89 | 13.28 | 90.03 | 8.47 | 307 |
+| `Alpine` | 12.41 | 8.98 | 84.75 | 9.98 | 411 |
+| `Tango` | 10.66 | 7.03 | 97.67 | 10.95 | 283 |
+| `Orion` | 11.73 | 5.08 | 79.30 | 11.62 | 439 |
+| `Wintersea` | 47.29 | 0.00 | 119.08 | 2.96 | 203 |
+
+Run [the driving replay](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tools/through-streets.mjs) with `node tools/through-streets.mjs` in Elsewhere 3D. For each seed it selects the nearest suitable aligned pair of historic side streets, falling back to a through avenue where no pair qualifies. It then routes 12 m each side of the shared junction and drives both ways with the normal car hull and navigator. The first replay checked 24 traversals, ten historic alignments and 2,320 positions. Moving traffic is outside this static clearance check.

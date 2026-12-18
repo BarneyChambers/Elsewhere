@@ -122,7 +122,9 @@ self.onmessage = async ({ data: q, ports }) => {
               : JSON.stringify(model);
       payload = { blob: new Blob([str], { type: q.format === 'osm' ? 'application/xml' : 'application/json' }) };
     } else if (q.cmd === 'route') {
-      payload = q.mode === 'transit'
+      payload = q.floors
+        ? planIndoor(workerWorld, q.start, q.end, { mode:q.mode, ...q.floors })
+        : q.mode === 'transit'
         ? planJourney(workerWorld, q.start, q.end, { access: q.access, maxSnap: q.maxSnap, parkBike: q.parkBike })
         : q.parking
           ? parkingJourney(workerWorld, q.start, q.end, { maxSnap: q.maxSnap })
