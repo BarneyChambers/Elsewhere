@@ -1,0 +1,85 @@
+# Underworld railway contract
+
+[Network generator](../src/underworld.js) · [Vertical survey](../src/railway-survey.js) · [Access survey](../src/detail.js) · [Design references](underworld-references.md) · [Validation](../tools/underworld.mjs)
+
+Elsewhere owns the city, lines, stations, construction order, elevations and street entrances. The game reads the same data through its pinned `Elsewhere` submodule. Its [station builder](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/underworld-station.js), [tunnel builder](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/underworld-tunnel.js) and [encounters](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/underworld-encounters.js) turn those records into playable spaces.
+
+## Choose a query
+
+Run this example from the repository root with Node in module mode.
+
+```js
+import { World, UNDERWORLD_VERSION } from './src/index.js'
+
+const world = new World('Survey-5e84131d')
+const diagram = world.undergroundDiagram()
+if (diagram?.version !== UNDERWORLD_VERSION) throw Error('Unexpected railway survey')
+const features = world.query([5210, 242, 5350, 385], 19)
+const station = features.find(f => f.underworld?.kind === 'station').underworld
+console.log(station.name, station.entry, station.ground - station.y)
+for (const deck of station.platforms) console.log(deck.line.ref, deck.y, deck.next)
+```
+
+| Public interface | Use | Return value |
+| --- | --- | --- |
+| `world.undergroundDiagram(town = world.home)` | Display a network or route by stop ID | `{id, version, lines, stations}` with lightweight stops, or `null` |
+| `world.query(box, 19)` | Stream a street, interchange or section of tunnel | Ordinary map features and local physical features carrying `underworld` |
+| `world.underworld(town = world.home)` | Validate every elevation and portal | `{id, version, lines, stations, tunnels, demand}` or `null`. The first full survey can take seconds |
+| `undergroundDemand(town)` | Explain a settlement's estimated demand | `{density, demand, target, mode}` where mode is `tram`, `metro` or `null` |
+
+Use actual settlement records from `world.placesIn(box, 0)` for other cities. The diagram omits elevation work. The street query builds a spatial index and resolves only relevant grades and their dependencies. Treat returned records as read-only. The world can cache them until eviction.
+
+## Version 1
+
+Horizontal coordinates are pairs of metres `[east, south]`. All `y`, `ground` and `heights` values use the same absolute elevation datum as `world.groundAt`. A depth below the entrance is `ground - y`. The game maps this to `[east, elevation, south]`.
+
+| Record | Fields and meaning |
+| --- | --- |
+| Line | `id`, `name`, `ref`, `colour` (hex RGB), `year` (opening year), `type` (`cross-city`, `radial`, `orbital`, `arc`, `shuttle` or `tram`). Network lines also carry `stops` in order and boolean `loop`. A loop joins the last stop to the first |
+| Diagram stop | `id`, `name`, `centre`, `lines` (line IDs). A transfer shares a stop ID across services. Crossing an unrelated line adds no transfer |
+| Surveyed station | `version: 1`, `kind: 'station'`, `id`, `town` (settlement ID), `name`, `centre`, `year`, `style`, `history`, `capacity` (relative passenger capacity), `lines` (line records), `platforms` (ordered highest first), `u` and `y` (top platform axis and track-bed elevation) |
+| Platform | `centre`, `u` (unit axis), `y`, `line`, `open` and `next`. Index 0 faces along `-u`, index 1 along `+u`. A closed end has `false` and `null`. An open end has `true` and its neighbouring station name |
+| Street station | Feature `<station-id>/platforms` carries the station in `f.underworld` with two extra fields, `entry` (first tread) and `ground` (street elevation there). The feature's padded box includes its access corridor |
+| Street entrance | Feature `<station-id>/entrance` has `tags.railway = 'subway_entrance'`, `stationId`, and `underworld = {version: 1, kind: 'entrance', station}`. Deduplicate by station ID when both records appear |
+| Physical tunnel | Feature `<line-id>/bore<n>` carries horizontal vertices in `f.p`. Its `underworld` contains `version: 1`, `kind: 'tunnel'`, `id`, `line`, `from`, `to` (station IDs), `lining` and one absolute track-bed height per vertex in `heights`. Use `structureAt(f.structure, point)` between vertices |
+
+Physical records are available in full queries from zoom 17. Road-only and POI-only filters omit them. Cartographic subway lines and station pins remain available separately. Construct tunnel geometry only from physical tunnel records. The rendered deck starts and ends 32 m from the station centre, matching the two bore portals.
+
+Use `UNDERWORLD_VERSION` to check the record format. Save and multiplayer compatibility also require matching the world seed and [generator identity](../src/revision.js). IDs are meaningful within that world and generator revision. Retain the matching portable build for older saves. A schema change must update both consumers and the paired tests before advancing the game's submodule.
+
+## How a city gets its railway
+
+The demand estimate combines residents, density, settlement size, prominence, port activity and a transport stop. Below 110,000 residents it returns no system. Dense settlements below 300,000 may receive a short underground tram. Larger cities receive a metro target. Local geography and the number of suitable stops determine the result.
+
+The generator keeps established urban railway axes, stop IDs and names. New orbital and radial alignments seek district hubs and existing stations within reach. A short connecting shuttle joins any remaining isolated companies. Construction order gives newer tracks the lower level where lines cross. The survey reserves a 40 m station radius and 6.2 m bore radius, spaces conflicting rail levels by at least 12 m, and limits track gradient to 3.9%. Legacy tracks and new cubic approaches meet a straight section at each portal.
+
+The founding line's year influences station styles `brick`, `tile`, `deco`, `palace`, `concrete`, `steel`, `cavern` and `glass`. Tunnel linings are `brick`, `bored`, `concrete`, `box` or `rock`. Station histories are `shelter`, `evacuation`, `checkpoint`, `clinic`, `overrun`, `camp`, `barricade`, `disused`, `fire`, `flood`, `derailment` and `horde`. The game owns the visual and gameplay interpretation.
+
+## Verification
+
+```sh
+node tools/build.mjs
+node --test tests/underworld.test.js tests/subway-*.test.js tests/riverside-walks.test.js tests/saves.test.js
+node tools/underworld.mjs --terrain --streets
+node tools/underworld.mjs --bay tidal-5 --inventory
+```
+
+The [CLI](../tools/underworld.mjs) emits one JSON summary per city. `--inventory` additionally prints station records. `--terrain` samples centreline cover at intervals of at most 80 m. `--streets` checks up to ten entrances per network, including the building footprint and repeat queries at the crop edge. Measurements include diagram time, complete survey time from the same start, a subsequent 190 m street query and approximate serialised sizes in KiB. They measure atlas generation on the current machine. The game's frame rate and network traffic require separate measurements.
+
+| Seed | Settlement ID | Stations | Lines | Interchanges | Bore km, rounded |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Halcyon | `p0/0/1` | 0 | 0 | 0 | 0 |
+| Halcyon | `p0/0/4` | 5 | 1 | 0 | 4 |
+| Halcyon | `p0/0/34` | 5 | 1 | 0 | 2 |
+| Halcyon | `p0/0/0` | 348 | 17 | 67 | 619 |
+| Halcyon | `p0/221/32` | 362 | 17 | 81 | 607 |
+| Survey-5e84131d | `p0/0/0` | 451 | 21 | 104 | 795 |
+| tidal-5 | `bay` | 515 | 34 | 179 | 994 |
+
+All 11 eligible networks in the default 12-city audit had one connected component over their surveyed bores. The sampled minimum bed-to-ground distance was 7.89 m. A [separate game journey test](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/underworld-journey.test.mjs) checks physical passage.
+
+## Limits
+
+A station has one entrance. The street survey tests a 10 by 4 m opening against nearby developed buildings and looks for a freestanding pavilion if verge candidates fail. Its last fallback can be obstructed. Track reservations cover the railway itself. They do not model every basement, footing, utility, shaft or independent cave. Terrain and entrance audits sample representative points. A connected graph alone cannot establish that every room, transition and blocked street is traversable.
+
+Opening dates and outbreak histories are seeded classifications. Full rebuilding histories, explicit airport and campus demand, express or shared-track operation, new elevated extensions and abandoned branch alignments are outside version 1.

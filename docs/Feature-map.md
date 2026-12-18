@@ -16,6 +16,8 @@ The [rolling lowlands and road profiles](../docs/Elevations.md) apply across dis
 
 For ordinary streets and homes, follow [architectural generation](../architecture/Architecture.md) from the [lot rules](../src/fabric.js) into [building geometry](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/buildings.js). Compare the [atlas checks](../tests/fabric.test.js) with the [3D seed renders](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/architecture-integration.test.mjs).
 
+For metropolitan railways, follow the [Underworld contract](Underworld.md) from [line planning](../src/underworld.js) through the [vertical survey](../src/railway-survey.js) to [playable station geometry](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/underworld-station.js). The [railway checks](../tests/underworld.test.js) and [network audit](../tools/underworld.mjs) cover this system separately from the 100 visits.
+
 ## Geography index
 
 ### Valleys and rock
