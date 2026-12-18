@@ -37,6 +37,7 @@ export { nearby, categoryOf, regionalCategory, categoryLabel, searchText } from 
 export { waterCycle, waterStage, sampleWaterscape } from './waterscapes.js';
 export { terrainAt, traceRiver } from './drainage.js';
 export { surveyWater } from './boat-water.js';
+export { surveyCurrent } from './water-current.js';
 export { boatSites, boatTier } from './boat-sites.js';
 export { contextAt } from './landscape.js';
 export { terrainRaster, biomePalette } from './relief.js';

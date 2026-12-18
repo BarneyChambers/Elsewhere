@@ -62,6 +62,7 @@ const coreFiles = [
   'tidelands',
   'fjord',
   'waterscapes',
+  'water-current',
   'heritage',
   'abbey',
   'ghost',

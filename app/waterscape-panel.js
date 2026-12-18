@@ -1,6 +1,7 @@
 // A preview level shared by the illustration and the map overlay. Keep it
 // when moving between stops to compare the same stage across the whole site.
 let surveyStage = 0;
+let surveyEbb = false;
 
 function waterscapePlan(site, selected) {
   const inland = riverStage(selected.code);
@@ -50,7 +51,7 @@ function waterscapePlan(site, selected) {
   const areas = site.features.filter(f => f.kind === 'area');
   const flooded = f => f.waterscape.inundation <= surveyStage;
   const center = selected.centre;
-  return caption => {
+  return (caption, gauge, rate) => {
     ctx.fillStyle = inland ? '#e1e8ce' : '#a1d5db';
     ctx.fillRect(0, 0, 600, 300);
     if (coast.length) path(coast, '#dbe1bb', '#acb98c', 2);
@@ -76,6 +77,30 @@ function waterscapePlan(site, selected) {
     for (const f of site.features) {
       if (f.kind === 'line' && f.tags.waterway)
         path(f.p, null, water, Math.max(2, scale * (f.width || 10) * 0.72));
+    }
+    if (gauge) {
+      const [gx, gy] = at(gauge.p);
+      const [dx, dy] = at(add(gauge.p, gauge.axis, 100));
+      ctx.save();
+      ctx.translate(gx, gy);
+      ctx.rotate(Math.atan2(dy - gy, dx - gx) + (rate < 0 ? Math.PI : 0));
+      ctx.beginPath();
+      if (rate) {
+        const reach = 16 + 16 * Math.abs(rate);
+        ctx.moveTo(-reach, 0);
+        ctx.lineTo(reach, 0);
+        ctx.moveTo(reach - 10, -8);
+        ctx.lineTo(reach, 0);
+        ctx.lineTo(reach - 10, 8);
+      } else ctx.arc(0, 0, 11, 0, TAU);
+      ctx.lineJoin = ctx.lineCap = 'round';
+      ctx.strokeStyle = '#fffdf5';
+      ctx.lineWidth = 9;
+      ctx.stroke();
+      ctx.strokeStyle = '#214572';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.restore();
     }
     const [x, y] = at(center);
     ctx.beginPath();
@@ -207,6 +232,25 @@ function inspectWaterscape(f) {
   range.append(el('b', null, fjord ? 'Mouth' : 'Low'), slider, el('b', null, fjord ? 'Head' : 'High'));
   nav.append(range);
   const plan = fjord ? null : waterscapePlan(site, a);
+  const gauge = fjord ? null : currentGauge(site);
+  const gaugeValue = el('b');
+  if (gauge) {
+    const item = el('div');
+    item.append(el('small', null, inland ? 'Main channel current' : 'Estuary current'), gaugeValue);
+    table.append(item);
+    if (!inland) {
+      const label = el('label', 'canyon-range'), ebb = el('input');
+      ebb.type = 'checkbox';
+      ebb.checked = surveyEbb;
+      ebb.style.cssText = 'flex:0 0 auto;width:17px;height:25px';
+      label.append(ebb, el('span', null, 'Show outgoing tide'));
+      nav.append(label);
+      ebb.onchange = () => {
+        surveyEbb = ebb.checked;
+        render();
+      };
+    }
+  }
   const bands = site.features.filter(g => Number.isFinite(g.waterscape.inundation));
   function render() {
     if (fjord) {
@@ -220,8 +264,15 @@ function inspectWaterscape(f) {
     );
     const caption =
       (inland ? 'Flood stage ' : 'Tide ') + slider.value + '% · ' + (total / 1e4).toFixed(1) + ' ha flooded';
-    slider.setAttribute('aria-valuetext', caption);
-    plan(caption);
+    const rate = gauge && currentAtStage(gauge.kind, gauge.depth, surveyStage, surveyEbb);
+    if (gauge) {
+      const direction = inland ? 'downstream' : surveyEbb ? 'outgoing' : 'incoming';
+      const speed = Math.abs(rate) * Math.hypot(...gauge.axis);
+      gaugeValue.textContent = speed ? speed.toFixed(2) + ' m/s ' + direction : 'Slack water';
+      gaugeValue.setAttribute('aria-live', 'polite');
+    }
+    slider.setAttribute('aria-valuetext', caption + (gauge ? ' · ' + gaugeValue.textContent : ''));
+    plan(caption, gauge, rate);
   }
   slider.oninput = () => {
     render();
