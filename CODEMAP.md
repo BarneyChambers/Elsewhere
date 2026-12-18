@@ -76,6 +76,8 @@ Follow a row from left to right when making a change. These are reading orders. 
 
 ## Paired release
 
+CI partitions the complete Node discovery set across four shards. Each produces its own JUnit results and standalone distribution evidence. Local `--focus` selection uses direct file references and the routes above.
+
 Use the two existing independent checkouts. Configure their association with `node tools/pair.mjs <game-path> --link` once. The [standing instructions](AGENTS.md) describe how to protect other edits.
 
 1. Update both code maps alongside any new, renamed or removed file. Stage the intended paths, run `node tools/codemap.mjs`, build with `node tools/build.mjs` and test with `node tools/check.cjs`. Keep the previous HTML for saves if the generator changes. Commit the updated [identity](src/revision.js) with the source.

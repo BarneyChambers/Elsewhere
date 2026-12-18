@@ -254,6 +254,8 @@ The [performance notes](docs/Performance.md) explain how to measure a cold start
 | [docs](docs/) | [Generation guide](docs/OSM-and-generation.md), [checks](docs/Validation.md), [reviews](docs/reviews/) and screenshots |
 | [vendor](vendor/) | Bundled libraries, fonts and third-party notices |
 
+Use `node tools/check.cjs --list tools/feature-inventory.mjs` to preview direct references and code map routes. Run the same selection with `node tools/check.cjs --focus tools/feature-inventory.mjs`. Omit paths after either flag to inspect changes against HEAD and untracked files. Stage new files and update the map first. An empty or unmatched selection fails with guidance. Add explicit tests for indirect dependencies and generated content. Full runs retain every file and run in isolated processes.
+
 For a focused run use `node tools/check.cjs tests/check.test.js` with one or more explicit paths. Omit paths for the full suite. Across local checkouts, one short run (up to 12 files) and one larger run can overlap with two file workers each. Test runners request below-normal priority and on Windows share up to six logical processors when started with the default affinity. A busy slot waits up to 60 seconds and then fails. Browser reviews share a separate single slot and fail fast if busy. The locks use loopback ports 43891–43893 and expire on process exit. Direct Node test commands bypass these limits.
 
 Run `node tools/check.cjs` for the generator checks and `node --expose-gc tools/benchmark.mjs` to measure cold generation, nearby movement and memory use.
