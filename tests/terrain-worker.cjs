@@ -1,3 +1,4 @@
+const { launchReview } = require('../tools/check.cjs');
 // Offline integration test for the parallel feature and relief workers.
 const { chromium } = require('playwright');
 const { pathToFileURL } = require('node:url');
@@ -7,7 +8,7 @@ const assert = require('node:assert/strict');
 (async () => {
   const file = pathToFileURL(path.resolve(__dirname, '../Elsewhere.html')).href;
   const camera = '#seed=Survey-7db42ee9&x=944033&y=574509&z=4.16';
-  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome' });
+  const browser = await launchReview(chromium, { channel: process.env.BROWSER_CHANNEL || 'chrome' });
   try {
     let expected;
     for (const mode of ['single', 'parallel', 'blocked', 'unavailable', 'wrongSeed', 'restart']) {

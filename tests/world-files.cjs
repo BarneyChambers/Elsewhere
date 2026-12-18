@@ -1,3 +1,4 @@
+const { launchReview } = require('../tools/check.cjs');
 // Optional Playwright acceptance test. Builds two clean copies in a fresh
 // test directory, then changes one world rule in one copy only.
 const assert = require('node:assert/strict');
@@ -39,7 +40,7 @@ function build(folder, copy) {
   const update = build('second', false);
   assert.notEqual(a.id, update.id);
   assert.notEqual(a.bundle, update.bundle);
-  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome' });
+  const browser = await launchReview(chromium, { channel: process.env.BROWSER_CHANNEL || 'chrome' });
   const errors = [],
     network = [];
   async function open(file, width = 1200, height = 800) {

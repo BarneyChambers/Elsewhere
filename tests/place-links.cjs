@@ -1,3 +1,4 @@
+const { launchReview } = require('../tools/check.cjs');
 // Offline integration check for the seed, camera, place lookup and Back button.
 const { chromium } = require('playwright');
 const path = require('node:path');
@@ -5,7 +6,7 @@ const { pathToFileURL } = require('node:url');
 const assert = require('node:assert/strict');
 
 (async () => {
-  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome' });
+  const browser = await launchReview(chromium, { channel: process.env.BROWSER_CHANNEL || 'chrome' });
   const base = pathToFileURL(path.resolve(__dirname, '../Elsewhere.html')).href;
   const camera = base + '#seed=Halcyon&x=4180.36&y=136240.56&z=12.6';
   const delta = camera + '&tour=landforms&feature=delta%2F-7%2F-1';

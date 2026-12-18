@@ -1,3 +1,4 @@
+const { launchReview } = require('../tools/check.cjs');
 // Optional offline viewer check for filtered and unfiltered lists.
 const { chromium } = require('playwright');
 const path = require('node:path');
@@ -5,7 +6,7 @@ const { pathToFileURL } = require('node:url');
 const assert = require('node:assert/strict');
 
 (async () => {
-  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome' });
+  const browser = await launchReview(chromium, { channel: process.env.BROWSER_CHANNEL || 'chrome' });
   try {
     for (const [width, height] of [
       [1280, 820],

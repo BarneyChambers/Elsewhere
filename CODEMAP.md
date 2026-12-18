@@ -72,13 +72,13 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Place a runway | [aviation](src/aviation.js) → [airstrips](src/airstrips.js) → [commercial](src/commercial.js) → [facilities](src/facilities.js) → [3D · airfield](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/airfield.js) | [aviation](tests/aviation.test.js) · [3D · airfields](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/airfields.test.mjs) |
 | Project a district to OSM | [world](src/world.js) → [topology](src/topology.js) → [export](src/export.js) → [export](tools/export.mjs) | [exports](tests/exports.test.js) |
 | Restore a saved seed | [view links](app/view-link.js) → [identity](tools/identity.mjs) → [revision](src/revision.js) → [saves](src/saves.js) → [3D · saves](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/saves.js) | [saves](tests/saves.test.js) · [3D · world](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/world.test.mjs) |
-| Ship the pair | [build](tools/build.mjs) → [pair](tools/pair.mjs) → [publish-pair](tools/publish-pair.mjs) → [3D · pin](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tools/pin.mjs) → [3D · build](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tools/build.mjs) | [pair](tests/pair.test.js) · [codemap](tests/codemap.test.js) · [3D · codemap](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/codemap.test.mjs) |
+| Ship the pair | [build](tools/build.mjs) → [pair](tools/pair.mjs) → [publish-pair](tools/publish-pair.mjs) → [3D · pin](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tools/pin.mjs) → [3D · build](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tools/build.mjs) | [checks](tests/check.test.js) · [pair](tests/pair.test.js) · [codemap](tests/codemap.test.js) · [3D · codemap](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/codemap.test.mjs) |
 
 ## Paired release
 
 Use the two existing independent checkouts. Configure their association with `node tools/pair.mjs <game-path> --link` once. The [standing instructions](AGENTS.md) describe how to protect other edits.
 
-1. Update both code maps alongside any new, renamed or removed file. Stage the intended paths, run `node tools/codemap.mjs`, build with `node tools/build.mjs` and test with `node --test`. Keep the previous HTML for saves if the generator changes. Commit the updated [identity](src/revision.js) with the source.
+1. Update both code maps alongside any new, renamed or removed file. Stage the intended paths, run `node tools/codemap.mjs`, build with `node tools/build.mjs` and test with `node tools/check.cjs`. Keep the previous HTML for saves if the generator changes. Commit the updated [identity](src/revision.js) with the source.
 2. Run `node tools/pair.mjs --stage`. In the game, adapt the consumer code, run `pnpm guide`, `pnpm lint`, `pnpm test` and `pnpm codemap`. Commit the reviewed changes together with the `Elsewhere` gitlink. Run `pnpm atlas:check`.
 3. In the source checkout, run `node tools/pair.mjs` and `node tools/publish-pair.mjs`. The second command rehearses both pushes. When authorised, `node tools/publish-pair.mjs --push` publishes the source first. Verify with `node tools/pair.mjs --remote`. The two remotes cannot change atomically.
 
@@ -302,8 +302,8 @@ Check the identity of the generator before restoring a world. Clip a district, p
 
 Build the offline app. Compare the source checkout with the 3D gitlink and submodule. Rehearse and verify both remote branches.
 
-- **Tests** [pair](tests/pair.test.js) · [artifact](tests/artifact.test.js) · [codemap](tests/codemap.test.js)
-- **Tools** [build](tools/build.mjs) · [pair](tools/pair.mjs) · [publish-pair](tools/publish-pair.mjs) · [codemap](tools/codemap.mjs)
+- **Tests** [checks](tests/check.test.js) · [pair](tests/pair.test.js) · [artifact](tests/artifact.test.js) · [codemap](tests/codemap.test.js)
+- **Tools** [build](tools/build.mjs) · [pair](tools/pair.mjs) · [publish-pair](tools/publish-pair.mjs) · [codemap](tools/codemap.mjs) · [shared checks](tools/check.cjs)
 - **Docs** [README.md](README.md) · [AGENTS.md](AGENTS.md) · [CODEMAP.md](CODEMAP.md)
 - **Project** [.gitignore](.gitignore) · [.gitattributes](.gitattributes) · [.mailmap](.mailmap) · [.prettierignore](.prettierignore) · [.prettierrc.json](.prettierrc.json) · [package.json](package.json) · [Published pair](.github/workflows/paired.yml)
 
