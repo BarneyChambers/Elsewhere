@@ -1,5 +1,6 @@
 // Category search is local to a game world. No external places API is used.
 import { landmarkKinds } from './landmarks.js';
+import { entranceRadius } from './detail.js';
 import { nearestFacilities } from './facilities.js';
 import { atLocalTime, categorySchedules } from './commerce.js';
 import { centerBox, dist2, centroid } from './math.js';
@@ -192,6 +193,17 @@ export const regionalCategory = type =>
 const foodKinds = new Set(['restaurant', 'fast_food', 'cafe', 'pub', 'bar', 'bakery', 'deli', 'ice_cream']);
 // Expand only until the requested number of neighbours is present in a full
 // circle. A lower-detail map can therefore find businesses in unloaded blocks.
+// Track coordinates belong to the railway graph. A visitor needs the same
+// entrance the street query actually built, including its below-ground
+// clearance checks. Only resolve stations that match the query.
+function stopEntrance(world, f) {
+  if (f.tags.railway !== 'station' || f.tags.station !== 'subway') return;
+  return world.stationEntries.get(f.id, () => {
+    const platform = world.query(centerBox(f.p[0], 1), 17).find(g => g.id === f.id + '/platforms');
+    return platform?.underworld?.entry?.slice() ?? null;
+  })?.slice();
+}
+
 export function nearby(world, origin, query = '', options = {}) {
   const term = searchText(query),
     category = categoryOf(term),
@@ -217,15 +229,16 @@ export function nearby(world, origin, query = '', options = {}) {
   const hours = open && categorySchedules(category);
   if (hours && !hours.some(opening_hours => open({ opening_hours }))) return [];
   if (landmarkCategory(category)) {
-    for (const s of world.landmarksIn(centerBox(origin, radius))) {
+    for (const s of world.landmarksIn(centerBox(origin, radius + 380))) {
       if ((category !== 'landmark' && s.type !== category) || (open && !open(s.feature.tags))) continue;
-      const distance = Math.sqrt(dist2(s.p, origin));
+      const p = s.feature.arrival || s.p;
+      const distance = Math.sqrt(dist2(p, origin));
       if (distance <= radius)
         matches.push({
           id: s.id,
           type: s.type,
           name: s.name,
-          p: s.p,
+          p,
           centre: s.centre,
           span: s.span,
           city: s.city,
@@ -273,10 +286,11 @@ export function nearby(world, origin, query = '', options = {}) {
     return matches.sort(closer);
   }
   const seen = new Set();
+  // Search from the public endpoint, including an off-screen building,
+  // station or platform. Keep ordinary shop searches at the smaller halo.
+  const halo = !category || category === 'all' ? 380 : category === 'station' ? entranceRadius : 24;
   for (let r = Math.min(radius, 360); ; r = Math.min(radius, r * 2.6)) {
-    // A crossing can move boarding 23 m along the rail and 5 m sideways.
-    // Include the marker before testing the actual passenger distance.
-    for (const f of world.query(centerBox(origin, r + 24), 14, { poisOnly: true })) {
+    for (const f of world.query(centerBox(origin, r + halo), 14, { poisOnly: true })) {
       const t = f.tags;
       if (f.site && !f.landmark && !f.campus) continue;
       const type =
@@ -325,6 +339,8 @@ export function nearby(world, origin, query = '', options = {}) {
       )
         continue;
       const p =
+        stopEntrance(world, f) ||
+        f.arrival ||
         f.abbey?.door ||
         f.abbey?.centre ||
         f.yard?.start ||
@@ -348,7 +364,7 @@ export function nearby(world, origin, query = '', options = {}) {
         name: t.name || categoryLabel(type),
         p,
         distance: Math.sqrt(d2),
-        feature: f
+        feature: t.railway === 'station' && t.station === 'subway' ? { ...f, focus: p } : f
       });
     }
     if (matches.length >= limit || r === radius) break;

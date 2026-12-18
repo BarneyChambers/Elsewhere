@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { World, metersPerPixel, route, extract, toOSM } from '../src/index.js';
-import { area, centerBox, centroid, dist, inside, length, line, pad, rectangle, segDist2 } from '../src/math.js';
+import { area, centerBox, contains, centroid, dist, inside, length, line, pad, rectangle, segDist2 } from '../src/math.js';
 import { corridorIndex, develop } from '../src/blocks.js';
 
 for (const [seed, focus, building, count, schools, snapshot] of [
@@ -105,4 +105,34 @@ test('a place of worship without a public frontage has no invented approach', ()
       !access
     );
   }
+});
+
+test('a customer can walk around the church from the aisle to the door without crossing the nave', () => {
+  const w = new World('Survey-92ebb5fd'),
+    id = 'bay/ward/du~bbaaaab',
+    box = centerBox([7410.732, 350807.088], 120),
+    fs = w.query(box, 19);
+  const find = suffix => fs.find(f => f.id === id + suffix);
+  const walk = find('/parking-walk'), hall = find('/main');
+  const start = find('/yard/aisle').p.at(-1), door = find('/main/door').p[0];
+  assert.equal(walk.tags.access, 'customers');
+  assert.equal(walk.tags.vehicle, 'no');
+  assert.deepEqual(walk.p[0], start);
+  assert.deepEqual(walk.p.at(-1), door);
+  for (let i = 1; i < walk.p.length; i++) {
+    const a = walk.p[i - 1], b = walk.p[i];
+    for (let j = 0; j < 24; j++) {
+      const q = a.map((x, k) => x + (b[k] - x) * j / 24);
+      assert.ok(!contains(q, hall.p));
+      assert.ok(!hall.p.some((p, i) => segDist2(q, p, hall.p.at(i - 1)) < 1e-6));
+    }
+  }
+  for (const [a, b] of [[start, door], [door, start]]) {
+    const trip = route(w, a, b, { mode: 'walk', maxSnap: 0.05, buffer: 1700 });
+    assert.ok(trip && trip.metres < 100);
+    assert.ok(trip.ways.includes(walk.id));
+  }
+  assert.equal(route(w, start, door, { mode: 'drive', maxSnap: 0.05 }), null);
+  assert.deepEqual(w.query(centerBox(door, 0.5), 19).find(f => f.id === walk.id).p, walk.p);
+  assert.ok(toOSM(extract(w, box)).includes('k="access" v="customers"'));
 });

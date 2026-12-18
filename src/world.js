@@ -189,6 +189,7 @@ export class World {
       places: 19800,
       conurbations: 9,
       railSurveys: 4,
+      stationEntries: 512,
       shorelines: 40,
       ferries: 256,
       subdivisions: 3,

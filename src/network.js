@@ -75,15 +75,18 @@ function settlementName(w, t, i, j, l, s, p, harbour) {
     return kind === 'port' && (river ??= riverProximity(w, p, 'river')) < 500;
   }
   if (home && suitable(original)) return original;
-  const radius = nameDistances[t],
+  const radius = t === 2 && l === 3 ? 18000 : nameDistances[t],
     rank = roll(s, 134);
   const coast = coastalPlaces(w);
   const proposal = (seed, n) => placeName(l, n === 0 ? seed : hashInt(seed + 2654435769 * n));
   function taken(name, round) {
     if (coast.some(a => a.name === name && dist2(a.p, p) < radius * radius)) return true;
     for (let tier = 0; tier <= t; tier++) {
+      // A village can be a full valley away from the larger town that
+      // gives its approach roads their signed destination.
+      const separation = t === 2 && l === 3 && tier < t ? 38000 : radius;
       const step = pitches[tier],
-        d = radius / step + (tier === 2 ? 0.42 : 0.73);
+        d = separation / step + (tier === 2 ? 0.42 : 0.73);
       const x = p[0] / step,
         y = p[1] / step;
       for (let a = Math.ceil(x - d); a <= x + d; a++)
@@ -93,7 +96,7 @@ function settlementName(w, t, i, j, l, s, p, harbour) {
           // actual final names are safe to read because tiers only run downward.
           if (tier < t) {
             const parent = site(w, tier, a, b);
-            if (parent && parent.name === name && dist2(p, parent.p) < radius ** 2) return true;
+            if (parent && parent.name === name && dist2(p, parent.p) < separation ** 2) return true;
             continue;
           }
           const seed = gridHash(w.s + tier * 397, a, b);

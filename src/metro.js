@@ -45,7 +45,7 @@ import {
   intersection,
   segDist2
 } from './math.js';
-import { profiles, placeName, streetName, facilityName, distinctName, streetRegister } from './names.js';
+import { profiles, placeName, streetName, facilityName, nameWorshipSites, distinctName, streetRegister } from './names.js';
 import { land, sheets } from './terrain.js';
 import { rivers, riverEdge } from './drainage.js';
 import { bankStreetExtent } from './detail.js';
@@ -510,6 +510,8 @@ export function metroLayout(w, t, roadsOnly = false) {
       rails = [],
       districts = [],
       names = new Set([t.name]);
+    const nearby = findSites(w, centerBox(t.p, 43900), 2).filter(a => !a.metro && dist2(a.p, t.p) < 43900 ** 2);
+    if (t.l === 3) for (const a of nearby) names.add(a.name);
     const id = t.id + '/metro',
       hubIndex = new Grid(2300);
     function hub(p, level, space) {
@@ -694,7 +696,6 @@ export function metroLayout(w, t, roadsOnly = false) {
     }
     // Grow the city towards nearby villages. Rural roads run through the
     // planning envelope and terminate at real centres on both ends.
-    const nearby = findSites(w, centerBox(t.p, 43900), 2).filter(a => !a.metro && dist2(a.p, t.p) < 43900 ** 2);
     const fringeHubs = hubs.filter(h => score(h.p) > 0.661 || dist2(h.p, t.p) > 14600 ** 2);
     const linked = new Set(),
       entries = [];
@@ -1552,6 +1553,7 @@ function ward(w, t, district, model, subdivision, overview = false, parks = true
     let streets = riversideStreets(local, zone.parents, subdivision.wet);
     if (shore) streets = dryCorridors(w, streets, 55, true, 0.00065, true);
     balanceStreetEnds(streets, face.roads);
+    nameWorshipSites(t, blocks);
     return { plan: streets, blocks, extra };
   });
 }

@@ -261,7 +261,7 @@ function customerParking(block, suffix, plot, goal, corridors, taken, out) {
       taken.add(box, { box, test: lane });
       const lot = bounds(plot);
       taken.add(lot, { box: lot, test: plot });
-      return;
+      return true;
     }
   }
 }
@@ -364,6 +364,31 @@ function campusEntrance(ps, sides, ring, corridors) {
         if (!road || road.tags.access === 'customers') continue;
         return { wall, gate, door };
       }
+    }
+  }
+}
+
+// Walk around the outside of the rectangular hall. Test the full paving
+// width along both sides before choosing a route. A constrained site can
+// still keep its ordinary approach without this optional customer walk.
+function parkingWalk(c, u, w, h, start, { wall, door }, fits) {
+  const v = normal(u);
+  for (const offset of [2.2, 1.45]) {
+    const rear = h / 2 + offset;
+    for (const side of [1, -1]) {
+      if ((wall === 1 && side === -1) || (wall === 3 && side === 1)) continue;
+      const p = [start];
+      if (wall !== 2) {
+        const edge = add(c, u, side * (w / 2 + offset));
+        p.push(add(edge, v, rear), add(edge, v, wall === 0 ? -rear : 0));
+        if (wall === 0) p.push(add(c, v, -rear));
+      }
+      p.push(door);
+      if (p.every((b, i) => {
+        if (!i) return true;
+        const a = p[i - 1];
+        return fits(rectangle(lerp(a, b, 0.5), unit(sub(b, a)), dist(a, b), 1.8));
+      })) return p;
     }
   }
 }
@@ -482,7 +507,7 @@ function civic(b, town, corridors, out, detail) {
         building,
         amenity: 'place_of_worship',
         religion,
-        name: facilityName(town.l, s, 'church', town.name),
+        name: b.worshipName || facilityName(town.l, s, 'church', town.name),
         'building:levels': '2'
       };
     } else tags = { building: school ? 'school' : 'hospital', 'building:levels': school ? '2' : '4' };
@@ -515,7 +540,11 @@ function civic(b, town, corridors, out, detail) {
           const taken = new Grid(33),
             box = bounds(ps2);
           taken.add(box, { box, test: ps2 });
-          customerParking(b, '/yard', yard, q, corridors, taken, out);
+          if (customerParking(b, '/yard', yard, q, corridors, taken, out) && church && entry) {
+            const walk = parkingWalk(c, u, w, h, q, entry, fits);
+            if (walk)
+              out.push(line(id + '/parking-walk', walk, { ...path, width: '1.8', access: 'customers', vehicle: 'no' }));
+          }
         }
         break;
       }
@@ -526,7 +555,7 @@ function civic(b, town, corridors, out, detail) {
     out.push(
       point(id + '/poi', c, {
         ...(church ? { amenity: 'place_of_worship', religion: worship(town.l)[1] } : { amenity: kind }),
-        name: facilityName(town.l, s, kind, town.name)
+        name: b.worshipName || facilityName(town.l, s, kind, town.name)
       })
     );
 }

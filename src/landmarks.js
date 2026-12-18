@@ -393,6 +393,7 @@ function drawEstate(t, plot, kind) {
     tags.width = (width * scale).toFixed(1);
     if (priv) tags.access = 'private';
     parts.push(line(serial('path'), ps, tags, generated(14)));
+    return parts.at(-1);
   }
   function ring(path, width, drive = false) {
     avenue(path.concat([path[0]]), width, drive);
@@ -484,8 +485,9 @@ function drawEstate(t, plot, kind) {
       ],
       6
     );
+    const approaches = [];
     for (const s of two) {
-      avenue(
+      const far = avenue(
         [
           [s * 23, poolY],
           [s * 83, poolY],
@@ -495,12 +497,13 @@ function drawEstate(t, plot, kind) {
         ],
         3.5
       );
-      avenue([
+      const near = avenue([
         [s * 83, 49],
         [s * 54, 49],
         [s * 14, 49],
         [0, 49]
       ]);
+      approaches.push({ s, near, far });
       for (const x of [30, 62]) {
         const parterre = rect(s * x, 67, 25, 27);
         hedge([...parterre, parterre[0]]);
@@ -527,7 +530,15 @@ function drawEstate(t, plot, kind) {
     }
     if (r() > 0.42) {
       shape(rect(0, 67, 14, 25), { natural: 'water', water: 'pond' }, 'pool');
-      ring(rect(0, 67, 23, 36), 2.8);
+      // End the approaches at the actual corners instead of running
+      // two overlapping paths across the near and far ends of the pool.
+      for (const { s, near, far } of approaches) {
+        near.p[near.p.length - 1] = at([s * 11.5, 49]);
+        far.p[far.p.length - 1] = at([s * 11.5, 86]);
+        near.box = bounds(near.p);
+        far.box = bounds(far.p);
+      }
+      ring(rect(0, 67.5, 23, 37), 2.8);
     } else {
       fountain(0, 67, 7);
       ring(ellipse(0, 67, 12), 2.8);
@@ -950,6 +961,9 @@ function drawEstate(t, plot, kind) {
   }
   // Append after the numbered walks, plantings and gate to retain their IDs.
   if (gardenDoor) parts.push(gardenDoor);
+  // The survey point remains in the building. The visit ends at the
+  // public street on both gated and ungated residential estates.
+  if (priv) main.arrival = q.slice();
   main.city = t.name;
   main.design = { axis: u, centre: c, scale };
   return {

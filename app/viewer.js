@@ -1670,6 +1670,7 @@ function inspectFeature(f, back = null, selection = null) {
       canyonCursor ||
       islePoint ||
       riverPoint ||
+      f.arrival ||
       f.focus ||
       f.design?.centre ||
       (f.kind === 'point' ? f.p[0] : f.kind === 'area' ? centroid(f.p) : along(f.p, length(f.p) / 2));

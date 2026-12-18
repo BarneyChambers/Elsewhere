@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { World, extract, toGeoJSON, toOSM } from '../src/index.js';
+import { World, route, extract, toGeoJSON, toOSM } from '../src/index.js';
 import { metroLayout } from '../src/metro.js';
 import { renderMap } from '../src/render.js';
 import { centerBox, contains, dist, point, segDist2 } from '../src/math.js';
@@ -109,4 +109,28 @@ test('a station label can move above a linked entrance at street zoom and obey t
     if (original === undefined) delete globalThis.Image;
     else globalThis.Image = original;
   }
+});
+
+test('search measures stop 90 at its surface entrance and routes pedestrians to it once', () => {
+  const world = new World('Survey-9845da68', { cacheScale: 0.04 });
+  const id = 'p0/0/0/metro/transit5.0/stop90',
+    centre = [9498.153, -8919.532],
+    origin = [9521.89333, -8916.13205];
+  const found = world.nearby(origin, 'subway', { radius: 10 });
+  assert.deepEqual(found.map(f => f.id), [id]);
+  const result = found[0];
+  const fs = world.query(centerBox(centre, 70), 19);
+  const entry = fs.find(f => f.id === id + '/entrance');
+  const approach = fs.find(f => f.id === id + '/approach');
+  assert.ok(result.distance < 0.001);
+  assert.deepEqual(result.p, entry.p[0]);
+  assert.deepEqual(result.feature.p, fs.find(f => f.id === id).p);
+  assert.ok(dist(result.feature.p[0], result.p) > 20);
+  const trip = route(world, approach.roadAnchor, result.p, { mode: 'walk', maxSnap: 0.01 });
+  assert.ok(trip && dist(trip.p.at(-1), entry.p[0]) < 0.01);
+  assert.ok(trip.ways.includes(approach.id));
+  result.p[0] = 0;
+  assert.deepEqual(world.nearby(origin, 'metro', { radius: 1 })[0].p, entry.p[0]);
+  world.clear();
+  assert.deepEqual(world.nearby(origin, result.name, { radius: 1 }).find(f => f.id === id).p, entry.p[0]);
 });

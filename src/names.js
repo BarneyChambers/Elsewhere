@@ -1,5 +1,5 @@
 import { localPlace, localStreet, localFacility, placePhrase } from './languages.js';
-import { pick, roll, hashInt, hash } from './math.js';
+import { pick, roll, hashInt, hash, dist2 } from './math.js';
 
 // A profile affects geometry and land cover as well as names. Synthetic combinations
 // can coincide with real names. No gazetteer or recorded building footprint is used.
@@ -164,7 +164,7 @@ export function placeName(k, s) {
     a = pick(p.head, s, 4),
     b = pick(p.tail, s, 7);
   if (k === 3) {
-    const suffix = pick(
+    const qualifier = pick(
       [
         'del Río',
         'del Monte',
@@ -180,6 +180,8 @@ export function placeName(k, s) {
       s,
       21
     );
+    const stem = a.split('-').at(-1);
+    const suffix = qualifier.endsWith(' ' + stem) ? (roll(s, 22) < 0.5 ? 'de Arriba' : 'de Abajo') : qualifier;
     if (a.includes('-')) return a.replaceAll('-', ' ') + (roll(s, 11) > 0.55 ? ' ' + suffix : '');
     if (['Guadal', 'Castil', 'Peñal', 'Font', 'Cuen', 'Mont', 'Val', 'Tor'].includes(a))
       return (
@@ -484,6 +486,27 @@ export function venueName(town, seed, occupant, p, used, street) {
   }
   return name;
 }
+// Allocate dedications on the complete plan, before a query selects
+// individual plots. An unrelated town can still have the same church.
+export function nameWorshipSites(town, blocks) {
+  const named = [];
+  for (const b of blocks.filter(b => b.kind === 'church').sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0)) {
+    const neighbours = named.filter(g => dist2(g.c, b.c) < 2400 ** 2);
+    let name;
+    for (let i = 0; i <= 48; i++) {
+      const s = i ? hashInt(b.s + 2654435769 * i) : b.s;
+      name = facilityName(town.l, s, 'church', town.name);
+      if (!neighbours.some(g => g.worshipName === name)) break;
+      if (i === 48) {
+        const road = b.roads.find(f => f.tags.name);
+        if (road) name += ' · ' + road.tags.name;
+      }
+    }
+    b.worshipName = name;
+    named.push(b);
+  }
+}
+
 export function facilityName(k, s, type, town) {
   if (type === 'post_office') return placePhrase(k, branches[k], placeName(k, hashInt(s)));
   if (k >= 6) return localFacility(k, s, type, town);

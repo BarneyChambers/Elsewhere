@@ -70,3 +70,26 @@ test('seeded residence arrivals leave open sites and all private drives connecte
     }
   }
 });
+
+test('residence searches and names use the public end of the drive with no shortcut inside', () => {
+  for (const seed of ['Survey-1a9d7786', 'Halcyon']) {
+    const w = new World(seed);
+    const residence = w.landmarkSites(w.home).find(s => s.type === 'residence');
+    const origin = seed === 'Halcyon' ? residence.front : [-641.486603, 2225.794138];
+    for (const term of ['residence', residence.name, 'landmark']) {
+      const place = w.nearby(origin, term, { radius: 1 }).find(f => f.id === residence.id);
+      assert.deepEqual(place.p, residence.front);
+      assert.ok(place.distance < 0.001);
+      assert.ok(dist(place.p, place.feature.focus) > 20);
+    }
+    const fs = w.query(pad(residence.box, 50), 18);
+    const ground = roadGraph(fs, { mode: 'walk' });
+    const drive = fs.find(f => f.site === residence.id && f.tags.service === 'driveway');
+    assert.equal(drive.tags.access, 'private');
+    assert.equal(pathfind(ground, origin, drive.p.at(-1), { maxSnap: 0.1 }), null);
+    const road = fs.find(f => (f.source || f.id) === residence.road &&
+      f.p.some((p, i) => i && segDist2(residence.front, p, f.p[i - 1]) < 1e-6));
+    assert.ok(road);
+    assert.ok(pathfind(ground, road.p[0], residence.front, { maxSnap: 0.1 }));
+  }
+});

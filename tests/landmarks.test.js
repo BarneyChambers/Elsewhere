@@ -34,9 +34,12 @@ test('a seeded tour visits the six actual sites and keeps the same plans across 
     );
     assert.ok(fs.some(f => f.site === s.id && f.tags.highway && dist2(s.front, f.p[0]) < 1e-8));
     assert.ok(fs.filter(f => f.tags.building && f.id !== s.id).every(f => !overlaps(ground.p, f.p)));
-    assert.equal(w.nearby(s.p, s.type, { radius: 60 })[0].id, s.id);
-    assert.equal(w.nearby(s.p, 'landmarks', { radius: 60 })[0].id, s.id);
-    assert.equal(w.nearby(s.p, s.name, { radius: 60 })[0].id, s.id);
+    const arrival = s.type === 'residence' ? s.front : s.p;
+    for (const query of [s.type, 'landmarks', s.name]) {
+      const found = w.nearby(arrival, query, { radius: 60 })[0];
+      assert.equal(found.id, s.id);
+      assert.deepEqual(found.p, arrival);
+    }
   }
   w.clear();
   assert.deepEqual(w.landmarks(), sights);
@@ -99,5 +102,31 @@ test('coastal access survives trimming and an elongated plot stays clear of the 
     assert.ok(
       fs.filter(f => f.tags.natural === 'water' && f.site !== site.id).every(f => !overlaps(ground.p, f.p))
     );
+  }
+});
+
+test('rectangular palace pools share each corner with exactly one incoming path in the map and XML', () => {
+  for (const seed of ['Survey-6366cc91', 'Pond']) {
+    const w = new World(seed);
+    const palace = w.landmarkSites(w.home).find(s => s.type === 'palace');
+    const walks = palace.parts.filter(f => f.tags.highway === 'footway');
+    const circuit = walks.find(f => f.id.endsWith('/path/94'));
+    assert.equal(circuit.p.length, 5);
+    assert.deepEqual(circuit.p[0], circuit.p.at(-1));
+    const pool = palace.parts.find(f => f.tags.water === 'pond');
+    assert.ok(pool.p.every(p => contains(p, circuit.p)));
+    const bundle = extract(w, centerBox(circuit.p[0], 110));
+    const xml = toOSM(bundle);
+    const ways = xml.match(/<way\b[^>]*>[\s\S]*?<\/way>/g);
+    const refs = ways.filter(s => s.includes('k="highway" v="footway"')).map(s =>
+      [...s.matchAll(/<nd ref="(-?\d+)"/g)].map(m => m[1]));
+    const loop = refs.find(v => v.length === 5 && v[0] === v.at(-1));
+    assert.ok(loop);
+    for (const id of loop.slice(1)) assert.ok(refs.some(s => s !== loop && s.includes(id)));
+    for (const [i, end] of circuit.p.slice(1).entries()) {
+      const approach = walks.filter(f => f !== circuit && dist2(f.p.at(-1), end) < 1e-8);
+      assert.equal(approach.length, 1);
+      assert.ok(segDist2(approach[0].p.at(-2), circuit.p[i], end) > 1);
+    }
   }
 });

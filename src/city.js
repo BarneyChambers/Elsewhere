@@ -46,7 +46,7 @@ import {
 } from './coast.js';
 import { Heap, roadGraph } from './path.js';
 import { land, sheets } from './terrain.js';
-import { profiles, streetName, facilityName, distinctName, gridStreetName, streetRegister } from './names.js';
+import { profiles, streetName, facilityName, nameWorshipSites, distinctName, gridStreetName, streetRegister } from './names.js';
 import { footprint, anchors, townGrid, findSites } from './network.js';
 import { riverEdge } from './drainage.js';
 import { faces, segments, nodeLines } from './topology.js';
@@ -1518,5 +1518,6 @@ export function planTown(w, town, transport, waters) {
       town
     );
   const industry = town.t === 2 ? villageWorks(w, town, regional, blocks) : undefined;
+  nameWorshipSites(town, blocks);
   return { ...roads, blocks, extra, landmarks, industry };
 }
