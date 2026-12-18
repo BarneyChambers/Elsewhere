@@ -1,4 +1,4 @@
-// node tools/railway-boarding.mjs [--inventory]
+// node tools/railway-boarding.mjs [--inventory] [--halts]
 // Choose towns from service endpoints and stations from the complete line
 // catalogue before looking for a platform, an entrance or a suitable street.
 import { World, extract, roadGraph, pathfind, roadWidth, toOSM } from '../src/index.js';
@@ -9,6 +9,7 @@ import { metroLayout } from '../src/metro.js';
 import { walkConnection } from '../src/topology.js';
 
 const inventory = process.argv.includes('--inventory');
+const halts = process.argv.includes('--halts');
 const config = { mode: 'walk', maxSnap: 0.02 };
 const road = new Set(['primary','secondary','tertiary','residential','unclassified','living_street']);
 const publicWay = f => !['private','no','customers'].includes(f.tags.access);
@@ -71,6 +72,12 @@ function inspect(w,{id,p}) {
   if (!station) return { failure: 'missing station' };
   const pads=fs.filter(f => f.tags.railway === 'platform' && (f.id === id + '/platform' || f.railStop?.id === id));
   if (!pads.length) return { failure: station.railStop?.blocked || 'missing platform' };
+  const record=station.railStop;
+  if (!record?.calls.length || record.platforms.length !== pads.length) return { failure:'missing station service' };
+  for (const call of record.calls) {
+    const served=pads.filter(p => p.railStop?.calls.some(c => c.line === call.line && c.sign === call.sign));
+    if (served.length !== 1) return { failure:'ambiguous boarding edge for ' + call.line };
+  }
   const data=extract({seed:w.seed,generatorId:w.generatorId,query:()=>fs},box);
   const live=roadGraph(fs.filter(publicWay),config);
   const exported=roadGraph(data.features.filter(publicWay),{...config,noded:true});
@@ -79,6 +86,11 @@ function inspect(w,{id,p}) {
   for (const pad of pads) {
     const walk=fs.find(f=>f.id === (pad.railStop?.access || id + '/access'));
     if (!walk || !publicWay(walk)) return { failure:'missing public access' };
+    if (!pad.tags.wheelchair || walk.tags.wheelchair !== pad.tags.wheelchair)
+      return { failure:'unrecorded approach gradient' };
+    const edge=fs.find(f=>f.id === pad.id + '/edge');
+    if (edge?.tags.railway !== 'platform_edge' || edge.tags.tactile_paving !== 'yes' ||
+        edge.tags.ref !== pad.tags.local_ref) return { failure:'missing tactile edge' };
     const at=pad.p[0], path=walkConnection(walk).p;
     const failure=obstruction(at,path,fs);
     if (failure) return {failure};
@@ -92,14 +104,18 @@ function inspect(w,{id,p}) {
     if (!ways.some(l=>l.includes('k="highway" v="footway"')) ||
         ways.some(l=>l.includes('k="railway" v="rail"'))) return {failure:'unjoined XML platform'};
   }
-  return {platforms:pads.length};
+  return {platforms:pads.length,layout:record.layout};
 }
 
-const totals = { mainline: 0, surface: 0 };
-for (const seed of ['Halcyon','Survey-5e84131d','tidal-5']) {
+const totals = halts ? { halt: 0 } : { mainline: 0, surface: 0 };
+const seeds = halts ? ['barney','Halcyon','Ember-Field','Survey-2e9b09eb','Survey-68271ec3','Jolier']
+  : ['Halcyon','Survey-5e84131d','tidal-5'];
+for (const seed of seeds) {
   const w=new World(seed);
   const home=seed==='tidal-5'?coastalPlaces(w).find(t=>t.metro):w.home;
-  const rows=sample(w,home).map(stop=>{
+  const stops=halts ? coastalPlaces(w).filter(t=>t.head).map(t=>({id:t.id+'/halt',p:t.stop,type:'halt'}))
+    : sample(w,home);
+  const rows=stops.map(stop=>{
     const result={ seed,...stop,...inspect(w,stop) };
     if (inventory || result.failure) console.log(JSON.stringify(result));
     return result;
@@ -114,4 +130,4 @@ for (const seed of ['Halcyon','Survey-5e84131d','tidal-5']) {
     if (!seen || connected < seen*0.98) process.exitCode=1;
   }
 }
-if (totals.mainline<100 || totals.surface<30) process.exitCode=1;
+if (halts ? totals.halt<1 : totals.mainline<100 || totals.surface<30) process.exitCode=1;

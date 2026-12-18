@@ -1152,9 +1152,10 @@ export class World {
       if (detailed) {
         // Route a nearby search to the public boarding point. Keep the
         // station feature on the track for inspection and export.
-        if (opts.poisOnly && town.platform && t.head) {
+        if (t.head && town.railStop) {
           const index = out.findIndex(f => f.id === t.id + '/halt');
-          if (index >= 0) out[index] = { ...out[index], focus: town.platform.p[0] };
+          if (index >= 0) out[index] = { ...out[index], railStop:town.railStop,
+            ...(opts.poisOnly && town.platform && { focus:town.platform.p[0] }) };
         }
         for (const f of town.plan) streets.push(f);
         for (const f of town.extra) {

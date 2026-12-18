@@ -4,6 +4,8 @@ import { World, extract, pathfind, roadGraph, route, toOSM } from '../src/index.
 import { centerBox, dist, line, point, segDist2 } from '../src/math.js';
 import { corridorIndex } from '../src/blocks.js';
 import { metroLayout } from '../src/metro.js';
+import { transport } from '../src/network.js';
+import { coastalPlaces } from '../src/coast.js';
 import { railBoarding, railwayServices } from '../src/rail-platforms.js';
 import { walkConnection } from '../src/topology.js';
 
@@ -92,4 +94,70 @@ test('a lone rail marker, private driveway or severed public street never suppli
   assert.equal(attempt('yes',20).record.blocked,'no public street');
   assert.equal(attempt('yes',180,[stop]).record.blocked,'no passenger service');
   assert.equal(attempt('yes').record.platforms.length,1);
+});
+
+for (const [id,centre,layout,lines] of [
+  ['p0/0/-2/station',[5410.615,-96626.059],'terminus',1],
+  ['p0/1/-1/station',[37434.744,-43897.829],'interchange',3]
+]) test('ordinary '+layout+' lists only the services calling at its public face', () => {
+  const w = new World('Halcyon'), fs = w.query(centerBox(centre,80),18);
+  const station = fs.find(f => f.id === id);
+  const pad = fs.find(f => f.id === id+'/platform');
+  const walk = fs.find(f => f.id === id+'/access');
+  const edge = fs.find(f => f.id === pad.id+'/edge');
+  const record = station.railStop;
+  assert.equal(record.layout,layout);
+  assert.equal(record.calls.length,lines);
+  assert.equal(new Set(record.calls.map(c => c.line)).size,lines);
+  assert.deepEqual(record.calls,pad.railStop.calls);
+  assert.equal(pad.railStop.number,'1');
+  assert.equal(pad.tags.wheelchair,walk.tags.wheelchair);
+  assert.ok(['yes','limited'].includes(pad.tags.wheelchair));
+  assert.equal(edge.tags.railway,'platform_edge');
+  assert.equal(edge.tags.tactile_paving,'yes');
+  assert.equal(record.platforms[0].access,walk.id);
+  assert.deepEqual(record.platforms[0].p,pad.p[0]);
+  const entry = new World(w.seed).query(centerBox(pad.p[0],0.2),17).find(f => f.id === pad.id);
+  assert.deepEqual(entry,pad);
+  for (const call of record.calls) {
+    const route = transport(w,centerBox(centre,55),0).find(f => f.id === call.line);
+    assert.ok(route?.tags.railway === 'rail');
+    assert.equal(call.next,call.destination);
+    assert.equal(call.destination,(call.sign > 0 ? route.to : route.from) + '/station');
+    assert.equal(call.direction,route.terminalNames[call.sign > 0 ? 1 : 0]);
+  }
+});
+
+test('a cut-off coastal fragment cannot sell a ticket to the next headland', () => {
+  const a = point('cape/0/halt',[0,0],{ railway:'station', train:'yes', name:'Quay' });
+  const b = point('cape/1/halt',[2000,0],{ railway:'station', train:'yes', name:'Bay' });
+  const track = (id,p) => line(id,p,{ railway:'rail', usage:'branch' });
+  const full = track('branch',[[0,0],[1100,6],[2000,0]]);
+  const catalogue = (...lines) => railwayServices({ network: [...lines,a,b] });
+  assert.equal(catalogue(track('west',[[0,0],[900,0]]),track('east',[[930,0],[2000,0]])).length,0);
+  const [service] = catalogue(full);
+  assert.deepEqual(service.stops.map(s => s.id),[a.id,b.id]);
+  assert.ok(service.stops[1].at > 2000);
+  b.tags.access = 'private';
+  assert.equal(catalogue(full).length,0);
+});
+
+test('the Claymoor halt clears both tracks on the bend and reaches the street', () => {
+  const w = new World('Halcyon'), town = coastalPlaces(w).find(t => t.id === 'cape/2');
+  const fs = w.query(centerBox(town.stop,170),19);
+  const station = fs.find(f => f.id === town.id+'/halt'), record = station.railStop;
+  const pad = record.platforms[0], walk = fs.find(f => f.id === pad.access);
+  const edge = fs.find(f => f.id === pad.id+'/edge');
+  assert.equal(station.tags.name,'Claymoor');
+  assert.equal(record.layout,'halt');
+  assert.deepEqual(record.calls.map(c => c.next).sort(),['cape/1/halt','cape/3/halt']);
+  assert.equal(edge.railStop.size,6);
+  for (const call of record.calls) {
+    const track = fs.find(f => f.id === call.line);
+    const gap = p => Math.sqrt(Math.min(...track.p.slice(1).map((b,i) => segDist2(p,track.p[i],b))));
+    assert.ok(Math.abs(gap(pad.p)-5)<0.01);
+    assert.ok(edge.p.every(p => gap(p)>3));
+  }
+  for (const [a,b] of [[walk.p[0],pad.p],[pad.p,walk.p[0]]])
+    assert.ok(route(w,a,b,exact)?.ways.includes(pad.access));
 });

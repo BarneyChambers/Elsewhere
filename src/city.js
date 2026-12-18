@@ -45,6 +45,7 @@ import {
   dryBeaches
 } from './coast.js';
 import { Heap, roadGraph } from './path.js';
+import { railwayServices, stationRecord, townPlatforms } from './rail-platforms.js';
 import { roadWidth } from './traffic-rules.js';
 import { land, sheets } from './terrain.js';
 import { profiles, streetName, facilityName, nameWorshipSites, distinctName, gridStreetName, streetRegister } from './names.js';
@@ -1030,7 +1031,12 @@ function crossingPlatforms(s, candidates, barriers, ways, box) {
 function passengerPlatform(w, town, roads, approaches, waters, extra, station) {
   const belt = station ? approaches : coastBelt(w);
   const stop = station || belt.find(f => f.id === town.id + '/halt');
-  if (!stop || ['private', 'no'].includes(stop.tags.access)) return;
+  if (!stop) return;
+  const record = stationRecord(stop,railwayServices({ network:belt }));
+  roads.railStop = record;
+  if (station) station.railStop = record;
+  if (record.blocked) return;
+  const blocked = reason => { record.blocked = reason; };
   const id = stop.id,
     s = stop.p[0];
   const ways = [...roads.plan, ...approaches, ...(roads.shore || [])].filter(
@@ -1046,7 +1052,7 @@ function passengerPlatform(w, town, roads, approaches, waters, extra, station) {
   const scope = station ? pad(bounds([s, town.p]), boardingMargin) : null;
   let candidates = boardingStreets(town, s, publicWays, station, scope);
   if (scope && !candidates.length) candidates = boardingStreets(town, s, publicWays, station);
-  if (!candidates.length) return;
+  if (!candidates.length) return blocked('no public street');
   const b = pad(bounds([s]), boardingReach + 2),
     water = sheets(w, b, 14, 'sea').concat(waters.filter(f => f.surface === 'basin' && hits(f.box, b)));
   const barriers = segments(
@@ -1058,7 +1064,7 @@ function passengerPlatform(w, town, roads, approaches, waters, extra, station) {
     b
   ).all;
   const track = station && barriers.find(g => g.f.tags.railway && segDist2(s, g.a, g.b) < 0.01);
-  if (station && !track) return;
+  if (station && !track) return blocked('missing rail alignment');
   const side = track && normal(unit(sub(track.b, track.a)));
   if (!station && candidates.some(c => c.crossing))
     candidates = crossingPlatforms(s, candidates, barriers, publicWays, b);
@@ -1067,8 +1073,12 @@ function passengerPlatform(w, town, roads, approaches, waters, extra, station) {
   const occupied = p => traffic.some(g => segDist2(p,g.a,g.b) < (roadWidth(g.f.tags)/2 + 1.75) ** 2);
   const ranked = (a,b) => a.score - b.score;
   const choices = candidates.filter(c => !c.offsetOnly).sort(ranked);
-  if (station && [5,-5].some(n => occupied(add(s,side,n))))
+  if (station || !candidates.some(c => c.entrance))
     choices.push(...crossingPlatforms(s,candidates,barriers,publicWays,b).sort(ranked));
+  const surroundings = [...new Map([...roads.plan,...approaches,...(roads.shore || []),...belt]
+    .map(f => [f.id,f])).values()];
+  const fit = townPlatforms(w,record,town.name,s,surroundings,[...new Set([...waters,...water])],extra);
+  let hasWalk = false;
   for (const { p, d, entrance: offset } of choices) {
     // A station building can serve trains in either direction. Place the
     // boarding point beside the mainline on the side of the public walk.
@@ -1104,17 +1114,18 @@ function passengerPlatform(w, town, roads, approaches, waters, extra, station) {
         dry = false;
         break;
       }
-    if (!dry) continue;
-    if (entrance !== p)
-      roads.plan.push(line(id + '/access', ps, { highway: 'footway', surface: 'paving_stones', foot: 'yes', vehicle: 'no' },
-        { boarding: id + '/platform', boardingEnd: true }));
-    return point(id + '/platform', entrance, {
-      public_transport: 'platform',
-      railway: 'platform',
-      train: 'yes',
-      name: town.name
-    });
+    if (!dry || entrance === p) continue;
+    hasWalk = true;
+    const face = fit(ps);
+    if (!face) continue;
+    const [platform,edge] = face;
+    extra.push(edge);
+    roads.plan.push(line(id + '/access', ps, {
+      highway: 'footway', surface: 'paving_stones', foot: 'yes', vehicle: 'no', wheelchair:platform.tags.wheelchair
+    }, { boarding: platform.id, boardingEnd: true }));
+    return platform;
   }
+  return blocked(hasWalk ? 'no clear platform' : 'blocked station walk');
 }
 // Some coastal high streets are already the exact central stretch of
 // the proposed avenue. Keep that named street once and attach both outer

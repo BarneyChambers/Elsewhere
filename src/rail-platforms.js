@@ -7,7 +7,7 @@ import {
 import { nodeLines } from './topology.js';
 import { roadGraph } from './path.js';
 import { roadWidth } from './traffic-rules.js';
-import { clearOfCorridors } from './blocks.js';
+import { clearOfCorridors, corridorIndex } from './blocks.js';
 import { gentleWalk, stationSite } from './detail.js';
 
 export const railReach = 232;
@@ -15,19 +15,34 @@ export const railReach = 232;
 // Through lines keep their stops on actual track vertices. A stop number
 // counts samples of the original alignment, not consecutive stations.
 const serviceBooks = new WeakMap();
+function passengerRail(f) {
+  const t = f.tags;
+  return !['private','no'].includes(t.access) && t.passenger !== 'no' &&
+    t.usage !== 'freight' && !['siding','yard','spur'].includes(t.service);
+}
 export function railwayServices(model) {
   if (serviceBooks.has(model)) return serviceBooks.get(model);
   const services = [];
   for (const f of model.network) {
-    if (f.kind !== 'line' || !['rail','subway'].includes(f.tags.railway)) continue;
+    if (f.kind !== 'line' || !['rail','subway'].includes(f.tags.railway) || !passengerRail(f)) continue;
     const stops = [];
     if (f.tags.usage === 'main' && f.from && f.to) {
       const names = f.terminalNames;
       stops.push({ id: f.from + '/station', p: f.p[0], name: names?.[0] ?? f.from, at: 0 });
       stops.push({ id: f.to + '/station', p: f.p.at(-1), name: names?.[1] ?? f.to, at: length(f.p) });
+    } else if (f.tags.usage === 'branch') {
+      // Coastal cuts can separate two dead ends. Only sell the trip if
+      // this one piece of track reaches a public halt at both ends.
+      for (const p of [f.p[0],f.p.at(-1)]) {
+        const s = model.network.find(s => s.tags.railway === 'station' &&
+          passengerRail(s) && dist2(s.p[0],p) < 0.01);
+        if (s) stops.push({ id: s.id, p, name: s.tags.name, at: stops.length ? length(f.p) : 0 });
+      }
+      if (stops[0]?.id === stops[1]?.id) continue;
     } else if (model.stops) {
       const sites = new Map();
-      for (const s of model.stops) if (s.id.startsWith(f.id + '/stop')) sites.set(key(s.p[0]), s);
+      for (const s of model.stops)
+        if (passengerRail(s) && s.id.startsWith(f.id + '/stop')) sites.set(key(s.p[0]), s);
       let at = 0;
       for (let i = 0; i < f.p.length; i++) {
         const p = f.p[i];
@@ -59,6 +74,65 @@ export function railCalls(services, station) {
     }
   }
   return calls;
+}
+
+// One record drives the station search result, the individual boarding
+// signs and the departures panel. A two-way local halt stays a halt even
+// though its neighbouring headlands are separate branch services.
+export function stationRecord(stop, services) {
+  const id = stop.id, calls = railCalls(services,id);
+  const layout = id.endsWith('/halt') ? 'halt' : new Set(calls.map(c => c.line)).size > 1
+    ? 'interchange' : calls.length === 2 ? 'through' : 'terminus';
+  const record = { id, layout, calls, platforms: [] };
+  if (!passengerRail(stop)) record.blocked = 'restricted station';
+  else if (!calls.length) record.blocked = 'no passenger service';
+  return record;
+}
+
+function boardingFace(record, name, face, calls, wheelchair) {
+  const { id, layout, platforms } = record;
+  const { p, u, size } = face;
+  const number = String(platforms.length + 1), suffix = platforms.length ? number : '';
+  const platform = id+'/platform'+suffix, access = id+'/access'+suffix;
+  const railStop = { id, layout, number, calls, u, size, access };
+  platforms.push({ id: platform, p, access, number, calls, wheelchair });
+  const verge = add(p,normal(u),-1.5);
+  return [
+    point(platform,p,{ railway:'platform', public_transport:'platform', train:'yes',
+      name, local_ref:number, wheelchair }, { railStop }),
+    line(platform+'/edge',[add(verge,u,-size/2),add(verge,u,size/2)],
+      { railway:'platform_edge', tactile_paving:'yes', ref:number, width:'0.38' }, { railStop })
+  ];
+}
+
+// Ordinary towns choose their public street before developing the plots.
+// Fit the shelter to the remaining land between that street and the tracks.
+// At a bend, also try a face perpendicular to the platform setback.
+export function townPlatforms(w, record, name, stop, roads, water, extra) {
+  const reach = centerBox(stop,40);
+  const corridors = corridorIndex([...water,...roads.filter(f => f.turningHead)],reach);
+  const site = stationSite(w,reach,[...roads,...extra],corridors,[],true);
+  const services = new Set(record.calls.map(c => c.line));
+  const tracks = roads.filter(f => services.has(f.id) && hits(reach,f.box));
+  const sizes = record.layout === 'halt' ? [6] : record.layout === 'interchange' ? [14,10,8,6] : [10,8,6];
+  return path => {
+    const p = path.at(-1), axes = [];
+    for (const f of tracks) for (let i = 1; i < f.p.length; i++) {
+      const a = f.p[i-1], b = f.p[i];
+      if (segDist2(p,a,b) > 8**2) continue;
+      const u = unit(sub(b,a));
+      axes.push(dot(sub(p,a),normal(u)) < 0 ? [-u[0],-u[1]] : u);
+    }
+    if (!axes.length) return;
+    const v = unit(sub(p,stop));
+    axes.push([v[1],-v[0]]);
+    for (const size of sizes) for (const u of axes) {
+      const area = rectangle(p,u,size+0.25,3.24);
+      if (!site.clear(area) || !clearOfCorridors(area,bounds(area),site.paths)) continue;
+      const wheelchair = gentleWalk(w,path,0.05) ? 'yes' : 'limited';
+      return boardingFace(record,name,{ p, u, size },record.calls,wheelchair);
+    }
+  };
 }
 
 // A gate on an isolated lane is no better than a gate into a yard. Retain
@@ -153,12 +227,10 @@ function boardingWalk(w, centre, locations, verges, site) {
 }
 
 export function railBoarding(w, stop, services, roads, corridors, plans) {
-  const id = stop.id, centre = stop.p[0], calls = railCalls(services,id);
-  const layout = services.length > 1 ? 'interchange' : calls.length === 2 ? 'through' : 'terminus';
-  const parts = [], record = { id, layout, calls, platforms: [] };
+  const centre = stop.p[0], parts = [], record = stationRecord(stop,services);
+  const { calls, layout } = record;
   const blocked = reason => ({ record: { ...record, blocked: reason }, parts });
-  if (!calls.length) return blocked('no passenger service');
-  if (['private','no'].includes(stop.tags.access)) return blocked('restricted station');
+  if (record.blocked) return { record, parts };
   const reach = centerBox(centre,railReach+16);
   const verges = stationVerges(roads,centre,reach);
   if (!verges.length) return blocked('no public street');
@@ -169,22 +241,15 @@ export function railBoarding(w, stop, services, roads, corridors, plans) {
     .filter(Boolean).sort((a,b) => a.score-b.score);
   if (!faces.length) return blocked('blocked station walk');
   if (layout !== 'through') faces.length = 1;
-  for (const [index, face] of faces.entries()) {
-    const { p, u, sign, size, walk, anchor } = face;
-    const number = String(index+1), suffix = index ? number : '';
-    const platform = id+'/platform'+suffix, access = id+'/access'+suffix;
+  for (const face of faces) {
+    const { sign, walk, anchor } = face;
     const serving = faces.length === 1 ? calls : calls.filter(c => c.sign === sign);
     const wheelchair = gentleWalk(w,[...walk,anchor],0.05) ? 'yes' : 'limited';
-    const railStop = { id, layout, number, calls: serving, u, size, access };
-    record.platforms.push({ id: platform, p, access, number, calls: serving, wheelchair });
-    const verge = add(p,normal(u),-1.5);
+    const [pad,edge] = boardingFace(record,stop.tags.name,face,serving,wheelchair);
     parts.push(
-      point(platform,p,{ railway:'platform', public_transport:'platform', train:'yes',
-        name:stop.tags.name, local_ref:number, wheelchair }, { railStop }),
-      line(platform+'/edge',[add(verge,u,-size/2),add(verge,u,size/2)],
-        { railway:'platform_edge', tactile_paving:'yes', ref:number, width:'0.38' }, { railStop }),
-      line(access,walk,{ highway:'footway', surface:'paving_stones', foot:'yes', vehicle:'no', wheelchair },
-        { boarding:platform, roadAnchor:anchor })
+      pad,edge,
+      line(pad.railStop.access,walk,{ highway:'footway', surface:'paving_stones', foot:'yes', vehicle:'no', wheelchair },
+        { boarding:pad.id, roadAnchor:anchor })
     );
   }
   return { record, parts };

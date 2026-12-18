@@ -102,7 +102,9 @@ test('an obstructed mainline stop gets no route through a pond', () => {
     roads = transport(w, centerBox(town.p, 6000)),
     water = polygon('pond', rectangle(town.stop, [1, 0], 36, 36), { natural: 'water' }, { surface: 'basin' });
   const result = planTown(w, town, roads, [water]);
-  assert.ok(result.extra.some(f => f.id === town.id + '/station'));
+  const stop = result.extra.find(f => f.id === town.id + '/station');
+  assert.equal(stop.railStop.blocked,'blocked station walk');
+  assert.equal(stop.railStop.platforms.length,0);
   assert.ok(!result.platform);
   assert.ok(!result.plan.some(f => f.id === town.id + '/station/access'));
 });
