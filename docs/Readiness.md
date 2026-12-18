@@ -1,6 +1,6 @@
 # What it takes to ship a world
 
-**Reviewed estimate • 73 / 100** &nbsp; **Target • 95 / 100** &nbsp; **Scope • offline JavaScript game maps**
+**Reviewed estimate • 76 / 100** &nbsp; **Target • 95 / 100** &nbsp; **Scope • offline JavaScript game maps**
 
 A player should be able to pick an unfamiliar seed, plan a journey, visit a real entrance, save the game and return to the same street after an update. A developer should be able to export that district and use it without the viewer.
 
@@ -48,7 +48,7 @@ Run `node tools/readiness.mjs` to total the reviewed evidence. `--release` also 
 
 | Check | Points | Evidence | What must work |
 | :-- | --: | :-- | :-- |
-| doors | 2 | Open | Inspect at least 50,000 residential doors and 100 schools. At least 99.99% of residential doors need a real arrival path. Explain any exceptions. All sampled school walks must end at the wall. |
+| doors | 2 | [Reviewed](Release-evidence.md#doors) | Inspect at least 50,000 residential doors and 100 schools. At least 99.99% of residential doors need a real arrival path. Explain any exceptions. All sampled school walks must end at the wall. |
 | turns | 1 | [Reviewed](Release-evidence.md#turns) | Verify legal and prohibited approaches at 100 or more motorway exits, including partial starts and exported turn restrictions. No wrong-way shortcuts. |
 | boarding | 1 | Open | Check at least 100 mainline stations and 30 surface metro stops. At least 98% must have a connected boarding point. Explicitly classify any blocked sites. |
 | destinations | 1 | Open | Reach at least 98% of 100 sampled public destinations from nearby connected streets. Include shops, civic buildings and parks. Verify that private paths cannot become public shortcuts. |
@@ -61,7 +61,7 @@ Run `node tools/readiness.mjs` to total the reviewed evidence. `--release` also 
 | streets | 1 | Open | Compare the same 12 or more centres with the original street survey. Improve through streets in at least six low-continuity centres while retaining varied layouts. Test at least one new junction family. |
 | housing | 1 | [Reviewed](Release-evidence.md#housing) | Distinguish six housing traditions with labels off. Check at least 10,000 homes for compatible materials, valid outlines, correctly placed doors and indoor tenants. |
 | growth | 1 | Open | Measure building coverage from centre to countryside in at least 12 towns. Compare roads with adjacent open ground, then inspect 20 different farmyards for access and repeated designs. |
-| landforms | 1 | Open | Show connected water and terrain at coast, catchment and mountain scales. Follow 20 drainage profiles with no unexplained uphill flows. Inspect estuaries and wetland transitions. |
+| landforms | 1 | [Reviewed](Release-evidence.md#landforms) | Show connected water and terrain at coast, catchment and mountain scales. Follow 20 drainage profiles with no unexplained uphill flows. Inspect estuaries and wetland transitions. |
 | services | 1 | Open | Search local services across all language regions. Test realistic hours, demand, addresses and access at 100 or more businesses. Show new, functional civic or utility sites. |
 | labels | 1 | Open | Inspect 30 matched views at three or more scales. Check neighbouring languages, route shields, names and points of interest. No duplicated or unreadable priority labels in the accepted set. |
 

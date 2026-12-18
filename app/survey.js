@@ -196,7 +196,7 @@ function showSurvey(profile, selection, f) {
       path ??= trace.sections.flatMap(s =>
         lookupWorld
           .riverProfile(s.id)
-          .points.slice(s.startIndex || 0)
+          .points.slice(s.startIndex || 0, s.endIndex == null ? undefined : s.endIndex + 1)
           .map(q => q.p)
       );
       riverLine = { kind: 'line', tags: {}, p: path };

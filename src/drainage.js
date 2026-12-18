@@ -1,4 +1,5 @@
 import { islandSample, islandTerrain } from './isles.js';
+import { braidProfile } from './floodplain.js';
 import { surveyedTerrain } from './waterscapes.js';
 import { distributaryAt, distributaryProfile, sedimentCoast, depositAt } from './sediment.js';
 import { karstProfile, karstWater, karstHeight, karstAt } from './karst.js';
@@ -1016,6 +1017,7 @@ function brookProfile(w, id) {
 // Tributary planning, road alignment and dam surveys must all start with
 // the same unmodified catchment, in any query order.
 export function naturalProfile(w, id) {
+  if (typeof id === 'string' && id.startsWith('floodplain/')) return braidProfile(w, id);
   if (typeof id === 'string' && id.startsWith('delta/')) return distributaryProfile(w, id);
   if (typeof id === 'string' && id.startsWith('karst/')) return karstProfile(w, id);
   if (typeof id === 'string' && id.startsWith('brook/')) return brookProfile(w, id);
@@ -1087,6 +1089,10 @@ const reachId = n => 'river/' + n.i + '/' + n.j;
 // Fine branches meet other branches at a junction, or meet a surveyed
 // vertex partway down a larger river. Preserve that entry on the itinerary.
 function traceState(w, id) {
+  if (id.startsWith('floodplain/')) {
+    const { drainsTo } = braidProfile(w, id);
+    return { upstream: [drainsTo], runoff: traceState(w, drainsTo).runoff };
+  }
   if (id.startsWith('delta/')) {
     const arm = distributaryProfile(w, id);
     return { upstream: arm.upstream, runoff: arm.runoff };
@@ -1146,17 +1152,21 @@ export function traceRiver(w, id, { limit = 128, spacing = 0 } = {}) {
     const { id, name, points, intermittent, water, distributaries } = current;
     // All arms start at the surveyed mouth. Follow an explicitly chosen
     // branch, otherwise use the outlet carrying the largest flow.
-    const drainsTo = distributaries?.includes(selected.id) ? selected.id : current.drainsTo;
+    // A selected braid divides the main reach into two disjoint sections.
+    // Resume below the join without traversing the bypassed length twice.
+    const split = selected.splitIndex != null && id === selected.drainsTo && startIndex === 0;
+    const endIndex = split ? selected.splitIndex : points.length - 1;
+    const drainsTo = split || distributaries?.includes(selected.id) ? selected.id : current.drainsTo;
     const from = points[startIndex],
-      to = points.at(-1);
+      to = points[endIndex];
     const previous = sections.at(-1);
     if (!from || (previous && previous.drainsTo !== id)) break;
     const state = k ? traceState(w, id) : head;
     const tributaries = startIndex ? [] : state.upstream.filter(value => value !== previous?.id);
-    const laterals = sideChannels(w, current, startIndex, previous);
+    const laterals = sideChannels(w, current, startIndex, previous).filter(s => s.index <= endIndex);
     if (samples) {
       const joins = laterals.length ? new Set(laterals.map(s => s.index)) : null;
-      for (let i = startIndex; i < points.length; i++) {
+      for (let i = startIndex; i <= endIndex; i++) {
         const q = points[i],
           distance = metres + (q.metres - from.metres);
         if (samples.length && i === startIndex) continue;
@@ -1172,7 +1182,7 @@ export function traceRiver(w, id, { limit = 128, spacing = 0 } = {}) {
         samples.push({ ...q, p: q.p.slice(), metres: distance, section: k });
       }
     }
-    const length = current.metres - from.metres;
+    const length = to.metres - from.metres;
     sections.push({
       id,
       name,
@@ -1193,12 +1203,14 @@ export function traceRiver(w, id, { limit = 128, spacing = 0 } = {}) {
       offset: metres,
       metres: length,
       fall: from.elevation - to.elevation,
-      ...(startIndex ? { startIndex } : {})
+      ...(startIndex ? { startIndex } : {}),
+      ...(split ? { endIndex } : {})
     });
     metres += length;
     if (
       !drainsTo?.startsWith('river/') &&
       !drainsTo?.startsWith('brook/') &&
+      !drainsTo?.startsWith('floodplain/') &&
       !drainsTo?.startsWith('delta/') &&
       !(drainsTo?.startsWith('karst/') && !drainsTo.endsWith('/sink'))
     )

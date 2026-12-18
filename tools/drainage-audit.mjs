@@ -28,7 +28,11 @@ function crossingCount(lines, selfOnly) {
 export function auditDrainage(w, b, zoom = 12) {
   const model = w.riversIn(pad(b, 54000), zoom);
   const byId = new Map(model.map(f => [f.id, f]));
-  const streams = model.filter(f => f.tags.waterway && inside(f.p[0], b));
+  const channels = model.filter(f => f.tags.waterway && inside(f.p[0], b));
+  // A tide can reverse. Its channel has a marine datum, not an uphill
+  // or downhill drainage edge. Check the water on both creeks and inlet.
+  const tidal = channels.filter(f => f.tags.waterway === 'tidal_channel');
+  const streams = channels.filter(f => f.tags.waterway !== 'tidal_channel');
   const banks = model
     .filter(f => f.tags.water === 'river' && inside(f.p[0], b))
     .map(f => ({ ...f, p: [...f.p, f.p[0]] }));
@@ -37,6 +41,10 @@ export function auditDrainage(w, b, zoom = 12) {
     joins: 0,
     lakes: 0,
     mouths: 0,
+    sinks: 0,
+    braids: 0,
+    tidal: tidal.length,
+    dryTides: 0,
     missing: 0,
     loops: 0,
     inSea: 0,
@@ -45,28 +53,43 @@ export function auditDrainage(w, b, zoom = 12) {
     uphill: 0,
     levelMismatch: 0
   };
+  for (const f of tidal) {
+    const start = f.waterscape?.part === 'inlet' ? 1 : 0;
+    if (f.p.slice(start).some(p => w.terrainAt(...p).water !== 'sea')) stats.dryTides++;
+  }
   for (const f of streams) {
     const end = f.p.at(-1),
-      next = byId.get(f.drainsTo);
+      next = byId.get(f.drainsTo),
+      profile = w.riverProfile(f.id);
+    if (!profile) {
+      stats.missing++;
+      continue;
+    }
+    const sink = f.karst && f.drainsTo.endsWith('/sink');
+    const receiving = next?.tags.waterway ? w.riverProfile(next.id) : null;
+    const join = receiving?.points[profile.joinIndex ?? 0];
+    if (profile.splitIndex != null) {
+      const split = receiving?.points[profile.splitIndex];
+      if (!split || profile.splitIndex >= profile.joinIndex || dist2(split.p, f.p[0]) > 1e-6) stats.missing++;
+      else if (split.elevation !== profile.points[0].elevation) stats.levelMismatch++;
+      else stats.braids++;
+    }
     if (!f.drainsTo) {
       if (continentalField(w, ...end) > 1e-7) stats.missing++;
       else stats.mouths++;
-    } else if (next?.tags.waterway && dist2(next.p[0], end) < 1e-6) stats.joins++;
+    } else if (join && dist2(join.p, end) < 1e-6) stats.joins++;
+    else if (sink && w.watercourseAt(...end)?.id === f.id) stats.sinks++;
     else if (next?.surface === 'basin' && dist2(next.centre, end) < 1e-6) stats.lakes++;
     else stats.missing++;
-    const profile = w.riverProfile(f.id),
-      last = profile.points.at(-1).elevation;
+    const last = profile.points.at(-1).elevation;
     if (
       profile.points.some(
         (p, i, a) => !Number.isFinite(p.elevation) || p.elevation < 0 || (i && p.elevation > a[i - 1].elevation)
       )
     )
       stats.uphill++;
-    const target = next?.tags.waterway
-      ? w.riverProfile(next.id).points[0].elevation
-      : next?.surface === 'basin'
-        ? w.watercourseAt(...next.centre)?.elevation
-        : 0;
+    const target = sink ? w.watercourseAt(...end)?.elevation
+      : next?.surface === 'basin' ? w.watercourseAt(...next.centre)?.elevation : join?.elevation ?? 0;
     if (last !== target) stats.levelMismatch++;
     const ids = new Set();
     let node = f;
@@ -100,6 +123,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
       result.loops ||
       result.missing ||
       result.inSea ||
+      result.dryTides ||
       result.crossings ||
       result.invalidBanks ||
       result.uphill ||

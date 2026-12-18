@@ -94,3 +94,30 @@ node tools/export.mjs qa/cli barney 100 100 500 500
 node tests/browser.cjs qa/viewer
 node tests/world-files.cjs qa/restore
 ```
+
+## doors
+
+Run `node tools/arrival-audit.mjs 40 9127`. The 18 December 2026 survey
+on 1c689f8 inspected 316 sites across 64 seeds. All 195,439 distinct home
+arrivals had both an approach and a matching wall point. All 185 school
+walks reached the wall. Another 216 courtyard arrivals passed. The 40 fresh
+seeds alone contributed 117,610 homes and 107 schools. The audit checks
+each home approach against the street network and tests school routing.
+It does not walk a player through every interior.
+
+## landforms
+
+On 18 December 2026, a 32-seed rerun of
+`node tools/drainage-audit.mjs 32` followed 7,076 reaches at a radius of
+152 km. It found 5,492 joins, 678 lake arrivals, 896 mouths and 10 sinks.
+No uphill steps, unmatched levels, disconnected outlets, invalid banks,
+cycles or unexpected crossings were recorded. The run includes 24 braided
+branches and separately checks 24 tidal channels for water. The original
+Delta-2 failure is covered in the drainage and floodplain tests.
+
+`node tools/headwater-audit.mjs 20` checked 16,214 mountain channels,
+344 falls and 2,633 traces across 26 frames without a reported error.
+`node --test tests/tidelands.test.js tests/floodplain.test.js` checks
+estuary mouths, creeks, mudflats, marsh fringes, bars, oxbow levels and
+the transition from backswamp to meadow. These checks concern hydrology.
+They do not establish the age or rate of sediment deposition.

@@ -41,6 +41,46 @@ test('four side channels split and rejoin at surveyed downstream vertices, enclo
   }
 });
 
+test('a selected braid follows the upstream trunk once and rejoins it below the bar, even from a cold cache', () => {
+  const w = new World('Delta-2');
+  for (let i = 0; i < 4; i++) {
+    const id = 'floodplain/-3/3/thread' + i;
+    const side = w.riverProfile(id + '/banks');
+    assert.equal(side.id, id);
+    const trunk = w.riverProfile(side.drainsTo);
+    const { splitIndex, joinIndex, points } = side;
+    assert.ok(splitIndex > 0 && joinIndex > splitIndex && joinIndex < trunk.points.length - 1);
+    for (const [point, k] of [[points[0], splitIndex], [points.at(-1), joinIndex]]) {
+      assert.deepEqual(point.p, trunk.points[k].p);
+      assert.equal(point.elevation, trunk.points[k].elevation);
+    }
+    const main = w.traceRiver(trunk.id);
+    const trace = w.traceRiver(id, { spacing: 50000 });
+    const k = trace.sections.findIndex(s => s.id === id);
+    assert.ok(k > 0);
+    assert.equal(trace.sections[k - 1].id, trunk.id);
+    assert.equal(trace.sections[k - 1].endIndex, splitIndex);
+    assert.equal(trace.sections[k + 1].id, trunk.id);
+    assert.equal(trace.sections[k + 1].startIndex, joinIndex);
+    const bypass = trunk.points[joinIndex].metres - trunk.points[splitIndex].metres;
+    assert.ok(Math.abs(trace.metres - (main.metres - bypass + side.metres)) < 1e-6);
+    assert.equal(trace.basinId, main.basinId);
+    assert.equal(trace.fall, main.fall);
+    assert.equal(trace.source, main.source);
+    for (const end of [points[0], points.at(-1)])
+      assert.equal(trace.points.filter(q => dist(q.p, end.p) < 1e-7).length, 1);
+    trace.points.forEach((q, j, all) => {
+      if (j) assert.ok(q.metres > all[j - 1].metres && q.elevation <= all[j - 1].elevation);
+    });
+    assert.deepEqual(w.traceRiver(id, { limit: 1 }).sections.map(s => s.id), [id]);
+    points[0].p[0] = Infinity;
+    assert.deepEqual(w.riverProfile(id).points[0].p, trunk.points[splitIndex].p);
+    w.clear();
+  }
+  for (const id of ['floodplain/-3/3/thread4', 'floodplain/-3/3/thread1/bar', 'floodplain/0/0/thread0'])
+    assert.equal(w.riverProfile(id), null);
+});
+
 test('the oxbow has one lake level, a dry neck and no connection to the living river', () => {
   const [lake] = byPart('oxbow');
   const banks = rivers(world, site.box, 15).find(f => f.id === site.channel + '/banks');

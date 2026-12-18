@@ -72,6 +72,35 @@ export function floodplainAt(w, x, y) {
   const site = floodSite(w, c);
   return site && inside([x, y], site.box) ? site : null;
 }
+// Both ends of a braid are vertices of the same surveyed trunk. Resolve
+// from its cell, even if this is the first query and no map tile is cached.
+export function braidProfile(w, id) {
+  const key = /^floodplain\/(-?\d{1,8})\/(-?\d{1,8})\/thread[0-3](?:\/banks)?$/.exec(id);
+  if (!key || !w.floodplainCells) return null;
+  const c = floodCell(w, +key[1], +key[2]);
+  const site = c && floodSite(w, c);
+  const channel = id.replace(/\/banks$/, '');
+  const f = site?.features.find(g => g.id === channel);
+  if (!f) return null;
+  let metres = 0;
+  const points = f.p.map((p, i) => {
+    if (i) metres += dist(p, f.p[i - 1]);
+    return { p: p.slice(), metres, elevation: f.elevations[i], width: f.widths[i] };
+  });
+  return {
+    id: f.id,
+    name: f.tags.name,
+    water: 'river',
+    intermittent: false,
+    drainsTo: f.drainsTo,
+    splitIndex: f.splitIndex,
+    joinIndex: f.joinIndex,
+    metres,
+    fall: points[0].elevation - points.at(-1).elevation,
+    points
+  };
+}
+
 export function primaryFloodplain(w) {
   for (let n = 1; n <= 48; n++)
     for (let i = -n; i < n; i++)
@@ -128,7 +157,7 @@ function floodReach(profile, k) {
       (a && Math.abs(offset - a.offset) > (s - a.s) * 0.86)
     )
       return;
-    rows.push({ s, offset, p: q.p, width: q.width, level: q.elevation });
+    rows.push({ s, offset, p: q.p, index: i, width: q.width, level: q.elevation });
     if (s >= 1610) break;
   }
   if (rows[0].s > -1610 || rows.at(-1).s < 1610 || rows[0].level - rows.at(-1).level > 2.15) return;
@@ -255,6 +284,8 @@ function floodFeatures(site) {
         width,
         widths,
         elevations: reach.map(q => q.level),
+        splitIndex: reach[0].index,
+        joinIndex: reach.at(-1).index,
         drainsTo: channel
       }
     );

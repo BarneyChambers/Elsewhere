@@ -6,12 +6,20 @@ import { lakesideStreets } from '../src/topology.js';
 import { auditDrainage } from '../tools/drainage-audit.mjs';
 
 test('reaches join without cycles, crossed banks or detached river mouths', () => {
-  for (const seed of ['Halcyon', 'barney', 'Orion', 'Delta-1']) {
+  for (const seed of ['Halcyon', 'barney', 'Orion', 'Delta-1', 'Delta-0']) {
     const r = auditDrainage(new World(seed), centerBox([0, 0], 117000));
     assert.ok(r.reaches > 41);
-    assert.equal(r.reaches, r.joins + r.lakes + r.mouths);
-    for (const key of ['missing', 'loops', 'inSea', 'crossings', 'invalidBanks', 'uphill', 'levelMismatch'])
+    assert.equal(r.reaches, r.joins + r.lakes + r.mouths + r.sinks);
+    for (const key of ['missing', 'loops', 'inSea', 'dryTides', 'crossings', 'invalidBanks', 'uphill', 'levelMismatch'])
       assert.equal(r[key], 0, seed + ' ' + key);
+  }
+});
+test('the drainage survey checks four braided branches, a separate tidal inlet and both creeks', () => {
+  for (const [seed, key, count] of [['Delta-2', 'braids', 4], ['Delta-3', 'tidal', 3]]) {
+    const r = auditDrainage(new World(seed), centerBox([0, 0], 152000));
+    assert.ok(r[key] >= count);
+    for (const issue of ['missing', 'loops', 'inSea', 'dryTides', 'crossings', 'uphill', 'levelMismatch'])
+      assert.equal(r[issue], 0, seed + ' ' + issue);
   }
 });
 test('river banks stay on their own side at acute junctions and tight meanders', () => {

@@ -1507,7 +1507,7 @@ function inspectFeature(f, back = null, selection = null) {
   $('station-stops').hidden = true;
   $('station-stops').replaceChildren();
   $('inspect').scrollTop = 0;
-  const channel = f.waterscape ? null : f.canyon
+  const channel = f.waterscape ? (['thread', 'bank'].includes(f.waterscape.part) ? f.id : null) : f.canyon
     ? f.canyon.channel
     : f.fall
       ? f.channel

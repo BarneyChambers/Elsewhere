@@ -49,13 +49,15 @@ const terrain = world.contextAt(...lip.p)
 const journey = world.traceRiver(waterfall, { spacing: 150 })
 const line = journey.sections.flatMap((s, i) => {
   const points = world.riverProfile(s.id).points
-  return points.slice((s.startIndex ?? 0) + (i ? 1 : 0)).map(q => q.p)
+  const end = s.endIndex == null ? points.length : s.endIndex + 1
+  return points.slice((s.startIndex ?? 0) + (i ? 1 : 0), end).map(q => q.p)
 })
 console.log(lip.elevation - foot.elevation, terrain.basin.id, journey.basinId, line.length)
 ```
 
 - A stream ID starts with `brook/`. The optional `/fall` suffix resolves to the same channel only when it has a waterfall. A profile gives the whole reach. The receiving profile's vertex at `joinIndex` is the shared junction.
 - A trace starting on a small stream can enter a longer river mid-reach. The receiving section then has a `startIndex`. Its distance, fall and samples count only the part travelled. `tributaries` contains other branches at the upstream end. Each entry in `laterals` identifies a side stream, the receiving vertex index and the distance from that section's start in metres.
+- A floodplain thread splits off and rejoins the same river. Its profile has a `splitIndex` and a `joinIndex` on the parent. Tracing that thread gives the parent twice, ending at the split and resuming at the join. Section indices include both endpoints. Runoff describes the contributing catchment, so the two branches must not be added together.
 - A profile's `waterfall` sample property identifies both ends of a step. The point returned by `query` carries the height in metres and its stream ID in `channel`. OSM exports put the [waterfall node](https://wiki.openstreetmap.org/wiki/Tag:waterway%3Dwaterfall) on the [stream way](https://wiki.openstreetmap.org/wiki/Tag:waterway%3Dstream). Geographic exports store map tags. Keep the seed and generator identity for the numerical survey.
 
 ## How much water is mapped
