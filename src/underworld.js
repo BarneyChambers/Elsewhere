@@ -29,7 +29,7 @@ import {
 import { distinctName } from './names.js';
 import { land } from './terrain.js';
 import { railwayBranches, railwaySurvey, clearRailwayAccess } from './railway-survey.js';
-import { subwayEntrance } from './detail.js';
+import { entranceRadius, subwayEntrance } from './detail.js';
 import { metroLayout } from './metro.js';
 
 const undergroundColours = [
@@ -270,10 +270,23 @@ export function undergroundNetwork(w, t) {
 
 // Map lines are light enough for a city overview. The more expensive volume
 // solver is only started by a street query actually touching a bore or stop.
-export function undergroundWindow(w, t, box, zoom, stationBox, append, stations) {
+export function undergroundWindow(w, t, box, zoom, stationBox, append, stations, walkPoints) {
   if (!inside(t.p, pad(box, t.metro ? 38000 : t.r * 1.4))) return;
   const plan = undergroundPlan(w, t);
   if (!plan) return;
+  // A regional walking route needs just the approach paths at its two
+  // endpoints, even if hundreds of other stations lie along the trip.
+  if (walkPoints) {
+    const stops = new Set();
+    for (const p of walkPoints) {
+      const reach = centerBox(p, entranceRadius + 35);
+      for (const f of plan.index.query(bounds([p])))
+        if (f.station && inside(f.station.centre, reach)) stops.add(f);
+    }
+    if (stops.size) plan.branches ??= railwayBranches(t.s, plan.network, plan.index);
+    for (const f of stops) stations.push({ ...f, plan });
+    return;
+  }
   for (const f of plan.features) if (f.kind === 'line' || zoom >= 12) append(f);
   if (stationBox) {
     plan.branches ??= railwayBranches(t.s, plan.network, plan.index);
@@ -302,8 +315,9 @@ export function undergroundEntrance(w, { plan, station, stop }, roads, corridors
   exit.underworld = { version: UNDERWORLD_VERSION, kind: 'entrance', station: s };
   exit.tags.name = station.name;
   append(exit);
-  if (walk) append(line(s.id + '/approach', walk,
-    { highway: 'footway', foot: 'yes', vehicle: 'no', surface: 'paving_stones' }, { detail: 17 }));
+  if (walk) append(line(s.id + '/approach', walk.path,
+    { highway: 'footway', foot: 'yes', vehicle: 'no', surface: 'paving_stones' },
+    { detail: 17, roadAnchor: walk.anchor }));
   const platform = point(s.id + '/platforms', s.centre, {
     public_transport: 'platform', location: 'underground', layer: '-2', ref: s.lines[0].ref
   }, { underworld: s, structure: { start: s.y } });

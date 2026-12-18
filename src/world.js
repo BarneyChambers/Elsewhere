@@ -813,7 +813,8 @@ export class World {
     function append(f, detail = z) {
       // Route queries use the regional road zoom even when their two
       // endpoints are on a local footpath or an individual front step.
-      if (opts.roadsOnly && z >= 13 && f?.tags.highway && (f.isle || f.abbey || f.yard || f.ghost || f.hydro || f.polder)) detail = 19;
+      if (opts.roadsOnly && z >= 13 && f?.tags.highway && (f.roadAnchor || f.isle || f.abbey || f.yard || f.ghost || f.hydro || f.polder)) detail = 19;
+      if (fixtures && f?.roadAnchor && hits(f.box, fixtures.box)) fixtures.paths.push(f);
       if (fixtures && f?.tags.building && f.kind === 'area' && hits(f.box, fixtures.box))
         fixtures.buildings.push(f);
       if (
@@ -954,7 +955,9 @@ export class World {
     for (const m of regional) if (m.metro && !seenSites.has(m.id)) towns.push(m);
     const waters = rivers(this, surroundings, z),
       trunks = transport(this, surroundings, tier, !opts.display || z >= 8, z === 7 && !opts.poisOnly);
-    const stationBox = z >= 17 && !opts.poisOnly && !opts.roadsOnly ? pad(b, entranceRadius + 48) : null;
+    const walkPoints = z >= 13 && opts.roadsOnly && opts.walkAccess && opts.accessPoints;
+    const stationBox = walkPoints || (z >= 17 && !opts.poisOnly && !opts.roadsOnly)
+      ? pad(b, entranceRadius + 48) : null;
     const subways = [];
     const passages = [],
       passageBox = (z >= 14 || opts.walkAccess) && !opts.poisOnly ? pad(b, passageRadius) : null;
@@ -969,7 +972,8 @@ export class World {
       }
     if (z >= 8)
       for (const t of towns) {
-        const colours = !opts.roadsOnly && undergroundWindow(this, t, b, z, stationBox, append, subways);
+        const colours = (!opts.roadsOnly || walkPoints) &&
+          undergroundWindow(this, t, b, z, stationBox, append, subways, walkPoints);
         if (t.metro) {
           const layout = metroLayout(this, t);
           // A shared bay approach is already emitted with the town anchors.

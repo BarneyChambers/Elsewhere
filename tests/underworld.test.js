@@ -252,6 +252,10 @@ test('Northwick leaves room around the whole pavilion, shop doors and adjoining 
     const reserved = [site, ...paving];
     let connected = false;
     for (const f of fs) {
+      if (f.kind === 'point' && (f.tags.natural === 'tree' || f.tags.highway === 'street_lamp')) {
+        for (const [i, b] of walk.p.slice(1).entries())
+          assert.ok(segDist2(f.p[0], walk.p[i], b) >= 0.5 ** 2, f.id + ' blocks the station approach');
+      }
       if (f.kind === 'area' && (f.tags.building || f.tags.access === 'private'))
         assert.ok(!reserved.some(ps => ringsIntersect(ps, f.p)), s.name + ' overlaps ' + f.id);
       if (f.kind !== 'line' || !f.tags.highway || f.tags.tunnel) continue;

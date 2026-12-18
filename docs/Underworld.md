@@ -41,7 +41,7 @@ Horizontal coordinates are pairs of metres `[east, south]`. All `y`, `ground` an
 | Platform | `centre`, `u` (unit axis), `y`, `line`, `open` and `next`. Index 0 faces along `-u`, index 1 along `+u`. A closed end has `false` and `null`. An open end has `true` and its neighbouring station name |
 | Street station | Feature `<station-id>/platforms` carries the station in `f.underworld` with two extra fields, `entry` (first tread) and `ground` (street elevation there). The feature's padded box includes its access corridor |
 | Street entrance | Feature `<station-id>/entrance` has `tags.railway = 'subway_entrance'`, `stationId`, and `underworld = {version: 1, kind: 'entrance', station}`. Deduplicate by station ID when both records appear |
-| Street approach | An optional `<station-id>/approach` footway runs from the first tread to a public path or kerb. Entrances directly on a public footway and detached pavilions can omit this feature |
+| Street approach | An optional `<station-id>/approach` footway runs from the first tread to a public path or kerb. The walking graph joins its `roadAnchor` to the street centreline. Entrances directly on a public footway and detached pavilions can omit this feature |
 | Physical tunnel | Feature `<line-id>/bore<n>` carries horizontal vertices in `f.p`. Its `underworld` contains `version: 1`, `kind: 'tunnel'`, `id`, `line`, `from`, `to` (station IDs), `lining` and one absolute track-bed height per vertex in `heights`. Use `structureAt(f.structure, point)` between vertices |
 | Hidden installation | Some physical tunnels include `f.underworld.branch` with `id` (`<bore-id>/branch`), `code` (unique within this network), `type`, `depth`, `side`, `i` and `portals`. These sites are absent from the passenger diagram |
 

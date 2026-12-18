@@ -51,6 +51,13 @@ export function roadGraph(features, { mode = 'drive', noded = false } = {}) {
       !['motorway', 'motorway_link'].includes(t.highway)
     );
   });
+  // Paving ends at the kerb. Join only the walking graph to the centreline
+  // of this exact street so no footway is drawn across a live lane.
+  if (walk && !noded) for (const [i, f] of usable.entries()) {
+    if (!f.roadAnchor || dist2(f.p.at(-1), f.roadAnchor) < 1e-8) continue;
+    const p = [...f.p, f.roadAnchor];
+    usable[i] = { ...f, p, box: bounds(p) };
+  }
   const ways = noded ? usable : nodeLines(usable).lines;
   const nodes = [],
     lookup = new Map(),
@@ -86,7 +93,7 @@ export function roadGraph(features, { mode = 'drive', noded = false } = {}) {
       const one = dir !== 0;
       edges.push({ a, b, metres: len, seconds: (len * 3.6) / speed, oneway: one, way: f.id });
       if (f.stratum) edges.at(-1).level = f.stratum.level;
-      if (walk && f.boarding && i === 1) edges.at(-1).boarding = true;
+      if (walk && (f.boarding || f.roadAnchor) && i === 1) edges.at(-1).boarding = true;
       if (motorway) fastEdges.push(edges.at(-1));
       nodes[a].next.push([b, len, f.id]);
       if (!one) nodes[b].next.push([a, len, f.id]);

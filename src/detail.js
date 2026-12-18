@@ -227,14 +227,15 @@ function stationWalk(p, e, kerb, clear) {
   const side = dot(v, kerb.out) > 0 ? -1 : 1;
   for (const turn of [0, side, -side]) {
     const corner = turn ? add(forecourt, v, 1 + 3.25 * turn) : forecourt;
-    const end = add(nearest(corner, kerb.a, kerb.b), kerb.out, kerb.edge ? kerb.edge + 0.9 : 0);
+    const anchor = nearest(corner, kerb.a, kerb.b);
+    const end = add(anchor, kerb.out, kerb.edge ? kerb.edge + 0.9 : 0);
     const walk = turn ? [p, forecourt, corner] : [p, forecourt];
     if (dist(corner, end) > 0.15) walk.push(end);
     if (walk.slice(2).every((b, i) => {
       const a = walk[i + 1];
       const strip = rectangle(lerp(a, b, 0.5), unit(sub(b, a)), dist(a, b), 1.65);
       return !ringsIntersect(railing, strip) && clear(strip);
-    })) return walk;
+    })) return { path: walk, anchor };
   }
 }
 

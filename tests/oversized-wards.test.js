@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { World, extract, roadGraph, pathfind } from '../src/index.js';
+import { World, extract, roadGraph, pathfind, route } from '../src/index.js';
 import { centerBox, contains, dist, hits, intersection, segDist2, pad, inside } from '../src/math.js';
 import { metroLayout } from '../src/metro.js';
 import { coastalPlaces } from '../src/coast.js';
@@ -75,27 +75,34 @@ for (const [seed, stations] of bays)
         q = door.p[0];
       assert.ok(dist(p, q) < 170 && land(w, ...q) > 0);
       assert.ok(!fs.some(f => f.tags.building && contains(q, f.p)));
+      // The stair is set back from the street. Follow its paving all the
+      // way to the verge and check the connection to the original district.
+      const approach = ids.get(station.id + '/approach');
+      assert.deepEqual(approach.p[0], q);
+      const kerb = approach.p.at(-1);
       assert.ok(
         streets.some(
           f =>
             !f.tags.bridge &&
             !f.tags.tunnel &&
             f.tags.access !== 'private' &&
-            f.p.slice(1).some((a, i) => segDist2(q, a, f.p[i]) < 49)
+            f.p.slice(1).some((a, i) => segDist2(kerb, a, f.p[i]) < 49 &&
+              segDist2(approach.roadAnchor, a, f.p[i]) < 1e-8)
         )
       );
-      // Require a walk into the neighbourhood as well as a close street.
-      const graph = roadGraph(roads, { mode: 'walk' });
-      assert.ok(
-        streets.some(f =>
-          [f.p[0], f.p.at(-1)].some(a => {
-            if (dist(q, a) < 75 || dist(q, a) > 155) return false;
-            const walk = pathfind(graph, q, a, { maxSnap: 7 });
-            return walk && walk.metres < 350 && walk.ways.some(way => streets.some(g => g.id === way));
-          })
-        ),
-        door.id
-      );
+      // Require a real walk from the first tread without snapping across
+      // the forecourt, both on the local streets and on a regional route.
+      const graph = roadGraph([...roads, approach], { mode: 'walk' });
+      const end = streets.flatMap(f => [f.p[0], f.p.at(-1)]).find(a => {
+        if (dist(q, a) < 75 || dist(q, a) > 155) return false;
+        const walk = pathfind(graph, q, a, { maxSnap: 0.05 });
+        return walk && walk.ways[0] === approach.id && walk.metres < 350 &&
+          walk.ways.some(way => streets.some(g => g.id === way));
+      });
+      assert.ok(end, door.id);
+      const trip = route(w, q, end, { mode: 'walk', buffer: 320, maxSnap: 0.05 });
+      assert.equal(trip?.ways[0], approach.id);
+      assert.ok(trip.metres < 350);
       assert.deepEqual(w.query(centerBox(q, 0.05), 18).find(f => f.id === door.id)?.p, door.p);
       assert.deepEqual(extract(w, centerBox(p, 95)).features.find(f => f.id === door.id)?.p, door.p);
       if ((shore && inside(p, shore)) || checked.has(id)) continue;
