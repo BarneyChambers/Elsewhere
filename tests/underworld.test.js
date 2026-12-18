@@ -155,3 +155,19 @@ test('the Bradwood approach shaft avoids an older line even outside a tight stat
   }
   assert.deepEqual(s, find(capital.query(centerBox(s.entry, .1), 19)));
 });
+
+test('Monkhead keeps the whole stairwell clear of the Kingsbury Place bridge abutment', () => {
+  const fs = capital.query(centerBox([767.013, -1999.132], 110), 19);
+  const f = fs.find(f => f.underworld?.id === 'p0/0/0/underworld/12/stop15');
+  const bridge = fs.find(g => g.id === 'p0/0/0/ward/3c~abba/s/bridge/8762');
+  assert.ok(f && bridge?.tags.bridge);
+  const { centre, entry } = f.underworld;
+  const e = unit(sub(centre, entry));
+  const footprint = rectangle(add(add(entry, e, 3), normal(e), 1), e, 10, 4);
+  const [a, b] = bridge.p;
+  // Include the flared wing walls outside both edges of the 6.6 m road.
+  const deck = rectangle(lerp(a, b, .5), unit(sub(b, a)), dist(a, b) + 1, 9.2);
+  assert.ok(!ringsIntersect(footprint, deck));
+  const crop = new World('Halcyon').query(centerBox(entry, .1), 19);
+  assert.deepEqual(crop.find(g => g.id === f.id), f);
+});

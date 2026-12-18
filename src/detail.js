@@ -30,6 +30,7 @@ import {
 } from './math.js';
 import { corridorIndex, develop, rightOfWay } from './blocks.js';
 import { land } from './terrain.js';
+import { roadWidth } from './traffic-rules.js';
 const rank = {
   trunk: 5,
   primary: 4,
@@ -175,12 +176,13 @@ export function busPlatforms(w, f, towns, box, corridors, append, sidewalks) {
 // Subways stay on their tracks at layer -2. Choose a distinct surface
 // entrance on a public path or the pedestrian verge of a nearby street.
 export const entranceRadius = 170;
-function clearStationApproach(w, centre, p, plans, corridors) {
+function clearStationApproach(w, centre, p, plans, corridors, bridges) {
   if (!clearVerge(p, corridors)) return false;
   // Keep both the stair well and its pavement approach clear. The entrance
   // pin is the first tread, not the centre of the pavilion footprint.
   const e = unit(sub(centre, p)), v = normal(e);
   const footprint = rectangle(add(add(p, e, 3), v, 1), e, 10, 4);
+  if (bridges.some(deck => ringsIntersect(footprint, deck))) return false;
   const box = bounds(footprint);
   // Check just the adjoining plots, even when a tight crop excludes the
   // station itself. Candidate selection must not depend on visible houses.
@@ -205,12 +207,25 @@ export function subwayEntrance(w, station, roads, corridors, plans, clearBelow) 
   const centre = station.p[0],
     near = centerBox(centre, entranceRadius + 8),
     setback = station.id.includes('/metro/') ? 22 : 24;
-  const candidates = [];
+  const candidates = [], bridges = [], reach = pad(near, 16);
   for (const road of roads) {
     const tags = road.tags;
+    // The corridor index holds unsplit streets. At the end of a span a
+    // valid verge can put the stairs through the parapet or wing walls.
+    // Reserve both edges, allowing for pavements on larger roads.
+    if (tags.bridge) {
+      if (!hits(road.box, reach)) continue;
+      const margin = rank[tags.highway] >= 2 ? 2.8 : 1.3;
+      const width = roadWidth(tags) ?? (tags.railway ? 3.4 : 2);
+      for (let i = 1; i < road.p.length; i++) {
+        const a = road.p[i - 1], b = road.p[i];
+        if (hits(bounds([a, b]), reach))
+          bridges.push(rectangle(lerp(a, b, 0.5), unit(sub(b, a)), dist(a, b) + 1, width + 2 * margin));
+      }
+      continue;
+    }
     if (
       !hits(road.box, near) ||
-      tags.bridge ||
       tags.tunnel ||
       tags.access === 'private' ||
       tags.man_made ||
@@ -242,7 +257,7 @@ export function subwayEntrance(w, station, roads, corridors, plans, clearBelow) 
   candidates.sort((a, b) => a.cost - b.cost || a.p[0] - b.p[0] || a.p[1] - b.p[1]);
   // A platform beyond the street grid receives a small independent pavilion.
   // Sample its site in fixed compass order, so both sides of a tile agree.
-  const clear = p => clearStationApproach(w, centre, p, plans, corridors) && clearBelow(p);
+  const clear = p => clearStationApproach(w, centre, p, plans, corridors, bridges) && clearBelow(p);
   let best = candidates.find(c => clear(c.p));
   for (let r = 28; r <= 162 && !best; r += 12) {
     for (let i = 0; i < 20; i++) {
