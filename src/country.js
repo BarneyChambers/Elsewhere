@@ -3,7 +3,7 @@ import { waterscapesIn } from './waterscapes.js';
 import { canyonIn } from './canyons.js';
 import { sedimentCoast } from './sediment.js';
 import { metroOverlap } from './growth.js';
-import { subtractLand } from './geometry.js';
+import { cutCover, subtractLand } from './geometry.js';
 import { metroFieldPlans } from './metro.js';
 import { footprint } from './network.js';
 import { townMargin } from './fringe.js';
@@ -385,6 +385,52 @@ export function mayReachFarm(towns, p) {
   return !towns.some(t => dist2(p, t.p) < (t.metro ? 8600 : Math.max(0, t.r * 1.47 - 230)) ** 2);
 }
 
+// Resolve a whole canopy once. Using only the fields inside a viewport
+// would give a different outer ring or set of holes with every pan.
+// Overview fields have different development masks from local fields.
+const woodEdges = [new WeakMap(), new WeakMap()];
+export function woodlandClearings(features, b, z, fieldBox = b) {
+  if (z < 12) return;
+  const cache = woodEdges[z === 12 ? 0 : 1];
+  const extent = fieldBox.slice(), pending = [];
+  let any = false;
+  for (const f of features) {
+    if (f.surface !== 'cover' || f.tags.natural !== 'wood') continue;
+    any = true;
+    if (cache.has(f)) continue;
+    pending.push(f);
+    for (let axis = 0; axis < 2; axis++) {
+      extent[axis] = Math.min(extent[axis], f.box[axis]);
+      extent[axis + 2] = Math.max(extent[axis + 2], f.box[axis + 2]);
+    }
+  }
+  if (!any) return;
+  return {
+    extent,
+    resolve(crops) {
+      if (!pending.length) return;
+      const grid = new Grid(380);
+      for (const f of crops)
+        if (f.surface === 'field' && f.tags.landuse !== 'forest') grid.add(f.box, f);
+      for (const f of pending) {
+        const cuts = grid.query(f.box).filter(c => hits(c.box, f.box) && ringsIntersect(c.p, f.p));
+        cuts.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+        cache.set(f, cutCover(f, cuts));
+      }
+    },
+    apply(list) {
+      const result = [];
+      for (const f of list) {
+        const pieces = cache.get(f);
+        if (pieces) {
+          for (const piece of pieces) if (hits(piece.box, b)) result.push(piece);
+        } else result.push(f);
+      }
+      return result;
+    }
+  };
+}
+
 // The uncut polygons remain the input to track and hedge planning. Only
 // the visible crop is displaced by development. Include complete plots
 // beyond the view so a field keeps its identity as the player pans.
@@ -435,7 +481,7 @@ export function cultivatedLand(w, features, z, towns, roads, water, sites, yards
 
 import { formationsIn } from './landforms.js';
 
-export function countryside(w, b, z, towns, roads, corridors, reserved, mode = 'map', yards) {
+export function countryside(w, b, z, towns, roads, corridors, reserved, mode = 'map', yards, fieldBox = b) {
   const tracksOnly = mode !== 'map';
   const out = [];
   const limestone = karstIn(w, pad(b, fieldReach + 3300));
@@ -460,10 +506,10 @@ export function countryside(w, b, z, towns, roads, corridors, reserved, mode = '
   const inTown = (p, margin = 170) =>
     towns.some(t => (t.metro ? metroOverlap(w, t, p, margin) : dist2(p, t.p) < (t.r * 1.47 + 90) ** 2));
   if (!tracksOnly && z >= 12)
-    eachCell(pad(b, 1040), 899, (i, j) => {
+    eachCell(pad(fieldBox, 1040), 899, (i, j) => {
       const items = w.fields.get(i + '/' + j, () => fields(w, i, j));
       for (const f of items)
-        if ((!f.detail || f.detail <= z) && hits(f.box, b) && !occupied(f.box)) {
+        if ((!f.detail || f.detail <= z) && hits(f.box, f.surface === 'field' ? fieldBox : b) && !occupied(f.box)) {
           const c = centroid(f.p);
           if (towns.some(t => t.t < 2 && dist2(c, t.p) < (t.metro ? 9580 : t.r * 0.47) ** 2)) continue;
           if (

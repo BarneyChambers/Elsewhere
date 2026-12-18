@@ -79,7 +79,7 @@ import { gradedSections, profileRoad, streetFrontage } from './pass-grade.js';
 import { townMargin } from './fringe.js';
 import { planTown } from './city.js';
 import { corridorIndex, reserveCorridors, develop, zone, roadsideZones } from './blocks.js';
-import { countryside, cultivatedLand, mayReachFarm } from './country.js';
+import { countryside, cultivatedLand, mayReachFarm, woodlandClearings } from './country.js';
 import { splitBridges, lakesideStreets, physicalMainlines } from './topology.js';
 import {
   streetDetails,
@@ -821,7 +821,7 @@ export class World {
       throw new RangeError('Query a smaller window or coarser zoom');
     const out = [],
       world = this;
-    let atlas;
+    let atlas, woodlands;
     let basins = [],
       ferries = [];
     // A fixture may shift along the verge to clear a gate or path just
@@ -933,9 +933,10 @@ export class World {
       } else out.push(f);
     }
     function finish() {
-      if (!opts.elevations) return out;
-      const index = new Map(out.map(f => [f.id, f]));
-      return out.map(f => builtFeature(f) ? { ...f, elevation: world.elevationProfile(f, index) } : f);
+      const features = woodlands ? woodlands.apply(out) : out;
+      if (!opts.elevations) return features;
+      const index = new Map(features.map(f => [f.id, f]));
+      return features.map(f => builtFeature(f) ? { ...f, elevation: world.elevationProfile(f, index) } : f);
     }
     if (z >= 8) {
       for (const site of islandsIn(this, b)) for (const f of site.features) append(f);
@@ -1222,6 +1223,7 @@ export class World {
         }
       }
       if (!opts.poisOnly && !opts.roadsOnly) {
+        woodlands = woodlandClearings(out, b, z, fixtures?.box);
         const yards = [],
           rural = countryside(
             this,
@@ -1232,13 +1234,16 @@ export class World {
             corridors,
             facilityReservations(sites),
             'map',
-            yards
+            yards,
+            woodlands?.extent
           );
         for (const s of schemes) yards.push(s.pool, s.works);
         if (polder) yards.push(polder.claim);
         for (const a of abbeys) yards.push(a.claim);
         for (const s of [...ghosts, ...utilities]) yards.push(s.claim);
-        for (const f of cultivatedLand(this, rural, z, towns, trunks, waters, sites, yards)) {
+        const crops = cultivatedLand(this, rural, z, towns, trunks, waters, sites, yards);
+        woodlands?.resolve(crops);
+        for (const f of crops) {
           // Hedges belong to the uncut field. A reclaimed plot has a
           // ditch on its boundary and must not inherit a mainland hedge.
           if (polder && f.tags.barrier === 'hedge' && hits(polder.claim.box, f.box)) continue;

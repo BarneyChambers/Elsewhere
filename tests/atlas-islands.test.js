@@ -1,7 +1,8 @@
+import { booleanRings, ringExterior } from '../src/geometry.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { World, renderMap, metersPerPixel } from '../src/index.js';
-import { centerBox, inside, contains, key } from '../src/math.js';
+import { centerBox, hits, inside, contains, key } from '../src/math.js';
 import { sheets, land, contour, contourAreas } from '../src/terrain.js';
 import { site } from '../src/network.js';
 import { displayQuery } from '../src/display.js';
@@ -111,4 +112,25 @@ test('an empty polar island chain keeps its original five island holes', () => {
     fs.filter(f => f.surface === 'sea'),
     baseline
   );
+});
+
+test('two polar shores keep land ice and sea disjoint in full and independently cached crops', () => {
+  const p = [-16312668.348, -22073212.806];
+  const glaciers = fs => fs.filter(f => f.tags.natural === 'glacier');
+  for (const seed of ['Survey-5a3c394a', 'Halcyon']) {
+    const w = new World(seed), all = w.query(centerBox(p, 800000), 4);
+    const ice = glaciers(all), sea = all.filter(f => f.surface === 'sea');
+    assert.ok(ice.length && sea.length);
+    for (const f of ice) for (const water of sea) if (hits(f.box, water.box)) {
+      assert.equal(booleanRings(ringExterior(f), [ringExterior(water)], 'intersect').length, 0, f.id + ' and ' + water.id);
+    }
+    assert.equal(wet(all, p), true);
+    assert.ok(!ice.some(f => inside(p, f.box) && contains(p, f.p) && !f.holes?.some(h => contains(p, h))));
+    const b = centerBox(p, 57000);
+    w.clear();
+    assert.deepEqual(glaciers(w.query(b, 4)), ice.filter(f => hits(f.box, b)));
+    const drawing = w.query(b, 4, { display: true });
+    assert.equal(glaciers(drawing).length, 0);
+    assert.ok(wet(drawing, p));
+  }
 });

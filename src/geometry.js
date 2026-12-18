@@ -27,7 +27,10 @@ export function booleanRings(subject, clips, op) {
     const expander = new L.ClipperOffset(2, 0.25 * factor);
     for (const f of clips) expander.AddPaths(pack(f), L.JoinType.jtMiter, L.EndType.etClosedPolygon);
     const expanded = new L.Paths();
-    expander.Execute(expanded, 0.55 * factor);
+    // Two separately clipped rings round independently on the local
+    // millimetre grid, then again on the seven-decimal OSM grid. Reserve
+    // two centimetres to keep their rounded edges on the correct side.
+    expander.Execute(expanded, (op === 'cut' ? 0.02 : 0.55) * factor);
     clipper.AddPaths(expanded, L.PolyType.ptClip, true);
   }
   const ok = clipper.Execute(
@@ -95,6 +98,16 @@ export function pieceFeature(f, rings, i) {
   if (f.campus) extra.campus = f.campus;
   if (f.propertyId) extra.propertyId = f.propertyId;
   return polygon(f.id + (i ? '#' + i : ''), p, f.tags, extra);
+}
+
+// Adjacent layers share a surveyed edge. Road reservations expand and
+// erode by design, which would shrink an ice-covered island or erase a
+// narrow strip of trees. Here the only margin is for grid rounding.
+export function cutCover(f, masks) {
+  if (!masks.length) return [f];
+  return booleanRings(ringExterior(f), masks.map(ringExterior), 'cut')
+    .map((rings, i) => pieceFeature(f, rings, i))
+    .filter(Boolean);
 }
 
 export function subtractLand(f, cover, forProjection = true) {

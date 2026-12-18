@@ -1,3 +1,4 @@
+import { cutCover } from './geometry.js';
 import { islandAt } from './isles.js';
 import { naturalCovers, coverScores } from './habitat.js';
 import { waterscapeAt } from './waterscapes.js';
@@ -609,6 +610,24 @@ function islandSheets(w, b, step, x, y, out) {
   });
 }
 
+// A capital can refine the sea contour, so cache against the actual
+// pair of sheets. Neither cache keeps an evicted world or sheet alive.
+const iceEdges = new WeakMap();
+function groundedIce(cover, sea, size) {
+  if (!sea?.length || !cover.some(f => f.tags.natural === 'glacier')) return cover;
+  let cache = iceEdges.get(sea);
+  if (!cache) iceEdges.set(sea, (cache = new WeakMap()));
+  if (cache.has(cover)) return cache.get(cover);
+  const submerged = completeSea(sea, size);
+  const pieces = cover.flatMap(f => {
+    if (f.tags.natural !== 'glacier') return [f];
+    if (submerged) return [];
+    return cutCover(f, sea.filter(s => s.surface === 'sea' && hits(f.box, s.box)));
+  });
+  cache.set(cover, pieces);
+  return pieces;
+}
+
 export function sheets(w, b, z, mode = null, atlas, maritime = false) {
   const step = shoreSpacing(z);
   // A view of an ocean can span a thousand simple polygons. Keep these
@@ -632,6 +651,7 @@ export function sheets(w, b, z, mode = null, atlas, maritime = false) {
       if (layers.includes('sea')) islandSheets(w, b, step, x, y, out);
       return;
     }
+    let ocean;
     for (const t of layers) {
       const id = t + x + '/' + y + '/' + step;
       let list = cache.get(id, () => fieldSheet(w, x, y, step, t));
@@ -653,6 +673,10 @@ export function sheets(w, b, z, mode = null, atlas, maritime = false) {
           }
         }
       }
+      // Display requests below zoom 9 never request cover at all.
+      // Above it use the same full sheet for both clients and exports.
+      if (t === 'sea') ocean = list;
+      else if (t === 'cover') list = groundedIce(list, ocean, size);
       for (const f of list)
         if (hits(f.box, b)) {
           if (f.tags.water === 'pond') {
