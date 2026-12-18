@@ -30,3 +30,14 @@ test('parallel coverage preserves repeated cameras, nonadjacent seeds and the se
   await assert.rejects(cameraInventory(sites, 0), /workers/);
   await assert.rejects(cameraInventory([camera('One'), { seed: 'Two' }], 2), /Invalid camera bounds/);
 });
+
+test('camera partitions preserve cache boundaries, count distinct seeds and reject incomplete data', async () => {
+  const { cameraRuns, mergeInventories, surveySites } = await import('../tools/feature-inventory.mjs');
+  const sites = ['A', 'A', 'B', 'A'].map(seed => ({ seed }));
+  assert.deepEqual(cameraRuns(sites).map(group => group.length), [2, 1, 1]);
+  const parts = sites.map((site, i) => inventory([{ ...site, features: [{ tags: { highway: i ? 'track' : 'road' } }] }]));
+  const result = mergeInventories(parts, 4, sites.map(site => site.seed));
+  assert.deepEqual(result, { windows: 4, seeds: 2, keys: { highway: 4 }, values: { 'highway=road': 1, 'highway=track': 3 } });
+  assert.throws(() => mergeInventories(parts.slice(1), 4, ['A', 'B']), /Incomplete/);
+  assert.equal(surveySites(7).length, 201);
+});

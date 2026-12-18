@@ -55,14 +55,36 @@ function* sample(sites) {
 
 // A World lives for one contiguous run of cameras with the same seed.
 // Assign entire runs so nearby views retain their warm caches and order.
-export async function cameraInventory(sites, workers = 1) {
-  if (!Number.isInteger(workers) || workers < 1 || workers > 3) throw Error('Expected 1–3 camera workers');
-  if (workers === 1 || !sites.length) return inventory(sample(sites));
+export function cameraRuns(sites) {
   const runs = [];
   for (const site of sites) {
     if (!runs.length || runs.at(-1)[0].seed !== site.seed) runs.push([]);
     runs.at(-1).push(site);
   }
+  return runs;
+}
+
+// Count a seed once globally even when it appears in several nonadjacent runs.
+export function mergeInventories(parts, expectedWindows, seeds) {
+  const windows = parts.reduce((n, part) => n + part.windows, 0);
+  if (windows !== expectedWindows) throw Error('Incomplete survey inventory');
+  const sum = field => {
+    const totals = new Map();
+    for (const part of parts) {
+      for (const [key, count] of Object.entries(part[field])) {
+        if (!Number.isSafeInteger(count) || count < 1 || count > part.windows) throw Error('Invalid count for ' + key);
+        totals.set(key, (totals.get(key) || 0) + count);
+      }
+    }
+    return Object.fromEntries([...totals.keys()].sort().map(key => [key, totals.get(key)]));
+  };
+  return { windows, seeds: new Set(seeds).size, keys: sum('keys'), values: sum('values') };
+}
+
+export async function cameraInventory(sites, workers = 1) {
+  if (!Number.isInteger(workers) || workers < 1 || workers > 3) throw Error('Expected 1–3 camera workers');
+  if (workers === 1 || !sites.length) return inventory(sample(sites));
+  const runs = cameraRuns(sites);
   const cursor = new Int32Array(new SharedArrayBuffer(4));
   const pool = [];
   try {
@@ -80,25 +102,21 @@ export async function cameraInventory(sites, workers = 1) {
       });
     });
     const parts = await Promise.all(tasks);
-    const windows = parts.reduce((n, part) => n + part.windows, 0);
-    if (windows !== sites.length) throw Error('Incomplete camera inventory');
-    const sum = field => {
-      const totals = new Map();
-      for (const part of parts)
-        for (const [k, n] of Object.entries(part[field])) totals.set(k, (totals.get(k) || 0) + n);
-      return Object.fromEntries([...totals.keys()].sort().map(k => [k, totals.get(k)]));
-    };
-    return { windows, seeds: new Set(sites.map(site => site.seed)).size, keys: sum('keys'), values: sum('values') };
+    return mergeInventories(parts, sites.length, sites.map(site => site.seed));
   } finally {
     await Promise.all(pool.map(worker => worker.terminate()));
   }
 }
 
-export async function surveyInventory(round, workers = 1) {
+export function surveySites(round) {
   const sites = JSON.parse(readFileSync(new URL('control-sites.json', import.meta.url), 'utf8'));
+  return [...sites, ...surveyPlan(round, 0, true)];
+}
+
+export async function surveyInventory(round, workers = 1) {
   const lease = await reserve(43895, 'camera survey');
   try {
-    return { round, ...(await cameraInventory([...sites, ...surveyPlan(round, 0, true)], workers)) };
+    return { round, ...(await cameraInventory(surveySites(round), workers)) };
   } finally {
     lease.close();
   }
