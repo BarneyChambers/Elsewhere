@@ -191,7 +191,8 @@ export function extract(world, b, { zoom = 19, anchor = ANCHOR, origin = boxMid(
   const network = [],
     other = [];
   for (const f of clipped) {
-    if (f.kind === 'line' && (f.tags.highway || f.tags.railway || f.tags.waterway || f.tags.aeroway))
+    if (f.kind === 'line' && f.tags.railway !== 'platform_edge' &&
+        (f.tags.highway || f.tags.railway || f.tags.waterway || f.tags.aeroway))
       network.push(f);
     else other.push(f);
   }

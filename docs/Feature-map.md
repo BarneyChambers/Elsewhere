@@ -22,6 +22,8 @@ For ordinary streets and homes, follow [architectural generation](../architectur
 
 Surface transport uses [regional road numbers](../src/express.js) and [local road classes](../src/network.js). [Mainline turnouts](../src/topology.js) share the physical node with every branch and keep the diverging service IDs. The [rail export checks](../tests/shared-mainlines.test.js) verify these connections in small crops.
 
+Follow a [surface train](../docs/Railways.md) from its [ordered stops and platform edges](../src/rail-platforms.js) through the [boarding survey](../tools/railway-boarding.mjs) to the [3D shelters](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/rail-platform.js).
+
 For metropolitan railways, follow the [Underworld contract](../docs/Underworld.md) from [line planning](../src/underworld.js) through the [vertical survey](../src/railway-survey.js) to [playable station geometry](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/underworld-station.js). The [railway checks](../tests/underworld.test.js) and [network audit](../tools/underworld.mjs) cover this system separately from the 100 visits.
 
 ## Geography index

@@ -45,6 +45,7 @@ import {
   dryBeaches
 } from './coast.js';
 import { Heap, roadGraph } from './path.js';
+import { roadWidth } from './traffic-rules.js';
 import { land, sheets } from './terrain.js';
 import { profiles, streetName, facilityName, nameWorshipSites, distinctName, gridStreetName, streetRegister } from './names.js';
 import { footprint, anchors, townGrid, findSites } from './network.js';
@@ -947,7 +948,12 @@ function boardingStreets(town, s, ways, station, limit) {
       }
       const p = nearest(s, n.p, nodes[j].p),
         d = dist(s, p);
-      if (station && d < 6) continue;
+      if (station && d < 6) {
+        // The direct entrance would coincide with a crossing. Keep the
+        // street itself for a platform further along the same track.
+        candidates.push({ p, d, a: n.id, b: j, edge: [n.p, nodes[j].p], offsetOnly: true });
+        continue;
+      }
       if (d < 0.1) {
         // A crossing connects the street network, but the rail centreline
         // is not a waiting area. Keep connected street points on both sides.
@@ -963,7 +969,7 @@ function boardingStreets(town, s, ways, station, limit) {
         continue;
       }
       if (d < boardingReach)
-        candidates.push({ p, d, a: n.id, b: j, edge: !station && d < 32 ? [n.p, nodes[j].p] : null });
+        candidates.push({ p, d, a: n.id, b: j, edge: d < 32 ? [n.p, nodes[j].p] : null });
     }
   }
   for (const c of candidates) {
@@ -1056,11 +1062,19 @@ function passengerPlatform(w, town, roads, approaches, waters, extra, station) {
   const side = track && normal(unit(sub(track.b, track.a)));
   if (!station && candidates.some(c => c.crossing))
     candidates = crossingPlatforms(s, candidates, barriers, publicWays, b);
-  for (const { p, d, entrance: offset } of candidates.sort((a, b) => a.score - b.score)) {
+  const traffic = station ? segments(publicWays.filter(f => roadWidth(f.tags) &&
+    !['footway', 'pedestrian', 'steps', 'path', 'cycleway'].includes(f.tags.highway)), 120, b).all : [];
+  const occupied = p => traffic.some(g => segDist2(p,g.a,g.b) < (roadWidth(g.f.tags)/2 + 1.75) ** 2);
+  const ranked = (a,b) => a.score - b.score;
+  const choices = candidates.filter(c => !c.offsetOnly).sort(ranked);
+  if (station && [5,-5].some(n => occupied(add(s,side,n))))
+    choices.push(...crossingPlatforms(s,candidates,barriers,publicWays,b).sort(ranked));
+  for (const { p, d, entrance: offset } of choices) {
     // A station building can serve trains in either direction. Place the
     // boarding point beside the mainline on the side of the public walk.
     const entrance =
       offset ?? (side ? add(s, side, dot(side, sub(p, s)) < 0 ? -5 : 5) : d > 6 ? add(s, unit(sub(p, s)), 5) : p);
+    if (occupied(entrance)) continue;
     const ps = [p, entrance];
     if (
       barriers.some(g => {
@@ -1092,7 +1106,8 @@ function passengerPlatform(w, town, roads, approaches, waters, extra, station) {
       }
     if (!dry) continue;
     if (entrance !== p)
-      roads.plan.push(line(id + '/access', ps, { highway: 'footway', surface: 'paving_stones', foot: 'yes' }));
+      roads.plan.push(line(id + '/access', ps, { highway: 'footway', surface: 'paving_stones', foot: 'yes', vehicle: 'no' },
+        { boarding: id + '/platform', boardingEnd: true }));
     return point(id + '/platform', entrance, {
       public_transport: 'platform',
       railway: 'platform',

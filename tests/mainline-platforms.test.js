@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { World, extract, toOSM, route, roadGraph, pathfind } from '../src/index.js';
+import { World, extract, toOSM, route, roadGraph, pathfind, roadWidth } from '../src/index.js';
 import { site, transport } from '../src/network.js';
 import { planTown } from '../src/city.js';
 import { dist, centerBox, overlaps, segDist2, intersection, polygon, rectangle } from '../src/math.js';
@@ -26,7 +26,18 @@ for (const [seed, i, j] of [
     assert.equal(platform.tags.bus, undefined);
     assert.equal(platform.tags.public_transport, 'platform');
     const p = platform.p[0];
-    assert.ok(Math.abs(dist(s, p) - 5) < 0.001);
+    if (seed === 'Audit-e769f05f') {
+      // A five-metre lateral offset at this crossing used to put the
+      // boarding point 67 cm inside the trunk road. Walk sixteen metres
+      // along the track first and retain the same five-metre setback.
+      const trunk = fs.find(f => f.id === 'p0/-2/3~p0/-2/4:209');
+      const gap = (f,q) => Math.sqrt(Math.min(...f.p.slice(1).map((b,i) => segDist2(q,f.p[i],b))));
+      const old = [-111172.45856553265,201529.1481941433];
+      assert.ok(gap(trunk,old) < roadWidth(trunk.tags)/2);
+      assert.ok(gap(trunk,p) > roadWidth(trunk.tags)/2 + 1.75);
+      assert.ok(Math.abs(dist(s,p) - Math.hypot(16,5)) < 0.001);
+      assert.ok(fs.some(f => f.tags.railway === 'rail' && Math.abs(gap(f,p)-5) < 0.001));
+    } else assert.ok(Math.abs(dist(s, p) - 5) < 0.001);
     assert.equal(walk.tags.highway, 'footway');
     assert.deepEqual(walk.p.at(-1), p);
     for (const f of fs) {

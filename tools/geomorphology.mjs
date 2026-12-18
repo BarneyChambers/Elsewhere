@@ -461,12 +461,14 @@ export function registry() {
     }
     t.geometry.morphology = vent ? 'Chimney on a mineral mound' : 'Signed bed relief with a separate water datum';
     t.geometry.scale = vent ? 'local' : 'regional';
-    t.fidelity = 'integrated';
+    t.fidelity = 'playable';
     t.implementation = {
       ...defaultEvidence(),
       generator: 'src/bathymetry.js',
       atlas: 'app/soundings.js',
-      tests: ['tests/bathymetry.test.js', 'tests/plates.test.js']
+      renderer3d: 'src/renderer.js',
+      physics: 'src/seafloor.js',
+      tests: ['tests/bathymetry.test.js', 'tests/plates.test.js', '3D/tests/seafloor.test.mjs']
     };
     t.limitation = 'Analytical sea floor. No ocean transport or vent chemistry solver.';
   }

@@ -197,9 +197,15 @@ const foodKinds = new Set(['restaurant', 'fast_food', 'cafe', 'pub', 'bar', 'bak
 // entrance the street query actually built, including its below-ground
 // clearance checks. Only resolve stations that match the query.
 function stopEntrance(world, f) {
-  if (f.tags.railway !== 'station' || f.tags.station !== 'subway') return;
+  if (f.tags.railway !== 'station' || (f.tags.station !== 'subway' && !f.tags.train)) return;
+  if (f.focus) return f.focus;
   return world.stationEntries.get(f.id, () => {
-    const platform = world.query(centerBox(f.p[0], 1), 17).find(g => g.id === f.id + '/platforms');
+    const features = world.query(centerBox(f.p[0], 1), 17);
+    if (f.tags.train) {
+      const station = features.find(g => g.id === f.id);
+      return station?.railStop?.platforms[0]?.p.slice() ?? null;
+    }
+    const platform = features.find(g => g.id === f.id + '/platforms');
     return platform?.underworld?.entry?.slice() ?? null;
   })?.slice();
 }
@@ -339,7 +345,7 @@ export function nearby(world, origin, query = '', options = {}) {
       )
         continue;
       const entrance = stopEntrance(world, f);
-      if (!entrance && t.railway === 'station' && t.station === 'subway') continue;
+      if (!entrance && t.railway === 'station' && (t.station === 'subway' || t.train)) continue;
       const p =
         entrance ||
         f.arrival ||
@@ -366,7 +372,7 @@ export function nearby(world, origin, query = '', options = {}) {
         name: t.name || categoryLabel(type),
         p,
         distance: Math.sqrt(d2),
-        feature: t.railway === 'station' && t.station === 'subway' ? { ...f, focus: p } : f
+        feature: entrance ? { ...f, focus: p } : f
       });
     }
     if (matches.length >= limit || r === radius) break;

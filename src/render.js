@@ -572,6 +572,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
     roads = {},
     rivers = [],
     rail = [],
+    platformEdges = [],
     buffers = [],
     trees = [],
     furniture = [],
@@ -800,6 +801,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
         const support = z < 12 && (f.overviewLink || f.bank) && t.highway !== 'tertiary';
         group(roads, support ? 'overview' : (t.bridge ? 'b' : 'g') + t.highway, f);
       } else if (t.railway === 'subway') subways.push(f);
+      else if (t.railway === 'platform_edge') platformEdges.push(f);
       else if (t.railway) rail.push(f);
       else if (t.waterway) rivers.push(f);
       else if (t.route === 'ferry') ferries.push(f);
@@ -1280,6 +1282,12 @@ export function renderMap(ctx, features, camera, opts = {}) {
         }
       tracks(rail.filter(f => !!f.tags.bridge === (level === 'b')));
     }
+  if (layers.roads !== false && z >= 16 && platformEdges.length) {
+    ctx.lineCap = 'butt';
+    stroke(platformEdges, '#706656', clamp(px * 0.82, 2.1, 5));
+    stroke(platformEdges, '#f8da85', clamp(px * 0.5, 1.15, 3.2), [2, 1]);
+    ctx.lineCap = 'round';
+  }
   if (layers.roads !== false && z >= 16 && gates.length) {
     const bars = gates.map(f => ({ p: f.posts }));
     stroke(bars, '#fff', 3.4);

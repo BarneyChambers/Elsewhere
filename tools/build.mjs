@@ -115,6 +115,7 @@ const coreFiles = [
   'underworld',
   'interchange',
   'detail',
+  'rail-platforms',
   'search',
   'boarding',
   'aviation',

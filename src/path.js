@@ -87,7 +87,12 @@ export function roadGraph(features, { mode = 'drive', noded = false } = {}) {
       const one = dir !== 0;
       edges.push({ a, b, metres: len, seconds: (len * 3.6) / speed, oneway: one, way: f.id });
       if (f.stratum) edges.at(-1).level = f.stratum.level;
-      if (walk && (f.boarding || f.roadAnchor) && i === 1) edges.at(-1).boarding = true;
+      if (walk && (f.boarding || f.roadAnchor)) {
+        // Mainline walks were surveyed from the town towards the train.
+        // Urban platforms and bus links start at the boarding point.
+        if (f.boardingEnd && i === f.p.length-1) edges.at(-1).boardingEnd = true;
+        else if (!f.boardingEnd && i === 1) edges.at(-1).boarding = true;
+      }
       if (motorway) fastEdges.push(edges.at(-1));
       nodes[a].next.push([b, len, f.id]);
       if (!one) nodes[b].next.push([a, len, f.id]);
@@ -151,7 +156,8 @@ function snapCandidates(graph, p, limit, level) {
   candidates.sort((a, b) => a.d - b.d);
   // A selected passenger pad is an exact walking entrance. A nearby
   // shop driveway is never a substitute when that entrance is isolated.
-  const boarding = candidates.find(c => c.e.boarding && c.d <= 0.05 && c.at <= 0.05);
+  const boarding = candidates.find(c => c.d <= 0.05 &&
+    ((c.e.boarding && c.at <= 0.05) || (c.e.boardingEnd && c.e.metres - c.at <= 0.05)));
   if (boarding) return [boarding];
   // A neighbouring slip can lie within the normal fallback distance.
   // Never snap an on-carriageway endpoint onto it to evade a turn ban.

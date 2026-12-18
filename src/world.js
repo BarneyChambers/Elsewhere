@@ -89,7 +89,8 @@ import {
   stationPassage,
   passageRadius
 } from './detail.js';
-import { profiles, placeName } from './names.js';
+import { profiles, placeName, facilityName } from './names.js';
+import { railReach, railBoarding, railwayServices } from './rail-platforms.js';
 
 // Refine the actual coast at both administrative anchors and settlements.
 // A town takes precedence when both anchors fall in the same coarse cell.
@@ -1003,7 +1004,12 @@ export class World {
     const walkPoints = z >= 13 && opts.roadsOnly && opts.walkAccess && opts.accessPoints;
     const stationBox = walkPoints || (z >= 17 && !opts.poisOnly && !opts.roadsOnly)
       ? pad(b, stationReach + 35) : null;
-    const subways = [];
+    const subways = [], platforms = [];
+    // The rail marker stays on the alignment. Resolve a boarding point
+    // only in detailed views or near the endpoints of a walking request.
+    const railBox = walkPoints || (z >= 16 && !opts.poisOnly && !opts.roadsOnly) ? pad(b, railReach + 24) : null;
+    const railView = p => railBox && inside(p, railBox) &&
+      (!walkPoints || walkPoints.some(q => dist2(q,p) < (railReach + 35) ** 2));
     const passages = [],
       passageBox = (z >= 14 || opts.walkAccess) && !opts.poisOnly ? pad(b, passageRadius) : null;
     basins = waters.filter(f => f.surface === 'basin' && hits(f.box, surroundings));
@@ -1027,19 +1033,33 @@ export class World {
             trunks.push(colour ? { ...f, tags: { ...f.tags, colour } } : f);
           }
           if (passageBox) for (const f of layout.stops) if (inside(f.p[0], passageBox)) passages.push(f);
+          if (railBox) for (const stop of layout.stops) if (stop.tags.train && railView(stop.p[0]))
+            platforms.push({ stop, services: railwayServices(layout).filter(l => l.stops.some(s => s.id === stop.id)) });
+          if (z >= 12 && t.stop && (inside(t.stop, b) || railView(t.stop))) {
+            const lines = trunks.filter(f => f.tags.usage === 'main' && (f.from === t.id || f.to === t.id));
+            if (lines.length) {
+              const stop = point(t.id + '/station', t.stop, {
+                railway: 'station', public_transport: 'station', train: 'yes', name: facilityName(t.l,t.s,'station',t.name)
+              });
+              append(stop);
+              if (railView(t.stop)) platforms.push({ stop, services: railwayServices({ network: lines }) });
+            }
+          }
         }
       }
     // Populate the actual stops as well as the crop. Wards already add a
     // 210 m halo. Include the remainder around each centre, even when the
     // request touches just the opposite end of a long surface link.
     const streetBox = b.slice();
-    for (const { station } of subways) {
-      const r = centerBox(station.centre, stationReach + 16 - 210);
+    function includeStop(centre, reach) {
+      const r = centerBox(centre, reach + 16 - 210);
       for (let i = 0; i < 2; i++) {
         streetBox[i] = Math.min(streetBox[i], r[i]);
         streetBox[i + 2] = Math.max(streetBox[i + 2], r[i + 2]);
       }
     }
+    for (const { station } of subways) includeStop(station.centre, stationReach);
+    for (const { stop } of platforms) includeStop(stop.p[0], railReach);
     const sites = z >= 9 ? facilitiesIn(this, pad(b, 1850)) : [];
     for (const campus of sites) {
       for (const f of campus.features) append(f);
@@ -1370,6 +1390,12 @@ export class World {
         );
       }
       for (const record of subways) undergroundEntrance(this, record, cut, corridors, plans, append);
+      for (const { stop, services } of platforms) {
+        const result = railBoarding(this, stop, services, cut, corridors, plans);
+        const i = out.findIndex(f => f.id === stop.id);
+        if (i >= 0) out[i] = { ...out[i], railStop: result.record };
+        for (const f of result.parts) append(f);
+      }
       if (z >= 14)
         for (const f of ways)
           if (f.turningHead && dist2(f.turningHead, f.p.at(-1)) < 0.01)

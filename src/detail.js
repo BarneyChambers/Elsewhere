@@ -195,7 +195,7 @@ function reserveStationSpace(index, reach, obstacle) {
 
 // Use the actual split streets, including flared bridge abutments. Building
 // setbacks alone do not protect the full carriageway or its end caps.
-function stationReservation(index, f, reach, paths) {
+function stationReservation(index, f, reach, paths, platform = false) {
   const t = f.tags;
   if (f.kind === 'area') {
     if (t.building || t.access === 'private' || t.amenity === 'parking')
@@ -209,7 +209,7 @@ function stationReservation(index, f, reach, paths) {
   if (foot && !t.bridge && !['private', 'customers', 'no'].includes(t.access)) index = paths;
   if (!t.highway && t.railway !== 'rail' && !t.barrier) return;
   const width = roadWidth(t) ?? (t.railway ? 3.4 : foot ? 1.65 : t.barrier ? 0.6 : 6.2);
-  const w = width / 2 + (t.bridge ? rank[t.highway] >= 2 ? 2.8 : 1.3 : 0);
+  const w = platform && t.railway === 'rail' ? 3 : width / 2 + (t.bridge ? rank[t.highway] >= 2 ? 2.8 : 1.3 : 0);
   for (let i = 1; i < f.p.length; i++) {
     const a = f.p[i - 1], b = f.p[i], buffer = pad(bounds([a, b]), w);
     reserveStationSpace(index, reach, { a, b, w, buffer });
@@ -249,20 +249,53 @@ function stationWalk(p, e, kerb, clear) {
   }
 }
 
-export function subwayEntrance(w, station, roads, corridors, plans, clearBelow) {
-  const centre = station.p[0],
-    setback = station.id.includes('/metro/') ? 22 : 24;
-  const candidates = [], verges = [], reservations = new Grid(32), paths = new Grid(32);
-  const reach = centerBox(centre, stationReach + 16);
+// The nominal railway strip keeps buildings and headhouses off the line.
+// A boarding edge belongs inside that strip. In that case reserve three
+// metres around each actual track instead, including the parallel tracks.
+export function stationSite(w, reach, roads, corridors, plans, platform = false) {
+  const reservations = new Grid(32), paths = new Grid(32);
   // Preserve the map's turning circles, water margins and civic reserves.
   for (const g of corridors.query(reach)) {
-    if (g.f && !g.f.tags.waterway && g.f.tags.railway !== 'rail') continue;
+    if (g.f && !g.f.tags.waterway && (platform || g.f.tags.railway !== 'rail')) continue;
     reserveStationSpace(reservations, reach, g);
   }
   for (const road of roads) {
+    if (hits(road.box, reach)) stationReservation(reservations, road, reach, paths, platform);
+  }
+  // Develop only the adjoining plots, including across crops.
+  const plots = [];
+  for (const [town, plan] of plans) for (const block of plan.blocks) {
+    if (!hits(block.box, reach)) continue;
+    if (block.kind === 'landmark') reserveStationSpace(reservations, reach, { area: block.ps, buffer: block.box });
+    else plots.push({ town, block, box: pad(block.box, 14) });
+  }
+  function clear(footprint) {
+    const box = bounds(footprint);
+    if (!clearOfCorridors(footprint, box, reservations)) return false;
+    for (const plot of plots) {
+      if (!hits(plot.box, box)) continue;
+      if (!plot.index) {
+        const { town, block } = plot;
+        const fs = w.blocks.get(block.id, () => develop(block, town, corridors, 19, w));
+        plot.index = new Grid(32);
+        for (const f of fs) stationReservation(plot.index, f, reach, paths);
+      }
+      if (!clearOfCorridors(footprint, box, plot.index)) return false;
+    }
+    return true;
+  }
+  return { clear, paths };
+}
+
+export function subwayEntrance(w, station, roads, corridors, plans, clearBelow) {
+  const centre = station.p[0],
+    setback = station.id.includes('/metro/') ? 22 : 24;
+  const candidates = [], verges = [];
+  const reach = centerBox(centre, stationReach + 16);
+  const { clear, paths } = stationSite(w, reach, roads, corridors, plans);
+  for (const road of roads) {
     const tags = road.tags;
     if (!hits(road.box, reach)) continue;
-    stationReservation(reservations, road, reach, paths);
     if (
       tags.bridge ||
       tags.tunnel ||
@@ -306,28 +339,6 @@ export function subwayEntrance(w, station, roads, corridors, plans, clearBelow) 
     }
   }
   candidates.sort((a, b) => a.cost - b.cost || a.p[0] - b.p[0] || a.p[1] - b.p[1]);
-  // Develop only the adjoining plots, including across crops.
-  const plots = [];
-  for (const [town, plan] of plans) for (const block of plan.blocks) {
-    if (!hits(block.box, reach)) continue;
-    if (block.kind === 'landmark') reserveStationSpace(reservations, reach, { area: block.ps, buffer: block.box });
-    else plots.push({ town, block, box: pad(block.box, 14) });
-  }
-  function clear(footprint) {
-    const box = bounds(footprint);
-    if (!clearOfCorridors(footprint, box, reservations)) return false;
-    for (const plot of plots) {
-      if (!hits(plot.box, box)) continue;
-      if (!plot.index) {
-        const { town, block } = plot;
-        const fs = w.blocks.get(block.id, () => develop(block, town, corridors, 19, w));
-        plot.index = new Grid(32);
-        for (const f of fs) stationReservation(plot.index, f, reach, paths);
-      }
-      if (!clearOfCorridors(footprint, box, plot.index)) return false;
-    }
-    return true;
-  }
   // Reserve 0.5 m on either side of the 8 x 4 m opening and a 2.5 m
   // forecourt. Keep a clear site as a fallback beyond the street grid.
   function available(p) {
@@ -419,13 +430,13 @@ export function subwayEntrance(w, station, roads, corridors, plans, clearBelow) 
   return { exit, walk: best.walk };
 }
 
-function gentleWalk(w, path) {
+export function gentleWalk(w, path, slope = 0.15) {
   let height = w.groundAt(...path[0]);
   for (let i = 1; i < path.length; i++) {
     const a = path[i - 1], b = path[i], d = dist(a, b), n = Math.ceil(d / 4);
     for (let j = 1; j <= n; j++) {
       const p = lerp(a, b, j / n), h = w.groundAt(...p);
-      if (land(w, ...p) <= 0 || Math.abs(h - height) > 0.15 * d / n) return false;
+      if (land(w, ...p) <= 0 || Math.abs(h - height) > slope * d / n) return false;
       height = h;
     }
   }

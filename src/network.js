@@ -785,7 +785,7 @@ function routePair(w, { id, x, y, s, ruralLink = false }, t, includeRail) {
             electrified: 'contact_line',
             name: x.name + ' – ' + y.name
           },
-          { tier: 0, from: x.id, to: y.id, ...track }
+          { tier: 0, from: x.id, to: y.id, terminalNames: [x.name, y.name], ...track }
         )
       );
   }
