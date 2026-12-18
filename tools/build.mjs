@@ -138,6 +138,7 @@ const coreFiles = [
   'street-clearance',
   'street-life',
   'travel-modes',
+  'roadbook',
   'path',
   'indoor',
   'journey',

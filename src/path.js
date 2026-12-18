@@ -3,6 +3,7 @@ import { levelAt, motorwayConflict, nodeLines, walkConnection } from './topology
 import { accessibleGrade, cycleSpeed, pathBarriers, streetMode, travelDirection } from './travel-modes.js';
 import { structureAt } from './grade.js';
 import { destinationAccess, postedSpeed } from './traffic-rules.js';
+import { drivingBook } from './roadbook.js';
 
 export class Heap {
   constructor() {
@@ -248,7 +249,7 @@ function snapCandidates(graph, p, limit, level) {
   return candidates.filter(c => c.d <= limit &&
     (!groups || !Object.hasOwn(groups,c.e.way) || groups[c.e.way] === local)).slice(0, 5);
 }
-function routeBetween(graph, start, end) {
+function routeBetween(graph, start, end, record) {
   const { nodes, turns } = graph,
     n = nodes.length + (turns?.states.length ?? 0),
     source = n,
@@ -315,7 +316,7 @@ function routeBetween(graph, start, end) {
     if (a === target) {
       const path = [],
         ways = [],
-        sections = graph.indoor ? [] : null,
+        sections = graph.indoor || record ? [] : null,
         distances = new Map();
       let seconds = 0;
       for (let i = a; i !== -1; i = parent[i]) {
@@ -347,7 +348,7 @@ function routeBetween(graph, start, end) {
   }
   return null;
 }
-export function pathfind(graph, start, end, { maxSnap = 650, startLevel = 0, endLevel = 0 } = {}) {
+export function pathfind(graph, start, end, { maxSnap = 650, startLevel = 0, endLevel = 0, sections = false } = {}) {
   if (![start, end].every(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)))
     throw new TypeError('Two finite points are required');
   if (!Number.isFinite(maxSnap) || maxSnap < 0) throw new RangeError('Expected a finite snap distance in metres');
@@ -357,7 +358,7 @@ export function pathfind(graph, start, end, { maxSnap = 650, startLevel = 0, end
   for (const x of a) for (const y of b) options.push([x, y, x.d + y.d]);
   // Try a secondary street only if the nearest one is disconnected.
   for (const [x, y] of options.sort((l, r) => l[2] - r[2]).slice(0, 8)) {
-    const found = routeBetween(graph, x, y);
+    const found = routeBetween(graph, x, y, sections);
     if (found) return found;
   }
   return null;
@@ -366,20 +367,24 @@ export function route(
   world,
   start,
   end,
-  { mode = 'drive', buffer = 1300, maxSnap = 650, startLevel = 0, endLevel = 0, avoidTolls = false } = {}
+  { mode = 'drive', buffer = 1300, maxSnap = 650, startLevel = 0, endLevel = 0, avoidTolls = false, roadbook = false } = {}
 ) {
   if (!Number.isFinite(buffer) || buffer <= 0) throw new RangeError('Expected a positive search buffer');
   mode = streetMode(mode);
   const groundAt = mode === 'wheelchair' && world.groundAt ? world.groundAt.bind(world) : undefined;
   const activeTravel = mode === 'wheelchair' || mode === 'cycle';
+  const sections = mode === 'drive' && roadbook;
   for (const margin of [buffer, Math.min(4200, buffer * 2.35)]) {
     const b = pad(bounds([start, end]), margin);
-    const graph = routingGraph(
-      world.query(b, 13, { roadsOnly: true, accessPoints: [start, end], walkAccess: mode !== 'drive', activeTravel }),
-      { mode, groundAt, avoidTolls },
-      true
-    );
-    const result = pathfind(graph, start, end, { maxSnap, startLevel, endLevel });
+    const features = world.query(b, 13, {
+      roadsOnly: true, accessPoints: [start, end], walkAccess: mode !== 'drive', activeTravel
+    });
+    const graph = routingGraph(features,{mode,groundAt,avoidTolls},true);
+    const result = pathfind(graph, start, end, { maxSnap, startLevel, endLevel, sections });
+    if (result && sections) {
+      result.roadbook = drivingBook(world,features,result.sections);
+      delete result.sections;
+    }
     if (result) return result;
     if (margin >= 4200) break;
   }

@@ -1900,16 +1900,18 @@ function setJourneyDetails(open) {
   $('journey-legs').hidden = !open;
 }
 function showJourneyDetails(path) {
-  const notes = journeyInstructions(path, measure), toggle = $('journey-toggle');
+  const notes = path.roadbook ? roadInstructions(path.roadbook,measure) : journeyInstructions(path,measure);
+  const toggle = $('journey-toggle');
+  $('journey-options').hidden = false;
   toggle.hidden = false;
   toggle.textContent = notes.lines + ' · ' + notes.changes;
   toggle.setAttribute('aria-label', toggle.textContent);
-  toggle.title = 'Show directions and connecting paths';
+  toggle.title = path.roadbook ? 'Show signs, speed limits and gradients' : 'Show directions and connecting paths';
   const list = $('journey-legs').querySelector('ol');
   list.replaceChildren();
   for (const [i, step] of notes.steps.entries()) {
     const item = document.createElement('li'), button = document.createElement('button');
-    if (path.legs[i].role === 'ride' || path.legs[i].fixture) button.className = 'service';
+    if (step.signed || path.legs?.[i]?.role === 'ride' || path.legs?.[i]?.fixture) button.className = 'service';
     button.textContent = step.title;
     button.title = 'Show this point on the map';
     if (step.detail) {
@@ -1942,7 +1944,7 @@ function showRoute(path) {
     const label = { walk:'on foot', drive:'by road', cycle:path.parking ? 'cycling and walking' : 'by bicycle', wheelchair:'step-free',
       transit:'by transit' }[travelMode];
     msg.textContent = measure(path.metres) + ' ' + label + ' · ~' + duration;
-    if (path.legs) showJourneyDetails(path);
+    if (path.legs || path.roadbook?.steps.length) showJourneyDetails(path);
   } else if (floorSelection()) {
     msg.textContent = 'No public route on these floors. Pick points within 4 m of a passage.';
   } else {

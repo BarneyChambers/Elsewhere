@@ -25,6 +25,16 @@ Drive uses the posted speed in the direction of travel to estimate time. The est
 
 In the JavaScript API, pass `{ avoidTolls: true }` to `route` or `roadGraph` to exclude signed toll directions for a car. This applies to tagged source data. The generated world currently has no toll roads, toll prices or toll collection. Street JSON retains the rules used to make the graph, including different travel times in each direction and destination groups.
 
+## Following the road signs
+
+Choose **Drive** and open **Road guide**. Select a section to see its first point. The guide follows the actual direction of traffic. It lists signs and posted limits where available, counts the marked lanes going your way and reports climbs, descents and structures along the selected path.
+
+In `Survey-a27172ef`, drive from [9274.013, 1759.167] to [9423.211, 1588.173]. Leave M74 towards Woodcastle Road. The two through lanes at 100 km/h give way to a single 50 km/h slip. In `Survey-76b9edeb`, compare both directions on N-297 between [−498787, 198615] and [−499081, 198636]. The tunnel and bridge share an alignment that descends about 22 m in 300 m. Reverse the journey to see the climb.
+
+`route(world, start, end, { mode: 'drive', roadbook: true })` attaches `roadbook` to the result. Each step has an entry point `p`, travel distance `metres` and horizontal offsets `from` and `to` along the map trace. The optional `up` and `down` values are the steepest sampled grades in percent in that direction. The guide uses surveyed road heights and samples ordinary streets on the ground. A layer alone cannot establish a deck gradient. Such gaps remain unknown and contribute nothing to `ascent`, `descent` or the sampled horizontal length `measured`.
+
+## Cycling and step-free travel
+
 A bicycle may use an explicitly signed shared path. A footpath requiring dismounting is unavailable as a riding link. Motorways, motorway slips, motor roads and private land are excluded. Protected tracks have an estimated speed of 18 km/h. Ordinary streets use 16 km/h and busy traffic lanes use 13 km/h. Rough surfaces, narrow tracks and lower posted limits can slow a journey. A longer protected ride can save time. The displayed distance always measures the chosen route.
 
 Step-free journeys use 3.6 km/h on level and gently sloping paths. The planner rejects known gaps narrower than 90 cm, raised kerbs, lips over 2 cm, grades over 5%, unsuitable surfaces and stops marked as having limited access. It avoids the carriageway on busy routes. A dropped kerb can join the paths on either side of a marked crossing. Route estimates describe the generated paths and their sampled heights. A missing measurement remains unknown.
@@ -83,5 +93,5 @@ Pass `parkBike: true` to begin with a bicycle ride to a public stand. The first 
 The remaining `legs` alternate between paths and rides. Each ride includes the service ID, direction, stops, boarding and arrival points, and the expected wait in seconds. The total `seconds` already includes `wait`. An unreachable enquiry returns `null`. For a supplied network, `planServices` takes ordered line geometries, stops with cumulative distances in metres, intervals in seconds and a `connect` callback that returns an actual path. See the [transfer tests](../tests/journey.test.js) and [parking tests](../tests/cycle-transit.test.js) for examples of changed permissions and missing links.
 
 ```sh
-node --test tests/journey.test.js tests/passenger-services.test.js tests/travel-modes.test.js tests/boarding-links.test.js tests/oneway-exits.test.js
+node tools/check.cjs tests/roadbook.test.js tests/drive-rules.test.js tests/journey.test.js tests/passenger-services.test.js tests/travel-modes.test.js tests/boarding-links.test.js tests/oneway-exits.test.js
 ```

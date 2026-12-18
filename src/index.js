@@ -18,6 +18,7 @@ export { planJourney } from './passenger-services.js';
 export { parkingJourney } from './cycle-parking.js';
 export { validStreetSnapshot } from './street-archive.js';
 export { roadGraph, pathfind, route, toStreets } from './path.js';
+export { drivingBook, roadInstructions, roadCue } from './roadbook.js';
 export { indoorGraph, indoorRoute, planIndoor } from './indoor.js';
 export { levelAt } from './topology.js';
 export { renderMap, loadSymbols } from './render.js';

@@ -48,6 +48,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Draw a map frame | [viewer](app/viewer.js) → [worker](app/worker.js) → [display](src/display.js) → [frame-data](app/frame-data.js) → [render](src/render.js) | [frame-data](tests/frame-data.test.js) · [rendering](tests/rendering.test.js) |
 | Find a street address | [names](src/names.js) → [addresses](src/addresses.js) → [commerce](src/commerce.js) → [search](src/search.js) | [street-names](tests/street-names.test.js) · [addresses](tests/addresses.test.js) · [commerce](tests/commerce.test.js) |
 | Coordinate street traffic | [traffic rules](src/traffic-rules.js) → [detail](src/detail.js) → [path](src/path.js) | [traffic](tests/traffic.test.js) · [road repairs](tests/road-repairs.test.js) · [river junctions](tests/river-junctions.test.js) |
+| Read a drive route in each direction | [access and lanes](src/traffic-rules.js) → [route](src/path.js) → [road guide](src/roadbook.js) → [3D · guidance](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/navigation.js) | [rules and export](tests/drive-rules.test.js) · [passes, slips and town limits](tests/roadbook.test.js) |
 | Follow live streets | [street network](src/traffic-network.js) → [street life](src/street-life.js) → [clearance](src/street-clearance.js) → [street panel](app/street-panel.js) | [network](tests/traffic-network.test.js) · [movement](tests/street-life.test.js) |
 | Check a mountain pass | [alignment](src/alignment.js) → [pass grades](src/pass-grade.js) → [elevations](src/grade.js) → [profile chart](app/river.js) | [pass grades](tests/pass-grade.test.js) · [hillside roads](tests/hillside-roads.test.js) |
 | Connect streets and trains | [network](src/network.js) → [alignment](src/alignment.js) → [detail](src/detail.js) → [topology](src/topology.js) → [path](src/path.js) | [rail-crossings](tests/rail-crossings.test.js) · [transport](tests/transport.test.js) |
@@ -228,7 +229,8 @@ Align roads and railway lines through hills, bays, bends and motorway interchang
 - **Tools** [passenger boarding](tools/railway-boarding.mjs)
 - **Docs** [surface railway survey](docs/Railways.md)
 - **Source** [alignment](src/alignment.js) · [climbs](src/climbs.js) · [pass grades](src/pass-grade.js) · [verge](src/road-verge.js) · [express](src/express.js) · [topology](src/topology.js) · [detail](src/detail.js) · [traffic rules](src/traffic-rules.js) · [path](src/path.js)
-- **Source** [travel modes](src/travel-modes.js) · [continuous streets](src/active-streets.js)
+- **Source** [travel modes](src/travel-modes.js) · [continuous streets](src/active-streets.js) · [road guide](src/roadbook.js)
+- **Tests** [road signs, passes and speed changes](tests/roadbook.test.js)
 - **Source** [passenger journeys](src/journey.js) · [trains and ferries](src/passenger-services.js)
 - **Source** [public bicycle parking](src/cycle-parking.js)
 - **Source** [selected floors, indoor routes and public landings](src/indoor.js)

@@ -128,7 +128,7 @@ self.onmessage = async ({ data: q, ports }) => {
         ? planJourney(workerWorld, q.start, q.end, { access: q.access, maxSnap: q.maxSnap, parkBike: q.parkBike })
         : q.parking
           ? parkingJourney(workerWorld, q.start, q.end, { maxSnap: q.maxSnap })
-          : route(workerWorld, q.start, q.end, { mode: q.mode, maxSnap: q.maxSnap });
+          : route(workerWorld, q.start, q.end, { mode: q.mode, maxSnap: q.maxSnap, roadbook:q.mode === 'drive' });
     }
     reply.postMessage({ cmd: q.cmd, id: q.id, seed: q.seed, payload }, displayTransfer(payload));
   } catch (e) {
