@@ -1,3 +1,4 @@
+const { launchReview } = require('../tools/check.cjs');
 // Run after node tools/build.mjs with Playwright and Chrome available.
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -14,7 +15,7 @@ const cameras = [
 
 (async () => {
   const file = pathToFileURL(path.resolve(__dirname, '../Elsewhere.html')).href;
-  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome' });
+  const browser = await launchReview(chromium, { channel: process.env.BROWSER_CHANNEL || 'chrome' });
   try {
     const page = await browser.newPage({ viewport: { width: 1250, height: 835 }, offline: true });
     const errors = [];

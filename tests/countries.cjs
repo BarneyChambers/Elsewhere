@@ -1,3 +1,4 @@
+const { launchReview } = require('../tools/check.cjs');
 // Optional offline viewer test. Requires Playwright and a Chrome installation.
 const { chromium } = require('playwright');
 const path = require('node:path'),
@@ -9,7 +10,7 @@ const assert = require('node:assert/strict');
   const root = path.resolve(process.argv[2] || 'qa');
   fs.mkdirSync(root, { recursive: true });
   const url = pathToFileURL(path.resolve(__dirname, '../Elsewhere.html')).href;
-  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome' });
+  const browser = await launchReview(chromium, { channel: process.env.BROWSER_CHANNEL || 'chrome' });
   try {
     for (const [width, height] of [
       [1440, 900],

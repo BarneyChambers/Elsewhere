@@ -9,7 +9,7 @@
     "codemap": "node tools/codemap.mjs",
     "pair": "node tools/pair.mjs",
     "pair:publish": "node tools/publish-pair.mjs",
-    "test": "node --test",
+    "test": "node tools/check.cjs",
     "export": "node tools/export.mjs"
   },
   "engines": { "node": ">=20" }

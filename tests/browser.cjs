@@ -1,3 +1,4 @@
+const { launchReview } = require('../tools/check.cjs');
 // Optional local smoke test. Requires Playwright and a Chrome installation.
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
@@ -7,7 +8,7 @@ const { pathToFileURL } = require('node:url');
 (async () => {
   const dest = path.resolve(process.argv[2] || 'qa');
   fs.mkdirSync(dest, { recursive: true });
-  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome', headless: true });
+  const browser = await launchReview(chromium, { channel: process.env.BROWSER_CHANNEL || 'chrome', headless: true });
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
   const errors = [],
     requests = [];

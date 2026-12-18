@@ -1,3 +1,4 @@
+import { launchReview } from './check.cjs';
 // Print ten deterministic map views, or render them locally into a new folder.
 // Archived reviews use the recorded coordinates even if the world changes.
 import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -45,7 +46,7 @@ if (args[1]) {
   if (existsSync(dir)) throw Error('Select a new directory to preserve previous renders.');
   if (!existsSync(atlas)) throw Error('Build Elsewhere.html first with node tools/build.mjs');
   const { chromium } = createRequire(import.meta.url)('playwright');
-  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome' });
+  const browser = await launchReview(chromium, { channel: process.env.BROWSER_CHANNEL || 'chrome' });
   const digest = b => createHash('sha256').update(b).digest('hex');
   const bundle = digest(readFileSync(atlas));
   const records = [];

@@ -1,3 +1,4 @@
+const { launchReview } = require('../tools/check.cjs');
 // Exercise the offline planner, including a pedestrian-only field connection.
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -9,7 +10,7 @@ const { chromium } = require('playwright');
   const target = path.resolve(process.argv[2] || 'qa');
   fs.mkdirSync(target, { recursive: true });
   const file = pathToFileURL(path.resolve(__dirname, '../Elsewhere.html')).href + '?capture=off';
-  const browser = await chromium.launch({ headless:true, channel: process.env.BROWSER_CHANNEL || 'chrome' });
+  const browser = await launchReview(chromium, { headless:true, channel: process.env.BROWSER_CHANNEL || 'chrome' });
   const errors = [];
   try {
     const page = await browser.newPage({ offline: true });

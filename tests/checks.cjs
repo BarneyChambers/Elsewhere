@@ -1,3 +1,4 @@
+const { launchReview } = require('../tools/check.cjs');
 // Offline checks for the survey evidence and camera links.
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
@@ -7,7 +8,7 @@ const { pathToFileURL } = require('node:url');
 (async () => {
   const shots = process.argv[2];
   if (shots) fs.mkdirSync(shots, { recursive: true });
-  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome' });
+  const browser = await launchReview(chromium, { channel: process.env.BROWSER_CHANNEL || 'chrome' });
   const url = pathToFileURL(path.resolve(__dirname, '../docs/reviews/checks.html')).href;
   try {
     for (const width of [1440, 830, 390, 320]) {

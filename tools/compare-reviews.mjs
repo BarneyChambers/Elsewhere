@@ -1,3 +1,4 @@
+import { launchReview } from './check.cjs';
 // Compare offline screenshots from tools/review.mjs at identical coordinates.
 // The browser only decodes the local PNGs. No web page or map server is needed.
 import { createHash } from 'node:crypto';
@@ -81,7 +82,7 @@ async function compare(dirs) {
   const [before, after] = dirs.map(d => JSON.parse(readFileSync(join(d, 'cameras.json'), 'utf8')));
   const pairs = pairViews(before.picks, after.picks);
   const { chromium } = createRequire(import.meta.url)('playwright');
-  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome' });
+  const browser = await launchReview(chromium, { channel: process.env.BROWSER_CHANNEL || 'chrome' });
   const results = [];
   try {
     const page = await browser.newPage({ offline: true });

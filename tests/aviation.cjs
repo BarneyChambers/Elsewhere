@@ -1,3 +1,4 @@
+const { launchReview } = require('../tools/check.cjs');
 // Exercise airport discovery, the geometry shown in the inspector and public access. No server or live map.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -23,7 +24,7 @@ const cases = [
   const { World, categoryOf, route } = await import('../src/index.js');
   const dir = path.resolve(process.argv[2] || 'qa/airports');
   fs.mkdirSync(dir, { recursive: true });
-  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome' });
+  const browser = await launchReview(chromium, { channel: process.env.BROWSER_CHANNEL || 'chrome' });
   const file = pathToFileURL(path.resolve(__dirname, '../Elsewhere.html')).href;
   const errors = [];
   try {
