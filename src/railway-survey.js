@@ -20,6 +20,7 @@ export function railwaySurvey(w, routes) {
       const box = pad(bounds([a, b]), r);
       for (const prior of occupation.query(box)) {
         if (!hits(box, prior.box) || !boreNear(a, b, prior.a, prior.b, r + prior.r)) continue;
+        prior.first.crossing = prior.last.crossing = true;
         for (const x of [first, last]) {
           x.over.add(prior.first);
           x.over.add(prior.last);
@@ -114,7 +115,24 @@ export function railwaySurvey(w, routes) {
     },
     tunnel(f) {
       if (!f.structure) {
-        const heights = paths.get(f).map(node => solve(node) / 1000);
+        // The upper envelope bounds possible slopes. Following it at every
+        // bend builds an artificial crest between two surveyed elevations.
+        // Keep station beds and BOTH sides of each crossing fixed, then
+        // interpolate intermediate bends by actual chainage.
+        const nodes = paths.get(f), heights = [solve(nodes[0]) / 1000];
+        const chain = [0];
+        let start = 0;
+        for (let i = 1; i < nodes.length; i++) {
+          chain.push(chain[i - 1] + dist(f.p[i - 1], f.p[i]));
+          const k = nodes[i];
+          if (!k.sample && !k.crossing && !k.over.size) continue;
+          heights[i] = solve(k) / 1000;
+          for (let j = start + 1; j < i; j++) {
+            const t = (chain[j] - chain[start]) / (chain[i] - chain[start]);
+            heights[j] = heights[start] + (heights[i] - heights[start]) * t;
+          }
+          start = i;
+        }
         f.underworld.heights = heights;
         f.structure = { path: f.p, heights };
       }

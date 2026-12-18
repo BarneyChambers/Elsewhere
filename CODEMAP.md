@@ -205,6 +205,7 @@ Use BuiltGround for surveyed decks, thresholds and level changes. Follow split h
 Align roads and railway lines through hills, bays, bends and motorway interchanges. Resolve shared alignments, crossings, platforms and the graph for routing.
 
 - **Source** [railway network](src/underworld.js) · [bore profiles and clearance](src/railway-survey.js)
+- **Tools** [underground validation](tools/underworld.mjs)
 - **Tests** [underground geography](tests/underworld.test.js)
 - **Docs** [station research](docs/underworld-references.md)
 - **Source** [alignment](src/alignment.js) · [climbs](src/climbs.js) · [pass grades](src/pass-grade.js) · [verge](src/road-verge.js) · [express](src/express.js) · [topology](src/topology.js) · [detail](src/detail.js) · [traffic rules](src/traffic-rules.js) · [path](src/path.js)

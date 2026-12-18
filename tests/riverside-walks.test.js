@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { World, extract, pathfind, roadGraph, route, toOSM } from '../src/index.js';
+import { World, structureAt, extract, pathfind, roadGraph, route, toOSM } from '../src/index.js';
 import { corridorIndex } from '../src/blocks.js';
 import { riverWalks } from '../src/detail.js';
 import { displayQuery } from '../src/display.js';
@@ -107,9 +107,21 @@ test('riverside segments stay on land and clear of streets, structures and water
               hits(g.box, f.box) && (contains(a, g.p) || g.p.some((q, k) => intersection(a, b, g.p.at(k - 1), q)))
           )
         );
-        assert.ok(
-          !ways.some(g => hits(g.box, f.box) && g.p.some((q, k) => k && intersection(a, b, g.p[k - 1], q)))
-        );
+        for (const g of ways) {
+          if (!hits(g.box, f.box)) continue;
+          for (let k = 1; k < g.p.length; k++) {
+            const crossing = intersection(a, b, g.p[k - 1], g.p[k]);
+            if (!crossing) continue;
+            // Only a surveyed bore with real clearance can pass below the
+            // walk. A surface railway or a nominal tunnel still fails.
+            assert.equal(g.tags.railway, 'subway');
+            assert.equal(g.tags.tunnel, 'yes');
+            const bore = fs.find(q => q.underworld?.kind === 'tunnel' &&
+              q.underworld.line.id === (g.parent ?? g.id) && onLine(crossing.p, q));
+            assert.ok(bore);
+            assert.ok(w.groundAt(...crossing.p) - structureAt(bore.structure, crossing.p) > 6);
+          }
+        }
       }
     }
   }

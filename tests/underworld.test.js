@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { World, undergroundDemand } from '../src/index.js';
+import { World, undergroundDemand, saveWorld, restoreWorld } from '../src/index.js';
+
+import { site } from '../src/network.js';
+import { coastalPlaces } from '../src/coast.js';
+import { add, centerBox, normal, rectangle, ringsIntersect, sub, unit } from '../src/math.js';
 
 test('only populous or unusually busy settlements commission an underground system', () => {
   const world = new World('Halcyon');
@@ -24,8 +28,10 @@ function connected(network) {
   assert.equal(ids.size, network.stations.length);
 }
 
+const capital = new World('Halcyon');
+
 test('through lines, orbital routes and transfers form one physical railway', () => {
-  const network = new World('Halcyon').underworld();
+  const network = capital.underworld();
   assert.ok(network.stations.length > 200);
   assert.ok(network.lines.some(line => line.loop));
   assert.ok(network.stations.some(s => s.platforms.length > 1));
@@ -34,8 +40,7 @@ test('through lines, orbital routes and transfers form one physical railway', ()
 });
 
 test('graded bores meet both portals, cross below older lines and respect 4% ruling gradient', () => {
-  const w = new World('Halcyon');
-  const network = w.underworld();
+  const network = capital.underworld();
   const stations = new Map(network.stations.map(s => [s.id, s]));
   for (const s of network.stations) {
     assert.ok(Number.isFinite(s.y));
@@ -63,7 +68,7 @@ test('a street crop loads the same entrance, station and rail bed as the city su
   assert.deepEqual(crop.find(f => f.id === station.id), station);
   assert.equal(crop.find(f => f.stationId === s.id).tags.name, s.name);
   assert.ok(s.ground - s.y >= 12);
-  const whole = w.underworld();
+  const whole = new World(w.seed).underworld();
   assert.equal(whole.stations.find(q => q.id === s.id).y, s.y);
 });
 
@@ -74,4 +79,59 @@ test('wayfinding reads the same line and stop identities without surveying track
   assert.ok(diagram.lines.every(line => line.stops.every(id =>
     diagram.stations.some(s => s.id === id && s.lines.includes(line.id)))));
   assert.ok(diagram.stations.every(s => !('y' in s) && !('platforms' in s)));
+});
+
+test('short approach vertices never lead a bore backwards through its own platform', () => {
+  const w = new World('passenger-2');
+  const fs = w.query([-23275, -9000, -23150, -8900], 19);
+  const f = fs.find(q => q.id.endsWith('/transit6.0/bore0'));
+  const s = fs.find(q => q.underworld?.id === f.underworld.from).underworld;
+  for (const p of f.p.slice(1)) {
+    const distance = (p[0] - s.centre[0]) * s.u[0] + (p[1] - s.centre[1]) * s.u[1];
+    assert.ok(distance >= 47.999);
+  }
+});
+
+test('ordinary towns, a short tram, a regional system and a 500-stop coastal network use the same contract', () => {
+  const w = new World('Halcyon');
+  assert.equal(w.underworld(site(w, 0, 0, 1)), null);
+  for (const [j, mode] of [[4, 'tram'], [34, 'metro']]) {
+    const n = w.underworld(site(w, 0, 0, j));
+    assert.equal(n.demand.mode, mode);
+    assert.ok(n.stations.length >= 3 && n.stations.length <= 25);
+    connected(n);
+    const f = w.query(centerBox(n.stations[0].centre, 185), 19).find(f => f.stationId === n.stations[0].id);
+    assert.ok(f && f.underworld.station.y === n.stations[0].y);
+  }
+  const large = new World('tidal-5');
+  const bay = coastalPlaces(large).find(t => t.metro);
+  const network = large.underworld(bay);
+  assert.ok(network.stations.length >= 500);
+  assert.ok(network.lines.some(l => l.type === 'arc'));
+  connected(network);
+});
+
+test('the Lowthorpe stair and its approach stay out of neighbouring houses after save and restore', async () => {
+  const w = new World('Halcyon');
+  const box = centerBox([-2341.61,3907.8], 200);
+  const fs = w.query(box, 19);
+  const f = fs.find(f => f.underworld?.kind === 'station' && f.underworld.name === 'Lowthorpe');
+  assert.ok(f);
+  const { centre, entry } = f.underworld;
+  const e = unit(sub(centre, entry));
+  const footprint = rectangle(add(add(entry, e, 3), normal(e), 1), e, 10, 4);
+  assert.ok(!fs.some(g => g.tags.building && ringsIntersect(footprint, g.p)));
+  const { world } = await restoreWorld(await saveWorld(w));
+  const crop = world.query(centerBox(entry, 0.1), 19);
+  assert.deepEqual(crop.find(g => g.id === f.id), f);
+});
+
+test('highland bores hold cover at unsurveyed vertices between gradient constraints', () => {
+  const w = new World('Halcyon');
+  const p = [11786712.82, 1722826.46];
+  const bore = w.query(centerBox(p, 8), 19).find(f => f.id === 'p0/221/32/metro/transit3.0/bore16');
+  assert.ok(bore);
+  for (const [i, point] of bore.p.entries()) {
+    assert.ok(w.groundAt(...point) - bore.underworld.heights[i] > 7);
+  }
 });

@@ -178,7 +178,12 @@ function undergroundBore(a, b, source) {
   const x = add(p, a.u, 16), z = add(q, b.u, -16);
   const path = [p, x];
   if (source) {
-    for (const c of source) if (dist(c, x) > 10 && dist(c, z) > 10) path.push(c);
+    // At an old terminal the surveyed overrun and its first controls can
+    // be shorter than a modern platform. Drop anything behind the tangent
+    // joint rather than folding the bore back through the station wall.
+    for (const c of source) {
+      if (dot(sub(c, x), a.u) > 12 && dot(sub(z, c), b.u) > 12) path.push(c);
+    }
   } else {
     const d = dist(x, z);
     const first = add(x, a.u, d / 3), last = add(z, b.u, -d / 3);
