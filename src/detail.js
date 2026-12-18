@@ -28,7 +28,7 @@ import {
   point,
   line
 } from './math.js';
-import { corridorIndex, develop, rightOfWay } from './blocks.js';
+import { clearOfCorridors, corridorIndex, develop, rightOfWay } from './blocks.js';
 import { land } from './terrain.js';
 import { roadWidth } from './traffic-rules.js';
 const rank = {
@@ -176,58 +176,88 @@ export function busPlatforms(w, f, towns, box, corridors, append, sidewalks) {
 // Subways stay on their tracks at layer -2. Choose a distinct surface
 // entrance on a public path or the pedestrian verge of a nearby street.
 export const entranceRadius = 170;
-function clearStationApproach(w, centre, p, plans, corridors, bridges) {
-  if (!clearVerge(p, corridors)) return false;
-  // Keep both the stair well and its pavement approach clear. The entrance
-  // pin is the first tread, not the centre of the pavilion footprint.
-  const e = unit(sub(centre, p)), v = normal(e);
-  const footprint = rectangle(add(add(p, e, 3), v, 1), e, 10, 4);
-  if (bridges.some(deck => ringsIntersect(footprint, deck))) return false;
-  const box = bounds(footprint);
-  // Check just the adjoining plots, even when a tight crop excludes the
-  // station itself. Candidate selection must not depend on visible houses.
-  for (const [town, plan] of plans)
-    for (const b of plan.blocks) {
-      if (b.kind === 'landmark' || !hits(b.box, box)) continue;
-      const fs = w.blocks.get(b.id, () => develop(b, town, corridors, 19, w));
-      for (const f of fs) {
-        if (!hits(f.box, box)) continue;
-        if (f.tags.building && ringsIntersect(footprint, f.p)) return false;
-        if (
-          f.kind === 'line' &&
-          (f.tags.access === 'private' || f.tags.highway === 'service') &&
-          f.p.slice(1).some((q, i) => segDist2(p, q, f.p[i]) < 1.5 ** 2)
-        )
-          return false;
-      }
-    }
-  return true;
+// A trunk or shoreline can run for kilometres. Index only nearby cells.
+function reserveStationSpace(index, reach, obstacle) {
+  const b = obstacle.buffer;
+  if (hits(b, reach)) index.add([
+    Math.max(reach[0], b[0]), Math.max(reach[1], b[1]),
+    Math.min(reach[2], b[2]), Math.min(reach[3], b[3])
+  ], obstacle);
 }
+
+// Use the actual split streets, including flared bridge abutments. Building
+// setbacks alone do not protect the full carriageway or its end caps.
+function stationReservation(index, f, reach) {
+  const t = f.tags;
+  if (f.kind === 'area') {
+    if (t.building || t.access === 'private' || t.amenity === 'parking')
+      reserveStationSpace(index, reach, { area: f.p, buffer: f.box });
+    return;
+  }
+  if (f.kind !== 'line' || t.tunnel) return;
+  const foot = ['footway', 'path', 'cycleway', 'steps'].includes(t.highway);
+  if (foot && !t.bridge && !['private', 'customers'].includes(t.access)) return;
+  if (!t.highway && t.railway !== 'rail' && !t.barrier) return;
+  const width = roadWidth(t) ?? (t.railway ? 3.4 : foot ? 1.65 : t.barrier ? 0.6 : 6.2);
+  const w = width / 2 + (t.bridge ? rank[t.highway] >= 2 ? 2.8 : 1.3 : 0);
+  for (let i = 1; i < f.p.length; i++) {
+    const a = f.p[i - 1], b = f.p[i], buffer = pad(bounds([a, b]), w);
+    reserveStationSpace(index, reach, { a, b, w, buffer });
+  }
+}
+
+// The pin marks the first tread. Project the four corners onto the outward
+// street normal and move the pin until the whole pavilion clears the kerb.
+// Each move changes the bearing of the passage back to the station centre.
+function stationSetback(base, out, edge, centre, extra) {
+  let r = edge + extra + 2;
+  for (let i = 0; i < 4; i++) {
+    const e = unit(sub(centre, add(base, out, r)));
+    const x = dot(e, out), z = dot(normal(e), out);
+    r = edge + extra + 5.5 * Math.abs(x) + 2.5 * Math.abs(z) - 3 * x - z;
+  }
+  return r;
+}
+
+// Walk out through the open end. Where the public verge is behind the
+// stairs, turn on the forecourt and follow the nearer side of the railing.
+function stationWalk(p, e, kerb, clear) {
+  const v = normal(e), forecourt = add(p, e, -1.55);
+  const railing = rectangle(add(add(p, e, 4), v, 1), e, 8.4, 4.4);
+  const side = dot(v, kerb.out) > 0 ? -1 : 1;
+  for (const turn of [0, side, -side]) {
+    const corner = turn ? add(forecourt, v, 1 + 3.25 * turn) : forecourt;
+    const end = add(nearest(corner, kerb.a, kerb.b), kerb.out, kerb.edge ? kerb.edge + 0.9 : 0);
+    const walk = turn ? [p, forecourt, corner] : [p, forecourt];
+    if (dist(corner, end) > 0.15) walk.push(end);
+    if (walk.slice(2).every((b, i) => {
+      const a = walk[i + 1];
+      const strip = rectangle(lerp(a, b, 0.5), unit(sub(b, a)), dist(a, b), 1.65);
+      return !ringsIntersect(railing, strip) && clear(strip);
+    })) return walk;
+  }
+}
+
 export function subwayEntrance(w, station, roads, corridors, plans, clearBelow) {
   const centre = station.p[0],
     near = centerBox(centre, entranceRadius + 8),
     setback = station.id.includes('/metro/') ? 22 : 24;
-  const candidates = [], bridges = [], reach = pad(near, 16);
+  const candidates = [], verges = [], reservations = new Grid(32), reach = pad(near, 16);
+  // Preserve the map's turning circles, water margins and civic reserves.
+  for (const g of corridors.query(reach)) {
+    if (g.f && !g.f.tags.waterway && g.f.tags.railway !== 'rail') continue;
+    reserveStationSpace(reservations, reach, g);
+  }
   for (const road of roads) {
     const tags = road.tags;
-    // The corridor index holds unsplit streets. At the end of a span a
-    // valid verge can put the stairs through the parapet or wing walls.
-    // Reserve both edges, allowing for pavements on larger roads.
-    if (tags.bridge) {
-      if (!hits(road.box, reach)) continue;
-      const margin = rank[tags.highway] >= 2 ? 2.8 : 1.3;
-      const width = roadWidth(tags) ?? (tags.railway ? 3.4 : 2);
-      for (let i = 1; i < road.p.length; i++) {
-        const a = road.p[i - 1], b = road.p[i];
-        if (hits(bounds([a, b]), reach))
-          bridges.push(rectangle(lerp(a, b, 0.5), unit(sub(b, a)), dist(a, b) + 1, width + 2 * margin));
-      }
-      continue;
-    }
+    if (!hits(road.box, reach)) continue;
+    stationReservation(reservations, road, reach);
     if (
       !hits(road.box, near) ||
+      tags.bridge ||
       tags.tunnel ||
-      tags.access === 'private' ||
+      tags.foot === 'no' ||
+      ['private', 'customers', 'no'].includes(tags.access) ||
       tags.man_made ||
       road.site
     )
@@ -241,41 +271,114 @@ export function subwayEntrance(w, station, roads, corridors, plans, clearBelow) 
       if (d < 5 || segDist2(centre, a, q) > (entranceRadius + 8) ** 2) continue;
       const projection = dist(a, nearest(centre, a, q));
       const verge = normal(unit(sub(q, a)));
-      for (const shift of [0, -22, 22, -9, 9, -36, 36]) {
+      const edge = path ? 0 : roadWidth(tags) / 2;
+      verges.push({ a, b: q, edge });
+      for (const shift of [0, -22, 22, -9, 9, -36, 36, -27, 27, -48, 48]) {
         const t = (projection + shift) / d;
         if (t < 0 || t > 1) continue;
         const base = lerp(a, q, t);
-        for (const side of path ? [0] : [-1, 1]) {
-          const p = add(base, verge, side * Math.max(1.8, rightOfWay(road) - 0.43));
+        function propose(p, penalty, kerb) {
           const metres = dist(centre, p);
-          if (metres < setback || metres > entranceRadius) continue;
-          candidates.push({ p, cost: metres + (path ? 0 : 9) });
+          if (metres >= setback && metres <= entranceRadius) candidates.push({ p, kerb, cost: metres + penalty });
+        }
+        if (path) propose(base, 0);
+        else for (const side of [-1, 1]) {
+          const out = [side * verge[0], side * verge[1]];
+          const kerb = { a, b: q, out, edge };
+          propose(add(base, out, Math.max(1.8, rightOfWay(road) - 0.43)), 9, kerb);
+          for (const extra of [1.25, 0.08]) {
+            const radius = stationSetback(base, out, edge, centre, extra);
+            propose(add(base, out, radius), (extra > 1 ? 12 : 19) + radius - edge, kerb);
+          }
         }
       }
     }
   }
   candidates.sort((a, b) => a.cost - b.cost || a.p[0] - b.p[0] || a.p[1] - b.p[1]);
-  // A platform beyond the street grid receives a small independent pavilion.
-  // Sample its site in fixed compass order, so both sides of a tile agree.
-  const clear = p => clearStationApproach(w, centre, p, plans, corridors, bridges) && clearBelow(p);
-  let best = candidates.find(c => clear(c.p));
+  // Develop only the adjoining plots, including across crops.
+  const plots = [];
+  for (const [town, plan] of plans) for (const block of plan.blocks) {
+    if (!hits(block.box, reach)) continue;
+    if (block.kind === 'landmark') reserveStationSpace(reservations, reach, { area: block.ps, buffer: block.box });
+    else plots.push({ town, block, box: pad(block.box, 14) });
+  }
+  function clear(footprint) {
+    const box = bounds(footprint);
+    if (!clearOfCorridors(footprint, box, reservations)) return false;
+    for (const plot of plots) {
+      if (!hits(plot.box, box)) continue;
+      if (!plot.index) {
+        const { town, block } = plot;
+        const fs = w.blocks.get(block.id, () => develop(block, town, corridors, 19, w));
+        plot.index = new Grid(32);
+        for (const f of fs) stationReservation(plot.index, f, reach);
+      }
+      if (!clearOfCorridors(footprint, box, plot.index)) return false;
+    }
+    return true;
+  }
+  // Reserve 0.5 m on either side of the 8 x 4 m opening and a 2.5 m
+  // forecourt. Keep a clear site as a fallback beyond the street grid.
+  function available(p) {
+    const e = unit(sub(centre, p));
+    return clearVerge(p, corridors) &&
+      clear(rectangle(add(add(p, e, 3), normal(e), 1), e, 11, 5)) && clearBelow(p);
+  }
+  let best, fallback;
+  for (const { p, kerb } of candidates) {
+    if (!available(p)) continue;
+    const walk = kerb && stationWalk(p, unit(sub(centre, p)), kerb, clear);
+    if (!kerb || walk) {
+      best = { p, walk };
+      break;
+    }
+    fallback ??= { p };
+  }
+  // Dense frontages can leave room only at an oblique angle behind the
+  // kerb. Try a short walk from those pockets before taking a long subway.
+  if (verges.length && (!best || dist(centre, best.p) > 55)) {
+    const limit = Math.min(85, best ? dist(centre, best.p) : Infinity);
+    search: for (let r = 24; r < limit; r += 3) {
+      const count = 3 * r;
+      for (let i = 0; i < count; i++) {
+        const angle = 2 * Math.PI * i / count;
+        const p = add(centre, [Math.cos(angle), Math.sin(angle)], r);
+        if (!available(p) || land(w, ...p) <= 0) continue;
+        const links = [];
+        for (const { a, b, edge } of verges) {
+          const delta = sub(p, nearest(p, a, b)), gap = Math.hypot(...delta) - edge;
+          if (gap < 16) links.push({ a, b, edge, out: unit(delta), gap });
+        }
+        links.sort((a, b) => a.gap - b.gap || a.a[0] - b.a[0] || a.a[1] - b.a[1]);
+        for (const link of links) {
+          const walk = stationWalk(p, unit(sub(centre, p)), link, clear);
+          if (walk) {
+            best = { p, walk };
+            break search;
+          }
+        }
+      }
+    }
+  }
+  best ??= fallback;
   for (let r = 28; r <= 162 && !best; r += 12) {
     for (let i = 0; i < 20; i++) {
       const a = Math.PI * i / 10;
       const p = add(centre, [Math.cos(a), Math.sin(a)], r);
-      if (land(w, ...p) > 0 && clear(p)) {
+      if (land(w, ...p) > 0 && available(p)) {
         best = { p };
         break;
       }
     }
   }
   best ??= candidates.find(c => clearBelow(c.p)) ?? { p: add(centre, [1, 0], 28) };
-  return point(
+  const exit = point(
       station.id + '/entrance',
       best.p,
       { railway: 'subway_entrance', ref: station.tags.ref, layer: '0' },
       { stationId: station.id, detail: 17 }
     );
+  return { exit, walk: best.walk };
 }
 // Crossings need the full neighbouring network even when a tile ends at the
 // stripes. Try either side of the midpoint, keeping both kerbs clear.

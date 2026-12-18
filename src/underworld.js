@@ -290,12 +290,15 @@ export function undergroundWindow(w, t, box, zoom, stationBox, append, stations)
 export function undergroundEntrance(w, { plan, station, stop }, roads, corridors, plans, append) {
   const solver = plan.solver ??= railwaySurvey(w, plan.survey);
   solver.station(station);
-  const exit = subwayEntrance(w, stop, roads, corridors, plans, p => clearRailwayAccess(plan, station, p));
+  const { exit, walk } = subwayEntrance(w, stop, roads, corridors, plans,
+    p => clearRailwayAccess(plan, station, p) && w.groundAt(...p) - station.y >= 12);
   const entry = exit.p[0];
   const s = { ...station, entry, ground: w.groundAt(...entry) };
   exit.underworld = { version: UNDERWORLD_VERSION, kind: 'entrance', station: s };
   exit.tags.name = station.name;
   append(exit);
+  if (walk) append(line(s.id + '/approach', walk,
+    { highway: 'footway', foot: 'yes', vehicle: 'no', surface: 'paving_stones' }, { detail: 17 }));
   const platform = point(s.id + '/platforms', s.centre, {
     public_transport: 'platform', location: 'underground', layer: '-2', ref: s.lines[0].ref
   }, { underworld: s, structure: { start: s.y } });

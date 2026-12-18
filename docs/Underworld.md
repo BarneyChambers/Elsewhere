@@ -41,6 +41,7 @@ Horizontal coordinates are pairs of metres `[east, south]`. All `y`, `ground` an
 | Platform | `centre`, `u` (unit axis), `y`, `line`, `open` and `next`. Index 0 faces along `-u`, index 1 along `+u`. A closed end has `false` and `null`. An open end has `true` and its neighbouring station name |
 | Street station | Feature `<station-id>/platforms` carries the station in `f.underworld` with two extra fields, `entry` (first tread) and `ground` (street elevation there). The feature's padded box includes its access corridor |
 | Street entrance | Feature `<station-id>/entrance` has `tags.railway = 'subway_entrance'`, `stationId`, and `underworld = {version: 1, kind: 'entrance', station}`. Deduplicate by station ID when both records appear |
+| Street approach | An optional `<station-id>/approach` footway runs from the first tread to a public path or kerb. Entrances directly on a public footway and detached pavilions can omit this feature |
 | Physical tunnel | Feature `<line-id>/bore<n>` carries horizontal vertices in `f.p`. Its `underworld` contains `version: 1`, `kind: 'tunnel'`, `id`, `line`, `from`, `to` (station IDs), `lining` and one absolute track-bed height per vertex in `heights`. Use `structureAt(f.structure, point)` between vertices |
 
 Physical records are available in full queries from zoom 17. Road-only and POI-only filters omit them. Cartographic subway lines and station pins remain available separately. Construct tunnel geometry only from physical tunnel records. The rendered deck starts and ends 32 m from the station centre, matching the two bore portals.
@@ -55,6 +56,8 @@ The generator keeps established urban railway axes, stop IDs and names. New orbi
 
 The founding line's year influences station styles `brick`, `tile`, `deco`, `palace`, `concrete`, `steel`, `cavern` and `glass`. Tunnel linings are `brick`, `bored`, `concrete`, `box` or `rock`. Station histories are `shelter`, `evacuation`, `checkpoint`, `clinic`, `overrun`, `camp`, `barricade`, `disused`, `fire`, `flood`, `derailment` and `horde`. The game owns the visual and gameplay interpretation.
 
+The entrance survey keeps the station centre fixed and turns the stairwell to face it. From the first tread, count metres towards the centre and then along the perpendicular `[-south, east]`. The 8 by 4 m opening occupies `[0, 8]` by `[-1, 3]`. A half-metre margin and 2.5 m forecourt extend that reservation to `[-2.5, 8.5]` by `[-1.5, 3.5]`. The survey checks the rotated footprint against carriageways, bridge abutments, private gardens, buildings and their driveways. When the entrance faces away from the street, a paved approach can turn around the railings.
+
 ## Verification
 
 ```sh
@@ -64,7 +67,7 @@ node tools/underworld.mjs --terrain --streets
 node tools/underworld.mjs --bay tidal-5 --inventory
 ```
 
-The [CLI](../tools/underworld.mjs) emits one JSON summary per city. `--inventory` additionally prints station records. `--terrain` samples centreline cover at intervals of at most 80 m. `--streets` checks up to ten entrances per network, including the building footprint and repeat queries at the crop edge. Measurements include diagram time, complete survey time from the same start, a subsequent 190 m street query and approximate serialised sizes in KiB. They measure atlas generation on the current machine. The game's frame rate and network traffic require separate measurements.
+The [CLI](../tools/underworld.mjs) emits one JSON summary per city. `--inventory` additionally prints station records. `--terrain` samples centreline cover at intervals of at most 80 m. `--streets` checks up to ten entrances per network, including road and plot clearance around the whole forecourt and repeat queries at the crop edge. Measurements include diagram time, complete survey time from the same start, a subsequent 190 m street query and approximate serialised sizes in KiB. They measure atlas generation on the current machine. The game's frame rate and network traffic require separate measurements.
 
 | Seed | Settlement ID | Stations | Lines | Interchanges | Bore km, rounded |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -80,6 +83,6 @@ All 11 eligible networks in the default 12-city audit had one connected componen
 
 ## Limits
 
-A station has one entrance. The street survey tests a 10 by 4 m opening against nearby developed buildings and looks for a freestanding pavilion if verge candidates fail. It also checks the proposed passage and stair shaft against nearby graded bores, including shallower lines that clear the ticket hall but could cut across the stairs. Its last fallback can be obstructed. Track reservations cover the railway itself. They do not model every basement, footing, utility, shaft or independent cave. Terrain and entrance audits sample representative points. A connected graph alone cannot establish that every room, transition and blocked street is traversable.
+A station has one entrance. The street survey looks for a freestanding pavilion if verge candidates fail. It also checks the proposed passage and stair shaft against nearby graded bores, including shallower lines that clear the ticket hall but could cut across the stairs. Its last fallback can be obstructed. Track reservations cover the railway itself. They do not model every basement, footing, utility, shaft or independent cave. Terrain and entrance audits sample representative points. A connected graph alone cannot establish that every room, transition and blocked street is traversable.
 
 Opening dates and outbreak histories are seeded classifications. Full rebuilding histories, explicit airport and campus demand, express or shared-track operation, new elevated extensions and abandoned branch alignments are outside version 1.

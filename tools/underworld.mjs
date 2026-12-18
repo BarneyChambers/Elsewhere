@@ -1,7 +1,28 @@
-import { World } from '../src/index.js';
+import { World, roadWidth } from '../src/index.js';
 import { site } from '../src/network.js';
 import { coastalPlaces } from '../src/coast.js';
-import { add, bounds, centerBox, dist, Grid, hits, intersection, length, normal, pad, rectangle, ringsIntersect, segDist2, sub, unit } from '../src/math.js';
+import { add, bounds, centerBox, contains, dist, Grid, hits, intersection, length, normal, pad, rectangle, ringsIntersect, segDist2, sub, unit } from '../src/math.js';
+
+// Audit the returned map itself, independently of the entrance search grid.
+function obstructs(site, f) {
+  const t = f.tags;
+  if (f.kind === 'area') return (t.building || t.access === 'private' || t.amenity === 'parking') &&
+    ringsIntersect(site, f.p);
+  if (f.kind !== 'line' || !t.highway || t.tunnel) return false;
+  const path = ['footway', 'path', 'cycleway', 'steps'].includes(t.highway);
+  if (path && !t.bridge && !['private', 'customers'].includes(t.access)) return false;
+  const radius = (roadWidth(t) ?? (path ? 1.65 : 6.2)) / 2;
+  for (let i = 1; i < f.p.length; i++) {
+    const a = f.p[i - 1], b = f.p[i];
+    if (contains(a, site) || contains(b, site)) return true;
+    for (let j = 0; j < site.length; j++) {
+      const p = site[j], q = site.at(j - 1);
+      if (intersection(p, q, a, b) || Math.min(segDist2(p, a, b),
+        segDist2(a, p, q), segDist2(b, p, q)) < radius ** 2) return true;
+    }
+  }
+  return false;
+}
 
 // Reproducible real settlements rather than hand-placed fixture graphs.
 // node tools/underworld.mjs [seed ...] [--bay] [--terrain] [--streets] [--inventory]
@@ -113,8 +134,9 @@ for (const [seed, i, j] of seeds.length ? seeds.map(seed => bay ? [seed, 'bay'] 
       const { entry, ground } = station.underworld;
       if (ground - s.y < 12 || dist(entry,s.centre) < 22) stale('entrance ' + s.id);
       const e = unit(sub(s.centre, entry));
-      const footprint = rectangle(add(add(entry, e, 3), normal(e), 1), e, 10, 4);
-      if (fs.some(f => f.tags.building && ringsIntersect(footprint, f.p))) stale('obstructed ' + s.id);
+      const footprint = rectangle(add(add(entry, e, 3), normal(e), 1), e, 11, 5);
+      const obstacle = fs.find(f => obstructs(footprint, f));
+      if (obstacle) stale('obstructed ' + s.id + ' by ' + obstacle.id);
       const crop = w.query(centerBox(entry, 1), 19);
       if (!crop.some(f => f.stationId === s.id && dist(entry,f.p[0]) < 1e-7)) stale('crop ' + s.id);
     }

@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { World, undergroundDemand, saveWorld, restoreWorld } from '../src/index.js';
+import { World, undergroundDemand, roadWidth, saveWorld, restoreWorld } from '../src/index.js';
 
 import { site } from '../src/network.js';
 import { coastalPlaces } from '../src/coast.js';
-import { add, centerBox, dist, lerp, normal, rectangle, ringsIntersect, sub, unit } from '../src/math.js';
+import { add, centerBox, dist, lerp, normal, rectangle, ringsIntersect, segDist2, sub, unit } from '../src/math.js';
 
 test('only populous or unusually busy settlements commission an underground system', () => {
   const world = new World('Halcyon');
@@ -170,4 +170,43 @@ test('Monkhead keeps the whole stairwell clear of the Kingsbury Place bridge abu
   assert.ok(!ringsIntersect(footprint, deck));
   const crop = new World('Halcyon').query(centerBox(entry, .1), 19);
   assert.deepEqual(crop.find(g => g.id === f.id), f);
+});
+
+test('Northwick leaves room around the whole pavilion, shop doors and adjoining carriageways', () => {
+  for (const centre of [[0, 0], [15361.869, -12322.599]]) {
+    const fs = capital.query(centerBox(centre, 190), 19);
+    const s = fs.find(f => f.underworld?.kind === 'station' && dist(f.underworld.centre, centre) < 1).underworld;
+    const { entry } = s;
+    const e = unit(sub(s.centre, entry)), v = normal(e);
+    // Include a half metre around the 8 by 4 m opening and 2.5 m in front.
+    const site = rectangle(add(add(entry, e, 3), v, 1), e, 11, 5);
+    const walk = fs.find(f => f.id === s.id + '/approach');
+    assert.equal(walk.tags.highway, 'footway');
+    assert.deepEqual(walk.p[0], entry);
+    const paving = walk.p.slice(1).map((b, i) => {
+      const a = walk.p[i];
+      return rectangle(lerp(a, b, 0.5), unit(sub(b, a)), dist(a, b), 1.65);
+    });
+    const reserved = [site, ...paving];
+    let connected = false;
+    for (const f of fs) {
+      if (f.kind === 'area' && (f.tags.building || f.tags.access === 'private'))
+        assert.ok(!reserved.some(ps => ringsIntersect(ps, f.p)), s.name + ' overlaps ' + f.id);
+      if (f.kind !== 'line' || !f.tags.highway || f.tags.tunnel) continue;
+      const width = roadWidth(f.tags) ?? (['private', 'customers'].includes(f.tags.access) ? 1.6 : 0);
+      if (!width) continue;
+      for (let i = 1; i < f.p.length; i++) {
+        const a = f.p[i-1], b = f.p[i];
+        const way = rectangle(lerp(a, b, 0.5), unit(sub(b, a)), dist(a, b), width);
+        assert.ok(!reserved.some(ps => ringsIntersect(ps, way)), s.name + ' blocks ' + f.id);
+        if (!f.tags.access && width > 3 && segDist2(walk.p.at(-1), a, b) < (width / 2 + 1) ** 2)
+          connected = true;
+      }
+    }
+    assert.ok(connected, s.name + ' lacks a path to the kerb');
+    assert.ok(dist(s.centre, entry) < 65);
+    const crop = new World('Halcyon').query(centerBox(entry, 0.1), 17);
+    assert.deepEqual(crop.find(f => f.stationId === s.id).p[0], entry);
+    assert.deepEqual(crop.find(f => f.id === walk.id), walk);
+  }
 });
