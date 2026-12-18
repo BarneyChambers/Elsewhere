@@ -1,3 +1,4 @@
+const { launchReview } = require('../tools/check.cjs');
 // Check that the featured camera selects a real switchback in the same
 // offline seed, and that following its elevation trace moves the cursor.
 const assert = require('node:assert/strict');
@@ -9,7 +10,7 @@ const { chromium } = require('playwright');
   const file = pathToFileURL(path.resolve(__dirname, '../Elsewhere.html')).href;
   const dir = path.resolve(process.argv[2] || 'qa/passes');
   fs.mkdirSync(dir, { recursive: true });
-  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome' });
+  const browser = await launchReview(chromium, { channel: process.env.BROWSER_CHANNEL || 'chrome' });
   try {
     for (const [seed, width, height] of [
       ['barney', 1440, 900],

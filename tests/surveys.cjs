@@ -1,3 +1,4 @@
+const { launchReview } = require('../tools/check.cjs');
 // Confirm that survey controls, position and overlays use the game model.
 const assert = require('node:assert/strict'),
   fs = require('node:fs'),
@@ -8,7 +9,7 @@ const { chromium } = require('playwright');
   const dir = path.resolve(process.argv[2] || 'qa/survey');
   fs.mkdirSync(dir, { recursive: true });
   const file = pathToFileURL(path.resolve(__dirname, '../Elsewhere.html')).href;
-  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome' });
+  const browser = await launchReview(chromium, { channel: process.env.BROWSER_CHANNEL || 'chrome' });
   try {
     for (const [seed, width, height, x, y, z] of [
       ['Survey-d0d10597', 1440, 900, -1380901.05, 3218973.3, 11.6],

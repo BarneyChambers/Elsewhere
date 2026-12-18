@@ -254,7 +254,9 @@ The [performance notes](docs/Performance.md) explain how to measure a cold start
 | [docs](docs/) | [Generation guide](docs/OSM-and-generation.md), [checks](docs/Validation.md), [reviews](docs/reviews/) and screenshots |
 | [vendor](vendor/) | Bundled libraries, fonts and third-party notices |
 
-Run `node --test` for the generator checks and `node --expose-gc tools/benchmark.mjs` to measure cold generation, nearby movement and memory use.
+For a focused run use `node tools/check.cjs tests/check.test.js` with one or more explicit paths. Omit paths for the full suite. Across local checkouts, one short run (up to 12 files) and one larger run can overlap with two file workers each. Test runners request below-normal priority and on Windows share up to six logical processors when started with the default affinity. A busy slot waits up to 60 seconds and then fails. Browser reviews share a separate single slot and fail fast if busy. The locks use loopback ports 43891–43893 and expire on process exit. Direct Node test commands bypass these limits.
+
+Run `node tools/check.cjs` for the generator checks and `node --expose-gc tools/benchmark.mjs` to measure cold generation, nearby movement and memory use.
 
 The original world generator uses [OpenStreetMap tagging conventions](https://wiki.openstreetmap.org/wiki/Map_features) and styling derived from [OpenStreetMap Carto](https://github.com/openstreetmap-carto/openstreetmap-carto). It generates its own geometry and names. No live tile service is required.
 

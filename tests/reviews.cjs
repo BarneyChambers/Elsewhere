@@ -1,3 +1,4 @@
+const { launchReview } = require('../tools/check.cjs');
 // Optional Playwright checks for the standalone file:// review gallery.
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
@@ -6,7 +7,7 @@ const { pathToFileURL } = require('node:url');
 const fs = require('node:fs');
 
 (async () => {
-  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome' });
+  const browser = await launchReview(chromium, { channel: process.env.BROWSER_CHANNEL || 'chrome' });
   const dir = resolve(__dirname, '../docs/reviews');
   const base = pathToFileURL(join(dir, 'index.html')).href;
   const shots = process.argv[2];

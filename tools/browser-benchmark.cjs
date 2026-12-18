@@ -1,3 +1,4 @@
+const { launchReview } = require('./check.cjs');
 // Optional browser benchmark. Requires Playwright and Chrome.
 // node tools/browser-benchmark.cjs [screenshot-prefix] [width] [height] [seed] [zoom] [x] [y] [--revisit]
 // Each request ends two animation frames after delivery. The second frame
@@ -7,7 +8,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url'),path=
  const [,,dest='',W='1440',H='930',seed='Halcyon',Z='14.25',X='-188466',Y='293757']=process.argv.filter(v=>v!=='--revisit');
  const file=path.resolve(__dirname,'../Elsewhere.html');
  const errors=[];
- const b=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'chrome',headless:true});
+ const b=await launchReview(chromium, {channel:process.env.BROWSER_CHANNEL||'chrome',headless:true});
  try{
   const p=await b.newPage({viewport:{width:+W,height:+H}});
   p.on('pageerror',e=>errors.push(e.stack));

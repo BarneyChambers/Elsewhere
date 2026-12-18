@@ -1,3 +1,4 @@
+const { launchReview } = require('../tools/check.cjs');
 // Hold worker requests at known points to exercise race conditions that
 // rarely show up when a test sleeps for a fixed number of milliseconds.
 const assert = require('node:assert/strict');
@@ -5,7 +6,7 @@ const { chromium } = require('playwright');
 const { pathToFileURL } = require('node:url');
 const path = require('node:path');
 (async () => {
-  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome', headless: true });
+  const browser = await launchReview(chromium, { channel: process.env.BROWSER_CHANNEL || 'chrome', headless: true });
   try {
     const page = await browser.newPage({ viewport: { width: 1520, height: 900 }, acceptDownloads: true });
     page.setDefaultTimeout(24000);

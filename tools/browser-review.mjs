@@ -1,3 +1,4 @@
+import { launchReview } from './check.cjs';
 // Optional local browser checks. Keep Playwright outside the standalone build.
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
@@ -51,7 +52,7 @@ export async function until(test, label, timeout = 60000) {
 
 export async function chrome(run) {
   const { chromium } = createRequire(import.meta.url)('playwright');
-  const browser = await chromium.launch({
+  const browser = await launchReview(chromium, {
     channel: process.env.BROWSER_CHANNEL || 'chrome',
     headless: true,
   });
