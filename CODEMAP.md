@@ -134,6 +134,9 @@ Place continents and coastlines, compute relief and climate, select soils and ha
 
 ### Rivers and coasts
 
+- **Source** [charted water](src/boat-water.js) · [berth stations and rarity](src/boat-sites.js)
+- **Tests** [depth profiles](tests/boat-water.test.js) · [crop stability, ferry lanes and boat rarity](tests/boat-sites.test.js)
+
 Read a cross-section through a slot canyon or river gorge. Compare six waterfall profiles and their plunge pools. Trace headwaters through lake and river basins to the sea. Deposit deltas, marshes and barrier islands, then trim streets to the shore.
 
 - **Source** [canyons](src/canyons.js) · [app/canyon-panel.js](app/canyon-panel.js) · [falls](src/falls.js) · [app/waterfall-panel.js](app/waterfall-panel.js) · [headwaters](src/headwaters.js) · [drainage](src/drainage.js) · [sediment](src/sediment.js) · [coast](src/coast.js) · [app/river.js](app/river.js) · [app/delta-panel.js](app/delta-panel.js)

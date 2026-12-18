@@ -57,6 +57,8 @@ For metropolitan railways, follow the [Underworld contract](../docs/Underworld.m
 
 ### Rivers and coasts
 
+Use [surveyWater](../src/boat-water.js) for still water and [boatSites](../src/boat-sites.js) for charted berths. In Halcyon, Claymoor's marina near east 333803 m and south 33300 m has timber boarding gates beside the outer harbour. The [3D launch survey](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/boat-sites.js) checks the actual hull, sailing depth, boarding step and departure before placing a boat.
+
 | No. | Feature | Use | Atlas | 3D | Checks | What to look for |
 | --- | --- | --- | --- | --- | --- | --- |
 | 011 | River deltas | Visit | [drainage](../src/drainage.js) · [sediment](../src/sediment.js) | [shore](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/shore.js) · [basins](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/basins.js) | [Atlas](../tests/sediment.test.js) · [3D](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/sediment.test.mjs) | **Six channels**. Trace the six Brierwood outlets from the salt marsh. Check each channel against the water surface. |

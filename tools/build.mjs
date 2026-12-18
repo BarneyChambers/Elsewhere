@@ -37,6 +37,8 @@ const coreFiles = [
   'geography',
   'tectonics',
   'bathymetry',
+  'boat-water',
+  'boat-sites',
   'landform-math',
   'aeolian',
   'cavities',
