@@ -1,6 +1,9 @@
 import { World, roadWidth } from '../src/index.js';
 import { site } from '../src/network.js';
 import { coastalPlaces } from '../src/coast.js';
+import { karstIn } from '../src/karst.js';
+import { utilitiesIn } from '../src/utilities.js';
+import { railwayClearance } from './railway-clearance.mjs';
 import { add, bounds, centerBox, contains, dist, Grid, hits, intersection, length, normal, pad, rectangle, ringsIntersect, segDist2, sub, unit } from '../src/math.js';
 
 // Audit the returned map itself, independently of the entrance search grid.
@@ -25,7 +28,7 @@ function obstructs(site, f) {
 }
 
 // Reproducible real settlements rather than hand-placed fixture graphs.
-// node tools/underworld.mjs [seed ...] [--bay] [--terrain] [--streets] [--inventory]
+// node tools/underworld.mjs [seed ...] [--bay] [--terrain] [--streets|--all-streets] [--clearance] [--inventory]
 const scenarios = [
   ['Halcyon', 0, 1], ['Halcyon', 0, 4], ['Halcyon', 0, 34], ['Halcyon'],
   ['Survey-5e84131d'], ['Survey-951a746e', 'bay'], ['Halcyon', 221, 32],
@@ -33,7 +36,8 @@ const scenarios = [
 ];
 const extra = process.argv.slice(2);
 const seeds = extra.filter(arg => !arg.startsWith('--'));
-const profile = extra.includes('--terrain'), inspect = extra.includes('--streets');
+const complete = extra.includes('--all-streets'), clearance = extra.includes('--clearance');
+const profile = extra.includes('--terrain'), inspect = complete || clearance || extra.includes('--streets');
 const inventory = extra.includes('--inventory'), bay = extra.includes('--bay');
 const timer = start => Math.round(performance.now() - start);
 for (const [seed, i, j] of seeds.length ? seeds.map(seed => bay ? [seed, 'bay'] : [seed]) : scenarios) {
@@ -142,12 +146,35 @@ for (const [seed, i, j] of seeds.length ? seeds.map(seed => bay ? [seed, 'bay'] 
   const viewMS = timer(started);
   const main = local.find(f => f.underworld?.id === sample.id)?.underworld;
   if (!main || main.y !== sample.y) stale('street mismatch ' + sample.id);
+  const streets = { inspected: 0, linked: 0, nearBores: {} };
+  function compare(features, box) {
+    const result = railwayClearance(w, features, box);
+    for (const [kind, count] of Object.entries(result.checked))
+      streets.nearBores[kind] = (streets.nearBores[kind] || 0) + count;
+    for (const c of result.contacts) stale(c.kind + ' ' + c.id + ' in ' + c.bore + ':' + c.span);
+    return result.spans;
+  }
+  if (clearance) {
+    // Check the full network against mapped infrastructure, including
+    // tunnels that never come near a station or enter a sampled crop.
+    const extent = pad(bounds(n.tunnels.flatMap(f => f.p)), 10);
+    streets.networkSpans = compare([
+      ...n.tunnels, ...w.cityLevels(town), ...utilitiesIn(w, extent).flatMap(s => s.parts),
+      ...karstIn(w, extent).flatMap(s => s.channels)
+    ], extent);
+  }
   if (inspect) {
-    for (const s of n.stations.filter((_, k) => k % Math.ceil(n.stations.length / 10) === 0)) {
-      const fs = w.query(centerBox(s.centre, 225), 19);
+    for (const s of n.stations.filter((_, k) => complete || k % Math.ceil(n.stations.length / 10) === 0)) {
+      const box = centerBox(s.centre, 225), fs = w.query(box, 19);
+      streets.inspected++;
+      if (clearance) compare(fs, box);
       const station = fs.find(f => f.underworld?.id === s.id);
       if (!station) { stale('missing ' + s.id); continue; }
       const { entry, ground } = station.underworld;
+      if (!entry) { stale('sealed ' + s.id); continue; }
+      const walk = fs.find(f => f.id === s.id + '/approach');
+      if (walk?.roadAnchor && dist(walk.p[0], entry) < 1e-7) streets.linked++;
+      else stale('detached ' + s.id);
       if (ground - s.y < 12 || dist(entry,s.centre) < 22) stale('entrance ' + s.id);
       const e = unit(sub(s.centre, entry));
       const footprint = rectangle(add(add(entry, e, 3), normal(e), 1), e, 11, 5);
@@ -158,6 +185,7 @@ for (const [seed, i, j] of seeds.length ? seeds.map(seed => bay ? [seed, 'bay'] 
     }
   }
   const stats = { ...summary, stations: stations.size, lines: n.lines.length, bores: n.tunnels.length,
+    ...(inspect && { streets }),
     branches: branchCodes.size, branchTypes, branchDepths,
     interchanges: n.stations.filter(s => s.platforms.length > 1).length,
     km: Math.round(metres / 1000), crossings, nearestMetres: Math.round(near),

@@ -12,6 +12,13 @@ const gds = load('gds.json');
 const graph = load('relationships.json');
 const verified = load('validation.json');
 const surveyEvidence = {
+  basin: [
+    'closed-water',
+    'closed-water',
+    'geomorphology',
+    'closed-water',
+    'Static stages below an analytical spill. Local water balance, sediment and groundwater are proxies. No time-dependent aquifer simulation.'
+  ],
   aeolian: [
     'aeolian',
     'assemblages',

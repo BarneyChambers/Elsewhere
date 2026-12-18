@@ -8,6 +8,33 @@ import {
 
 const deckGap = 12000;
 const nominalCover = line => line.type === 'tram' ? 15500 : line.year < 1925 ? 18200 : 21600;
+
+// Offset from the centreline and height above the bed, in metres. The game
+// lofts these vertices, including the seeded crown of an exposed rock bore.
+export function boreSection({ id, lining }) {
+  if (lining === 'box') return [[-5,0], [-5,4.86], [5,4.86], [5,0]];
+  if (lining === 'rock') return [
+    [-5,0], [-5.3,2.3], [-4.6,4], [-2,5.2 + roll(hash(id),4)],
+    [1,5.7], [3.6,5.1], [5.2,3.7], [5,0]
+  ];
+  const profile = [[-5,0]], brick = lining === 'brick';
+  for (let i = 0; i <= 12; i++) {
+    const a = i * Math.PI / 12;
+    profile.push([-5 * Math.cos(a), (brick ? 2.8 : 1.94) + Math.sin(a) * (brick ? 2.3 : 3.43)]);
+  }
+  profile.push([5,0]);
+  return profile;
+}
+
+const boreRoofs = new WeakMap();
+function boreRoof(tunnel) {
+  if (!boreRoofs.has(tunnel)) {
+    const height = Math.max(...boreSection(tunnel).map(p => p[1]));
+    boreRoofs.set(tunnel, Math.max(5.55, height + 0.18));
+  }
+  return boreRoofs.get(tunnel);
+}
+
 function boreNear(a, b, c, d, clearance) {
   const limit = clearance * clearance;
   return segDist2(a, c, d) <= limit || segDist2(b, c, d) <= limit ||
@@ -79,33 +106,49 @@ export function railwayBranches(seed, { stations, tunnels }, index) {
   return boxes;
 }
 
-// A bore above the ticket hall can still cross the vertical switchback.
-// Use the city's index even when the street crop ends at the station pin.
-// Both the 10 x 4 m shaft and its passage start one metre off the first lane.
-export function clearRailwayAccess({ index, solver }, station, entry) {
+// Both the 10 × 4 m shaft and the tunnel to the hall run a metre off
+// the first lane. A bore above the hall can still cut the switchback.
+export function stationVolumes(station, entry = station.entry) {
+  if (!entry) return [];
   const u = unit(sub(station.centre, entry)), v = normal(u);
   const start = add(add(entry, u, -2), v, 1), landing = add(start, u, 10);
   const end = add(add(station.centre, u, -12), v, 1);
-  const box = pad(bounds([start, end]), 8);
-  // The concourse floor is 6.3 m above the top track. Allow 5.55 m for
-  // the bore above its bed and 3.8 m for the enclosed passage below it.
-  const low = station.y + 0.75, high = station.y + 10.1;
+  const floor = station.y + 6.3;
+  return [
+    { id: station.id, kind: 'shaft', a: start, b: landing, radius: 2, floor, roof: station.ground ?? Infinity },
+    { id: station.id, kind: 'passage', a: landing, b: end, radius: 2, floor, roof: floor + 3.8 }
+  ];
+}
+
+// Clip the graded span to the elevations that can strike the obstacle
+// before testing the swept plan. A rising bore may be shallow at one end,
+// yet still pass safely below the entire footprint at the opposite end.
+export function boreConflict(f, i, volume) {
+  const tunnel = f.underworld, y = tunnel.heights;
+  const low = volume.floor - boreRoof(tunnel), high = volume.roof + 0.2;
+  const lo = Math.min(y[i - 1], y[i]), hi = Math.max(y[i - 1], y[i]);
+  if (hi < low || lo > high) return false;
+  const [p, q] = y[i - 1] <= y[i] ? [f.p[i - 1], f.p[i]] : [f.p[i], f.p[i - 1]];
+  const a = lo < low ? lerp(p, q, (low - lo) / (hi - lo)) : p;
+  const b = hi > high ? lerp(p, q, (high - lo) / (hi - lo)) : q;
+  const radius = 6.2 + (volume.radius || 0);
+  if (!volume.ring) return boreNear(a, b, volume.a, volume.b, radius);
+  const crosses = ring => ring.some((r, j) => boreNear(a, b, r, ring.at(j - 1), radius));
+  if (crosses(volume.ring)) return true;
+  if (!contains(a, volume.ring)) return false;
+  return !volume.holes?.some(h => contains(a, h) && !crosses(h));
+}
+
+// Use the city's index even when the street crop ends at the station pin.
+export function clearRailwayAccess({ index, solver }, station, entry) {
+  const [shaft, passage] = stationVolumes(station, entry);
+  const box = pad(bounds([shaft.a, passage.b]), 8.2);
   for (const f of index.query(box)) {
     if (f.station || !hits(f.box, box)) continue;
     for (let i = 1; i < f.p.length; i++) {
-      const a = f.p[i - 1], b = f.p[i];
-      if (!boreNear(start, end, a, b, 8)) continue;
-      const y = solver.tunnel(f).underworld.heights;
-      const lo = Math.min(y[i - 1], y[i]), hi = Math.max(y[i - 1], y[i]);
-      if (hi < low) continue;
-      // Clip by elevation before testing distance. An uphill bore may
-      // start safely under the stairs and rise hundreds of metres away.
-      const [p, q] = y[i - 1] <= y[i] ? [a, b] : [b, a];
-      const lower = lo < low ? lerp(p, q, (low - lo) / (hi - lo)) : p;
-      if (boreNear(start, landing, lower, q, 8)) return false;
-      if (lo > high) continue;
-      const upper = hi > high ? lerp(p, q, (high - lo) / (hi - lo)) : q;
-      if (boreNear(landing, end, lower, upper, 8)) return false;
+      if (!boreNear(shaft.a, passage.b, f.p[i - 1], f.p[i], 8.2)) continue;
+      solver.tunnel(f);
+      if (boreConflict(f, i, shaft) || boreConflict(f, i, passage)) return false;
     }
   }
   return true;

@@ -2087,8 +2087,13 @@ function drawLandformCharts(ctx,fs,project,z) {
       const wet=f.tags.water || f.tags.waterway;
       if(f.kind==='area') {
         ctx.closePath();
+        for (const hole of f.holes||[]) {
+          ctx.moveTo(...project(hole[0]));
+          for(let i=1;i<hole.length;i++) ctx.lineTo(...project(hole[i]));
+          ctx.closePath();
+        }
         ctx.fillStyle=wet?'#95cfe0':'#7862473b';
-        ctx.fill();
+        ctx.fill('evenodd');
       }
       ctx.strokeStyle=wet?'#48889c':part==='contour'?'#845c36ab':'#694428';
       ctx.lineWidth=part==='contour'?(z<15?.68:1.05):1.45;
@@ -2096,6 +2101,10 @@ function drawLandformCharts(ctx,fs,project,z) {
         ctx.strokeStyle=part==='fault'?'#9f392d':part==='fold-axis'?'#485e6c':'#3d6658';
         ctx.setLineDash(part==='section'?[1,5]:part==='fault'?[9,2]:[11,3,2,3]);
         ctx.lineWidth=part==='section'?1.3:2.2;
+      }
+      if(part==='high-water'){
+        ctx.strokeStyle='#457b8b';
+        ctx.setLineDash([4,3]);
       }
       if(part==='depletion'||part==='accumulation'){
         ctx.strokeStyle=part==='depletion'?'#ab4330':'#28695c';

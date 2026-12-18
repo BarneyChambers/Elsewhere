@@ -1,6 +1,6 @@
 # Terra Omnia handoff
 
-**Current work.** The Halcyon rockslide now spreads into overlapping lobes and shares a settled deposit with the map, profiles, rock contacts and terrain mesh. Complete the field review below and continue to the closed basins. Preserve the irregular road banks, mixed urban and rural road surveys, foothills and cliff exposures.
+**Current work.** The Halcyon rockslide now spreads into overlapping lobes and shares a settled deposit with the map, profiles, rock contacts and terrain mesh. The four closed basins share a bed and shoreline. Continue to the open spill networks after checking the closed-water visits. Preserve the irregular road banks, mixed urban and rural road surveys, foothills and cliff exposures.
 
 ## What is in the build
 
@@ -10,14 +10,15 @@
 | Wind | Six dune forms, a deflation basin and a yardang have distinct profiles and visits. | Sediment supply and migration history are proxies. Extend to connected mobile and stabilised fields. |
 | Rock volumes | Eleven visits cover eight karst forms, a sandstone arch, a lava tube and a granite adit. Shared floor, ceiling and roof geometry serves traversal and sections. | One overlying rock interval per horizontal point. The drained volumes and hydraulic karst routes remain separate. |
 | Structure | Twenty validated models include fault blocks, folds, structural basins and jointed cliffs. Sections, marker horizons, exposure and fill share a local frame. | Regional context limits occurrence. The engine does not reconstruct geological time or balance an entire mountain chain. |
-| Gravity | Eighteen models reconstruct the source slope, integrate erosion and deposition, account for bulking and reject movements without a net energy drop. Angular blocks can obstruct travel. | Four visits have reviewed evidence. The remaining fourteen need visual and physical review. Check the toe in snow and on exposed ground. The finite grid approximates a static deposit. |
+| Gravity | Eighteen models reconstruct the source slope, integrate erosion and deposition, account for bulking and reject movements without a net energy drop. Angular blocks can obstruct travel. | All eighteen have reviewed visits and in-game photographs. The automated flight review covers three of them. The finite grid approximates a static deposit. |
+| Closed water | A kettle, an internally drained lake, a maar and a playa have one bed apiece, low, current and high stages, and a surveyed sill. | Static elevations and loss mechanisms stand in for groundwater, evaporation and infiltration. There is no overflow or river discharge here. |
 | Everyday terrain | Rolling divides, hollows and foothills share site constraints. Road sections expose the cut, fill, verge and centre height in the atlas. The worker uses the same section for local terrain and the horizon. | Relief varies by setting. Check ordinary drives, suburban edges and stream crossings as well as scenic overlooks. Exact coordinates for the player's sunset screenshot were unavailable. |
 
-The [coverage dashboard](Coverage.md) counts **1,722 distinct concepts** at this checkpoint. There are 1,596 catalogued only, 12 generated, 15 integrated, 56 rendered and 43 validated. No record stops at modelled or playable. The 1,268 records from [USDA GDS v5](https://www.nrcs.usda.gov/sites/default/files/2022-10/GDS_v5.pdf) include 643 choice-list terms. They include descriptors, synonyms and processes. Families overlap. Counts do not measure a percentage of playable landscapes.
+The [coverage dashboard](Coverage.md) counts **1,722 distinct concepts** at this checkpoint. There are 1,592 catalogued only, 12 generated, 5 integrated, 56 rendered and 57 validated. No record stops at modelled or playable. The 1,268 records from [USDA GDS v5](https://www.nrcs.usda.gov/sites/default/files/2022-10/GDS_v5.pdf) include 643 choice-list terms. They include descriptors, synonyms and processes. Families overlap. Counts do not measure a percentage of playable landscapes.
 
 Use [the source ledger](gds.json) for one-based evidence across 208 PDF pages, [relationships](relationships.json) for extensions and dependencies, and [validation](validation.json) for reviewed addresses. Classification still needs review of compound glossary mentions, synonyms with several meanings and cross-family dependencies. Keep the natural fluvial sense of `cut-and-fill` separate from an engineered `road-cut`. The dashboard is conservative. A missing renderer reference can mean a shared adapter awaits a subtype visit.
 
-## Reproduce the problem
+## Revisit the settled slope
 
 Run this from a clean atlas checkout using Node with ES modules. East and south are horizontal metres. The game puts elevation between them.
 
@@ -60,17 +61,19 @@ For Halcyon the integrated cut is about 727,500 m³. Bulking raises that to 958,
 
 Check the game’s clast contact bodies, vegetation and horizon. Revisit in high and low sun at ground height and from the quoted flight. Watch for checkerboard light, abrupt vegetation holes and floating fragments.
 
-Review the other outstanding visits. They are `translational-slide`, `rockslide`, `slump-block`, `debris-flow`, `earthflow`, `talus-cone`, `colluvial-fan`, `creep-terrace`, `terracettes`, `debris-avalanche`, `lateral-spread`, `complex-landslide`, `block-glide`, `mudflow`. Each already has a survey ID. Update the evidence only after the paired checks and the actual visit.
+The remaining fourteen slide and debris visits have saved addresses in [validation](validation.json) and in-game viewpoints. The game measures terrain detail using the full viewing distance in flight. Its visual review retains comparison tolerances and eight frames at each of three sites.
 
 ## A shared model for closed water
 
-Start with a kettle, an internally drained lake, a maar and a dry playa. Before adding more types, make one authoritative water surface drive the map, exported polygons, 3D mesh and swimmer. Investigate [USGS closed-basin hydrology](https://pubs.usgs.gov/publication/pp412), [glacial deposits and kettles](https://pubs.usgs.gov/gip/capecod/textglacial.html) and the [NPS description of maars and tuff rings](https://www.nps.gov/articles/000/maars-and-tuff-rings.htm).
+The [survey](../../src/closed-water.js) places new sites after the existing landform offers. Streets, river lines, power reservoirs, protected areas, settlements and other local surveys reserve their space first.
 
-- **Siting.** Extend `src/landforms.js` without perturbing the existing offer order or IDs. The current 9,952 m cells bound local sites to a maximum radius of 1,380 m. Check the complete rim, intervening saddles, existing watercourses, roads, inhabited sites and protected areas. Resolve the inherited catchment and any outlet before allowing inundation. Preserve the order between site planning and finished ground in `src/grade.js`. Avoid recursion from a water query back into road planning.
-- **Water and floor.** Define a bed, a water surface, a signed bank distance in metres and a stage range. Keep the low, current and high stages ordered below a verified spill level. Any below-stage region disconnected from the intended basin needs its own justification. A sampled ring alone can miss a low saddle. A dry floor may have a high-water mark. Distinguish evaporation and infiltration from overflow. Keep still water out of the river flow graph unless there is a real connection.
-- **Atlas.** Carry water through `formationSample`, `formationTerrain`, `World.watercourseAt`, habitat and drainage queries, `src/form-survey.js`, `src/relief.js` and the atlas inspector. Closed shore contours must preserve holes and islands. A section should show the bed and horizontal water line. Check exports and map crops on both sides of a narrow shoreline.
-- **Game.** Read the shared datum and depth in `src/relief.js`, `src/tiles.js`, `src/riverbed.js`, `src/shore.js` and `src/space.js`. Avoid cutting the same bed again in `src/basins.js`. Cover banks without a flow vector. Test standing, wading, swimming, under-water contact, visibility at distance, dry vegetation, reflections, the survey card and a safe walk start above high water.
-- **Acceptance.** Exercise a basin centre, exposed shelf, island, shallow inlet, rim, external slope and a sector seam. Check positive and negative coordinates, independent query order, cold caches, zoom, save reload and measured worker time. Keep routing coherent across seasonal stages. Add representative examples in at least two seeds.
+Each site has one profile. A wedge coordinate rises from the centre through a shelf to the seasonal high stand. Its value is linear across each bank segment, including the gaps between survey vertices. The same coordinate drives the [vector map](../../src/form-survey.js), the terrain, sections and the game depth grid. The internally drained lake has one island, retained as a hole at every wet stage. The dry pan shows only its high-water mark at the current stage.
+
+The largest possible normalised high radius is 0.391 × 1.125 × (1 + 0.101 × 2.12), less than 0.535. The enclosing ellipse has radius 0.62. At every point on that ellipse the height equals the spill datum plus a positive coefficient times one minus the cosine of the angle from the downhill axis. The minimum therefore lies exactly on the axis, including between the radial probes. Any outside slope below the datum remains dry.
+
+Pass `{ lakeStage: 'low' }`, `'current'` or `'high'` as a world option to compare the same site. The stage stays fixed for that world. `contextAt` supplies the closed catchment, `watercourseAt` returns signed distance in metres to the nearest bank, and `drainageIn` adds active lake polygons to the local river survey at zoom 12 and higher. Still water contributes no edge to the flow graph. The [regressions](../../tests/closed-water.test.js) include Halcyon and Viridian, alternate query orders and intact island holes in GeoJSON. The game uses the same floor at the two-metre terrain vertices. Interpolated contacts between vertices can differ slightly from the analytical curve.
+
+The shapes draw on [NPS kettle pond formation](https://www.nps.gov/caco/learn/nature/lakes-and-ponds.htm) and [NPS maar and tuff ring profiles](https://www.nps.gov/articles/000/maars-and-tuff-rings.htm). [USGS closed-basin hydrology](https://pubs.usgs.gov/publication/pp412) informs the distinction between local loss and outflow. [USGS playa observations](https://pubs.usgs.gov/of/2004/1007/playas.html) inform the exposed salt and clay floor. Sizes, stage ranges and occurrence rules are game parameters.
 
 ## Remaining work by family
 

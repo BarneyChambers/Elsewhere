@@ -1,5 +1,5 @@
 import { formationFeatures, formationMarker } from './form-survey.js';
-import { formationAt, formationsIn, formationById, formationSection, formationExamples, formationRoute, subsurfaceAt } from './landforms.js';
+import { formationAt, formationWater, formationsIn, formationById, formationSection, formationExamples, formationRoute, subsurfaceAt } from './landforms.js';
 import { seafloorAt } from './bathymetry.js';
 import { rockClimate } from './tectonics.js';
 import { parentMaterial } from './material.js';
@@ -152,6 +152,9 @@ export class World {
   constructor(seed = 'Halcyon', options = {}) {
     this.seed = String(seed);
     this.s = hash(this.seed);
+    const lakeStage = options.lakeStage ?? 'current';
+    if (!['low','current','high'].includes(lakeStage)) throw new RangeError('Invalid lake stage');
+    Object.defineProperty(this,'lakeStage',{value:lakeStage, enumerable:true});
     this.earth = makeGeography(this.s);
     this.oceanName = placeName(1, this.s + 52) + ' Ocean';
     this.straitName = placeName(2, this.s + 174) + ' Sea';
@@ -415,6 +418,8 @@ export class World {
     if (Number.isFinite(x) && Number.isFinite(y)) {
       const s = sampleWaterscape(waterscapeAt(this, x, y), x, y);
       if (s?.channel) return { id: s.channel, water: s.bankWater, elevation: s.bankLevel, bankDistance: s.bankDistance };
+      const lake = formationWater(this,x,y);
+      if (lake) return lake;
     }
     return watercourseAt(this, x, y);
   }
@@ -613,6 +618,17 @@ export class World {
       for (const f of s.features) if (f.tags.waterway && hits(f.box, b)) ways.push(f);
     return ways;
   }
+  drainageIn(b, z = 12) {
+    const sites = z >= 12 ? formationsIn(this,b) : [];
+    const ways = this.riversIn(b,z);
+    // Closed ponds are water areas for the drainage layer. They have no
+    // downstream segment, reach, direction or discharge in the river graph.
+    if (z >= 12) {
+      for (const s of sites) if (s.basin?.shore)
+        for (const f of formationFeatures(s)) if (f.formation.part === 'shore' && hits(f.box,b)) ways.push(f);
+    }
+    return ways;
+  }
   nearby(origin, query, options) {
     return nearby(this, origin, query, options);
   }
@@ -798,7 +814,8 @@ export class World {
     const n = chunkSize(zoom),
       bounds = [i * n, j * n, (i + 1) * n, (j + 1) * n];
     return {
-      id: [this.version, encodeURIComponent(this.seed), zoom, i, j].join('/'),
+      id: [this.version, encodeURIComponent(this.seed), zoom, i, j].join('/') +
+        (this.lakeStage === 'current' ? '' : '/' + this.lakeStage),
       bounds,
       features: this.query(bounds, zoom)
     };
@@ -1050,7 +1067,7 @@ export class World {
     for (const a of abbeys) if (hits(a.box, b)) for (const f of a.parts) append(f);
     if (z>=12 && !opts.roadsOnly) {
       for(const site of formationsIn(this,b)) {
-        if (z<13 || opts.poisOnly) append(formationMarker(site));
+        if ((z<13 && !site.basin) || opts.poisOnly) append(formationMarker(site));
         else for(const f of formationFeatures(site)) append(f);
       }
     }

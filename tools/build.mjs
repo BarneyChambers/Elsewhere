@@ -45,6 +45,7 @@ const coreFiles = [
   'structures',
   'runout',
   'mass-movement',
+  'closed-water',
   'landforms',
   'form-survey',
   'relief',

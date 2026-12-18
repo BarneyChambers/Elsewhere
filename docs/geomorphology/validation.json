@@ -41,5 +41,19 @@
   "rockfall-deposit": [{"seed":"Halcyon","id":"formation/232/-124/rockfall-deposit","p":[2314825,-1230786]}],
   "scree-slope": [{"seed":"Halcyon","id":"formation/-558/-57/scree-slope","p":[-5545027,-559281]}],
   "rotational-slide": [{"seed":"Halcyon","id":"formation/74/-28/rotational-slide","p":[738836,-273022]}],
-  "topple": [{"seed":"Halcyon","id":"formation/-36/635/topple","p":[-349995,6321578]}]
+  "topple": [{"seed":"Halcyon","id":"formation/-36/635/topple","p":[-349995,6321578]}],
+  "rockslide": [{"seed":"Halcyon","id":"formation/224/-175/rockslide","p":[2237100,-1737310]}],
+  "block-glide": [{"seed":"Halcyon","id":"formation/1/9/block-glide","p":[16224,95828]}],
+  "colluvial-fan": [{"seed":"Halcyon","id":"formation/-104/99/colluvial-fan","p":[-1027684,990935]}],
+  "complex-landslide": [{"seed":"Halcyon","id":"formation/78/104/complex-landslide","p":[784291,1036918]}],
+  "creep-terrace": [{"seed":"Halcyon","id":"formation/261/385/creep-terrace","p":[2600645,3837164]}],
+  "debris-avalanche": [{"seed":"Halcyon","id":"formation/253/-142/debris-avalanche","p":[2524728,-1404954]}],
+  "debris-flow": [{"seed":"Halcyon","id":"formation/187/2/debris-flow","p":[1864068,25397]}],
+  "earthflow": [{"seed":"Halcyon","id":"formation/-11/-1/earthflow","p":[-106014,-6460]}],
+  "lateral-spread": [{"seed":"Halcyon","id":"formation/393/-474/lateral-spread","p":[3914470,-4710697]}],
+  "mudflow": [{"seed":"Halcyon","id":"formation/-11/-7/mudflow","p":[-105621,-67708]}],
+  "slump-block": [{"seed":"Halcyon","id":"formation/230/434/slump-block","p":[2296446,4325121]}],
+  "talus-cone": [{"seed":"Halcyon","id":"formation/-129/587/talus-cone","p":[-1276720,5847394]}],
+  "terracettes": [{"seed":"Halcyon","id":"formation/665/-133/terracettes","p":[6623586,-1321883]}],
+  "translational-slide": [{"seed":"Halcyon","id":"formation/24/104/translational-slide","p":[244122,1042893]}]
 }

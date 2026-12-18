@@ -75,8 +75,14 @@ Longer bores and the deeper track standard increase the chance of a branch. In c
 node tools/build.mjs
 node --test tests/underworld.test.js tests/subway-*.test.js tests/riverside-walks.test.js tests/saves.test.js
 node tools/underworld.mjs --terrain --streets
+node tools/underworld.mjs --clearance --all-streets Halcyon Survey-5e84131d
+node tools/underworld.mjs --clearance --all-streets --bay tidal-5
 node tools/underworld.mjs --bay tidal-5 --inventory
 ```
+
+Run `--all-streets` to check every station. Add `--clearance` to [compare the swept bores](../tools/railway-clearance.mjs) with lift shafts, basement arcades, utilities, buried streams and the triangular footprints of cave roofs along the network. Station windows also check the entrance shafts, passages, building footings and piers within 225 m of each centre. `streets.nearBores` counts structures whose bounding boxes overlap a bore span, once per kind and ID in each window. Overlapping windows can count a structure more than once.
+
+The checker clips each graded segment to the elevations that could strike the structure, then compares its full width and round ends with that footprint. The roof follows the [same lining](../src/railway-survey.js) as the game, with 18 cm of clearance and a minimum envelope of 5.55 m. The floor includes 20 cm below the track. Foundation and utility depths often lack explicit surveys. The audit reserves a metre under each building, 3.2 m per declared basement, two metres under a pier and a three-metre trench when pipe depth is unknown. These are conservative tests of generated geometry.
 
 The [CLI](../tools/underworld.mjs) emits one JSON summary per city. `--inventory` additionally prints station records. `--terrain` samples centreline cover at intervals of at most 80 m. `--streets` checks up to ten entrances per network, including road and plot clearance around the whole forecourt and repeat queries at the crop edge. Measurements include diagram time, complete survey time from the same start, a subsequent 190 m street query and approximate serialised sizes in KiB. They measure atlas generation on the current machine. The game's frame rate and network traffic require separate measurements.
 
@@ -94,6 +100,6 @@ All 11 eligible networks in the default 12-city audit had one connected componen
 
 ## Limits
 
-A station has at most one entrance. The street survey looks for a freestanding pavilion if verge candidates fail. It also checks the proposed passage and stair shaft against nearby graded bores, including shallower lines that clear the ticket hall but could cut across the stairs. A clear pavilion can still be detached if no public route fits inside the search radius. Track reservations cover the railway itself. They do not model every basement, footing, utility, shaft or independent cave. Terrain and entrance audits sample representative points. A connected graph alone cannot establish that every room, transition and blocked street is traversable.
+A station has at most one entrance. The street survey looks for a freestanding pavilion if verge candidates fail. It also checks the proposed passage and stair shaft against nearby graded bores, including shallower lines that clear the ticket hall but could cut across the stairs. A clear pavilion can still be detached if no public route fits inside the search radius. The access survey rejects shaft and passage conflicts during generation. The separate clearance audit reports other conflicts for review. It only inspects building foundations in the station windows. Terrain and entrance audits sample representative points. A connected graph alone cannot establish that every room, transition and blocked street is traversable.
 
 Opening dates and outbreak histories are seeded classifications. Full rebuilding histories, explicit airport and campus demand, express or shared-track operation, new elevated extensions and abandoned branch alignments are outside version 1.

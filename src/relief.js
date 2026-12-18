@@ -333,7 +333,7 @@ function reliefBlock(w, i, j, step) {
         if (wx<s.box[0] || wx>s.box[2] || wy<s.box[1] || wy>s.box[3]) continue;
         const field=formationSample(s,wx,wy,h);
         if (field) {
-          h=field.top;
+          h=field.waterLevel ?? field.top;
           tint=field;
         }
       }
@@ -360,7 +360,7 @@ function reliefBlock(w, i, j, step) {
       rgba[k + 1] = rgb[1] + shade;
       rgba[k + 2] = rgb[2] + shade;
       rgba[k + 3] = 255;
-      if(tint) {
+      if(tint && tint.cover!=='native') {
         const color=tint.water ? biomeRGB.lake : reliefPigments[tint.cover] || reliefPigments.bare_rock;
         for(let c=0;c<3;c++) rgba[k+c]=mix(rgb[c],color[c],tint.coverage*.88)+shade;
       }

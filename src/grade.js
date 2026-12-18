@@ -80,7 +80,8 @@ export class BuiltGround {
           z = j * contourStep;
         // Taper on the control lattice, never on individual riverbank
         // vertices. A valley must not acquire the cross slope of a town.
-        const distance = w.watercourseAt(x, z)?.bankDistance ?? 180;
+        const water = w.watercourseAt(x, z);
+        const distance = water?.closed ? 180 : water?.bankDistance ?? 180;
         const dry = gradeEase((distance - 40) / 140);
         if (!dry) return 0;
         const broad = (a, b) => gradeSpline(this.coarse, a, b, gradeField);
@@ -126,7 +127,7 @@ export class BuiltGround {
     const h = this.localGrade(x, z, t, rolling);
     // Site selection precedes both fields. It must never ask either field
     // to build a block while that same block is collecting its constraints.
-    if (!rolling || t.island || t.ocean || t.water || t.polder || !this.w.grade) return h;
+    if (!rolling || t.island || t.ocean || (t.water && !t.lakeStage) || t.polder || !this.w.grade) return h;
     const gain = this.hillStrength(h);
     return gain ? h + gain * this.hills.at(x, z) : h;
   }
@@ -172,7 +173,7 @@ export class BuiltGround {
         amplitude += k * gradeEase(s.r / 650) * (8 + 13 * edge);
       }
     }
-    const rise = !rolling || weight >= 1 || t.water || t.polder ? 0 : this.lowlands.at(x, z, h);
+    const rise = !rolling || weight >= 1 || (t.water && !t.lakeStage) || t.polder ? 0 : this.lowlands.at(x, z, h);
     if (!weight) return h + rise;
     const grade = mix(h, value / weight, Math.min(1, weight));
     let ground = h < 18 ? mix(h, grade, gradeEase(h / 18)) : grade;

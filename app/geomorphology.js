@@ -310,6 +310,14 @@ function inspectFormation(f, selection) {
   };
   nav.append(range, output, turn);
   if (s.volume) nav.append(passage);
+  if (s.basin) {
+    const {level, stage, stages, bottom, loss, spill} = s.basin;
+    const surface = level == null ? 'Dry floor' : 'Water at ' + level.toFixed(2) + ' m';
+    nav.append(el('p','geo-note',surface + ' at ' + stage + ' stage. Bed ' + bottom.toFixed(2) +
+      ' m. Seasonal range ' + stages.low.toFixed(2) + '–' + stages.high.toFixed(2) +
+      ' m. The lowest sill is at ' + spill.elevation.toFixed(2) +
+      ' m. This closed basin loses water by ' + loss + '.'));
+  }
   if (s.slide) {
     const g = s.slide;
     nav.append(

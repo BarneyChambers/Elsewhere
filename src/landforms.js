@@ -27,6 +27,8 @@ import { parentMaterial } from './material.js';
 import { rockClimate } from './tectonics.js';
 import { findSites, transport } from './network.js';
 import { basinTerrain, rivers } from './drainage.js';
+import { protectedAreas } from './terrain.js';
+import { closedChoice, closedModels, closedRelief, closedSurvey, closedChannel } from './closed-water.js';
 import { damsIn } from './hydropower.js';
 import { karstIn } from './karst.js';
 import { canyonIn } from './canyons.js';
@@ -47,10 +49,10 @@ import {
   structuralBeds
 } from './structures.js';
 import { massChoice, massModels, massSurvey, massRelief } from './mass-movement.js';
-export const formationModels = { ...windForms, ...cavityModels, ...structuralModels, ...massModels };
+export const formationModels = { ...windForms, ...cavityModels, ...structuralModels, ...massModels, ...closedModels };
 const landformPitch = 9952,
   maxRadius = 1380;
-const samplers = { aeolian: windRelief, vault: vaultRelief, structure: structuralRelief, mass: massRelief };
+const samplers = { aeolian: windRelief, vault: vaultRelief, structure: structuralRelief, mass: massRelief, basin: closedRelief };
 
 function proposalPoint(w, i, j) {
   const seed = gridHash(w.s + 164533, i, j);
@@ -95,6 +97,7 @@ function proposalAt(w, cell) {
   if (!winner) cavityChoice(c, seed, offer);
   if (!winner) structuralChoice(c, seed, offer);
   if (!winner) massChoice(c, seed, offer);
+  if (!winner) closedChoice(c, seed, offer);
   if (!winner) return (cell.proposal = null);
   const m = formationModels[winner],
     [length, width, rise] = m.dimensions;
@@ -173,7 +176,7 @@ function surveyFormation(w, cell, q) {
       ? cavityAxis(c, model, downhill)
       : m.engine === 'structure'
         ? structuralAxis(c, downhill)
-        : m.engine === 'mass'
+        : m.engine === 'mass' || m.engine === 'basin'
           ? downhill
           : c.wind.axis;
   const side = normal(axis);
@@ -220,6 +223,24 @@ function surveyFormation(w, cell, q) {
   }
   if (m.engine === 'structure') s.structure = structuralSurvey(s);
   if (m.engine === 'mass' && !massSurvey(s)) return null;
+  if (m.engine === 'basin') {
+    if (fall > 0.061 || hi - lo > r * 0.17 + 6) return null;
+    const nearby = pos => [
+      ...findSites(w, centerBox(pos, 19000), 1).filter(t => t.t === 1),
+      ...findSites(w, centerBox(pos, 56500), 0)
+    ];
+    if (protectedAreas(w, box, nearby).length) return null;
+    // Check the inherited catchment before excavating the closed bed.
+    // The river and road intersection checks above use full lines.
+    for (let k = 0; k < 36; k++) {
+      const [x,y] = dir(TAU*k/36);
+      for (const scale of [0.27,0.49,0.62,0.85,1]) {
+        const t = basinTerrain(w,...formPoint(s,scale*s.a*x,scale*s.b*y));
+        if (t.water || t.ocean || t.biome === 'pond' || t.elevation < 27) return null;
+      }
+    }
+    s.basin = closedSurvey(s, w.lakeStage);
+  }
   return immutableSurvey(s);
 }
 
@@ -228,14 +249,14 @@ function resolveFormation(w, cell, q) {
   return cell.site;
 }
 
-export function formationAt(w, x, y) {
+export function formationAt(w, x, y, basinOnly = false) {
   if (!w.landformCells) return null;
   const cell = landformCell(w, Math.floor(x / landformPitch), Math.floor(y / landformPitch));
   const dx = x - cell.p[0],
     dy = y - cell.p[1];
   if (Math.abs(dx) > maxRadius || Math.abs(dy) > maxRadius) return null;
   const q = proposalAt(w, cell);
-  if (!q || dx * dx + dy * dy > q.reach * q.reach) return null;
+  if (!q || (basinOnly && !Object.hasOwn(closedModels, q.model)) || dx * dx + dy * dy > q.reach * q.reach) return null;
   const s = resolveFormation(w, cell, q);
   if (!s) return null;
   const [u, v] = formLocal(s, x, y);
@@ -361,6 +382,13 @@ export function formationHeight(w, x, y, h) {
   return s ? formationSample(s, x, y, h).top : h;
 }
 
+export function formationWater(w, x, y) {
+  const s = formationAt(w, x, y, true);
+  if (!s?.basin?.shore) return null;
+  const f = formationSample(s, x, y, s.level);
+  return f.weight === 1 ? closedChannel(s, x, y, f) : null;
+}
+
 export function formationTerrain(w, x, y, t) {
   const s = formationAt(w, x, y);
   if (!s || t.ocean || t.water) return t;
@@ -378,6 +406,16 @@ export function formationTerrain(w, x, y, t) {
     ...(a.roof != null && { floorElevation: a.floor, ceiling: a.ceiling, roofElevation: a.top }),
     referenceElevation: t.elevation,
     elevation: Math.round(a.top),
+    ...(s.basin && { lakeStage:s.basin.stage, bedElevation:a.floor }),
+    ...(s.basin && a.catchment && { closedBasin:{
+      id:s.id, first:null, outlet:null, mapped:true, loss:s.basin.loss,
+      stage:s.basin.stage, level:s.basin.level, spill:s.basin.spill.elevation
+    }}),
+    ...(s.basin && a.water && {
+      water:'lake', biome:'lake', cover:'water', name:formationModels[s.model].name,
+      waterLevel:a.waterLevel, elevation:a.waterLevel, depth:a.waterLevel-a.floor,
+      bankDistance:closedChannel(s,x,y,a).bankDistance
+    }),
     exposed: a.cover === 'bare_rock'
   };
 }

@@ -116,12 +116,13 @@ export function contextAt(w, x, y) {
     throw new RangeError('Expected finite coordinates in world bounds');
   const ground = terrainAt(w, x, y);
   const water = ground.water || (ground.ocean || ground.biome === 'pond' ? ground.biome : null);
-  const channel = ground.ocean || ground.biome === 'pond' || ground.biome === 'lake' ? null : valleyWater(w, x, y);
+  const channel = ground.closedBasin || ground.ocean || ground.biome === 'pond' || ground.biome === 'lake'
+    ? null : valleyWater(w, x, y);
   const location = [x, y];
-  const basin =
+  const basin = ground.closedBasin ?? (
     ground.ocean || ground.biome === 'pond' || ground.biome === 'lake'
       ? null
-      : drainageBasin(w, location, channel);
+      : drainageBasin(w, location, channel));
   const common = { p: location, ...ground, water, channel, basin };
   if (water)
     return {
@@ -139,7 +140,7 @@ export function contextAt(w, x, y) {
       access: 0,
       isolation: 0,
       resources: {
-        freshWater: water === 'ocean' || ground.tidal ? 0 : channel?.intermittent ? 0.38 : 1,
+        freshWater: water === 'ocean' || ground.tidal || ground.closedBasin?.loss === 'evaporation' ? 0 : channel?.intermittent ? 0.38 : 1,
         marine: water === 'ocean' || ground.tidal ? 1 : 0,
         crops: 0,
         pasture: 0,
@@ -157,6 +158,10 @@ export function contextAt(w, x, y) {
   const env = habitatAt(w, x, y);
   const rock = ground.bedrock || (ground.karst ? 'limestone' : parentMaterial(w, x, y, ground.elevation));
   const system = landSystem(rock, env, ground.elevation, slope, coast, channel);
+  if (ground.closedBasin && ground.bedElevation < ground.closedBasin.spill) {
+    system.irrigable = 0;
+    Object.assign(system.resources, { crops: 0, pasture: 0 });
+  }
   if (ground.canyon) {
     system.irrigable = 0;
     Object.assign(system.resources, { crops: 0, pasture: 0 });

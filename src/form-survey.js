@@ -23,7 +23,7 @@ export function formationMarker(s) {
       'formation:id': s.id,
       geological: s.rock,
       material: centre.material,
-      ele: String(Math.round(centre.top)),
+      ele: String(Math.round(centre.waterLevel ?? centre.top)),
       'formation:family': s.family,
       'formation:bearing': String(Math.round(((Math.atan2(s.axis[0], -s.axis[1]) * 180) / Math.PI + 360) % 360))
     },
@@ -150,6 +150,27 @@ function chartFormation(s) {
         )
       )
     );
+  }
+  if (s.basin) {
+    const {level, stages, stage, bottom, spill, loss, high:mark, shore} = s.basin;
+    const facts = {
+      'formation:id': s.id, landform: s.model, 'water:stage':stage,
+      'water:low':String(stages.low), 'water:high':String(stages.high),
+      'basin:loss':loss, 'basin:spill':String(spill.elevation), 'basin:outlet':'none'
+    };
+    const label = part => ({...extra(part),detail:12});
+    if (shore) fs.push(polygon(s.id+'/water', shore.p, {
+      ...facts, natural:'water', water:'lake', ele:String(level),
+      depth:String(level-bottom), ...(s.model === 'playa' && {intermittent:'yes'})
+    }, {...label('shore'), level, holes:shore.holes}));
+    if (stage !== 'high') for (const [i,ring] of [mark.p,...mark.holes].entries()) {
+      fs.push(line(s.id+'/high/'+i, [...ring,ring[0]], {
+        ...facts, geological:'high_water_mark', ele:String(stages.high)
+      },label('high-water')));
+    }
+    fs.push(point(s.id+'/sill', spill.p, {
+      ...facts, geological:'saddle', ele:String(spill.elevation)
+    },extra('spill')));
   }
   if (s.structure) {
     for (const [i, { p, kind }] of structuralTraces(s).entries()) {
