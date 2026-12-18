@@ -1906,7 +1906,7 @@ async function worldFile(command, file) {
       document.querySelector('[data-panel="export"]').focus();
       return;
     }
-    const text = await saveWorld(source, { camera: state, layers, progress: worldProgress });
+    const text = await saveWorld(source, { camera: state, layers, progress: worldProgress, compact: true });
     if (lookupWorld !== source) return;
     download(command === 'html' ? portableCopy(text) : new Blob([text], { type: 'application/json' }), command);
   } catch (error) {

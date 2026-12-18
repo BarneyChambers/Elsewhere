@@ -192,7 +192,7 @@ const restored = await restoreWorld(text);
 console.log(restored.world.generatorId, restored.progress.inventory);
 ```
 
-Keep the game code and its engine build with the save. Elsewhere preserves JSON progress up to an **8 MiB total file size** and leaves its meaning to your game. Save checksums require Web Crypto, available in the offline viewer, Node.js and secure browser contexts. Run `node tools/build.mjs` after editing the generator to refresh the identity in the engine, viewer and exports. See [how we tested upgrades](docs/Release-evidence.md#restore).
+Keep the game code and its engine build with the save. Elsewhere preserves JSON progress up to an **8 MiB total file size** and leaves its meaning to your game. The viewer and 3D game pass `compact: true` to `saveWorld`. Small files are identical to ordinary saves. When a native document exceeds 8 MiB, this option wraps the original checksummed document in a gzip envelope (`elsewhere.world/gzip-1`). Keep a matching copy of the viewer or game that supports this format. Older viewers cannot open compact files. Both the input (32 MiB expanded) and final JSON file (8 MiB) must fit. Compression depends on the data. The reader checks the byte counts, gzip stream, checksum and generator before restoring. A failed export leaves the local game intact. Save checksums require Web Crypto, available in the offline viewer, Node.js and secure browser contexts. Run `node tools/build.mjs` after editing the generator to refresh the identity in the engine, viewer and exports. See [how we tested upgrades](docs/Release-evidence.md#restore).
 
 ## Export a district
 

@@ -98,3 +98,43 @@ test('damaged, incompatible and malformed saves fail before world creation', asy
   await assert.rejects(readWorldSave('a'.repeat(MAX_SAVE_BYTES + 1)), { code: 'SAVE_TOO_LARGE' });
   await assert.rejects(saveWorld(w, { progress: 'é'.repeat(MAX_SAVE_BYTES / 2) }), { code: 'SAVE_TOO_LARGE' });
 });
+
+test('large campaigns compact only past the exact UTF-8 file boundary and restore all fields', async () => {
+  const w = new World('Café · 西'), layers = { labels: false }, camera = { x: -2.33, y: 1, z: 18 };
+  const save = progress => saveWorld(w, { layers, camera, compact: true, progress });
+  const empty = await saveWorld(w, { layers, camera, progress: '' });
+  const room = MAX_SAVE_BYTES - Buffer.byteLength(empty);
+  const progress = '試'.repeat(Math.floor(room / 3)) + 'x'.repeat(room % 3);
+  for (const value of [progress.slice(1) + 'ab', progress, progress + 'x']) {
+    const text = await save(value);
+    const expected = Buffer.byteLength(value) + Buffer.byteLength(empty);
+    if (expected <= MAX_SAVE_BYTES) {
+      assert.equal(Buffer.byteLength(text), expected);
+      assert.equal(text, await saveWorld(w, { layers, camera, progress: value }));
+    } else {
+      assert.equal(JSON.parse(text).bytes, expected);
+      assert.ok(Buffer.byteLength(text) < MAX_SAVE_BYTES);
+    }
+    const restored = await readWorldSave(text);
+    assert.deepEqual({ ...restored, progress: '' }, { seed: w.seed, camera, layers, progress: '' });
+    assert.ok(restored.progress === value);
+  }
+});
+
+test('compact campaigns bound expansion and reject truncation, false lengths and modified native data', async () => {
+  const w = new World('Archive'), progress = 'p'.repeat(MAX_SAVE_BYTES + 101);
+  const saved = JSON.parse(await saveWorld(w, { progress, compact: true }));
+  const load = change => readWorldSave(JSON.stringify({ ...saved, ...change }));
+  for (const change of [{ bytes: saved.bytes + 1 }, { bytes: saved.bytes - 1 }, { data: saved.data.slice(4) },
+    { data: saved.data.slice(0, -4) }, { data: '!!!!' }, { bytes: 32 * 1024 * 1024 + 1 }, { extra: true }])
+    await assert.rejects(load(change), e => ['INVALID_SAVE', 'DAMAGED_SAVE'].includes(e.code));
+  const { gzipSync, gunzipSync } = await import('node:zlib');
+  const original = gunzipSync(Buffer.from(saved.data, 'base64')).toString();
+  const tampered = gzipSync(original.replace('Archive', 'Edited!')).toString('base64');
+  await assert.rejects(load({ data: tampered }), { code: 'DAMAGED_SAVE' });
+  assert.ok((await load({})).progress === progress);
+  const room = 32 * 1024 * 1024 - Buffer.byteLength(await saveWorld(w, { progress: '' }));
+  const value = 'x'.repeat(room);
+  assert.ok((await readWorldSave(await saveWorld(w, { progress: value, compact: true }))).progress === value);
+  await assert.rejects(saveWorld(w, { progress: value + '!', compact: true }), { code: 'SAVE_TOO_LARGE' });
+});
