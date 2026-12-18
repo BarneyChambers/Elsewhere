@@ -52,6 +52,8 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Check a mountain pass | [alignment](src/alignment.js) → [pass grades](src/pass-grade.js) → [elevations](src/grade.js) → [profile chart](app/river.js) | [pass grades](tests/pass-grade.test.js) · [hillside roads](tests/hillside-roads.test.js) |
 | Connect streets and trains | [network](src/network.js) → [alignment](src/alignment.js) → [detail](src/detail.js) → [topology](src/topology.js) → [path](src/path.js) | [rail-crossings](tests/rail-crossings.test.js) · [transport](tests/transport.test.js) |
 | Compare walking, cycling and step-free journeys | [planner](app/viewer.js) → [worker](app/worker.js) → [access rules](src/travel-modes.js) → [graph](src/path.js) → [3D · field map](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/map.js) | [travel modes](tests/travel-modes.test.js) · [planner layout](tests/routes.cjs) |
+| Plan a train or ferry journey | [public services](src/passenger-services.js) → [boarding faces](src/rail-platforms.js) → [journey planner](src/journey.js) → [3D · connecting walks](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/itinerary.js) | [changes and service costs](tests/journey.test.js) · [accessible platforms and ferries](tests/passenger-services.test.js) |
+| Ride to a stand and continue on foot | [park entrances](src/blocks.js) → [search](src/search.js) → [bicycle parking](src/cycle-parking.js) → [3D · dismount](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/cycles/access.js) | [stand spacing](tests/park-stands.test.js) · [connections](tests/cycle-parking.test.js) · [Clamaumont](tests/cycle-commute.test.js) |
 | Follow the pavement across a side street | [street plan](src/detail.js) → [shared track and kerb cuts](src/active-streets.js) → [export](src/export.js) → [3D · tactile paving](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/active-street.js) | [continuous paths](tests/active-streets.test.js) |
 | Check sharp turns at the edge of town | [city](src/city.js) → [fringe](src/fringe.js) → [topology](src/topology.js) → [3D · tiles](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/tiles.js) | [town-fringe](tests/town-fringe.test.js) · [mountain-districts](tests/mountain-districts.test.js) · [3D · roadbed](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/roadbed.test.mjs) |
 | Follow a geological section | [plates](src/tectonics.js) → [surveys](src/landforms.js) → [contours](src/form-survey.js) → [Places](app/geomorphology.js) → [3D · grade](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/relief.js) |
@@ -221,6 +223,10 @@ Align roads and railway lines through hills, bays, bends and motorway interchang
 - **Docs** [surface railway survey](docs/Railways.md)
 - **Source** [alignment](src/alignment.js) · [climbs](src/climbs.js) · [pass grades](src/pass-grade.js) · [verge](src/road-verge.js) · [express](src/express.js) · [topology](src/topology.js) · [detail](src/detail.js) · [traffic rules](src/traffic-rules.js) · [path](src/path.js)
 - **Source** [travel modes](src/travel-modes.js) · [continuous streets](src/active-streets.js)
+- **Source** [passenger journeys](src/journey.js) · [trains and ferries](src/passenger-services.js)
+- **Source** [public bicycle parking](src/cycle-parking.js)
+- **Tests** [park stands](tests/park-stands.test.js) · [riding and walking](tests/cycle-parking.test.js) · [ride to work](tests/cycle-commute.test.js) · [ride to a ferry or train](tests/cycle-transit.test.js)
+- **Tests** [service changes](tests/journey.test.js) · [passenger enquiries](tests/passenger-services.test.js)
 - **Tests** [cycle and step-free routes](tests/travel-modes.test.js) · [pavement connections](tests/active-streets.test.js)
 - **Docs** [journey planning](docs/Journeys.md)
 - **Source** [street network](src/traffic-network.js) · [street life](src/street-life.js) · [clearance](src/street-clearance.js) · [demand](src/street-demand.js) · [parking](src/street-parking.js) · [street archive](src/street-archive.js)
@@ -264,7 +270,7 @@ Choose catchments and runway sites, protect approaches and construct airstrips, 
 
 Start the viewer, send work to its worker and reconstruct partial frames. Render features, labels and symbols. Survey a selected feature and show a section.
 
-- **Source** [app/shell.html](app/shell.html) · [app/theme.css](app/theme.css) · [app/viewer.js](app/viewer.js) · [view links](app/view-link.js) · [app/street-panel.js](app/street-panel.js) · [app/worker.js](app/worker.js) · [app/frame-data.js](app/frame-data.js) · [app/survey.js](app/survey.js) · [field survey](app/field-survey.js) · [display](src/display.js) · [render](src/render.js)
+- **Source** [app/shell.html](app/shell.html) · [app/theme.css](app/theme.css) · [app/viewer.js](app/viewer.js) · [view links](app/view-link.js) · [app/street-panel.js](app/street-panel.js) · [app/worker.js](app/worker.js) · [recovery and cancellation](app/recovery.js) · [app/frame-data.js](app/frame-data.js) · [app/survey.js](app/survey.js) · [field survey](app/field-survey.js) · [display](src/display.js) · [render](src/render.js)
 - **Source** [portable trail and recipe format](app/trail-pack.js)
 - **Tests** [field survey](tests/field-survey.test.js) · [trail editor and validation](tests/trail-pack.test.js)
 - **Source** [style](src/style.js)
@@ -298,10 +304,11 @@ Build the offline app. Compare the source checkout with the 3D gitlink and submo
 Measure generation and browser performance. Audit regression sites and inspect historical review sheets, classifications and change evidence.
 
 - **Tests** [checks.cjs](tests/checks.cjs) · [compare-reviews](tests/compare-reviews.test.js) · [feature-inventory](tests/feature-inventory.test.js) · [quality-audits](tests/quality-audits.test.js) · [readiness](tests/readiness.test.js) · [reviews.cjs](tests/reviews.cjs) · [street_form.py](tests/street_form.py) · [test_street_form.py](tests/test_street_form.py)
+- **Tools** [browser review](tools/browser-review.mjs) · [Firefox driver](tools/firefox-review.mjs) · [offline engine checks](tools/offline-engines.mjs) · [recovery checks](tools/recovery-review.mjs)
 - **Tools** [benchmark](tools/benchmark.mjs) · [browser-benchmark.cjs](tools/browser-benchmark.cjs) · [build-reviews](tools/build-reviews.mjs) · [compare-reviews](tools/compare-reviews.mjs) · [control-sites.json](tools/control-sites.json) · [fetch-upstream](tools/fetch-upstream.mjs) · [readiness](tools/readiness.mjs) · [review](tools/review.mjs)
 - **Tools** [review-checks](tools/review-checks.mjs) · [survey-locations](tools/survey-locations.mjs) · [catalog](docs/reviews/catalog.js) · [checks.css](docs/reviews/checks.css) · [checks.html](docs/reviews/checks.html) · [checks](docs/reviews/checks.js) · [index.html](docs/reviews/index.html) · [review.css](docs/reviews/review.css)
 - **Tools** [review](docs/reviews/review.js)
-- **Docs** [Readiness.md](docs/Readiness.md) · [Reviewing.md](docs/Reviewing.md) · [Validation.md](docs/Validation.md) · [Release-evidence.md](docs/Release-evidence.md) · [README.md](docs/reviews/README.md) · [README.md](docs/variety/README.md) · [street-form.csv](docs/street-form.csv) · [street-density.csv](docs/street-density.csv)
+- **Docs** [Browser review](docs/Browser-review.md) · [Readiness.md](docs/Readiness.md) · [Reviewing.md](docs/Reviewing.md) · [Validation.md](docs/Validation.md) · [Release-evidence.md](docs/Release-evidence.md) · [README.md](docs/reviews/README.md) · [README.md](docs/variety/README.md) · [street-form.csv](docs/street-form.csv) · [street-density.csv](docs/street-density.csv)
 - **Assets** [docs/reviews/](docs/reviews/) · [docs/variety/](docs/variety/) · [docs/images/](docs/images/) · [bridge-detail.png](docs/bridge-detail.png) · [bridge-wide.png](docs/bridge-wide.png)
 
 ### Geometry libraries and fonts

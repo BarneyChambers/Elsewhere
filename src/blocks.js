@@ -39,6 +39,7 @@ import {
 } from './math.js';
 import { profiles, facilityName, venueName } from './names.js';
 import { roadWidth } from './traffic-rules.js';
+import { travelDirection } from './travel-modes.js';
 
 const realWidths = {
   motorway_link: 6,
@@ -402,6 +403,45 @@ function parkingWalk(c, u, w, h, start, { wall, door }, fits) {
   }
 }
 
+// Keep parked bicycles clear of the through path. Start at a verified
+// public street, node the stand apron into that park walk and reserve room
+// for two bicycles on either side of each steel loop.
+function parkStand(id, sides, boundary, walks, corridors) {
+  for (const [i, edge] of sides.slice(0, 4).entries()) {
+    const path = walks.find(f => f.id === id + '/walk' + i);
+    if (!path || path.tags.bridge || path.tags.tunnel || path.p.length !== 2) continue;
+    const [start, hub] = path.p;
+    const entry = curbAt(start, unit(sub(edge.b, edge.a)), corridors);
+    const tags = entry?.street.tags;
+    if (!tags || travelDirection(tags, 'cycle') == null || travelDirection(tags, 'walk') == null) continue;
+    const u = unit(sub(hub, start)), v = normal(u), span = dist(start, hub);
+    for (const d of [14, 18, 22]) for (const side of [-1, 1]) {
+      if (d + 7 > span) continue;
+      const exit = add(start, u, d), p = add(exit, v, 5.2 * side), centre = add(p, v, 2.05 * side);
+      const yard = rectangle(centre, u, 4.4, 3.65);
+      if (!contained(yard, boundary) || !clearOfCorridors(yard, bounds(yard), corridors)) continue;
+      const clear = (a, b, gate) => {
+        const pad = rectangle(lerp(a, b, 0.5), unit(sub(b, a)), dist(a, b), 2);
+        return clearOfCorridors(pad, bounds(pad), corridors, gate) &&
+          !walks.some(f => f !== path && ringsIntersect(pad, f.p));
+      };
+      if (!clear(entry.p, p, entry) || !clear(p, exit) || walks.some(f => ringsIntersect(yard, f.p))) continue;
+      const ref = id + '/cycles';
+      const rack = point(ref, p, {
+        amenity: 'bicycle_parking', bicycle_parking: 'stands', capacity: '4', covered: 'no', access: 'yes',
+        surface: 'paving_stones', ...(tags.name && { name: tags.name })
+      }, { detail: 14, bikeStand: { centre, u, side, street: entry.street.id } });
+      const ride = line(ref + '/entry', [entry.p, p], {
+        highway: 'cycleway', bicycle: 'designated', foot: 'yes', surface: 'asphalt', width: '2'
+      }, { pavement: entry.street.id });
+      const leave = line(ref + '/exit', [p, exit], {
+        highway: 'footway', foot: 'yes', surface: 'paving_stones', width: '1.9'
+      }, { pavement: entry.street.id });
+      return { rack, ride, leave, aisle: { p: [p, add(centre, v, 1.8 * side)] } };
+    }
+  }
+}
+
 function civic(b, town, corridors, out, detail) {
   const { c, id, ps, kind, axis, A, s } = b,
     r = random(s);
@@ -453,10 +493,16 @@ function civic(b, town, corridors, out, detail) {
   if (sport) return recreation(b, sides, corridors, out, link, path);
   if (park) {
     for (let j = 0; j < Math.min(sides.length, 4); j++) link(c, j, path);
-    if (detail < 14) return;
-    const w = Math.sqrt(A);
     const parkBoundary = outline(b);
     const walks = out.filter(f => f.tags.highway === 'footway');
+    const parking = parkStand(id, sides, parkBoundary, walks, corridors);
+    if (parking) {
+      const { rack, ride, leave, aisle } = parking;
+      out.push(rack, ride, leave);
+      walks.push(ride, leave, aisle);
+    }
+    if (detail < 14) return;
+    const w = Math.sqrt(A);
     const play = A > 5600 && r() < 0.51 && parkPlayground(c, u, w, parkBoundary, walks, corridors);
     if (play) out.push(polygon(id + '/play', play, { leisure: 'playground' }));
     if (detail < 16) return;

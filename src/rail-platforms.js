@@ -76,6 +76,16 @@ export function railCalls(services, station) {
   return calls;
 }
 
+// Arrivals at a terminus use its sole return face. At a through station
+// determine the face first, then check whether its approach is available.
+export function servicePlatform(platforms, line, sign, arrival = false) {
+  const serves = (p, direction) => p.calls.some(c => c.line === line && (!direction || c.sign === direction));
+  const exact = platforms.find(p => serves(p, sign));
+  if (exact || !arrival) return exact;
+  const shared = platforms.filter(p => serves(p));
+  if (shared.length === 1) return shared[0];
+}
+
 // One record drives the station search result, the individual boarding
 // signs and the departures panel. A two-way local halt stays a halt even
 // though its neighbouring headlands are separate branch services.

@@ -26,6 +26,10 @@ Follow a [surface train](../docs/Railways.md) from its [ordered stops and platfo
 
 Compare [street journeys](../docs/Journeys.md) using the same [access rules](../src/travel-modes.js) in the [atlas](../app/viewer.js) and [field map](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/map.js).
 
+Plan a [public transport journey](../src/journey.js) on [surface lines and ferries](../src/passenger-services.js). The [connection tests](../tests/journey.test.js) check wait times, private access and broken links. The [game](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/itinerary.js) guides the next walk after each ride.
+
+Find a [public stand](../src/blocks.js) and [ride to work](../src/cycle-parking.js). The [Clamaumont test](../tests/cycle-commute.test.js) checks the cycleway, the parking entrance and the separate walking link to a shop in the exported network.
+
 Follow [busy street pavements](../src/active-streets.js) through a [side road or marked crossing](../tests/active-streets.test.js). The [3D street](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/active-street.js) places tactile strips and signed cycle routes at the same points.
 
 For metropolitan railways, follow the [Underworld contract](../docs/Underworld.md) from [line planning](../src/underworld.js) through the [vertical survey](../src/railway-survey.js) to [playable station geometry](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/underworld-station.js). The [railway checks](../tests/underworld.test.js) and [network audit](../tools/underworld.mjs) cover this system separately from the 100 visits.

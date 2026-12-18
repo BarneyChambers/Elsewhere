@@ -21,6 +21,8 @@ const glyphs = {
     'M9 16a4 4 0 1 1-8 0 4 4 0 1 1 8 0Zm14 0a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM5 16l4-8h6l-4 8H5Zm6 0L8 5H6m8-1h2l3 12',
   wheelchair:
     'M11 4a1.65 1.65 0 1 1-3.3 0A1.65 1.65 0 1 1 11 4ZM9 8l1 6h6l3 6 2-1M10 10h5m-9 1a5.5 5.5 0 1 0 8 6',
+  train:
+    'M4 15V6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3ZM4 11h16M12 4v7m-4 4h1m6 0h1M9 18l-3 3m9-3 3 3',
   route:
     'M8 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm14 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM8 6h9a3 3 0 1 1 0 6H7a3 3 0 1 0 0 6h9',
   expand: 'M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6',
@@ -109,7 +111,6 @@ function writeLink() {
 }
 readLink();
 let lookupWorld,
-  worker,
   terrainWorker,
   shot,
   extraShot,
@@ -383,12 +384,35 @@ function paintOverlay() {
     ctx.strokeStyle = '#fff';
     ctx.lineWidth = 8;
     ctx.stroke();
-    const walk = travelMode === 'walk' || travelMode === 'wheelchair';
-    ctx.strokeStyle = { walk:'#08735e', wheelchair:'#5349a4', cycle:'#9b3170', drive:'#1475ed' }[travelMode];
-    ctx.lineWidth = walk ? 4.3 : 5.1;
-    if (walk) ctx.setLineDash([3.2, 7.4]);
-    ctx.stroke();
-    if (walk) ctx.setLineDash([]);
+    const colours = { walk:'#08735e', wheelchair:'#5349a4', cycle:'#9b3170', drive:'#1475ed',
+      rail:'#154d9a', ferry:'#087ea4' };
+    for (const leg of journey.legs || [journey]) {
+      const mode = leg.mode || travelMode, walk = mode === 'walk' || mode === 'wheelchair';
+      trace(leg.p);
+      ctx.strokeStyle = colours[mode];
+      ctx.lineWidth = walk ? 4.3 : 5.1;
+      if (walk) ctx.setLineDash([3.2, 7.4]);
+      ctx.stroke();
+      if (walk) ctx.setLineDash([]);
+    }
+    for (const leg of journey.legs || []) if (leg.role === 'ride' || leg.role === 'park') {
+      for (const stop of leg.parking ? [leg.parking] : [leg.from, leg.to]) {
+        ctx.beginPath();
+        ctx.arc(...screen(stop.p), leg.parking ? 9 : 5.2, 0, Math.PI * 2);
+        ctx.fillStyle = leg.parking ? colours[leg.mode] : '#fff';
+        ctx.fill();
+        ctx.lineWidth = leg.parking ? 2.4 : 3;
+        ctx.strokeStyle = leg.parking ? '#fff' : colours[leg.mode];
+        ctx.stroke();
+        if (leg.parking) {
+          ctx.fillStyle = '#fff';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.font = 'bold 11px "Noto Sans"';
+          ctx.fillText('P', ...screen(stop.p));
+        }
+      }
+    }
   }
   // Display the snapped ends, but keep the two original clicks for rerouting.
   const markers = journey ? [journey.p[0], journey.p.at(-1)] : waypoints;
@@ -500,6 +524,7 @@ function showMap(next) {
   if (active === 'places') refreshPlaces();
 }
 function stopMapRequest() {
+  if (mapWorker) endJob();
   latest = null;
   if (pending) pending.obsolete = true;
   clearTimeout(spinTimer);
@@ -514,7 +539,10 @@ function schedule(ms = 56, force = false) {
       Math.abs(cam.x - state.x) <= tolerance && Math.abs(cam.y - state.y) <= tolerance)) ms = 0;
   updateTimer = setTimeout(() => {
     writeLink();
-    if (!worker) return;
+    if (!mapWorker) {
+      map.setAttribute('aria-busy', 'false');
+      return;
+    }
     const w = map.clientWidth,
       h = map.clientHeight,
       z = state.z,
@@ -566,6 +594,7 @@ function stillVisible(request) {
   );
 }
 function finishRequest() {
+  endJob();
   clearTimeout(spinTimer);
   $('progress').hidden = true;
   pending = null;
@@ -573,7 +602,8 @@ function finishRequest() {
   loadNext();
 }
 function loadNext() {
-  if (!latest || pending) return;
+  if (!latest || pending || !mapWorker) return;
+  watchJob();
   pending = latest;
   map.setAttribute('aria-busy', 'true');
   latest = null;
@@ -607,24 +637,16 @@ function loadNext() {
   worker.postMessage(pending);
 }
 function createWorker() {
-  terrainWorker?.terminate();
-  terrainWorker = undefined;
-  if (worker) worker.terminate();
-  clearTimeout(spinTimer);
-  $('progress').hidden = true;
-  pending = null;
-  latest = null;
-  worker = new Worker(workersURL);
-  worker.onerror = e => {
-    map.setAttribute('aria-busy', 'false');
-    notify('Map worker error. ' + e.message, 6500);
-    $('progress').hidden = true;
-    console.error(e);
-  };
-  worker.onmessage = async ({ data: q, target }) => {
+  if (!beginWorker()) return false;
+  mapWorker.onmessage = async ({ data: q, target }) => {
     if (q.cmd === 'map' || q.cmd === 'preview') await readyFonts;
-    if (target !== worker) return;
-    if (q.seed !== state.seed) return;
+    if (target !== mapWorker || q.seed !== state.seed) return;
+    if (interrupted.get(q.cmd)?.id === q.id) interrupted.delete(q.cmd);
+    if (q.error && q.cmd === 'map' && q.id === pending?.id) {
+      if (pending.obsolete || latest) finishRequest();
+      else failMap();
+      return;
+    }
     if (q.error) {
       console.error(q.stack);
       notify(q.error, 6400);
@@ -679,11 +701,8 @@ function createWorker() {
     if (q.cmd === 'airport' && q.id === airRequest && active === 'inspect') showAirport(q.payload);
     if (q.cmd === 'nearby' && q.id === nearbyId && active === 'places') showNearby(q.payload || [], q.error);
     if (q.cmd === 'route' && q.id === routeId) showRoute(q.payload);
-    if (q.cmd === 'export' && q.id === saveId) {
-      if (q.payload) download(q.payload.blob, $('format').value);
-      saving(false);
-    }
   };
+  return true;
 }
 function resetCamera() {
   jumpTo(0, -165, 15.65);
@@ -735,8 +754,9 @@ function loadSeed(seed, reset = true, progress) {
   lookupWorld = new World(state.seed, { cacheScale: 0.3 });
   document.title = lookupWorld.home.name + ' · Elsewhere';
   shot = extraShot = null;
+  interrupted.clear();
   createWorker();
-  saving(false);
+  finishExport();
   if (reset) resetCamera();
   else {
     stopZoom();
@@ -1751,7 +1771,6 @@ function refreshLayers() {
   requestPaint();
 }
 function setRoute(on) {
-  routeId = ++id;
   routeMode = on;
   airportTrip = null;
   waypoints = [];
@@ -1764,20 +1783,34 @@ function setRoute(on) {
   if (on) closePanel();
   updateRoute();
 }
+function parkingSelected() {
+  return travelMode === 'cycle' && $('journey-park').checked;
+}
 function updateRoute() {
   journey = null;
+  routeId = ++id;
+  $('journey-options').hidden = travelMode !== 'transit' && travelMode !== 'cycle';
+  $('journey-level').parentElement.hidden = travelMode !== 'transit';
+  $('journey-bike').parentElement.hidden = travelMode !== 'transit';
+  $('journey-park').parentElement.hidden = travelMode !== 'cycle';
+  $('journey-toggle').hidden = true;
+  setJourneyDetails(false);
   for (const button of all('[data-travel]'))
     button.setAttribute('aria-pressed', String(button.dataset.travel === travelMode));
   const msg = $('route-status');
   if (!waypoints.length)
     msg.textContent = {
       walk:'Choose a starting path or street', drive:'Choose a starting road',
-      cycle:'Choose a starting cycleway or street', wheelchair:'Choose a starting pavement'
+      cycle:'Choose a starting cycleway or street', wheelchair:'Choose a starting pavement',
+      transit:$('journey-bike').checked ? 'Choose where to start cycling' : 'Choose where to start walking'
     }[travelMode];
   else if (waypoints.length === 1) msg.textContent = 'Now choose the destination';
+  else if (parkingSelected() && dist(...waypoints) > 6200)
+    msg.textContent = 'Park and walk covers 6.2 km. Try a closer point.';
+  else if (travelMode !== 'transit' && dist(...waypoints) > 28000)
+    msg.textContent = 'Street routes cover 28 km. Try Transit or a closer point.';
   else {
     msg.textContent = 'Finding a route…';
-    routeId = ++id;
     worker.postMessage({
       cmd: 'route',
       id: routeId,
@@ -1785,6 +1818,9 @@ function updateRoute() {
       start: waypoints[0],
       end: waypoints[1],
       mode: travelMode,
+      parking: parkingSelected(),
+      parkBike: travelMode === 'transit' && $('journey-bike').checked,
+      access: $('journey-level').checked ? 'wheelchair' : 'walk',
       maxSnap: routeSnap
     });
   }
@@ -1796,14 +1832,48 @@ function pickRoute(p) {
     return;
   }
   if (waypoints.length > 1) setRoute(true);
-  if (waypoints.length && dist(waypoints[0], p) > 28000) {
-    notify('Choose an end point within 28 km.');
+  const range = travelMode === 'transit' ? 64 : parkingSelected() ? 6.2 : 28;
+  if (waypoints.length && dist(waypoints[0], p) > range * 1000) {
+    notify('Choose an end point within ' + range + ' km.');
     return;
   }
   if (!waypoints.length) routeSnap = clamp(metersPerPixel(state.z) * 24, 30, 160);
   waypoints.push(p);
   $('reset-route').hidden = false;
   updateRoute();
+}
+function setJourneyDetails(open) {
+  $('journey-toggle').setAttribute('aria-expanded', String(open));
+  $('journey-legs').hidden = !open;
+}
+function showJourneyDetails(path) {
+  const notes = journeyInstructions(path, measure), toggle = $('journey-toggle');
+  toggle.hidden = false;
+  toggle.textContent = notes.lines + ' · ' + notes.changes;
+  toggle.setAttribute('aria-label', toggle.textContent);
+  toggle.title = 'Show directions and connecting paths';
+  const list = $('journey-legs').querySelector('ol');
+  list.replaceChildren();
+  for (const [i, step] of notes.steps.entries()) {
+    const item = document.createElement('li'), button = document.createElement('button');
+    if (path.legs[i].role === 'ride') button.className = 'service';
+    button.textContent = step.title;
+    button.title = 'Show this point on the map';
+    if (step.detail) {
+      const detail = document.createElement('small');
+      detail.textContent = step.detail;
+      button.append(detail);
+    }
+    button.onclick = () => {
+      setJourneyDetails(false);
+      toggle.focus();
+      focusMap(...step.p, 17.5);
+    };
+    item.append(button);
+    list.append(item);
+  }
+  const gap = path.snap[1] > 4 ? 'Last path ends ' + measure(path.snap[1]) + ' from your point' : '';
+  $('journey-wait').textContent = [notes.wait, gap].filter(Boolean).join(' · ');
 }
 function showRoute(path) {
   if (!routeMode || waypoints.length !== 2) return;
@@ -1816,12 +1886,18 @@ function showRoute(path) {
       minutes < 60
         ? minutes + ' min'
         : Math.floor(minutes / 60) + ' h' + (minutes % 60 ? ' ' + (minutes % 60) + ' min' : '');
-    const label = { walk:'on foot', drive:'by road', cycle:'by bicycle', wheelchair:'step-free' }[travelMode];
+    const label = { walk:'on foot', drive:'by road', cycle:path.parking ? 'cycling and walking' : 'by bicycle', wheelchair:'step-free',
+      transit:'by transit' }[travelMode];
     msg.textContent = measure(path.metres) + ' ' + label + ' · ~' + duration;
+    if (path.legs) showJourneyDetails(path);
   } else {
     msg.textContent = {
       walk:'No walking route. Try a nearby path.', drive:'No driving route. Try a nearby road.',
-      cycle:'No cycling route. Try a nearby cycleway.', wheelchair:'No step-free route. Try a level path.'
+      cycle:parkingSelected() ? 'No ride to a stand within a 600 m walk.' : 'No cycling route. Try a nearby cycleway.',
+      wheelchair:'No step-free route. Try a level path.',
+      transit: $('journey-bike').checked ? 'No connection via bicycle parking.' :
+        $('journey-level').checked ? 'No service with step-free paths.' :
+        'No rail or ferry connection. Try nearer a station or port.'
     }[travelMode];
   }
   requestPaint();
@@ -1978,6 +2054,7 @@ $('trail-file').onchange = async e => {
 showTrailStops();
 $('version-label').textContent = 'Elsewhere ' + VERSION + ' · local JavaScript generator';
 function saveMap() {
+  if (saveId) return;
   const fmt = $('format').value;
   if (fmt === 'png') {
     const b = viewportBox(),
@@ -1998,23 +2075,26 @@ function saveMap() {
       notify('Wait for this view to finish drawing.');
       return;
     }
-    const canvas = document.createElement('canvas'),
-      g = canvas.getContext('2d');
-    canvas.width = map.width;
-    canvas.height = map.height;
-    g.scale(ratio(), ratio());
-    renderMap(
-      g,
-      shot.fs,
-      { x: state.x, y: state.y, z: state.z, w: map.clientWidth, h: map.clientHeight },
-      { layers, houses: shot.houses, relief: shot.relief, world: lookupWorld }
-    );
-    canvas.toBlob(blob => download(blob, fmt), 'image/png');
+    const job = beginExport();
+    try {
+      const canvas = document.createElement('canvas'),
+        g = canvas.getContext('2d');
+      canvas.width = map.width;
+      canvas.height = map.height;
+      g.scale(ratio(), ratio());
+      renderMap(
+        g,
+        shot.fs,
+        { x: state.x, y: state.y, z: state.z, w: map.clientWidth, h: map.clientHeight },
+        { layers, houses: shot.houses, relief: shot.relief, world: lookupWorld }
+      );
+      canvas.toBlob(blob => completeExport(job, fmt, blob), 'image/png');
+    } catch {
+      failExport();
+    }
     return;
   }
-  saveId = ++id;
-  saving(true);
-  worker.postMessage({ cmd: 'export', format: fmt, id: saveId, seed: state.seed, bounds: exportBounds() });
+  exportArea(fmt);
 }
 const contacts = new Map();
 let drag = null;
@@ -2143,13 +2223,18 @@ $('share-copy').onclick = async () => {
   }
 };
 $('route').onclick = () => setRoute(!routeMode);
+$('journey-toggle').onclick = () => setJourneyDetails($('journey-legs').hidden);
+$('journey-level').onchange = updateRoute;
+$('journey-park').onchange = updateRoute;
+$('journey-bike').onchange = updateRoute;
 for (const button of all('[data-travel]'))
   button.onclick = () => {
     if (travelMode === button.dataset.travel) return;
     travelMode = button.dataset.travel;
     if (airportTrip) {
       const { arrival, from } = airportTrip;
-      waypoints = [from?.[travelMode] || arrival.gate, arrival[travelMode]];
+      const approach = travelMode === 'drive' ? 'drive' : 'walk';
+      waypoints = [from?.[approach] || arrival.gate, arrival[approach] || arrival.walk];
     }
     updateRoute();
   };
@@ -2304,6 +2389,7 @@ async function startViewer() {
     loadSymbols()
   ]).catch(console.warn);
 }
+bindRecovery();
 startViewer();
 function clearNearby() {
   clearTimeout(nearbyTimer);

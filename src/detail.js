@@ -66,7 +66,7 @@ function vergeClearances(features, box) {
     const nominal = service ? 1.5 : t.highway === 'cycleway' ? 1.2 : 1;
     const radius = Math.max(nominal, Number(t.width) / 2 || 0);
     const tree = radius ** 2,
-      lamp = f.roadAnchor || f.boarding ? tree : (service ? 1.5 : 0.5) ** 2;
+      lamp = f.roadAnchor || f.boarding || t.highway === 'cycleway' ? tree : (service ? 1.5 : 0.5) ** 2;
     const { p } = walkConnection(f);
     const first = f.kind === 'point' ? 0 : 1;
     for (let i = first; i < p.length; i++) {
@@ -880,7 +880,7 @@ function deckPavements(w, deck, before, after, towns, out) {
         deck.id + '/pavement' + side,
         ps,
         { ...(active?.highway === kind ? active : pavementTags(kind)), bridge: deck.tags.bridge, layer: deck.tags.layer },
-        { detail: 16, ...(active && { pavement:deck.id }), ...(active && deck.structure && { structure:deck.structure }) }
+        { detail: 16, ...((active || kind === 'cycleway') && { pavement:deck.id }), ...(active && deck.structure && { structure:deck.structure }) }
       )
     );
   }
@@ -987,7 +987,7 @@ export function streetDetails(
           const finish = () => {
             if (path.length > 1) {
               const pavement = line(f.id + '/pavement' + side + '/' + start, path, active || pavementTags(kind), {
-                detail: 16, ...(active && { pavement:f.id })
+                detail: 16, ...((active || cycle) && { pavement:f.id })
               });
               out.push(pavement);
               if (active && z >= 17) {
@@ -1099,7 +1099,10 @@ export function streetDetails(
       for (let j = 0; j < n; j++) {
         const t = (j + 0.5) / n,
           s = j % 2 ? -1 : 1;
-        const lamp = vergePoint(fixtures.corridors, f, a, q, t, s, 0.75, fixtureShifts, paths);
+        // The older cycle tracks use the same verge as the signed tracks.
+        // Try the outer strip when the usual lamp pitch occupies a path.
+        const lamp = vergePoint(fixtures.corridors, f, a, q, t, s, 0.75, fixtureShifts, paths) ||
+          (major && vergePoint(fixtures.corridors, f, a, q, t, s, 0.17, fixtureShifts, paths));
         if (lamp) out.push(point(f.id + '/lamp/' + i + '/' + j, lamp, { highway: 'street_lamp' }, { detail: 18 }));
         if (major && roll(hash(key(lerp(a, q, t))), i) < 0.46) {
           const tree = vergePoint(fixtures.corridors, f, a, q, t, -s, 0.18, fixtureShifts, paths, true);

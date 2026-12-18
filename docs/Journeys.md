@@ -1,6 +1,16 @@
-# Local journey planning
+# Journey planning
 
 Select **Plan a route** or press **D**, choose a travel mode, then pick the start and the destination. Switch modes to compare the same two points. The letters A and B mark the actual places on the network used for the trip. Reset clears both points. The planner keeps both clicks when a mode cannot join them.
+
+## Taking a train or ferry
+
+Choose **Transit** to look for a service within walking distance at both ends. Dashed lines show connecting paths. Solid lines follow the train or ferry. Open the list of services to see each boarding point, direction, number of stops and arrival platform. Select a row to zoom to that place. **Step-free paths** checks the approaches and any changes of train. It does not certify access inside the vehicle.
+
+In `Halcyon`, start near [2806, −1359] in Northwick and finish near [−266, 1083]. Board M1 towards Coalview on platform 2. Walk 1.75 km to the M5 platform for Southwall. The final walk takes you to a different street. Compare the journey with **Walk** before setting out. A train can take longer than a direct walk.
+
+The planner uses the actual order of stations on each public surface line, regional railway, coastal branch and passenger ferry. A service must reach the chosen platform in the right direction. Each change requires a legal path between the two boarding points. Freight lines, private facilities, closed stations and the abandoned underground are unavailable. The S1 monorail, buses and waterbus have separate facilities outside this planner.
+
+Displayed times include the connecting paths, time aboard and an average wait of half the estimated daytime interval at each boarding. These estimates use 12 minutes between urban trains, 30 minutes between coastal trains or ferries and an hour between mainline trains. They describe the relative convenience of services. The game advances the clock by the quoted ride time once you board.
 
 ## Street profiles
 
@@ -14,6 +24,22 @@ Select **Plan a route** or press **D**, choose a travel mode, then pick the star
 A bicycle may use an explicitly signed shared path. A footpath requiring dismounting is unavailable as a riding link. Motorways, motorway slips, motor roads and private land are excluded. Protected tracks have an estimated speed of 18 km/h. Ordinary streets use 16 km/h and busy traffic lanes use 13 km/h. Rough surfaces, narrow tracks and lower posted limits can slow a journey. A longer protected ride can save time. The displayed distance always measures the chosen route.
 
 Step-free journeys use 3.6 km/h on level and gently sloping paths. The planner rejects known gaps narrower than 90 cm, raised kerbs, lips over 2 cm, grades over 5%, unsuitable surfaces and stops marked as having limited access. It avoids the carriageway on busy routes. A dropped kerb can join the paths on either side of a marked crossing. Route estimates describe the generated paths and their sampled heights. A missing measurement remains unknown.
+
+## Parking a bicycle
+
+Choose **Cycle** and tick **Park and walk**. Follow the pink line to the bicycle stands and the dashed line to the destination. Select the parking street above the map to see both legs. You can also search for **bike rack** near a place.
+
+The planner compares up to five nearby public stands. It checks that a legal ride reaches the entrance and that a walk of at most 600 m leaves from the same place. The total includes 30 seconds to park. Each site has two steel loops for up to four bicycles, beside a through path. The planner does not reserve a space.
+
+Try `Survey-db9ebe01` from [299556.08, −27560.83] to [298268.72, −27592.02]. Ride from the homes on Avenue des Érables to Rue de Châteaille. Walk through the park and along the promenade to Castille & Fils in Clamaumont. The trip takes about eight minutes.
+
+Use `parkingJourney(world, start, end, {maxWalk: 600})` for journeys within 6.2 km. The result includes both legs and a `parking` record with the exact point and parking time in seconds. A missing or disconnected stand returns `null`.
+
+## Cycling to a train or ferry
+
+Choose **Transit** and tick **Cycle to a stand**. The bicycle stays at the first stop. The planner compares the time spent riding, parking, walking to the platform, waiting, travelling and completing the journey on foot. If you also tick **Step-free paths**, the step-free checks start at the stand and apply to every remaining path.
+
+In `Port-7`, compare [225556.83, −4110.60] to [211185.62, 18702.28]. The direct street search finds no road, cycleway or path across the water. Walking to the ferry takes the trip to about 96 minutes. Riding 1.13 km, parking, then walking 348 m to the same ferry brings the estimate to about 87 minutes. The crossing takes 62 minutes, plus an estimated 15 minutes of waiting. Both trips finish with the same 102 m walk to a shop. This ferry has no permission for bicycles aboard, and the planner cannot find a step-free connection between these points.
 
 ## Crossing a busy street
 
@@ -29,6 +55,12 @@ Use `route(world, start, end, {mode})` for a world query or `pathfind(roadGraph(
 
 The returned `p` array follows the travelled line. The `ways` list gives the identifiers used. The results include `metres`, estimated `seconds` and the two distances in `snap` from the original points to the network. Set `maxSnap` close to zero for an exact entrance check. A disconnected trip returns `null`.
 
+Use `planJourney(world, start, end, { access: 'walk' })` for trains and ferries or set `access` to `wheelchair` for step-free connections. Endpoints can be up to 64 km apart. The default search allows 1.5 km to and from the service, 1.9 km between services and an 80 m snap at the two map points. Adjust these limits with `maxAccess`, `maxTransfer` and `maxSnap`, up to 6 km. A missing boarding path cannot be replaced by snapping to another street.
+
+Pass `parkBike: true` to begin with a bicycle ride to a public stand. The first leg then has role `park`, followed by a walk to the boarding point. Set `maxCycle` to limit the combined approach to the first service. The default is 3 km. Set `maxWalk` to limit the part on foot from the stand, up to 1.4 km.
+
+The remaining `legs` alternate between paths and rides. Each ride includes the service ID, direction, stops, boarding and arrival points, and the expected wait in seconds. The total `seconds` already includes `wait`. An unreachable enquiry returns `null`. For a supplied network, `planServices` takes ordered line geometries, stops with cumulative distances in metres, intervals in seconds and a `connect` callback that returns an actual path. See the [transfer tests](../tests/journey.test.js) and [parking tests](../tests/cycle-transit.test.js) for examples of changed permissions and missing links.
+
 ```sh
-node --test tests/travel-modes.test.js tests/boarding-links.test.js tests/oneway-exits.test.js
+node --test tests/journey.test.js tests/passenger-services.test.js tests/travel-modes.test.js tests/boarding-links.test.js tests/oneway-exits.test.js
 ```

@@ -35,6 +35,11 @@
   <canvas id="map" aria-label="Procedural world map. Drag to move, use the wheel to zoom and click features to inspect." tabindex="0"></canvas>
   <canvas id="street-overlay" aria-hidden="true" hidden></canvas>
   <div id="progress" hidden></div>
+  <div id="map-job" class="floating" hidden>
+    <span id="job-status" role="status"></span>
+    <button id="stop-map" hidden>Stop drawing</button>
+    <button id="retry-map" class="accent" hidden>Retry map</button>
+  </div>
   <div id="tools" class="stack">
     <div class="floating">
       <button id="plus" data-icon="plus" aria-label="Zoom in" title="Zoom in (+)"></button>
@@ -150,6 +155,8 @@
     </div>
     <div id="description"></div>
     <button id="save" class="accent wide"><i data-icon="download"></i><span>Download</span></button>
+    <button id="cancel-export" class="wide" hidden>Cancel export</button>
+    <div id="export-status" role="status"></div>
     <details id="trail-editor">
       <summary>Trail packs · Elsewhere 3D</summary>
       <p>Centre the map on each stop, then add it here. Download your trail to keep it or play it in the same world in 3D.</p>
@@ -182,7 +189,7 @@
       <li>Open Places to explore regions or find nearby cafés, shops and services.</li>
       <li>Select a feature to inspect its tags or a river to follow it downstream.</li>
       <li>Press S to survey the map centre. Shift-click a point to inspect the ground there.</li>
-      <li>Press D and choose two points to plan a route. Switch between Drive and Walk to compare the same trip.</li>
+      <li>Press D and choose two points. Compare Drive, Walk, Cycle and Step-free, or choose Transit for public trains and ferries. Open the service list to find each platform and connecting walk.</li>
     </ul>
     <div class="eyebrow">Shortcuts</div>
     <div id="shortcuts"></div>
@@ -254,11 +261,24 @@
       <button data-travel="walk" aria-pressed="false"><i data-icon="walk"></i>Walk</button>
       <button data-travel="cycle" aria-pressed="false"><i data-icon="cycle"></i>Cycle</button>
       <button data-travel="wheelchair" aria-pressed="false"><i data-icon="wheelchair"></i>Step-free</button>
+      <button data-travel="transit" aria-pressed="false"><i data-icon="train"></i>Transit</button>
     </div>
     <span id="route-status" role="status" aria-live="polite"></span>
     <div id="route-actions">
       <button id="reset-route" aria-label="Start a new route" title="Start a new route" data-icon="reset" hidden></button>
       <button id="cancel-route" aria-label="Exit route mode" title="Exit route mode (Esc)" data-icon="x"></button>
+    </div>
+    <div id="journey-options" hidden>
+      <div class="journey-access">
+        <label><input type="checkbox" id="journey-level"> Step-free paths</label>
+        <label hidden><input type="checkbox" id="journey-bike"> Cycle to a stand</label>
+        <label hidden><input type="checkbox" id="journey-park"> Park and walk</label>
+      </div>
+      <button id="journey-toggle" aria-controls="journey-legs" aria-expanded="false" hidden></button>
+      <div id="journey-legs" hidden>
+        <ol></ol>
+        <div id="journey-wait"></div>
+      </div>
     </div>
   </div>
   <div id="notice" role="status" hidden></div>

@@ -135,7 +135,10 @@ const coreFiles = [
   'street-clearance',
   'street-life',
   'travel-modes',
-  'path'
+  'path',
+  'journey',
+  'cycle-parking',
+  'passenger-services'
 ];
 // A native import can work in tests while its module is absent from both
 // offline clients. Check dependencies before stripping the import lines.
@@ -171,6 +174,7 @@ const viewerApp = code('app/view-link.js') + '\n' + code('app/soundings.js') + '
   'survey',
   'aviation-panel',
   'street-panel',
+  'recovery',
   'viewer'
 ]
   .map(n => read('app/' + n + '.js'))

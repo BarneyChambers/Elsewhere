@@ -12,6 +12,9 @@ export { roadWidth, driveable, direction, approaches, lights, aspect } from './t
 export { streetPatch, streetTiles, StreetNetwork } from './traffic-network.js';
 export { StreetLife, streetStep, streetRadius } from './street-life.js';
 export { streetDemand } from './street-demand.js';
+export { planServices, serviceTime } from './journey.js';
+export { planJourney } from './passenger-services.js';
+export { parkingJourney } from './cycle-parking.js';
 export { validStreetSnapshot } from './street-archive.js';
 export { roadGraph, pathfind, route, toStreets } from './path.js';
 export { levelAt } from './topology.js';

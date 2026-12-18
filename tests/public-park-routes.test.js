@@ -76,8 +76,13 @@ test('no public gate is placed on a private, non-walkable or rail-blocked edge',
   const block = { id: 'test', kind: 'park', s: 1, c, axis, ps, A: 104 * 72, roads };
   const graph = corridorIndex([...roads, rail], pad(centerBox(c, 72), 5));
   const ways = develop(block, {}, graph, 13);
-  assert.deepEqual(
-    ways.map(f => f.p[0]),
-    [[-52, 0]]
-  );
+  const walk = ways.filter(f => f.id.startsWith('test/walk'));
+  assert.deepEqual(walk.map(f => f.p[0]), [[-52, 0]]);
+  // The stand shares this gate. Every other endpoint is in the park.
+  const rack = ways.find(f => f.bikeStand);
+  assert.equal(rack.bikeStand.street, roads[3].id);
+  const entry = ways.find(f => f.id === rack.id + '/entry');
+  assert.deepEqual(entry.p, [walk[0].p[0], rack.p[0]]);
+  for (const f of ways) for (const [x, y] of f.p)
+    assert.ok((Math.abs(x) < 52 && Math.abs(y) < 36) || (x === -52 && y === 0));
 });

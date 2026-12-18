@@ -70,7 +70,7 @@ const { chromium } = require('playwright');
         assert.ok(
           card.x >= 0 && card.y >= box.y && card.x + card.width <= width && card.y + card.height <= height
         );
-        for (const el of [btn('Walk'), btn('Drive'), btn('Cycle'), btn('Step-free'),
+        for (const el of [btn('Walk'), btn('Drive'), btn('Cycle'), btn('Step-free'), btn('Transit'),
           btn('Start a new route'), btn('Exit route mode'), status]) {
           const rect = await el.boundingBox();
           assert.ok(rect.x >= card.x && rect.x + rect.width <= card.x + card.width + 1);
@@ -128,6 +128,75 @@ const { chromium } = require('playwright');
     await waitFor(/by bicycle/);
     assert.match(await status.innerText(), /~1 min/);
     console.log('City', await status.innerText());
+    await page.goto('about:blank');
+    await page.goto(file + '#seed=Halcyon&x=1270&y=-140&z=13');
+    await page.locator('#map[aria-busy="false"]').waitFor();
+    const city = await map.boundingBox(), unit = 2 ** 13 / 100000;
+    await page.keyboard.press('d');
+    await btn('Transit').click();
+    await waitFor(/start walking/);
+    for (const [x,y] of [[2806.36,-1359.33],[-266.09,1082.74]])
+      await page.mouse.click(city.x+city.width/2+(x-1270)*unit,city.y+city.height/2+(y+140)*unit);
+    await status.filter({hasText:/by transit/}).waitFor({timeout:30000});
+    const change = btn('M1 → M5 · 1 change');
+    await change.focus();
+    await page.keyboard.press('Enter');
+    const list = page.locator('#journey-legs');
+    await list.waitFor();
+    const stops = list.getByRole('button');
+    assert.equal(await stops.count(),5);
+    assert.match(await stops.nth(1).innerText(),/M1 towards Coalview[\s\S]*platform 2[\s\S]*every 12 min/);
+    assert.match(await stops.nth(2).innerText(),/Change · Walk 1.75 km/);
+    assert.match(await stops.nth(3).innerText(),/M5 towards Southwall/);
+    assert.match(await list.innerText(),/12 min estimated wait included/);
+    await page.screenshot({path:path.join(target,'transit.png')});
+    await page.getByRole('checkbox',{name:'Cycle to a stand'}).check();
+    await status.filter({hasText:/by transit/}).waitFor({timeout:30000});
+    await change.click();
+    assert.equal(await stops.count(),6);
+    assert.match(await stops.first().innerText(),/Cycle .*park at Blackmill Avenue/);
+    assert.match(await stops.nth(1).innerText(),/Walk .* to Henheath/);
+    assert.match(await list.innerText(),/12 min estimated wait and 30 s to park included/);
+    await page.setViewportSize({width:320,height:680});
+    await page.locator('#map[aria-busy="false"]').waitFor();
+    assert.ok(await list.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    const card = await page.locator('#directions').boundingBox();
+    assert.ok(card.x>=0&&card.x+card.width<=320&&card.y+card.height<=680);
+    await page.screenshot({path:path.join(target,'transit-mobile.png')});
+    await stops.nth(2).click();
+    assert.ok(await list.isHidden());
+    assert.equal(await change.getAttribute('aria-expanded'),'false');
+    await btn('Start a new route').click();
+    await waitFor(/start cycling/);
+    await page.getByRole('checkbox',{name:'Cycle to a stand'}).uncheck();
+    await page.getByRole('checkbox',{name:'Step-free paths'}).check();
+    await waitFor(/start walking/);
+    await btn('Walk').click();
+    assert.ok(await page.locator('#journey-options').isHidden());
+    console.log('Transfer and platform controls checked.');
+    await page.setViewportSize({width:1040,height:740});
+    await page.goto('about:blank');
+    await page.goto(file + '#seed=Survey-db9ebe01&x=298917&y=-27541&z=15.5');
+    await page.locator('#map[aria-busy="false"]').waitFor();
+    const district = await map.boundingBox(), metres = 100000 / 2**15.5;
+    await page.keyboard.press('d');
+    await btn('Cycle').click();
+    await page.getByRole('checkbox',{name:'Park and walk'}).check();
+    assert.ok(await page.locator('#journey-level').isHidden());
+    for (const [x,y] of [[299556.08,-27560.83],[298268.72,-27592.02]])
+      await page.mouse.click(district.x+district.width/2+(x-298917)/metres,district.y+district.height/2+(y+27541)/metres);
+    await waitFor(/cycling and walking/);
+    const parking = page.getByRole('button',{name:/Rue de Châteaille · 1[34]\d m walk/});
+    await parking.click();
+    assert.equal(await stops.count(),2);
+    assert.match(await stops.first().innerText(),/Cycle 1.59 km and park at Rue de Châteaille/);
+    assert.match(await list.innerText(),/30 s to park included/);
+    await page.screenshot({path:path.join(target,'cycle-parking.png')});
+    await stops.first().click();
+    assert.ok(await list.isHidden());
+    await page.getByRole('checkbox',{name:'Park and walk'}).uncheck();
+    await waitFor(/by bicycle/);
+    console.log('Cycle to a public stand and continue on foot.');
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
