@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { World, roadGraph, pathfind, route, extract, toOSM } from '../src/index.js';
 import { centerBox, hits, dist, dot, sub, unit, key, intersection, contains } from '../src/math.js';
 import { transport } from '../src/network.js';
+import { motorwayNumber } from '../src/express.js';
 
 function angle(a, b, c) {
   return (Math.acos(Math.min(1, dot(unit(sub(b, a)), unit(sub(c, b))))) * 180) / Math.PI;
@@ -106,4 +107,74 @@ test('recomputing aligned roads does not reverse cached motorway gates', () => {
   w.routes.clear();
   assert.deepEqual(region(), initial);
   assert.equal(w.expressways.map.get(w.home.id), plan);
+});
+
+test('regional motorway numbering is unique across cell seams, all bearings and bypasses', () => {
+  const w = new World('Survey-30e5e8e6');
+  const town = (i, j) => ({ id: 'p0/' + i + '/' + j });
+  const codes = new Set();
+  for (let i = -5; i < 3; i++) for (let j = -2; j < 6; j++) {
+    for (let x = 0; x <= 3; x++) for (let y = x ? -3 : 0; y <= 3; y++) {
+      const from = town(i, j), to = town(i + x, j + y);
+      const number = motorwayNumber(w, from, to);
+      assert.equal(number, motorwayNumber(w, to, from));
+      assert.ok(Number.isInteger(number) && number > 0 && !codes.has(number));
+      codes.add(number);
+    }
+  }
+  assert.equal(codes.size, 64 * 25);
+  const bay = { id: 'bay' };
+  assert.ok(!codes.has(motorwayNumber(w, bay)));
+  for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) {
+    const number = motorwayNumber(w, town(i, j), bay);
+    assert.equal(number, motorwayNumber(w, bay, town(i, j)));
+    assert.ok(Number.isInteger(number) && !codes.has(number));
+    codes.add(number);
+  }
+});
+
+test('regional references survive independent detailed crops, ramps, structures and XML', () => {
+  for (const [seed, p] of [
+    ['Survey-30e5e8e6', [-47318, -159873]],
+    ['Survey-b17ea58a', [3346, -11523]]
+  ]) {
+    const w = new World(seed);
+    const b = centerBox(p, 117000, 75000);
+    const motor = fs => fs.filter(f => f.tags.highway === 'motorway');
+    const roads = motor(w.query(b, 9));
+    const refs = new Map();
+    for (const f of roads) {
+      const route = f.id.split(':')[0];
+      if (!refs.has(route)) refs.set(route, f.tags.ref);
+      assert.equal(f.tags.ref, refs.get(route));
+    }
+    assert.ok(refs.size > 6);
+    assert.equal(new Set(refs.values()).size, refs.size);
+    if (seed === 'Survey-30e5e8e6') {
+      assert.equal(refs.get('p0/1/-2~p0/2/-2'), 'A82');
+      assert.equal(refs.get('p0/-2/-3~p0/-3/-4'), 'A56');
+    }
+    const corridors = seed === 'Survey-30e5e8e6'
+      ? ['p0/-1/-4~p0/0/-3', 'p0/1/-2~p0/2/-2', 'p0/-2/-3~p0/-3/-4', 'p0/0/-2~p0/0/-3']
+      : ['p0/0/0/bypass'];
+    const cold = new World(seed);
+    for (const id of corridors.reverse()) {
+      const road = roads.find(f => f.id.split(':')[0] === id);
+      assert.ok(road, id);
+      const crop = centerBox(road.p[Math.floor(road.p.length / 2)], 48);
+      for (const world of [cold, w]) {
+        const pieces = motor(world.query(crop, 17, { roadsOnly: true })).filter(f => f.id.startsWith(id));
+        assert.ok(pieces.length, id);
+        for (const piece of pieces) assert.equal(piece.tags.ref, refs.get(id));
+      }
+      const xml = toOSM(extract(w, crop));
+      assert.ok(xml.includes('k="ref" v="' + refs.get(id) + '"'), id);
+    }
+    const fresh = transport(cold, b, 0, false);
+    for (const f of fresh) {
+      if (f.tags.highway === 'motorway' && refs.has(f.id)) assert.equal(f.tags.ref, refs.get(f.id));
+      if (f.tags.highway === 'motorway_link' && f.tags['destination:ref'])
+        assert.ok(motor(fresh).some(r => r.tags.ref === f.tags['destination:ref']), f.id);
+    }
+  }
 });

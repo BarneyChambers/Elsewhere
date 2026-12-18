@@ -80,7 +80,7 @@ import { townMargin } from './fringe.js';
 import { planTown } from './city.js';
 import { corridorIndex, reserveCorridors, develop, zone, roadsideZones } from './blocks.js';
 import { countryside, cultivatedLand, mayReachFarm, woodlandClearings } from './country.js';
-import { splitBridges, lakesideStreets, physicalMainlines } from './topology.js';
+import { splitBridges, lakesideStreets, physicalMainlines, mainlineTurnouts } from './topology.js';
 import {
   streetDetails,
   busPlatforms,
@@ -1144,6 +1144,8 @@ export class World {
       const motorways = trunks.filter(f => f.tags.highway === 'motorway').flatMap(sections);
       cut = splitBridges(ways, ponds.length ? waters.concat(ponds) : waters, pad(b, 9200), motorways);
       signed = townSpeeds(this, ways, cut, towns);
+      if (z >= 14 && !opts.roadsOnly)
+        for (const marker of mainlineTurnouts(signed)) append(marker);
       if (detailed) {
         cut = cut.map(streetFrontage);
         // Keep each original way in the main corridor index. A farm's

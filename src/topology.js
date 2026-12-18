@@ -142,6 +142,40 @@ export function physicalMainlines(lines) {
   return out.concat(shared);
 }
 
+// Work from physical rails *after* grading and bridge cuts. Only a shared
+// approach with distinct continuations of its own services can be a turnout.
+// Neither a crossing nor multiple route memberships on one track suffice.
+export function mainlineTurnouts(ways) {
+  const ends = new Map();
+  for (const f of ways) {
+    const t = f.tags;
+    if (t.railway !== 'rail' || t.usage !== 'main' || t.bridge || t.tunnel || Number(t.layer || 0)) continue;
+    const lines = f.railwayLines?.map(l => l.id) || [f.parent || (f.source || f.id).split(':')[0]];
+    for (const [p, next] of [[f.p[0], f.p[1]], [f.p.at(-1), f.p.at(-2)]]) {
+      if (!next || key(p) === key(next)) continue;
+      const id = key(p) + '/' + (t.gauge || '1435');
+      if (!ends.has(id)) ends.set(id, []);
+      ends.get(id).push({ p, lines, to: key(next), next });
+    }
+  }
+  const markers = [];
+  for (const [id, arms] of ends) {
+    if (arms.length < 3) continue;
+    for (const lead of arms) {
+      const members = new Set(lead.lines);
+      if (members.size < 2) continue;
+      const exits = arms.filter(a => a.to !== lead.to && a.lines.some(l => members.has(l)));
+      if (new Set(exits.map(a => a.to)).size < 2) continue;
+      const lines = [...new Set(exits.flatMap(a => a.lines).filter(l => members.has(l)))].sort();
+      if (lines.length < 2) continue;
+      const approach = unit(sub(lead.next, lead.p));
+      markers.push(point('rail/switch/' + id, lead.p, { railway: 'switch' }, { mainline: lines, approach }));
+      break;
+    }
+  }
+  return markers;
+}
+
 // The generated subway references identify independent tunnel services.
 // Clipped sections and station nodes retain the same service reference.
 // A layer orders paint. Only a deliberately surveyed level separates

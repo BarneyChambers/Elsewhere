@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { World, extract, toOSM } from '../src/index.js';
 import { centerBox, key, dist, line, length } from '../src/math.js';
-import { physicalMainlines } from '../src/topology.js';
+import { physicalMainlines, mainlineTurnouts } from '../src/topology.js';
 
 const center = [-15132374.62, 9201267.05],
   seed = 'Survey-278a9113';
@@ -166,6 +166,14 @@ test('a multi-segment station lead is shared once while other layers and neighbo
   const byId = items => new Map(items.map(f => [f.id, f]));
   assert.deepEqual(byId(fs), byId(physicalMainlines([a, b])));
   assert.equal(verifyUnique(fs), 4);
+  const [turnout] = mainlineTurnouts(fs);
+  assert.deepEqual(turnout.p, [[160, 0]]);
+  assert.deepEqual(turnout.mainline, ['first', 'second']);
+  assert.deepEqual(mainlineTurnouts(physicalMainlines([a, { ...a, id: 'same' }])), []);
+  assert.deepEqual(mainlineTurnouts([a, b]), []);
+  for (const tags of [{ layer: '1', bridge: 'yes' }, { tunnel: 'yes' }, { gauge: '1000' }])
+    assert.deepEqual(mainlineTurnouts(fs.map(f => f.id === 'second' ? { ...f, tags: { ...f.tags, ...tags } } : f)), []);
+
   assert.equal(physicalMainlines([a, { ...a, id: 'same' }]).length, 1);
   for (const t of [
     { bridge: 'yes', layer: '1' },
@@ -182,4 +190,37 @@ test('a multi-segment station lead is shared once while other layers and neighbo
     tags
   );
   assert.deepEqual(physicalMainlines([a, near]), [a, near]);
+});
+
+test('mainline switches share one XML node with each branch in full and narrow surveys', () => {
+  for (const [name, p, count, branches] of [
+    ['Survey-f1e9cef3', [11142601, 3132610], 1, 3],
+    [seed, center, 2, 2]
+  ]) {
+    const w = new World(name);
+    const features = w.query(centerBox(p, 500), 18);
+    const switches = features.filter(f => f.tags.railway === 'switch');
+    assert.equal(switches.length, count);
+    verifyUnique(features);
+    for (const marker of switches) {
+      const at = marker.p[0];
+      assert.equal(marker.mainline.length, branches);
+      const arms = tracks(features).filter(f => f.p.some(q => key(q) === key(at)));
+      assert.equal(arms.length, branches + 1);
+      assert.equal(arms.filter(f => f.railwayLines).length, 1);
+      const crop = centerBox(at, 6);
+      const local = new World(name).query(crop, 19);
+      assert.deepEqual(local.find(f => f.id === marker.id), marker);
+      const xml = toOSM(extract(w, crop));
+      const nodes = xml.split('\n').filter(s => s.includes('k="railway" v="switch"'));
+      assert.equal(nodes.length, 1);
+      const node = nodes[0].match(/<node id="(\d+)"/)[1];
+      const ways = xml.split('\n').filter(s => s.includes('k="railway" v="rail"'));
+      assert.equal(ways.filter(s => s.includes('<nd ref="' + node + '"')).length, branches + 1);
+      const routes = xml.split('\n').filter(s => s.includes('k="route" v="railway"'));
+      assert.equal(routes.length, branches);
+      for (const arm of arms)
+        if (arm.tags.name) assert.ok(routes.some(s => s.includes(arm.tags.name)));
+    }
+  }
 });

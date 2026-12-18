@@ -1,6 +1,6 @@
 import { depositAt } from './sediment.js';
 import { reclaimedAt } from './lowlands.js';
-import { motorwayLayout, motorwayFork, terminalBend, motorwayTerminal } from './express.js';
+import { motorwayNumber, motorwayLayout, motorwayFork, terminalBend, motorwayTerminal } from './express.js';
 import { Heap } from './path.js';
 import { climatePoint } from './relief.js';
 import { segments } from './topology.js';
@@ -464,11 +464,14 @@ function curveRoad(a, b, s, scale, fast) {
 // Across sparsely inhabited ground, retain relative-neighbourhood edges too.
 // The lens between two towns must be empty. This test needs only a bounded
 // halo: a witness cannot be farther from either endpoint than the edge length.
-function edgesNear(w, b, t) {
+function edgesNear(w, b, t, expressOnly = false) {
   const d = pitches[t],
     gap = [3.48, 4.15, 5.76][t] * d;
   const buffer = Math.max(0.52 * d, 0.095 * gap + 2230);
-  const sites = findSites(w, pad(b, gap + buffer), t),
+  // A fast link must qualify on a short Delaunay triangle. Its empty
+  // circumdisk is at most 2.108 pitches wide. The general graph also
+  // needs the much larger search lens for isolated rural settlements.
+  const sites = findSites(w, pad(b, expressOnly ? 2.12 * d : gap + buffer), t),
     out = new Map(),
     sparse = new Map();
   if (sites.length < 2) return [];
@@ -507,7 +510,7 @@ function edgesNear(w, b, t) {
     consider(B, C, short, a > Math.max(c, bb) * 1.045);
     consider(C, A, short, bb > Math.max(a, c) * 1.045);
   }
-  if (out.size === sparse.size) return [...out.values()];
+  if (expressOnly || out.size === sparse.size) return [...out.values()];
   const nearby = new Grid(d * 1.55);
   for (const q of sites) nearby.add([q.p[0], q.p[1], q.p[0], q.p[1]], q);
   for (const [id, edge] of sparse) {
@@ -526,24 +529,61 @@ function edgesNear(w, b, t) {
   }
   return [...out.values()];
 }
-// Determine incident links in a fixed neighbourhood. A viewport that sees
-// just one exit must agree with one which sees the whole metropolitan area.
+// Preserve established numbers. When two nearby motorways claim the
+// same shield the larger population keeps it. Apply the rule to original
+// proposals only. Results never depend on which sector was requested first.
+const referenceReach = 3.5 * pitches[0];
+function motorwayReferences(w, plans, links) {
+  const proposed = new Map();
+  function register(x, y, number) {
+    const ref = languageRoads(x.l, profiles).motor + number;
+    if (!proposed.has(ref)) proposed.set(ref, []);
+    proposed.get(ref).push({
+      x, y, number, id: x.id + '~' + y.id,
+      p: lerp(x.p, y.p, 0.5), population: x.population + y.population
+    });
+  }
+  // Intercity routes use the third draw, after road and rail eligibility.
+  for (const { x, y, s } of links) register(x, y, 1 + Math.floor(roll(s, 3) * 99));
+  for (const { town, neighbours } of plans.values()) {
+    if (town.metro && neighbours.length > 1)
+      register(town, town, 11 + Math.floor(roll(town.s + 9727, 7) * 79));
+  }
+  for (const group of proposed.values()) {
+    for (const f of group) {
+      const change = group.some(g =>
+        (g.population > f.population || (g.population === f.population && g.id < f.id)) &&
+        dist2(g.p, f.p) < referenceReach ** 2
+      );
+      plans.get(f.x.id).numbers.set(f.y.id, change ? motorwayNumber(w, f.x, f.y) : f.number);
+    }
+  }
+}
+
+// Include the full competition radius around each possible midpoint, even
+// for a link that leaves a planning block immediately after its first town.
 function expressPlan(w, town) {
-  // Gather the incident edges once for a group of towns. A short road
-  // crop must distinguish a two-arm terminal from an unseen third arm.
   const span = 4 * pitches[0],
-    x = Math.floor(town.p[0] / span),
-    y = Math.floor(town.p[1] / span);
+    x = Math.round(town.p[0] / span),
+    y = Math.round(town.p[1] / span);
   const plans = w.expressways.get('terminals/' + x + '/' + y, () => {
-    const adjacency = new Map();
+    const adjacency = new Map(), links = [];
     const visit = (a, b) => {
-      if (!adjacency.has(a.id)) adjacency.set(a.id, { neighbours: [], gates: new Map() });
+      if (!adjacency.has(a.id))
+        adjacency.set(a.id, { town: a, neighbours: [], gates: new Map(), numbers: new Map() });
       adjacency.get(a.id).neighbours.push(b);
     };
-    for (const e of edgesNear(w, [x * span, y * span, (x + 1) * span, (y + 1) * span], 0)) {
+    const block = centerBox([x * span, y * span], span / 2 + referenceReach + pitches[0]);
+    for (const e of edgesNear(w, block, 0, true)) {
       if (e.ruralLink || roll(e.s, 1) >= 0.49) continue;
       visit(e.x, e.y);
       visit(e.y, e.x);
+      links.push(e);
+    }
+    motorwayReferences(w, adjacency, links);
+    for (const [id, plan] of adjacency) {
+      const [i, j] = plan.town.p;
+      if (Math.round(i / span) !== x || Math.round(j / span) !== y) adjacency.delete(id);
     }
     return adjacency;
   });
@@ -551,7 +591,9 @@ function expressPlan(w, town) {
   if (town.metro && plan && plan.neighbours.length > 1)
     return w.expressways.get(town.id, () => {
       plan.neighbours.sort((a, b) => (a.id < b.id ? -1 : 1));
-      return motorwayLayout(w, town, plan.neighbours, curveRoad) || plan;
+      const layout = motorwayLayout(w, town, plan.neighbours, curveRoad, plan.numbers.get(town.id));
+      if (layout) layout.numbers = plan.numbers;
+      return layout || plan;
     });
   return plan;
 }
@@ -712,7 +754,12 @@ function routePair(w, { id, x, y, s, ruralLink = false }, t, includeRail) {
     t === 2 ? (w, ps, path) => clearAscent(w, id, ps, path) : null
   );
   if (!path) return [];
-  const ref = (isFast ? pr.motor : pr.road) + rnd.int(1, t === 0 ? 99 : t === 1 ? 499 : 998);
+  // Hindi village approaches carry a district number. Preserve the
+  // historical numeric suffix, street name and through-road hierarchy.
+  const prefix = type === 'tertiary' && languages[x.l].code === 'hi' ? 'MDR ' : pr.road;
+  const ref = isFast
+    ? pr.motor + (first?.numbers.get(y.id) ?? motorwayNumber(w, x, y))
+    : prefix + rnd.int(1, t === 0 ? 99 : t === 1 ? 499 : 998);
   const tags = {
     highway: type,
     surface: 'asphalt',

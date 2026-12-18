@@ -34,6 +34,33 @@ import { staysDry } from './alignment.js';
 import { profiles, streetName } from './names.js';
 import { languageRoads } from './languages.js';
 
+// For duplicate numbers, a grid cell owns its bypass and links east or due
+// south of it. Number the half-rings of offsets from nearest to farthest.
+// Two distinct links can repeat only after *both* endpoint cells shift by
+// a multiple of eight pitches (427 km). This needs no viewport registry.
+export function motorwayNumber(w, from, to = from) {
+  // The single bay metropolis is not on the grid. Its arms span
+  // fewer than four pitches, so reserve one additional band for it.
+  if (from.id === 'bay' || to.id === 'bay') {
+    if (from === to) return 2000;
+    const [, i, j] = (from.id === 'bay' ? to : from).id.split('/').map(Number);
+    return 1900 + (i & 7) + 8 * (j & 7);
+  }
+  let [, x, y] = from.id.split('/').map(Number);
+  let [, a, b] = to.id.split('/').map(Number);
+  if (a < x || (a === x && b < y)) [x, y, a, b] = [a, b, x, y];
+  const dx = a - x, dy = b - y, r = Math.max(dx, Math.abs(dy));
+  // One bypass, then 4, 8, 12... possible undirected edges per ring.
+  let slot = 0;
+  if (r) {
+    const offset = dx === r ? 2 * r + 1 - dy : dy > 0 ? dx + 1 : 4 * r + 1 - dx;
+    slot = 2 * r * (r - 1) + offset;
+  }
+  // Shuffle within bands only. The odd multiplier is coprime to 320.
+  const code = (x & 7) + 8 * (y & 7) + 64 * slot;
+  return 100 + 320 * Math.floor(code / 320) + ((137 * code + (w.s >>> 0)) % 320);
+}
+
 function incidentFrame(t, neighbours) {
   const directions = neighbours.map(other => unit(sub(other.p, t.p)));
   let spread = 2,
@@ -150,7 +177,7 @@ function rampLine(id, tip, foot, mid, exit, ref, destination) {
   return line(id, p, tags, { tier: 1 });
 }
 
-export function motorwayLayout(w, t, others, curve) {
+export function motorwayLayout(w, t, others, curve, number) {
   if (!t.metro || others.length < 2) return;
   const frame = incidentFrame(t, others);
   if (!frame) return;
@@ -193,7 +220,8 @@ export function motorwayLayout(w, t, others, curve) {
   }
   const id = t.id + '/bypass',
     pr = languageRoads(t.l, profiles),
-    ref = pr.motor + r.int(11, 89);
+    ref = pr.motor + number;
+  r(); // Keep junction positions independent of the numbering change.
   const roads = [],
     junctions = [],
     used = new Set(),
