@@ -114,6 +114,7 @@ const coreFiles = [
   'interchange',
   'detail',
   'search',
+  'boarding',
   'aviation',
   'airstrips',
   'commercial',

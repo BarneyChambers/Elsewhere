@@ -299,6 +299,12 @@ function showAirport(site) {
       row('Terminal', layout + ' · ' + a.gates + (a.gates === 1 ? ' gate' : ' gates'));
     }
   }
+  if (hall?.bridges || hall?.transfers) {
+    const routes = [];
+    if (hall.bridges) routes.push(hall.bridges + (hall.bridges === 1 ? ' jet bridge' : ' jet bridges'));
+    if (hall.transfers) routes.push(hall.transfers + (hall.transfers === 1 ? ' apron transfer' : ' apron transfers'));
+    row('Controlled boarding', routes.join(' · '));
+  }
   const parts = [];
   for (const [n, text] of [
     [a.stands, 'stand'],

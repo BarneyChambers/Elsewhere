@@ -47,7 +47,7 @@ test('each taxiway occupies its own strip and every stand and runway connects to
     const w = new World(runways === 2 ? 'Survey-60582809' : 'Survey-fc3c2768');
     const bank = runways === 2 ? w.startingFacilities() : facilitiesIn(w, [246000, -5500, 264000, 6000]);
     const airport = bank.find(f => f.terminal);
-    const ways = f => f.kind === 'line' && f.tags.aeroway && f.id.startsWith(airport.id + '/');
+    const ways = f => f.kind === 'line' && !f.boardingPath && f.tags.aeroway && f.id.startsWith(airport.id + '/');
     assertDistinct(airport.features.filter(ways));
     const exported = extract(w, pad(airport.box, 10), { zoom: 16 }).features.filter(ways);
     assertDistinct(exported);
@@ -70,7 +70,7 @@ for (const [seed, runways] of [
     const apron = raw.find(f => f.tags.aeroway === 'apron');
     assert.ok(apron.p.every(q => contains(q, site.zone.p)));
     const buildings = raw.filter(f => f.tags.building);
-    const ways = f => f.kind === 'line' && f.tags.aeroway && f.id.startsWith(site.id + '/');
+    const ways = f => f.kind === 'line' && !f.boardingPath && f.tags.aeroway && f.id.startsWith(site.id + '/');
     for (const fs of [raw, data.features]) {
       assertDistinct(fs.filter(ways));
       assertReachable(fs.filter(ways), runways);

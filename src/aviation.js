@@ -1,6 +1,7 @@
 // Airline catchments and flying fields use complete hosts and their actual
 // transport. An unloaded neighbouring chunk must never change this decision.
 import { centerBox, dist, dist2, hash, hits, inside, polygon, roll, segDist2 } from './math.js';
+import { boardingConnections } from './boarding.js';
 import { labelled, languages, placePhrase } from './languages.js';
 
 function airLinkNear(f, p, radius) {
@@ -437,6 +438,7 @@ export function completeAviation(site, plan, spec, drive = null, walk = null, de
     }
   };
   aviation.terminals = passengerTerminals(site, spec, aviation.arrival, destinations, opening);
+  boardingConnections(site, aviation);
   site.aviation = site.zone.aviation = aviation;
   for (const f of [...site.features, ...site.roads]) f.airportId = site.id;
   return site;

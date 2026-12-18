@@ -82,6 +82,10 @@ export function clipFeatures(features, b) {
         const piece = line(f.id + (i ? '#' + i : ''), ps, f.tags, f.site ? { site: f.site } : undefined);
         if (f.airportId) piece.airportId = f.airportId;
         if (f.terminalId) piece.terminalId = f.terminalId;
+        if (f.boardingPath) {
+          const { gateId, standId, boardingId, headId, boardingPath } = f;
+          Object.assign(piece, { gateId, standId, boardingId, headId, boardingPath });
+        }
         if (f.railwayLines) piece.railwayLines = f.railwayLines;
         if (f.structure) piece.structure = f.structure;
         if (f.stratum) piece.stratum = f.stratum;
@@ -139,7 +143,7 @@ function attachEntrances(fs) {
     const id = f.tags.entrance
       ? (f.entranceFor ?? f.id.slice(0, -5))
       : f.tags.aeroway === 'gate'
-        ? f.id.split('/gate')[0] + '/terminal'
+        ? (f.terminalId ?? f.id.split('/gate')[0] + '/terminal')
         : null;
     if (!id) continue;
     if (!doors.has(id)) doors.set(id, []);

@@ -167,7 +167,7 @@ export function inspectAirport(world, site, deep = false) {
   if (!contains(p, zone.p)) report('centre outside zone');
   const buildings = features.filter(f => f.tags.building);
   const fields = features.filter(f => f.surface === 'infield');
-  const ways = features.filter(f => f.kind === 'line' && f.tags.aeroway);
+  const ways = features.filter(f => f.kind === 'line' && f.tags.aeroway && !f.boardingPath);
   const runways = ways.filter(f => f.tags.aeroway === 'runway');
   if (runways.length !== a.runways) report('runway count');
   if (new Set(runways.map(f => f.tags.ref)).size !== runways.length) report('duplicate runway labels');
@@ -184,6 +184,17 @@ export function inspectAirport(world, site, deep = false) {
     for (const other of buildings.slice(i + 1))
       if (overlaps(wall.p, other.p)) report('overlapping buildings', wall.id + ' × ' + other.id);
     for (const f of roads) if (edges(f).some(edge => enters(edge, wall.p))) report('road inside building', f.id);
+  }
+  const index = new Map(features.map(f => [f.id, f]));
+  for (const path of features.filter(f => f.boardingPath)) {
+    const exit = index.get(path.gateId), head = index.get(path.headId), stand = index.get(path.standId);
+    if (
+      exit?.tags.entrance !== 'exit' || !head || stand?.tags.aeroway !== 'parking_position' ||
+      path.tags.access !== 'private' || exit.standId !== stand.id ||
+      [exit, head, stand].some(f => f.boardingId !== path.id || f.terminalId !== path.terminalId) ||
+      dist(exit.p[0], path.p[0]) > 0.001 || dist(head.p[0], path.p.at(-1)) > 0.001 ||
+      ways.some(f => edges(f).some(([a, b]) => edges(path).some(([u, v]) => intersection(a, b, u, v))))
+    ) report('invalid boarding route', path.id);
   }
   airborneNetwork(ways, buildings, fields, roads, report);
   let terrainSamples = 0,

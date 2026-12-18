@@ -14,6 +14,8 @@ For a terrain change, check the surface and any structures above or below it. Fo
 
 The [rolling lowlands and road profiles](../docs/Elevations.md) apply across districts. The 3D terrain grid and the atlas raster both sample [the same hillside field](../src/countryside.js).
 
+For [controlled boarding](../src/boarding.js), compare the two **Survey-401e579a** terminals with the small **Halcyon** field near [330001, 38288]. Follow each gate to the private transfer point in [the atlas](../tests/boarding.test.js) and [3D](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/airfields.test.mjs). The public walking route ends at the terminal entrance.
+
 For ordinary streets and homes, follow [architectural generation](../architecture/Architecture.md) from the [lot rules](../src/fabric.js) into [building geometry](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/buildings.js). Compare the [atlas checks](../tests/fabric.test.js) with the [3D seed renders](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/architecture-integration.test.mjs).
 
 Surface transport uses [regional road numbers](../src/express.js) and [local road classes](../src/network.js). [Mainline turnouts](../src/topology.js) share the physical node with every branch and keep the diverging service IDs. The [rail export checks](../tests/shared-mainlines.test.js) verify these connections in small crops.

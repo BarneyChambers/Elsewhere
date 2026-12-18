@@ -1049,10 +1049,20 @@ export function renderMap(ctx, features, camera, opts = {}) {
     if (cls === 'building' && airways.length) {
       ctx.save();
       ctx.lineCap = 'butt';
-      for (const kind of ['taxiway', 'runway', 'parking_position'])
+      for (const kind of ['taxiway', 'runway', 'parking_position', 'jet_bridge'])
         for (const f of airways) {
           if (paintAirLink(f, kind, px, z, stroke)) continue;
           const width = Math.max(kind === 'runway' ? 1.48 : 0.72, px * Number(f.tags.width || 1.2));
+          if (kind === 'jet_bridge') {
+            stroke([f], '#526b75', width + 1.4);
+            stroke([f], '#ebf4f6', width);
+            const [x, y] = project(f.p.at(-1));
+            ctx.beginPath();
+            ctx.arc(x, y, Math.max(1.5, px * 2.3), 0, 2 * Math.PI);
+            ctx.fillStyle = '#526b75';
+            ctx.fill();
+            continue;
+          }
           if (kind === 'parking_position') {
             stroke([f], '#af9362', Math.max(0.7, px * 0.54));
             continue;
