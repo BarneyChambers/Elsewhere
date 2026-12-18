@@ -58,7 +58,7 @@ function canyonEase(t) {
 // Index stations in a local downstream frame. A gorge is accepted only
 // where the reach stays single-valued in this frame, without a meander
 // cutting back across one of its own terraces.
-function gorgeFrame(w, cell) {
+function* gorgeFrames(w, cell) {
   const box = centerBox(cell.p, 5300);
   const candidates = rivers(w, box, 10).filter(
     f => f.kind === 'line' && f.id.startsWith('river/') && f.width >= 14 && !f.tags.intermittent
@@ -110,7 +110,7 @@ function gorgeFrame(w, cell) {
     if (!valid || knots[0].s > -half || knots.at(-1).s < half) continue;
     const centre = knots.find(q => q.s === 0);
     if (!centre || basinTerrain(w, ...p).water !== 'river') continue;
-    return {
+    yield {
       p,
       u,
       v,
@@ -124,7 +124,6 @@ function gorgeFrame(w, cell) {
       depth: Math.round(242 + roll(cell.seed, 7) * 187)
     };
   }
-  return null;
 }
 
 function slotFrame(w, cell) {
@@ -163,8 +162,16 @@ function canyonSurvey(w, cell) {
     slot = cell.kind === 'slot';
   if (continentalField(w, ...cell.p) < 0.07 || a.height < 120 || a.heat < 0.06 || (slot && a.wet > 0.61))
     return null;
-  const frame = slot ? slotFrame(w, cell) : gorgeFrame(w, cell);
-  if (!frame) return null;
+  // A wider river can fail the clearance survey at a confluence. Check
+  // the remaining reaches in the same order before abandoning the cell.
+  for (const frame of slot ? [slotFrame(w, cell)] : gorgeFrames(w, cell)) {
+    if (!frame) continue;
+    const site = clearCanyon(w, cell, frame, slot);
+    if (site) return site;
+  }
+  return null;
+}
+function clearCanyon(w, cell, frame, slot) {
   const { p } = frame,
     radius = slot ? 680 : 3380;
   const box = centerBox(p, radius);

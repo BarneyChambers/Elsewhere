@@ -1610,6 +1610,11 @@ body.clean #scale {
   color: #196579;
   font-weight: 600;
 }
+#trace-spill {
+  margin-bottom: 5px;
+  color: #7b3412;
+  background: #fdf3e7;
+}
 #trace-nodes {
   display: flex;
   gap: 6px;

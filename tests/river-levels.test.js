@@ -9,7 +9,11 @@ test('every complete mountain reach in the survey descends from source to outlet
     m = metersPerPixel(z);
   const b = centerBox([-1360934, 3180816], 640 * m, 377.5 * m);
   const reaches = w.riversIn(b, z).filter(f => f.tags.waterway && inside(f.p[0], b) && inside(f.p.at(-1), b));
-  assert.equal(reaches.length, 77);
+  // The new survey retains all 77 original sections. Check each of the
+  // six additional channels as well as the complete count.
+  assert.equal(reaches.length, 83);
+  for (const id of ['172/-106', '172/-104', '179/-99', '174/-97', '176/-97', '176/-95'])
+    assert.ok(reaches.some(f => f.id === 'river/' + id), id);
   for (const reach of reaches) {
     let last = Infinity;
     for (const p of reach.p) {

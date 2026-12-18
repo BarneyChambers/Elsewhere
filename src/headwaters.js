@@ -1,7 +1,7 @@
 // Fine mountain catchments. The coarse river graph supplies actual outlet
 // vertices. A shared, perturbed triangular mesh supplies upslope area. A
 // least-cost flood grows from the outlets, then runoff accumulates in reverse.
-import { dist, dist2, gridHash, roll, mix, clamp, centerBox, bounds, Grid, line, lerp, point } from './math.js';
+import { dist, dist2, gridHash, roll, mix, clamp, centerBox, bounds, Grid, line, lerp, point, intersection } from './math.js';
 import { Heap } from './path.js';
 import { climatePoint, passHeight, cascadeName } from './relief.js';
 import { parentMaterial, permeability } from './material.js';
@@ -21,6 +21,29 @@ const offsets = [
   [0, 1],
   [1, 1]
 ];
+// A long edge of the perturbed mesh can straddle a river with one
+// endpoint just beyond the ordinary mouth search. If its route would
+// cross the trunk to join a mouth on the far bank, drain to the nearest
+// surveyed vertex at the crossing before accumulating any runoff.
+function oppositeBank(from, next) {
+  const root = next.to;
+  if (!root.id) return null;
+  const path = root.channel;
+  for (const step of [-1, 1]) {
+    for (let i = root.k, j = i + step; j >= 0 && j <= root.last; i = j, j += step) {
+      const a = path[i].p, b = path[j].p;
+      if (dist2(next.p, a) > (pitch * 1.6) ** 2) break;
+      const hit = intersection(from.p, next.p, a, b);
+      if (!hit) continue;
+      const k = clamp(hit.u < 0.5 ? i : j, 1, root.last - 1);
+      const q = path[k];
+      if (from.h < q.elevation + 1) return null;
+      return { ...root, k, p: q.p, z: q.elevation, width: q.width };
+    }
+  }
+  return null;
+}
+
 function tributaryMesh(w, n, peers, sources, lakes) {
   const mouthRadius = pitch * 1.12;
   const outlets = new Grid(650);
@@ -59,7 +82,7 @@ function tributaryMesh(w, n, peers, sources, lakes) {
     for (let i = 0; i < r.points.length; i++) {
       const a = r.points[i];
       if (dist2(a.p, n.p) >= (radius + mouthRadius) ** 2) continue;
-      const o = { p: a.p, z: a.elevation, id: r.id, k: i, last: r.points.length - 1, width: a.width };
+      const o = { p: a.p, z: a.elevation, id: r.id, k: i, last: r.points.length - 1, width: a.width, channel: r.points };
       outlets.add(centerBox(a.p, mouthRadius), o);
       const j0 = Math.max(y0 + 1, Math.ceil((o.p[1] - mouthRadius) / rowStep - 0.19));
       const j1 = Math.min(y1 - 1, Math.floor((o.p[1] + mouthRadius) / rowStep + 0.19));
@@ -116,10 +139,13 @@ function tributaryMesh(w, n, peers, sources, lakes) {
       const price = length * (1 + 0.38 * roll(v.s, 5)) + reverse * (8 + reverse * 0.38);
       const cost = q.cost + price;
       if (cost >= v.cost) continue;
-      v.to = q;
-      v.z = Math.max(q.z + length * 0.001, Math.min(v.h - 17, q.z + length * 0.34));
-      v.cost = cost;
-      flood.put(v, cost);
+      const direct = oppositeBank(v, q);
+      const target = direct || q;
+      const run = direct ? dist(v.p, target.p) : length;
+      v.to = target;
+      v.z = Math.max(target.z + run * 0.001, Math.min(v.h - 17, target.z + run * 0.34));
+      v.cost = direct ? run : cost;
+      flood.put(v, v.cost);
     }
   }
   return ordered;

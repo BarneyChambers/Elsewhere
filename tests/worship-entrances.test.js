@@ -109,11 +109,13 @@ test('a place of worship without a public frontage has no invented approach', ()
 
 test('a customer can walk around the church from the aisle to the door without crossing the nave', () => {
   const w = new World('Survey-92ebb5fd'),
-    id = 'bay/ward/du~bbaaaab',
-    box = centerBox([7410.732, 350807.088], 120),
+    id = 'bay/ward/c2~aabbbaaba',
+    box = centerBox([7392.003, 349957.284], 120),
     fs = w.query(box, 19);
   const find = suffix => fs.find(f => f.id === id + suffix);
   const walk = find('/parking-walk'), hall = find('/main');
+  assert.equal(hall.tags.building, 'church');
+  assert.ok(walk.p.length >= 4);
   const start = find('/yard/aisle').p.at(-1), door = find('/main/door').p[0];
   assert.equal(walk.tags.access, 'customers');
   assert.equal(walk.tags.vehicle, 'no');

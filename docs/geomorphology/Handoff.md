@@ -1,6 +1,6 @@
 # Terra Omnia handoff
 
-**Current work.** The Halcyon rockslide now spreads into overlapping lobes and shares a settled deposit with the map, profiles, rock contacts and terrain mesh. The four closed basins share a bed and shoreline. All four basin visits have paired checks. The ocean survey now resolves shelf breaks and mineral chimneys. Continue to open spill networks. Preserve the irregular road banks, mixed urban and rural road surveys, foothills and cliff exposures.
+**Current work.** The Halcyon rockslide now spreads into overlapping lobes and shares a settled deposit with the map, profiles, rock contacts and terrain mesh. The four closed basins share a bed and shoreline. All four basin visits have paired checks. The ocean survey now resolves shelf breaks and mineral chimneys. [Mountain lake outlets](../Headwaters.md) now span adjacent catchments and share a water level with the game. Check downstream transport and seasonal storage next. Preserve the irregular road banks, mixed urban and rural road surveys, foothills and cliff exposures.
 
 ## What is in the build
 

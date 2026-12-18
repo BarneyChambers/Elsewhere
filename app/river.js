@@ -3,6 +3,10 @@ function showHeightProfile(profile, point, mark) {
   const slider = $('profile-range');
   $('profile').hidden = !profile;
   slider.oninput = null;
+  const jump = $('trace-spill');
+  jump.hidden = true;
+  jump.onclick = null;
+  $('water-spills').setAttribute('d', '');
   if (!profile) return;
   const { metres, fall, points, gradeSpan } = profile;
   const road = !!gradeSpan;
@@ -39,6 +43,27 @@ function showHeightProfile(profile, point, mark) {
   const terrain = pass ? points.map(q => x(q).toFixed(2) + ' ' + y({ elevation: q.ground }).toFixed(2)) : [];
   $('pass-ground').setAttribute('d', pass ? 'M' + terrain.join('L') : '');
   $('water-line').setAttribute('d', path);
+  const outlets = [];
+  let markers = '';
+  if (!road) {
+    for (let i = 0; i < points.length; i++) {
+      const q = points[i];
+      if (!q.spill) continue;
+      outlets.push(i);
+      markers += 'M' + x(q).toFixed(2) + ' ' + (y(q) - 2).toFixed(2) + 'l-4 -7h8Z';
+    }
+  }
+  if (outlets.length) {
+    $('water-spills').setAttribute('d', markers);
+    jump.hidden = false;
+    jump.onclick = () => {
+      slider.value = outlets.find(i => i > slider.valueAsNumber) ?? outlets[0];
+      slider.oninput();
+      const [east, south] = points[slider.valueAsNumber].p;
+      focusMap(east, south, Math.max(14, state.z));
+      slider.onchange?.();
+    };
+  }
   $('water-shape').setAttribute('d', path + 'V81H8Z');
   $('fall').textContent = pass
     ? Math.round(profile.min).toLocaleString('en-GB') +
@@ -65,6 +90,10 @@ function showHeightProfile(profile, point, mark) {
     const d = measure(q.metres),
       level = value(q.elevation),
       width = road ? (q.grade > 0 ? '+' : '') + (q.grade * 100).toFixed(1) + '%' : value(q.width);
+    if (outlets.length) {
+      const next = outlets.find(i => i > slider.valueAsNumber) ?? outlets[0];
+      jump.textContent = (outlets.length === 1 ? 'Lake outlet' : 'Next lake outlet') + ' · ' + measure(points[next].metres);
+    }
     $('river-distance').textContent = d;
     $('river-level').textContent = level;
     $('river-width').textContent = width;
@@ -82,7 +111,7 @@ function showHeightProfile(profile, point, mark) {
         ? d + ' along road, elevation ' + level + ', grade ' + width + ', ground ' + value(q.ground)
         : road
           ? d + ' along road, elevation ' + level + ', ground slope ' + width
-          : d + ' downstream, elevation ' + level + ', width ' + width
+          : d + ' downstream, elevation ' + level + ', width ' + width + (q.spill ? ', lake outlet' : '')
     );
     mark(q.p);
   }

@@ -223,6 +223,7 @@
           <path id="water-shape" fill="url(#river-fill)"/>
           <path id="pass-ground" fill="none" stroke="#94623c" stroke-width="1.55" stroke-dasharray="4 2" stroke-linejoin="round"/>
           <path id="water-line" fill="none" stroke="#13758c" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+          <path id="water-spills" fill="#aa4c16" stroke="#fff" stroke-width="1.1"/>
           <path id="water-guide" stroke="#0c6478" stroke-width="1.3" stroke-dasharray="2 2"/>
           <circle id="water-mark" r="5" fill="#07566a" stroke="#fff" stroke-width="2"/>
         </svg>
@@ -236,6 +237,7 @@
       <div id="pass-elevation" hidden><span id="pass-terrain"></span><b id="pass-offset"></b></div>
       <div id="trace-controls" hidden>
         <div id="trace-about" hidden><span id="trace-length"></span><span id="trace-end"></span></div>
+        <button id="trace-spill" class="small wide" hidden>Lake outlet</button>
         <button id="trace-river" class="small wide" aria-pressed="false">Follow full river</button>
         <div id="trace-nodes" hidden>
           <button id="trace-source" class="small">Source</button>

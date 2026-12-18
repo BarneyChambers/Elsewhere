@@ -7,7 +7,8 @@ import { canyonAt, canyonHeight, canyonSample } from './canyons.js';
 import { damForReach, damAt, impoundProfile, impoundTerrain, poolWater } from './hydropower.js';
 import { polderTerrain, polderWater } from './lowlands.js';
 // A directed catchment graph in a rotated, perturbed lattice. Each junction
-// chooses one lower neighbour. The world has no global extent to flood-fill,
+// first chooses a lower neighbour. Wet mountain basins can overflow.
+// The world has no global extent to flood-fill,
 // so upstream contributions are integrated over a bounded drainage distance.
 import {
   centerBox,
@@ -18,6 +19,7 @@ import {
   noise,
   clamp,
   mix,
+  lerp,
   sub,
   add,
   dir,
@@ -171,7 +173,7 @@ function junction(w, i, j) {
     let runoff = source * (0.24 + 1.16 * roll(s, 5)) * (1 + clamp((a.height - 900) / 1380) * 0.42);
     if (stem?.order === 0) runoff += 16;
     const forest = !stem && a.heat > 0.018 && highlandIsolation(w, x, y, a) > 0.57;
-    return { i, j, key, p, s, shore, head, level, wet: a.wet, heat: a.heat, runoff, stem, forest };
+    return { i, j, key, p, s, shore, head, level, height: a.height, wet: a.wet, heat: a.heat, runoff, stem, forest };
   });
 }
 // Both sides of a quadrilateral agree on its diagonal, including the
@@ -202,9 +204,9 @@ function adjacent(w, n, visit) {
       if (alternate === (x === y ? 0 : 1)) visit(junction(w, i + x, j + y));
     }
 }
-function downstream(w, n) {
-  if (n.to !== undefined) return n.to;
-  if (n.stem) return (n.to = n.stem.to ? junction(w, ...n.stem.to) : null);
+function descent(w, n) {
+  if (n.dropTo !== undefined) return n.dropTo;
+  if (n.shore < 0 || n.stem) return null;
   let to = null,
     drop = 0;
   adjacent(w, n, a => {
@@ -216,13 +218,87 @@ function downstream(w, n) {
       drop = slope;
     }
   });
-  return (n.to = to);
+  return (n.dropTo = to);
+}
+
+// Classify against the original forest of steepest descent, independently
+// of any spill already resolved for a neighbouring basin or an earlier crop.
+function lowPoint(w, n) {
+  if (n.low) return n.low;
+  const next = descent(w, n);
+  return (n.low = next ? lowPoint(w, next) : n);
+}
+
+// The regional head is a routing potential, not metres of water. Search
+// upstream in increasing head order for the lowest affordable saddle on
+// the boundary of this catchment. Warm wet catchments can fill farther.
+// The founding trunk and the sea are fixed receivers.
+function overflow(w, root) {
+  if (root.escape !== undefined) return root.escape;
+  if (root.stem || root.shore < 0 || root.wet < 0.5 || root.heat < 0.025 || root.height < 400)
+    return (root.escape = null);
+  // The same head field weights mountain relief at 0.29. Keep the
+  // overtopping allowance in that scale and limit it to damp uplands.
+  const ceiling = root.head + 0.29 * Math.min(root.height, 1450) * clamp((root.wet - 0.4) / 0.4);
+  // A low regional head can hide a mountain divide. Test the rock
+  // between junctions at the scale of the valley we can cut. Even
+  // the deepest lake can incise at most 300 m on a new outlet.
+  const top = root.height + Math.min(300, root.height * 0.2);
+  const front = [root];
+  let rim, exit, cost = ceiling;
+  for (let k = 0; k < 96 && front.length; k++) {
+    let index = 0;
+    for (let j = 1; j < front.length; j++) if (front[j].head < front[index].head) index = j;
+    const n = front[index];
+    front[index] = front.at(-1);
+    front.pop();
+    if (n.head >= cost) break;
+    adjacent(w, n, a => {
+      const crest = Math.max(n.head, a.head);
+      if (crest >= cost || (a.shore >= 0 && a.height > top)) return;
+      const count = Math.ceil(dist(n.p, a.p) / valleyMargin);
+      for (let i = 1; i < count; i++) {
+        const p = lerp(n.p, a.p, i / count);
+        // Offshore relief cannot form a barrier beyond the mouth.
+        if (a.shore < 0 && basinField(w, ...p) < 0) break;
+        if (climatePoint(w, ...p, null) > top) return;
+      }
+      if (descent(w, a)?.key === n.key) {
+        front.push(a);
+        return;
+      }
+      if (lowPoint(w, a).head >= root.head) return;
+      cost = crest;
+      rim = n;
+      exit = a;
+    });
+  }
+  if (front.some(a => a.head < cost)) {
+    root.unresolved = true;
+    return (root.escape = null);
+  }
+  if (!exit) return (root.escape = null);
+
+  // Reverse the single path from this pass to the pool. The rest of the
+  // tree still enters that path. Every edge between trees goes to a
+  // strictly lower original root, so no sequence of spills can cycle.
+  const links = new Map();
+  for (let a = rim, next = exit; a; next = a, a = descent(w, a)) links.set(a.key, next);
+  return (root.escape = { links, rim, exit, cost });
+}
+function downstream(w, n) {
+  if (n.to !== undefined) return n.to;
+  if (n.stem) return (n.to = n.stem.to ? junction(w, ...n.stem.to) : null);
+  const root = lowPoint(w, n);
+  const spill = overflow(w, root);
+  if (spill && n.key === root.key) n.spill = spill;
+  return (n.to = spill?.links.get(n.key) ?? descent(w, n));
 }
 function inflow(w, n) {
   if (n.from) return n.from;
   const from = [];
   adjacent(w, n, a => {
-    if (a.head > n.head && downstream(w, a)?.key === n.key) from.push(a);
+    if (downstream(w, a)?.key === n.key) from.push(a);
   });
   if (n.stem?.order) {
     const prev = junction(w, ...w.basin.trunk[n.stem.order - 1]);
@@ -440,6 +516,16 @@ export function riverEdge(f, side, setback = 0) {
 function seasonalFlow(n, lake, discharge) {
   return lake ? n.wet < 0.25 : n.wet < 0.255 && discharge < 1.43;
 }
+// These describe the result of the bounded survey. Only the explicit
+// closed-water formations describe a geological loss mechanism.
+function poolDrainage(n) {
+  if (n.spill) return 'overflow';
+  if (n.stem || n.unresolved) return 'survey-limit';
+  if (n.height < 400) return 'lowland';
+  if (n.heat < 0.025) return 'cold';
+  if (n.wet < 0.5) return 'dry';
+  return 'enclosed';
+}
 function stillWater(w, n, q) {
   const s = n.s,
     size = clamp(80 + Math.sqrt(q) * 146, 120, 1380);
@@ -459,7 +545,7 @@ function stillWater(w, n, q) {
   );
   const tags = { natural: 'water', water: 'lake', name: placeName(languageAt(w, n.p), s + 85) };
   if (seasonalFlow(n, true, q)) tags.intermittent = 'yes';
-  return polygon('basin/' + n.i + '/' + n.j, p, tags, { surface: 'basin', centre: n.p, radius: size * 1.37 });
+  return polygon('basin/' + n.i + '/' + n.j, p, tags, { surface: 'basin', centre: n.p, radius: size * 1.37, drainage: poolDrainage(n), ...(n.spill && { drainsTo: reachId(n) }) });
 }
 // The regional basin ends at the bedrock shore. Its sediment apron is
 // downstream of that survey and must never move the contributing nodes.
@@ -507,17 +593,47 @@ export function* riverOutlets(w) {
     yield* candidates.sort((a, b) => b.runoff - a.runoff);
   }
 }
+// The pool is still present after overflow. Locate the first intersection
+// of its actual shoreline with the continuous course, before choosing a
+// rendering interval. Preserve that exact point in every sampled line.
+function spillway(w, n, course) {
+  if (!n.spill) return null;
+  if (course.outlet !== undefined) return course.outlet;
+  const lake = (n.lake ??= stillWater(w, n, volume(w, n)));
+  const step = 12 / course.length;
+  let a = 0;
+  while (a < course.end) {
+    let b = Math.min(course.end, a + step);
+    if (contains(course.pos(b), lake.p)) {
+      a = b;
+      continue;
+    }
+    for (let k = 0; k < 28; k++) {
+      const mid = (a + b) / 2;
+      if (contains(course.pos(mid), lake.p)) a = mid;
+      else b = mid;
+    }
+    return (course.outlet = { lake: lake.id, t: b, p: course.pos(b), elevation: waterLevel(w, n) });
+  }
+  return (course.outlet = null);
+}
 function reach(w, n, step) {
   const q = volume(w, n),
     sink = !downstream(w, n);
   if (sink) return [(n.lake ??= stillWater(w, n, q))];
-  const { length, pos, width, from, to, end } = watercourse(w, n);
+  const course = watercourse(w, n);
+  const { length, pos, width, from, to, end } = course;
   if (end * length < 0.012) return [];
-  const count = Math.max(length * end < 28 ? 1 : 4, Math.ceil((length * end) / step));
+  const outlet = spillway(w, n, course);
+  const count = Math.max(!outlet && length * end < 28 ? 1 : 4, Math.ceil((length * end) / step));
+  const spill = outlet && {
+    lake: outlet.lake, elevation: outlet.elevation, p: outlet.p.slice(),
+    index: clamp(Math.round(count * outlet.t / end), 1, count - 1)
+  };
   const p = [],
     ws = [];
   for (let i = 0; i <= count; i++) {
-    const t = (i / count) * end;
+    const t = i === spill?.index ? outlet.t : (i / count) * end;
     p.push(pos(t));
     ws.push(width(t));
   }
@@ -535,21 +651,23 @@ function reach(w, n, step) {
     width: mainWidth,
     widths: ws,
     ends: [normal(from), normal(to)],
+    ...(spill && { spill }),
     drainsTo: fan?.source === id ? fan.main.id : drainsTo,
     ...(fan?.source === id && { distributaries: fan.arms.map(f => f.id) }),
     runoff: q
   });
-  if (step > 90 || tags.intermittent) return [river];
+  const pool = spill ? [{ ...n.lake, spill: { ...spill, p: spill.p.slice() } }] : [];
+  if (step > 90 || tags.intermittent) return [river, ...pool];
   const banks = riverEdge(river, -1).concat(riverEdge(river, 1).reverse());
   const water = { natural: 'water', water: 'river' };
   if (tags.name) water.name = tags.name;
-  return [river, polygon(id + '/banks', banks, water, { surface: 'river' })];
+  return [river, polygon(id + '/banks', banks, water, { surface: 'river' }), ...pool];
 }
 // Atlas channels reuse the z6 curves. Follow a small, anchored sample
 // downstream from each region, then choose the longest real headwater
 // feeding it. The fixed search distance also bounds the query padding.
 const atlasSpan = 32;
-function atlasChannel(w, i, j) {
+function atlasChannel(w, i, j, minimum) {
   let stem = junction(w, i, j);
   if (stem.shore < 0) return [];
   for (let k = 0; k < 10; k++) {
@@ -575,11 +693,12 @@ function atlasChannel(w, i, j) {
     if (!q || q.shore < 0) break;
     nodes.push(q);
   }
-  if (nodes.length < 10) return [];
-  const lines = [];
+  if (nodes.length < minimum) return [];
+  const lines = [], pools = [];
   for (const n of nodes) {
-    const f = w.hydro.get(n.i + '/' + n.j + '/1750', () => reach(w, n, 1750))[0];
+    const [f, pool] = w.hydro.get(n.i + '/' + n.j + '/1750', () => reach(w, n, 1750));
     if (!f || (lines.length && lines.at(-1).drainsTo !== f.id)) break;
+    if (pool?.surface === 'basin') pools.push(pool);
     lines.push(f);
     if (f.distributaries) {
       lines.push(sedimentCoast(w).main);
@@ -589,7 +708,7 @@ function atlasChannel(w, i, j) {
   }
   // Never cut a visible channel at the search limit or at a missing
   // tributary. Its last reach ends on the coast or at a real lake.
-  return lines.length >= 10 && !lines.at(-1).drainsTo ? lines : [];
+  return lines.length >= minimum && !lines.at(-1).drainsTo ? lines.concat(pools) : [];
 }
 function atlasRivers(w, b, z, box) {
   const found = new Map(),
@@ -615,8 +734,7 @@ function atlasRivers(w, b, z, box) {
           const cell = (Math.floor(roll(s, 6013) * 8) + k * 5) % 8;
           const x = k < 0 ? 0 : i * stride + (cell % 4) * 8 + Math.floor(roll(s, k * 2 + 6014) * 8);
           const y = k < 0 ? 0 : j * stride + Math.floor(cell / 4) * 16 + Math.floor(roll(s, k * 2 + 6015) * 16);
-          const run = atlasChannel(w, x, y);
-          if (sparse && run.length < 16) continue;
+          const run = atlasChannel(w, x, y, sparse ? 16 : 10);
           for (const f of run) local.set(f.id, f);
         }
         return [...local.values()];
@@ -812,10 +930,10 @@ function nearbyChannels(w, p, visit, extra = 0, visitBrooks = null) {
         visitBrooks(tributaryPlan(w, n));
       if (n.shore < 0) continue;
       const q = downstream(w, n);
-      if (!q) {
+      if (!q || n.spill) {
         const gap = dist(p, n.p);
         if (gap < 3500 + extra && riverRank(w, n) <= 10) visit(n, null, null);
-        continue;
+        if (!q) continue;
       }
       if (segDist2(p, n.p, q.p) > (5550 + extra) ** 2 && !n.stem) continue;
       if (riverRank(w, n) > 10) continue;
@@ -906,6 +1024,12 @@ function channelHeight(w, n, q, course, fraction) {
   }
   const values = course.profile;
   if (fraction >= 1) return values[values.length - 1];
+  const outlet = spillway(w, n, course);
+  if (outlet) {
+    const start = outlet.t / flowingFraction(w, q, course);
+    if (fraction <= start) return values[0];
+    fraction = (fraction - start) / (1 - start);
+  }
   const t = clamp(fraction) * (values.length - 1);
   const i = Math.min(values.length - 2, Math.floor(t));
   return mix(values[i], values[i + 1], t - i);
@@ -977,7 +1101,7 @@ function closeToCourse(p, course, t, best) {
 // Hold the end of an incoming channel at lake level. Heights refer
 // to the water surface, not water depth or the underlying river bed.
 function flowingFraction(w, q, course) {
-  if (course.end < 1 || q.shore < 0 || downstream(w, q)) return course.end;
+  if (course.end < 1 || q.shore < 0 || (downstream(w, q) && !q.spill)) return course.end;
   const lake = (q.lake ??= stillWater(w, q, volume(w, q)));
   return Math.max(0.55, 1 - (lake.radius * 1.3) / course.length);
 }
@@ -1034,8 +1158,10 @@ export function naturalProfile(w, id) {
     stop = flowingFraction(w, q, course);
   let metres = 0;
   const points = river.p.map((p, k, path) => {
-    const t = (k / (path.length - 1)) * course.end;
     if (k) metres += dist(p, path[k - 1]);
+    if (k === river.spill?.index)
+      return { p: p.slice(), metres, elevation: river.spill.elevation, width: river.widths[k], spill: river.spill.lake };
+    const t = (k / (path.length - 1)) * course.end;
     return { p: p.slice(), metres, elevation: channelHeight(w, n, q, course, t / stop), width: river.widths[k] };
   });
   return {
@@ -1043,6 +1169,10 @@ export function naturalProfile(w, id) {
     water: river.tags.waterway,
     name: river.tags.name,
     intermittent: !!river.tags.intermittent,
+    ...(river.spill && { spill: { ...river.spill, p: river.spill.p.slice() } }),
+    ...(q.spill && course.end === 1 && {
+      receivingLake: { id: q.lake.id, elevation: waterLevel(w, q) }
+    }),
     drainsTo: river.drainsTo,
     ...(river.distributaries && { distributaries: river.distributaries.slice() }),
     metres,
@@ -1058,7 +1188,9 @@ export function candidateReach(w, id) {
   const n = junction(w, Number(key[1]), Number(key[2]));
   if (n.stem || n.shore < 0) return;
   const q = downstream(w, n);
-  if (!q || q.shore < 0 || !downstream(w, q)) return;
+  // A mapped lake remains a break in the free-flowing valley, even
+  // when it spills. Do not back a second pool up to either shoreline.
+  if (!q || q.shore < 0 || !downstream(w, q) || n.spill || q.spill) return;
   const runoff = volume(w, n);
   if (runoff < 1 || seasonalFlow(n, false, runoff)) return;
   const course = watercourse(w, n);
@@ -1174,6 +1306,7 @@ export function traceRiver(w, id, { limit = 128, spacing = 0 } = {}) {
           samples.length &&
           q !== to &&
           !q.waterfall &&
+          !q.spill &&
           !q.dam &&
           !joins?.has(i) &&
           distance - samples.at(-1).metres < spacing
@@ -1194,6 +1327,7 @@ export function traceRiver(w, id, { limit = 128, spacing = 0 } = {}) {
       runoff: state.runoff,
       ...(distributaries && { distributaries }),
       ...(current.tidal && { tidal: true }),
+      ...(current.spill && startIndex <= current.spill.index && current.spill.index <= endIndex && { spill: current.spill }),
       ...(current.dam && { dam: current.dam }),
       ...(current.underground && { underground: true }),
       from: from.p,
@@ -1285,7 +1419,7 @@ export function drainageBasin(w, p, channel) {
     const visible = riverRank(w, node) <= 10;
     if (visible && !first) first = id;
     if (!next || next.shore < 0 || (visible && watercourse(w, node).end < 1))
-      return { id, first, outlet: next ? 'coast' : 'lake', mapped: visible };
+      return { id, first, outlet: next ? 'coast' : 'lake', mapped: visible, ...(!next && { termination: poolDrainage(node) }) };
     node = next;
   }
   return { id: null, first, outlet: 'limit', mapped: false };
@@ -1321,6 +1455,14 @@ function sampleWater(w, x, y, ground, margin = bankMargin) {
     if (result && (wet !== (result.bankDistance <= 0) ? !wet : gap >= closest)) return;
     closest = gap;
     result = { id, water, elevation, bankDistance };
+    if (water === 'lake' && n) {
+      result.drainage = poolDrainage(n);
+      const outlet = n.spill && spillway(w, n, watercourse(w, n));
+      if (outlet) {
+        result.drainsTo = reachId(n);
+        result.sill = outlet.p.slice();
+      }
+    }
     if (margin > bankMargin) result.intermittent = n ? seasonalFlow(n, water === 'lake', volume(w, n)) : false;
   }
   nearbyChannels(

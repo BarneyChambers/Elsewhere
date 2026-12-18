@@ -1,13 +1,26 @@
 // Exercise the public profile, terrain and basin APIs together in the same
 // 78 by 34 km windows. Count only geometry inside the frame. A channel that
 // leaves the frame is tested against the next full reach, not a clipped end.
+import { readFileSync } from 'node:fs';
 import { World, GENERATOR_ID, clipFeatures } from '../src/index.js';
 import { centerBox, dist2, length, bounds, Grid, hits, intersection, inside, lerp } from '../src/math.js';
 import { forestControls } from './wilderness-audit.mjs';
 
-const count = Number(process.argv[2] || 0);
+const original = process.argv[2] === '--original';
+const fixture = original
+  ? JSON.parse(readFileSync(new URL('../docs/headwater-controls.json', import.meta.url), 'utf8'))
+  : null;
+if (original && (
+  fixture.source !== 'c807555382845c133d730617b3af2c8c5eba8dd2' ||
+  fixture.generator !== 'c9c5a9238ece5c415eea8e40efb2995e0a477660afdbccd85a9df50fa1a5f244' ||
+  fixture.frames.length !== 106 ||
+  fixture.frames.some(([seed,x,y]) => typeof seed !== 'string' || ![x,y].every(Number.isFinite))
+)) throw new Error('Incomplete reference survey');
+const count = original ? fixture.frames.length - forestControls.length : Number(process.argv[2] || 0);
 if (!Number.isSafeInteger(count) || count < 0 || count > 1000) throw Error('Expected 0 to 1000 new worlds');
+const crossings = new Set(), terminals = new Set();
 const report = {
+  ...(original && { reference: fixture.source }),
   generator: GENERATOR_ID,
   worlds: count,
   missed: [],
@@ -20,6 +33,11 @@ const report = {
   samples: 0,
   traces: 0,
   laterals: 0,
+  spillRoutes: 0,
+  crossings: 0,
+  individualLakes: 0,
+  distinctReceivers: 0,
+  issues: {},
   outlets: {},
   errors: 0,
   examples: []
@@ -27,7 +45,8 @@ const report = {
 const check = (ok, issue, seed, feature, p) => {
   if (ok) return;
   report.errors++;
-  if (report.examples.length < 10) report.examples.push({ issue, seed, id: feature.id, p });
+  report.issues[issue] = (report.issues[issue] || 0) + 1;
+  if (report.issues[issue] <= 5) report.examples.push({ issue, seed, id: feature.id, p });
 };
 function inspect(w, p) {
   const b = centerBox(p, 39000, 17000),
@@ -127,7 +146,27 @@ function inspect(w, p) {
       f,
       at
     );
+    if (route.sections.some(s => s.spill)) report.spillRoutes++;
+    if (route.basinId) terminals.add(w.seed + '/' + route.basinId);
+    check(new Set(route.sections.map(s => s.id)).size === route.sections.length, 'loop', seed, f, at);
     for (const [i, s] of route.sections.entries()) {
+      if (s.spill) {
+        report.crossings++;
+        const key = w.seed + '/' + s.spill.lake;
+        if (!crossings.has(key)) {
+          crossings.add(key);
+          const {p,elevation,lake} = s.spill;
+          const match = route.points.find(q => q.spill === lake);
+          check(match && dist2(match.p,p) < 1e-8 && Math.abs(match.elevation - elevation) < 0.001,
+            'missing outlet sample', seed, s, p);
+          const profile = w.riverProfile(s.id), rim = profile.points[s.spill.index];
+          check(rim && dist2(rim.p,p) < 1e-8 && profile.points.slice(0,s.spill.index)
+            .every(q => Math.abs(q.elevation - elevation) < 0.001), 'pool level', seed, s, p);
+          const channel = w.watercourseAt(...p);
+          check(channel && channel.bankDistance < 0.01 && Math.abs(channel.elevation - elevation) < 0.01,
+            'outlet contact', seed, s, p);
+        }
+      }
       if (i) {
         const prior = route.sections[i - 1];
         check(
@@ -144,13 +183,19 @@ function inspect(w, p) {
     report.outlets[route.outlet] = (report.outlets[route.outlet] || 0) + 1;
   }
 }
-for (const [, seed, x, y] of forestControls) inspect(new World(seed), [x, y]);
-for (let i = 0; i < count; i++) {
-  const w = new World('RangeAudit-' + i),
-    view = w.wildernessDestinations()[0];
-  if (!view) report.missed.push(w.seed);
-  else inspect(w, view.p);
+if (original) {
+  for (const [seed, x, y] of fixture.frames) inspect(new World(seed), [x, y]);
+} else {
+  for (const [, seed, x, y] of forestControls) inspect(new World(seed), [x, y]);
+  for (let i = 0; i < count; i++) {
+    const w = new World('RangeAudit-' + i),
+      view = w.wildernessDestinations()[0];
+    if (!view) report.missed.push(w.seed);
+    else inspect(w, view.p);
+  }
 }
+report.individualLakes = crossings.size;
+report.distinctReceivers = terminals.size;
 report.km = Number(report.km.toFixed(2));
 console.log(JSON.stringify(report, null, 2));
 if (report.errors) process.exitCode = 1;

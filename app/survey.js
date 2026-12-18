@@ -7,7 +7,7 @@ function clearSurvey() {
   ground.hidden = true;
   $('profile-range').onchange = null;
   $('inspect').classList.remove('whole-river', 'trace-close');
-  for (const id of ['trace-river', 'trace-source', 'trace-fit', 'trace-outlet']) $(id).onclick = null;
+  for (const id of ['trace-river', 'trace-source', 'trace-fit', 'trace-outlet', 'trace-spill']) $(id).onclick = null;
 }
 
 function siteFacts(site) {
@@ -62,6 +62,15 @@ function siteFacts(site) {
     row('Bedrock', word(site.rock));
     if (site.coast) row('To coast', measure(site.coast.metres));
     if (site.channel) row('To ' + site.channel.water, measure(Math.max(0, site.channel.bankDistance)));
+  }
+  const survey = site.channel?.drainage;
+  if (survey) {
+    const label = {
+      overflow: 'Overflowing', lowland: 'Lowland pool', dry: 'Dry region',
+      cold: 'Cold region', enclosed: 'No lower pass in range', 'survey-limit': 'Survey limit'
+    };
+    row('Lake survey', label[survey]);
+    if (site.channel.sill) row('To the sill', measure(dist(site.p, site.channel.sill)));
   }
   if (site.basin) row('Drains to', site.basin.outlet === 'limit' ? 'Beyond survey' : word(site.basin.outlet));
   data.append(sheet, el('small', null, 'Relative scores from 0 to 100'));
