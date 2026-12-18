@@ -50,7 +50,7 @@ function undergroundLines(w, t, demand) {
   function stop(id, p, name) {
     const key = hash(id, t.s);
     if (!name) name = distinctName(t.l, key, names);
-    const s = { version: UNDERWORLD_VERSION, kind: 'station', id, name, centre: p, platforms: [], lines: [] };
+    const s = { version: UNDERWORLD_VERSION, kind: 'station', id, name, town: t.id, centre: p, platforms: [], lines: [] };
     stations.push(s);
     byLocation.add(bounds([p]), s);
     return s;
@@ -293,4 +293,15 @@ export function undergroundEntrance(w, { plan, station }, exit, append) {
   }, { underworld: s, structure: { start: s.y } });
   platform.box = pad(bounds([s.centre, entry]), 48);
   append(platform);
+}
+export function undergroundDiagram(w, t) {
+  const plan = undergroundPlan(w, t);
+  if (!plan?.network.stations.length) return null;
+  const { id, version, lines, stations } = plan.network;
+  return plan.diagram ??= {
+    id, version, lines,
+    stations: stations.map(s => ({
+      id: s.id, name: s.name, centre: s.centre, lines: s.lines.map(l => l.id)
+    }))
+  };
 }

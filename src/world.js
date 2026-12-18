@@ -17,7 +17,7 @@ import { utilitiesIn, utilityAt, primaryUtilities, utilityDestinations } from '.
 import { ghostAt, ghostTownsIn, primaryGhostTown, ghostDestinations } from './ghost.js';
 import { hillsideHomes } from './hillside-home.js';
 import { cityLevels, interchangeTour } from './interchange.js';
-import { undergroundNetwork, undergroundWindow, undergroundEntrance } from './underworld.js';
+import { undergroundDiagram, undergroundNetwork, undergroundWindow, undergroundEntrance } from './underworld.js';
 import { GENERATOR_ID } from './revision.js';
 import { BuiltGround, elevationProfile, builtFeature } from './grade.js';
 import {hillsideAt} from './countryside.js';
@@ -667,6 +667,9 @@ export class World {
   }
   startingFacilities() {
     return facilitiesFor(this, this.home);
+  }
+  undergroundDiagram(town = this.home) {
+    return undergroundDiagram(this, town);
   }
   underworld(town = this.home) {
     return undergroundNetwork(this, town);

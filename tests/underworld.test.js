@@ -66,3 +66,12 @@ test('a street crop loads the same entrance, station and rail bed as the city su
   const whole = w.underworld();
   assert.equal(whole.stations.find(q => q.id === s.id).y, s.y);
 });
+
+test('wayfinding reads the same line and stop identities without surveying track elevations', () => {
+  const w = new World('Halcyon');
+  const diagram = w.undergroundDiagram();
+  assert.ok(diagram.stations.length > 200);
+  assert.ok(diagram.lines.every(line => line.stops.every(id =>
+    diagram.stations.some(s => s.id === id && s.lines.includes(line.id)))));
+  assert.ok(diagram.stations.every(s => !('y' in s) && !('platforms' in s)));
+});

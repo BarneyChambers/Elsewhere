@@ -1,4 +1,4 @@
-// The survey uses integer millimetres. Composing neighbouring speed limits
+// The survey uses integer millimetres. Composing neighbouring gradient limits
 // in either direction then gives exactly the same level for a cold sector,
 // a warm sector and an entire city, even on a closed orbital.
 import { bounds, centerBox, dist, Grid, hits, intersection, pad, segDist2 } from './math.js';
@@ -81,13 +81,13 @@ export function railwaySurvey(w, routes) {
       ceiling = Math.min(ceiling, k.limit);
     }
     for (const upper of k.over) if (upper.low - deckGap < ceiling) {
-      ceiling = Math.min(ceiling, solve(upper) - deckGap);
+      ceiling = Math.min(ceiling, solve(upper, ceiling + deckGap) - deckGap);
     }
     return ceiling;
   }
-  function solve(k) {
+  function solve(k, cap = Infinity) {
     if (k.y != null) return k.y;
-    let best = constrain(k, Infinity);
+    let best = constrain(k, cap);
     for (const direction of ['next', 'prev']) {
       let cost = 0, a = k;
       while (a[direction] && a[direction] !== k) {
@@ -98,7 +98,11 @@ export function railwaySurvey(w, routes) {
         if (a.y != null) break;
       }
     }
-    return (k.y = best);
+    k.low = best;
+    // If the older line cannot constrain this crossing, the cutoff is
+    // only a tighter lower bound, not its actual height.
+    if (best < cap) k.y = best;
+    return best;
   }
   return {
     station(s) {
