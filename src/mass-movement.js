@@ -1,6 +1,7 @@
 // Gravitational relief is a change to a surveyed slope. A depletion
 // area and its receiving deposit are integrated together before the
 // first point is returned. This is a static inventory, not a time solver.
+import { mobileGrade, settleRunout } from './runout.js';
 import { clamp, noise, roll } from './math.js';
 import { formMaterial, modelGroup, ramp01, mound, windowed, formPoint } from './landform-math.js';
 const moving = (dims, process, needs, shape, change, parts) => [
@@ -246,6 +247,7 @@ function massKernels(s, x, y) {
   const furrow = noise(s.seed + 782, x * 3.2, y * (vigorous ? 10.7 : 14.3));
   const head = e + 0.39 - 0.82 * y0 * y0 + 0.024 * furrow;
   let cut = 0,
+    intact = 0,
     put = 0,
     unit = 'inherited-slope';
   if (id === 'rotational-slide' || id === 'slump-block' || id === 'complex-landslide') {
@@ -265,6 +267,7 @@ function massKernels(s, x, y) {
       unit = bench > 0.14 ? 'counter-slope-bench' : e > -0.27 && e < 0.179 ? 'minor-scarp' : 'slump-toe';
     } else if (id === 'complex-landslide') {
       const split = rollBack(-0.026, 0.162, 0.297);
+      intact = split;
       const tongue = bowl((x - 0.279) / 0.372, (y0 + 0.073 * crunch) / (0.14 + scarp(x, 0, 0.39) * 0.21));
       put =
         split +
@@ -290,11 +293,13 @@ function massKernels(s, x, y) {
     if (single) {
       put = faultSlab(e, y0, 0.219, shearWidth, 0.214) * (0.9 + 0.16 * e + 0.082 * crunch);
     } else if (rock) {
-      const wedge = bowl((slip - 0.198) / 0.329, (y0 + 0.035) / 0.277);
-      put =
-        wedge * (1 + 0.412 * crunch + 0.267 * furrow) +
-        0.54 * faultSlab(e, y0 - 0.16, 0.301, 0.127, 0.12) +
-        0.37 * bowl((e - 0.389) / 0.16, (y0 + 0.187) / 0.154);
+      // A confined first pulse overtaken by two spreading lateral lobes.
+      // Keep disruption in the source and let the free surface settle.
+      const pulse = bowl((e - 0.133) / 0.326, (y0 + 0.042) / 0.272);
+      const fan = 0.19 + 0.12 * scarp(e, 0.08, 0.35);
+      const right = bowl((e - 0.306) / 0.255, (y0 - 0.156 + 0.04 * joint) / fan);
+      const left = bowl((e - 0.368) / 0.218, (y0 + 0.173 + 0.04 * weathered) / fan);
+      put = (pulse + 0.68 * right + 0.57 * left) * (1 + 0.19 * crunch + 0.11 * furrow);
       cut *= 0.93 + 0.36 * furrow;
     } else put = faultSlab(slip, y0, 0.209, width + 0.058, 0.223) * (0.92 - 0.17 * e + 0.29 * crunch);
     unit =
@@ -444,7 +449,47 @@ function massKernels(s, x, y) {
   cut = Math.max(0, cut) * limit;
   put = Math.max(0, put) * limit;
   if (put + cut < 0.018) unit = 'inherited-slope';
-  return { cut, put, unit };
+  return { cut, put, unit, intact: Math.min(put, intact * limit) };
+}
+
+// Worker messages carry the small survey only. Rebuild the same local
+// field on first contact after structured clone or independent reload.
+const deposits = new WeakMap();
+// Adjacent sector packets contain independent copies of the same metadata.
+// Share only the immutable evaluator. Never share editable survey objects.
+const recent = new Map();
+function fieldKey(s, grade) {
+  const { depth, bulk, relief, age, bend, twist, skew, baseLimit } = s.slide;
+  return [s.model, s.seed, s.a, s.b, s.level, s.curvature, s.fall,
+    depth, bulk, relief, age, bend, twist, skew, baseLimit, grade].join('/');
+}
+function sedimentLayer(s) {
+  const local = deposits.get(s);
+  if (local) return local;
+  const { grade } = s.slide.settlement;
+  const key = fieldKey(s, grade);
+  const fn = recent.get(key);
+  if (!fn) return settle(s, grade).thickness;
+  deposits.set(s, fn);
+  return fn;
+}
+function settle(s, grade) {
+  const g = s.slide;
+  const field = settleRunout(s, grade, (x, y) => {
+    const { cut, put, intact } = massKernels(s, x, y);
+    return {
+      previous: inheritedSlope(s, x * s.a, y * s.b).previous,
+      eroded: cut * g.depth,
+      loose: (put - intact) * g.depth,
+      intact: intact * g.depth
+    };
+  });
+  if (field) {
+    deposits.set(s, field.thickness);
+    recent.set(fieldKey(s, grade), field.thickness);
+    if (recent.size > 4) recent.delete(recent.keys().next().value);
+  }
+  return field;
 }
 
 // Coupled source and sink. The normalisation is amortised over every
@@ -546,6 +591,13 @@ export function massSurvey(s) {
   info.descent = potential - cost * info.depth;
   info.volume = taken * s.a * s.b * dx * dy * info.depth;
   if (info.depth < 0.24 || info.volume < 500) return null;
+  const grade = mobileGrade(s);
+  if (grade) {
+    const field = settle(s, grade);
+    if (!field || field.descent <= 0 || field.volume < 500 || field.toe[0] <= field.head[0]) return null;
+    const { volume, head, toe, ratio, descent, settlement } = field;
+    Object.assign(info, { volume, head, toe, ratio, descent, settlement, runout: toe[0] - head[0] });
+  }
   return info;
 }
 
@@ -576,8 +628,10 @@ export function massRelief(s, u, v) {
     face = cliffForms.has(s.model);
   const { previous, trace, grit, ridge } = inheritedSlope(s, u, v);
   const q = massKernels(s, x, y);
-  const eroded = q.cut * g.depth,
-    deposited = q.put * g.depth * g.ratio;
+  const eroded = q.cut * g.depth;
+  const loose = g.settlement && sedimentLayer(s);
+  const deposited = loose ? loose(x, y) + q.intact * g.depth * g.ratio : q.put * g.depth * g.ratio;
+  if (loose && q.unit === 'inherited-slope' && deposited > 0.18) q.unit = 'runout-lobe';
   const change = deposited - eroded;
   const inCut = eroded > deposited;
   const fresh = clamp(eroded / Math.max(g.depth, 0.01));
@@ -600,6 +654,7 @@ export function massRelief(s, u, v) {
   m.previous = previous;
   m.eroded = eroded;
   m.deposited = deposited;
+  m.mobile = loose ? Math.max(0, deposited - q.intact * g.depth * g.ratio) : 0;
   m.change = change;
   const stripping = 0.61 + 0.24 * breach + 0.097 * outcrop;
   m.exposure = clamp(

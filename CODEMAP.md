@@ -89,7 +89,7 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 Follow the lithosphere through the local terrain, view the surveyed sections and verify evidence for a source term.
 
-- **Source** [plate motion](src/tectonics.js) · [ocean floor](src/bathymetry.js) · [sampling](src/landforms.js) · [site frames](src/landform-math.js) · [wind](src/aeolian.js) · [cave settings](src/cavities.js) · [rock volumes](src/rock-volume.js) · [weathered surroundings](src/outcrops.js) · [folds and faults](src/structures.js) · [source and runout](src/mass-movement.js) · [vector survey](src/form-survey.js) · [Places explorer](app/geomorphology.js)
+- **Source** [plate motion](src/tectonics.js) · [ocean floor](src/bathymetry.js) · [sampling](src/landforms.js) · [site frames](src/landform-math.js) · [wind](src/aeolian.js) · [cave settings](src/cavities.js) · [rock volumes](src/rock-volume.js) · [weathered surroundings](src/outcrops.js) · [folds and faults](src/structures.js) · [source and runout](src/mass-movement.js) · [loose sediment](src/runout.js) · [vector survey](src/form-survey.js) · [Places explorer](app/geomorphology.js)
 - **Tests** [plate and ocean observations](tests/plates.test.js) · [assemblages](tests/assemblages.test.js) · [passages](tests/vaults.test.js) · [folds and faulting](tests/structures.test.js) · [mass balance](tests/mass-movement.test.js) · [registry integrity](tests/geomorphology.test.js)
 - **Tools** [GDS importer](tools/import-gds.py) · [evidence compiler](tools/geomorphology.mjs)
 - **Docs** [field guide](docs/Geography.md) · [registry and dashboard](docs/geomorphology/)

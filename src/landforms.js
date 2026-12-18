@@ -411,7 +411,7 @@ export function formationSection(w, id, { samples = 129, offset = 0, across = fa
       waterLevel: f?.waterLevel ?? null,
       ...(f && s.structure && { beds: structuralBeds(s, f), fill: f.fill, layer: f.layer }),
       ...(f &&
-        s.slide && { previous: top - f.change, change: f.change, eroded: f.eroded, deposited: f.deposited }),
+        s.slide && { previous: top - f.change, change: f.change, eroded: f.eroded, deposited: f.deposited, mobile: f.mobile }),
       material: f?.material ?? s.rock,
       unit: f?.unit ?? 'country-rock'
     });

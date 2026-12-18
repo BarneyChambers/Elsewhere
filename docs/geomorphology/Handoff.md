@@ -1,8 +1,6 @@
 # Terra Omnia handoff
 
-**Start at the snow-covered rockslide in Halcyon.** It exposes the main remaining realism problem. A slide can conserve material, follow a real downhill gradient and still leave an implausibly steep pile. Preserve the irregular road banks, mixed urban and rural road surveys, foothills and cliff exposures already in the shared world.
-
-This checkpoint ends with rolling countryside and weathered road cuts integrated with the foothills, street junctions and architectural surveys on main. The next two jobs are to finish the contact between loose debris and its host slope, then give closed lakes a shared water level, bed and bank. Neither proposed extension is in the live generator.
+**Current work.** The Halcyon rockslide now spreads into overlapping lobes and shares a settled deposit with the map, profiles, rock contacts and terrain mesh. Complete the field review below and continue to the closed basins. Preserve the irregular road banks, mixed urban and rural road surveys, foothills and cliff exposures.
 
 ## What is in the build
 
@@ -12,7 +10,7 @@ This checkpoint ends with rolling countryside and weathered road cuts integrated
 | Wind | Six dune forms, a deflation basin and a yardang have distinct profiles and visits. | Sediment supply and migration history are proxies. Extend to connected mobile and stabilised fields. |
 | Rock volumes | Eleven visits cover eight karst forms, a sandstone arch, a lava tube and a granite adit. Shared floor, ceiling and roof geometry serves traversal and sections. | One overlying rock interval per horizontal point. The drained volumes and hydraulic karst routes remain separate. |
 | Structure | Twenty validated models include fault blocks, folds, structural basins and jointed cliffs. Sections, marker horizons, exposure and fill share a local frame. | Regional context limits occurrence. The engine does not reconstruct geological time or balance an entire mountain chain. |
-| Gravity | Eighteen models reconstruct the source slope, integrate erosion and deposition, account for bulking and reject movements without a net energy drop. Angular blocks can obstruct travel. | Four visits have reviewed evidence. The remaining fourteen need visual and physical review. Source volume alone cannot guarantee a believable toe. |
+| Gravity | Eighteen models reconstruct the source slope, integrate erosion and deposition, account for bulking and reject movements without a net energy drop. Angular blocks can obstruct travel. | Four visits have reviewed evidence. The remaining fourteen need visual and physical review. Check the toe in snow and on exposed ground. The finite grid approximates a static deposit. |
 | Everyday terrain | Rolling divides, hollows and foothills share site constraints. Road sections expose the cut, fill, verge and centre height in the atlas. The worker uses the same section for local terrain and the horizon. | Relief varies by setting. Check ordinary drives, suburban edges and stream crossings as well as scenic overlooks. Exact coordinates for the player's sunset screenshot were unavailable. |
 
 The [coverage dashboard](Coverage.md) counts **1,722 distinct concepts** at this checkpoint. There are 1,596 catalogued only, 12 generated, 15 integrated, 56 rendered and 43 validated. No record stops at modelled or playable. The 1,268 records from [USDA GDS v5](https://www.nrcs.usda.gov/sites/default/files/2022-10/GDS_v5.pdf) include 643 choice-list terms. They include descriptors, synonyms and processes. Families overlap. Counts do not measure a percentage of playable landscapes.
@@ -50,13 +48,19 @@ Use the atlas Geomorphology view and the game's formation cards to compare the s
 | Nacre | −20451.011, 56483.786 | Motorway in open country. Check long sightlines, fields and plants at both shoulders. |
 | Salt-1X5H1H9 | 3227799, −8911176 | Castilete. Check intermediate town streets, lamp sequence, speed boundary and approach grades before leaving town. |
 
-## First change to make
+## Settled slopes
 
-1. Add a failing case to `tests/mass-movement.test.js`. Sample the rockslide deposit every few metres in both local directions. Keep the exposed headwall and coherent slabs separate from mobile material. Also test the deposit in world coordinates after sector unload and reload.
-2. In `src/mass-movement.js`, break up the intact raised wedge. Let successive lobes spread beyond the chute. On a bounded grid in the site frame, transfer only available sediment to lower neighbours where the free surface exceeds a material-dependent slope. Keep the eroded base fixed. Measure conserved volume, final toe, energy loss, residual gradient and runtime. Reference measurements of [talus slopes in USGS Professional Paper 235](https://pubs.usgs.gov/pp/0235/report.pdf#page=17) can guide calibration. Avoid treating one threshold as universal.
-3. On the pre-merge terrain, a 125 × 110 survey over ±0.60 and ±0.54 of the two half axes, with a 1 m central difference, found **26%** of samples with deposit ≥0.18 m and net fill above a gradient of 0.83. The peak was **3.37 m/m**. These values identify a regression, not a physical safety rule. Re-measure on the current pin and at unseen seeds. Require conservation, lower final potential, no new edge discontinuities and a plausible downslope apron in snow and in bare terrain.
-4. Rebuild the atlas contours and sections from the settled field. Recheck `runoutClasts`, the game’s `src/talus.js`, its contact bodies, `src/geomorphology.js`, `src/flora.js` and `src/panorama.js`. Revisit in high and low sun at ground height and from the quoted flight. Watch for checkerboard light, abrupt vegetation holes and floating fragments.
-5. Review the other outstanding visits. They are `translational-slide`, `rockslide`, `slump-block`, `debris-flow`, `earthflow`, `talus-cone`, `colluvial-fan`, `creep-terrace`, `terracettes`, `debris-avalanche`, `lateral-spread`, `complex-landslide`, `block-glide`, `mudflow`. Each already has a survey ID. Update the evidence only after the paired checks and the actual visit.
+The [runout solver](../../src/runout.js) moves only the loose layer. Ten models use an equal-area grid with a material grade adjusted for age and moisture. The limit varies by model. These are art and simulation parameters. They do not estimate real-world hazards. The slump block under a complex landslide stays fixed. Adjacent packets use the same local frame and cache four evaluators. Worker messages carry the small survey, so a cold clone can reconstruct its deposit independently.
+
+The [mass movement regression](../../tests/mass-movement.test.js) samples 125 × 110 points across ±0.60 and ±0.54 of the half axes, taking a 1 m central difference along each axis. Count only net fill with at least 0.18 m of deposit. The old Halcyon survey had 715 of 2,821 samples above 0.83 m/m with a peak of 3.388. The settled survey has 0 of 4,157, peak 0.824. Four independent rockslides in Viridian, Nacre, Drift-Frost and Ember-Field also had no samples above 0.83. This threshold tracks the regression. It does not constrain exposed cliffs or intact blocks.
+
+For Halcyon the integrated cut is about 727,500 m³. Bulking raises that to 958,202 m³ of deposit. The centroid drops 23.94 m. The grid front reaches 326 m downstream of the centre. The last sweep leaves 0.0002 m/m of transferable excess grade. The field in `slide.settlement` exposes grid spacing, model grade, iterations, final excess, downslope front, volume and drop during relaxation. Its `moved` value counts every transfer, so the same grain can contribute multiple times.
+
+### Field review
+
+Check the game’s clast contact bodies, vegetation and horizon. Revisit in high and low sun at ground height and from the quoted flight. Watch for checkerboard light, abrupt vegetation holes and floating fragments.
+
+Review the other outstanding visits. They are `translational-slide`, `rockslide`, `slump-block`, `debris-flow`, `earthflow`, `talus-cone`, `colluvial-fan`, `creep-terrace`, `terracettes`, `debris-avalanche`, `lateral-spread`, `complex-landslide`, `block-glide`, `mudflow`. Each already has a survey ID. Update the evidence only after the paired checks and the actual visit.
 
 ## A shared model for closed water
 

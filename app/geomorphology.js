@@ -322,7 +322,11 @@ function inspectFormation(f, selection) {
           g.runout.toFixed(1) +
           ' m downhill on average. The centre of mass dropped ' +
           g.descent.toFixed(2) +
-          ' m.'
+          ' m.' +
+          (g.settlement ? ' Loose sediment settled over the fixed bed. The model grade is ' +
+            g.settlement.grade.toFixed(2) + ' m/m.' +
+            (g.settlement.front == null ? '' : ' The apron extends ' + Math.round(g.settlement.front) +
+              ' m downhill from the survey centre.') : '')
       )
     );
   }
