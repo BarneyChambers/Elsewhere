@@ -106,13 +106,84 @@ function passParked(c, other, dx, dy, agents) {
   return true;
 }
 
+const lookAhead = c => (c.walk ? 4 : 22 + c.speed * 1.35 + (c.speed * c.speed) / 7);
+const contactRange2 = 45;
+const longBody = b => b.length > 6;
+
+// The host supplies one ordered fleet per step. Cars can be spread over
+// many sectors. A cell holds bits for the original array positions, so a
+// lookup across cells still yields ties and the first contact in host order.
+// Wrapping distant cells into the same slot only adds narrow-phase checks.
+const cellSize = 48;
+const cellSlot = (x, y) => (x & 15) + ((y & 15) << 4);
+export function obstacleIndex(list) {
+  if (
+    !Array.isArray(list) ||
+    list.length < 64 ||
+    list.length > 16384 ||
+    list[Symbol.iterator] !== Array.prototype[Symbol.iterator] ||
+    list.find !== Array.prototype.find ||
+    list.some !== Array.prototype.some
+  )
+    return;
+  const count = list.length,
+    words = Math.ceil(count / 32);
+  const cells = new Uint32Array(256 * words),
+    always = new Uint32Array(words),
+    flags = new Uint32Array(words);
+  for (let i = 0; i < count; i++) {
+    const b = list[i];
+    // The simulation changes its own travellers in sequence. A host may
+    // include one of them here too. Never freeze a moving body's position.
+    if (b.edge || b.walk || b.speed || longBody(b)) {
+      always[i >>> 5] |= 1 << (i & 31);
+      continue;
+    }
+    const p = b.p;
+    if (!p || !Number.isFinite(p[0]) || !Number.isFinite(p[1])) return;
+    const slot = cellSlot(Math.floor(p[0] / cellSize), Math.floor(p[1] / cellSize));
+    cells[slot * words + (i >>> 5)] |= 1 << (i & 31);
+  }
+  // Queries are consumed synchronously. Reuse the same scratch array for
+  // each proposal, including a second try after changing lane or steering.
+  const result = [];
+  return (current, c, contact = false) => {
+    if (current !== list || list.length !== count) return current;
+    const r = (contact ? Math.sqrt(contactRange2) : lookAhead(c)) + 0.001;
+    const x = c.p[0],
+      y = c.p[1];
+    const left = Math.floor((x - r) / cellSize),
+      top = Math.floor((y - r) / cellSize);
+    const width = Math.floor((x + r) / cellSize) - left + 1,
+      height = Math.floor((y + r) / cellSize) - top + 1;
+    if (!(width * height < 128)) return list;
+    flags.set(always);
+    for (let i = 0; i < width; i++) {
+      for (let j = 0; j < height; j++) {
+        const base = cellSlot(left + i, top + j) * words;
+        for (let k = 0; k < words; k++) flags[k] |= cells[base + k];
+      }
+    }
+    let size = 0;
+    for (let k = 0; k < words; k++) {
+      // Extract the lowest remaining bit, including bit 31 of a full word.
+      for (let bits = flags[k]; bits; bits &= bits - 1) {
+        const pos = 31 - Math.clz32(bits & -bits);
+        result[size++] = list[k * 32 + pos];
+      }
+    }
+    result.length = size;
+    return result;
+  };
+}
+
 // Follow the planned route for other lane users. Check external vehicles
 // and pedestrians against the footprint projected into our lane.
 export function yieldTo(c, other, agents) {
   if (c === other || (c.walk && !other.walk)) return;
   const dx = other.p[0] - c.p[0],
     dy = other.p[1] - c.p[1];
-  const look = c.walk ? 4 : 22 + c.speed * 1.35 + (c.speed * c.speed) / 7;
+  const look = lookAhead(c);
   if (dx * dx + dy * dy > look * look) return;
   if (c.y !== undefined && other.y !== undefined && Math.abs(c.y - other.y) > 2.8) return;
   if (other.curb && passParked(c, other, dx, dy, agents)) return;
@@ -162,7 +233,7 @@ export function overlapCar(c, b) {
   if (c === b || (!b.u && !b.walk)) return false;
   const x = b.p[0] - c.p[0],
     y = b.p[1] - c.p[1];
-  if (x * x + y * y > 45 && !(b.length > 6)) return false;
+  if (x * x + y * y > contactRange2 && !longBody(b)) return false;
   if (c.y !== undefined && b.y !== undefined && Math.abs(c.y - b.y) > 2.8) return false;
   const tight = c.speed < 2.4 && (b.speed || 0) < 2.4;
   const half = tight ? 2.27 : 2.35,

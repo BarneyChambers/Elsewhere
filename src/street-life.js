@@ -2,7 +2,7 @@ import { add, clamp, cross, dist2, dot, hash, lerp, normal, roll, sub, unit } fr
 import { bayClear, tendParking, parkingPosition } from './street-parking.js';
 import { refreshStreets } from './street-demand.js';
 import { streetSnapshot, restoreStreets, validStreetSnapshot } from './street-archive.js';
-import { avoidProps, limitSpeed, overlapCar, yieldTo } from './street-clearance.js';
+import { avoidProps, limitSpeed, obstacleIndex, overlapCar, yieldTo } from './street-clearance.js';
 import { aspect } from './traffic-rules.js';
 
 export const streetStep = 0.05;
@@ -445,7 +445,7 @@ function reverseStep(c, dt, agents, ctx) {
     c.rest = 3.1;
   }
 }
-function moveTraveller(c, dt, agents, ctx) {
+function moveTraveller(c, dt, agents, ctx, nearby) {
   if (c.back > 0) {
     reverseStep(c, dt, agents, ctx);
     return;
@@ -488,7 +488,7 @@ function moveTraveller(c, dt, agents, ctx) {
   placeTraveller(c);
   const obstruction = () =>
     agents.find(b => overlapCar(c, b)) ||
-    ctx.obstacles?.find(b => overlapCar(c, b)) ||
+    (nearby ? nearby(ctx.obstacles, c, true) : ctx.obstacles)?.find(b => overlapCar(c, b)) ||
     (ctx.clearLane && !ctx.clearLane(c.p, c.u, c.y));
   let blocked =
     distance &&
@@ -635,6 +635,7 @@ export class StreetLife {
       this.untilRefresh = 0.85;
     }
     if (!dt) return;
+    const nearby = this.travellers.length >= 8 && obstacleIndex(ctx.obstacles);
     for (const c of this.travellers) {
       if (c.incident) continue;
       if (c.walk && c.terminal && c.stopped > 1.2) {
@@ -652,9 +653,10 @@ export class StreetLife {
       wear(this, c, ctx);
       avoidProps(c, ctx);
       for (const other of this.travellers) yieldTo(c, other);
-      if (ctx.obstacles) for (const obj of ctx.obstacles) yieldTo(c, obj, this.travellers);
+      const obstacles = nearby ? nearby(ctx.obstacles, c) : ctx.obstacles;
+      if (obstacles) for (const obj of obstacles) yieldTo(c, obj, this.travellers);
     }
     directTraffic(this.travellers);
-    for (const c of this.travellers) if (!c.incident) moveTraveller(c, dt, this.travellers, ctx);
+    for (const c of this.travellers) if (!c.incident) moveTraveller(c, dt, this.travellers, ctx, nearby);
   }
 }

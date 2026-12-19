@@ -4,6 +4,7 @@ import { centerBox, dist, line, point, add, normal, overlaps } from '../src/math
 import { aspect } from '../src/traffic-rules.js';
 import { streetPatch, StreetNetwork } from '../src/traffic-network.js';
 import { StreetLife } from '../src/street-life.js';
+import { obstacleIndex, overlapCar, yieldTo } from '../src/street-clearance.js';
 
 const road = (id, p, tags) => line(id, p, { highway: 'secondary', maxspeed: '50', ...tags });
 function setup(fs, r = 240) {
@@ -36,6 +37,108 @@ const tick = (sim, time, span, ctx = {}) => {
   for (let i = 0; i < Math.round(span * 20); i++)
     sim.step(0.05, { time: time + (i + 1) / 20, minute: 480, mode: 'explore', auto: false, ...ctx });
 };
+
+test('a lane probe preserves first contact across cells, word boundaries, tall decks and long vehicles', () => {
+  const list = Array.from({ length: 130 }, (_, i) => ({ i, p: [140 + i, 180], u: [1, 0] }));
+  assert.equal(obstacleIndex(list.slice(0, 6)), undefined);
+  const custom = list.slice();
+  custom.find = fn => list.findLast(fn);
+  assert.equal(obstacleIndex(custom), undefined);
+  for (const i of [0, 31, 32, 63, 64, 95, 96, 129]) list[i].p = [i % 2 ? 2 : -2, i % 3 ? 0.8 : -0.8];
+  list[0].y = 2.81;
+  list[31].y = 2.8;
+  // A trailer can overlap from a cell outside the ordinary contact search.
+  Object.assign(list[33], { p: [51, 0], length: 100 });
+  list[47].p = [96, -48];
+  const c = { p: [-0.1, -0.1], u: [1, 0], y: 0, speed: 10 };
+  const nearby = obstacleIndex(list);
+  const hits = candidates => candidates.filter(b => overlapCar(c, b)).map(b => b.i);
+  assert.deepEqual(hits(list), [31, 32, 33, 63, 64, 95, 96, 129]);
+  assert.deepEqual(hits(nearby(list, c, true)), hits(list));
+  // A second proposal after changing edge needs the new position.
+  c.p = [95.9, -48.1];
+  assert.deepEqual(hits(nearby(list, c, true)), [47]);
+  const replacement = list.slice();
+  assert.equal(nearby(replacement, c), replacement);
+  list.push({ walk: true, p: c.p });
+  assert.equal(nearby(list, c), list);
+});
+
+test('tied requests keep host priority even when a live obstacle moves after indexing', () => {
+  const list = Array.from({ length: 96 }, () => ({ p: [-180, 90], u: [1, 0] }));
+  const c = { p: [-3, 0], u: [1, 0], speed: 3 };
+  list[31] = { p: [1, 0], u: [1, 0] };
+  list[32] = { p: [-150, 0], walk: true };
+  const nearby = obstacleIndex(list);
+  list[32].p = [-0.1, 0];
+  function decision(candidates) {
+    const car = { ...c, target: 10, space: Infinity };
+    for (const other of candidates) yieldTo(car, other, []);
+    return car.waiting;
+  }
+  assert.equal(decision(list), 'queue');
+  assert.equal(decision([...list].reverse()), 'crossing');
+  assert.equal(decision(nearby(list, c)), decision(list));
+});
+
+test('52 drivers and 36 walkers match full fleet scans while reading fewer parked positions', t => {
+  function rush(full) {
+    const lines = [];
+    const lane = y => [[-224, y], [0, y], [224, y]];
+    for (let i = 0; i < 13; i++) {
+      lines.push(road('r' + i, lane(i * 32 - 192)));
+      if (i < 12) lines.push(road('w' + i, lane(i * 32 - 183), { highway: 'footway' }));
+    }
+    const { sim, edges } = setup(lines);
+    const cars = [], people = [];
+    for (const e of edges) {
+      if (!east(e) || e.from.p[0] >= 0) continue;
+      if (e.walk) {
+        for (const gap of [210, 76, 5]) people.push(sim.enter(e, e.len - gap, { speed: 1.1 }));
+        continue;
+      }
+      for (const gap of [194, 143, 70, 0.25]) {
+        const bay = cars.length === 49 && e.bays.find(b => b.at >= 76 && b.at <= 134);
+        const c = sim.enter(e, bay ? bay.at : e.len - gap, { speed: 10 });
+        if (bay) assert.ok(sim.park(c, bay, 0.15));
+        cars.push(c);
+      }
+    }
+    assert.equal(cars.length, 52);
+    assert.equal(people.length, 36);
+    cars[4].back = 1.5;
+    sim.strand(cars[9], 'breakdown');
+    let reads = 0;
+    const list = Array.from({ length: 384 }, (_, i) => {
+      const p = [((53 * i) % 447) - 220, (i % 13) * 32 - 206];
+      return { get p() { reads++; return p; }, u: [1, 0], curb: true };
+    });
+    const barrier = { p: add(cars[0].p, cars[0].u, 13), u: [1, 0] };
+    list.push(barrier, { p: add(people[0].p, people[0].u, 3.75), walk: true }, cars[3]);
+    // The host can also supply its own iterable and search methods.
+    const obstacles = full ? {
+      [Symbol.iterator]: () => list.values(),
+      some: fn => list.some(fn),
+      find: fn => list.find(fn)
+    } : list;
+    return { sim, cars, people, barrier, obstacles, reads: () => reads };
+  }
+  const indexed = rush(false), full = rush(true);
+  for (let k = 0; k < 36; k++) {
+    for (const run of [indexed, full]) {
+      if (k === 8) run.barrier.p[0] = 90;
+      tick(run.sim, k / 20, 0.05, { obstacles: run.obstacles });
+    }
+    assert.deepEqual(indexed.sim.snapshot(), full.sim.snapshot(), 'tick ' + k);
+    if (!k) {
+      assert.equal(indexed.cars[0].waiting, 'queue');
+      assert.equal(indexed.people[0].waiting, 'crossing');
+    }
+  }
+  assert.ok(indexed.cars[3].trips && indexed.cars[4].reversed && indexed.cars[49].stop?.leaving);
+  t.diagnostic(`Parked-position reads fell from ${full.reads()} to ${indexed.reads()}`);
+  assert.ok(indexed.reads() * 4 < full.reads());
+});
 
 test('an eastbound driver brakes on red, holds clear of the junction and proceeds on the shared green', () => {
   const { sim, edges } = setup(crossing);
