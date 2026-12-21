@@ -52,8 +52,8 @@ self.onmessage = async ({ data: q, ports }) => {
       if (awaitingTerrain?.id === q.id) awaitingTerrain.cancel();
       return;
     }
-    if (!workerWorld || workerWorld.seed !== q.seed) {
-      workerWorld = new World(q.seed, { cacheScale: 0.82 });
+    if (!workerWorld || workerWorld.seed !== q.seed || workerWorld.lakeStage !== (q.lakeStage ?? 'current')) {
+      workerWorld = new World(q.seed, { cacheScale: 0.82, lakeStage: q.lakeStage });
       sentFrame = previewRaster = null;
     }
     let payload;
@@ -122,13 +122,7 @@ self.onmessage = async ({ data: q, ports }) => {
               : JSON.stringify(model);
       payload = { blob: new Blob([str], { type: q.format === 'osm' ? 'application/xml' : 'application/json' }) };
     } else if (q.cmd === 'route') {
-      payload = q.floors
-        ? planIndoor(workerWorld, q.start, q.end, { mode:q.mode, ...q.floors })
-        : q.mode === 'transit'
-        ? planJourney(workerWorld, q.start, q.end, { access: q.access, maxSnap: q.maxSnap, parkBike: q.parkBike })
-        : q.parking
-          ? parkingJourney(workerWorld, q.start, q.end, { maxSnap: q.maxSnap })
-          : route(workerWorld, q.start, q.end, { mode: q.mode, maxSnap: q.maxSnap, roadbook:q.mode === 'drive' });
+      payload = planRoute(workerWorld, q.start, q.end, q);
     }
     reply.postMessage({ cmd: q.cmd, id: q.id, seed: q.seed, payload }, displayTransfer(payload));
   } catch (e) {

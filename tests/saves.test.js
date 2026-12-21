@@ -138,3 +138,29 @@ test('compact campaigns bound expansion and reject truncation, false lengths and
   assert.ok((await readWorldSave(await saveWorld(w, { progress: value, compact: true }))).progress === value);
   await assert.rejects(saveWorld(w, { progress: value + '!', compact: true }), { code: 'SAVE_TOO_LARGE' });
 });
+
+test('alternate lake stages survive native saves and cannot be silently overridden', async () => {
+  for (const lakeStage of ['high', 'low', 'current']) {
+    const original = new World('Halcyon', { lakeStage });
+    const text = await saveWorld(original, { compact: true });
+    const { world } = await restoreWorld(text, { cacheScale: 0.1 });
+    const id = 'formation/417/243/playa', p = original.formation(id).p;
+    assert.equal(world.lakeStage, lakeStage);
+    assert.equal(world.watercourseAt(...p)?.depth, original.watercourseAt(...p)?.depth);
+    assert.equal(world.terrainAt(...p).water, lakeStage === 'high' ? 'lake' : undefined);
+    assert.equal(await saveWorld(world), text);
+    assert.equal(JSON.parse(text).world.schema === SAVE_SCHEMA, lakeStage === 'current');
+    await assert.rejects(restoreWorld(text, { lakeStage: lakeStage === 'high' ? 'low' : 'high' }), /conflicts/);
+  }
+  await assert.rejects(saveWorld({ ...new World('Halcyon'), lakeStage: 'invalid' }), { code: 'INVALID_SAVE' });
+});
+
+test('generator compatibility ignores layout and comments but retains semantic changes', async () => {
+  const { generationSyntax: syntax } = await import('../tools/identity.mjs');
+  assert.equal(syntax('let a = 1;'), syntax('// cosmetic\nlet a=1;'));
+  assert.notEqual(syntax('let a = 1;'), syntax('let a = 2;'));
+  assert.notEqual(syntax('function f(){return 1}'), syntax('function f(){return\n1}'));
+  assert.notEqual(syntax('let a = `a b`'), syntax('let a = `a  b`'));
+  assert.equal(syntax("export const VERSION = '1';", 'src/world.js'),
+    syntax("export const VERSION = '2';", 'src/world.js'));
+});

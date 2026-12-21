@@ -2,13 +2,35 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
+// Acorn 8.19.2 is vendored for dependency-free offline builds (tools/acorn.LICENSE).
+import { parse } from './acorn.mjs';
+
 const project = new URL('../', import.meta.url);
 // The wire descriptor consumes the generator ID and never generates geography.
-const ignore = new Set(['render.js', 'style.js', 'revision.js', 'saves.js', 'world-contract.js']);
+const ignore = new Set(['render.js', 'style.js', 'revision.js', 'saves.js', 'world-contract.js', 'index.js', 'export.js', 'routing.js']);
 
-// Bind serialized worlds to the implementation that can regenerate them.
-// Using normalized sources makes a clean Windows checkout agree with a
-// release archive. Prefer a conservative mismatch to silently moving a road.
+// Ignore layout and comments, including inside expressions. Parsing first
+// retains meaningful line breaks (return, automatic semicolon insertion),
+// regular expressions and literal template contents.
+export function generationSyntax(source, path) {
+  const tree = parse(source, { ecmaVersion: 2024, sourceType: 'module' });
+  if (path === 'src/world.js') {
+    // Application releases are versioned separately from the terrain.
+    const version = tree.body.find(n => n.type === 'ExportNamedDeclaration' &&
+      n.declaration?.declarations?.[0]?.id.name === 'VERSION');
+    const value = version?.declaration.declarations[0].init;
+    if (value?.type === 'Literal' && typeof value.value === 'string') value.value = value.raw = '';
+  }
+  return JSON.stringify(tree, (key, value) =>
+    key === 'start' || key === 'end' ? undefined : typeof value === 'bigint' ? String(value) : value);
+}
+
+// Reviewed equivalent implementations may retain an existing world ID.
+// Unrecognised syntax always defaults to a new generator.
+const compatible = new Map([
+  ['af6fc5d927b581acf13840654a2e6820852056ba0474d25c909f5322415df89c', 'eaa07b5649d0d58beb3882557589692ed29e560666416c55c5ba59cbaac3f2f0']
+]);
+
 export function generatorIdentity(root = project) {
   const src = readdirSync(new URL('src/', root))
     .filter(n => n.endsWith('.js') && !ignore.has(n))
@@ -16,10 +38,12 @@ export function generatorIdentity(root = project) {
   const paths = [...src, 'vendor/clipper.js', 'vendor/delaunator.min.js'].sort();
   const hash = createHash('sha256');
   for (const path of paths) {
-    const data = readFileSync(new URL(path, root), 'utf8').replace(/\r\n?/g, '\n');
+    const source = readFileSync(new URL(path, root), 'utf8').replace(/\r\n?/g, '\n');
+    const data = path.startsWith('src/') ? generationSyntax(source, path) : source;
     hash.update(path + '\0' + Buffer.byteLength(data) + '\0').update(data);
   }
-  return hash.digest('hex');
+  const digest = hash.digest('hex');
+  return compatible.get(digest) ?? digest;
 }
 
 export function syncIdentity(root = project, check = false) {
