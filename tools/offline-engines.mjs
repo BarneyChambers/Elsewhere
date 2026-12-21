@@ -36,8 +36,8 @@ async function check(name, driver) {
       const query = new URLSearchParams(result.hash.slice(1));
       if (Number(query.get('z')) !== zoom) return;
       assert.equal(query.get('seed'), 'Halcyon');
-      assert.equal(query.get('x'), '0.00');
-      assert.equal(query.get('y'), '-165.00');
+      assert.equal(query.get('x'), '0');
+      assert.equal(query.get('y'), '-165');
       assert.ok(result.colours >= 8, 'Expected painted map pixels');
       return result;
     }, name + ' complete map at zoom ' + zoom);

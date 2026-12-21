@@ -88,7 +88,7 @@ function build(folder, copy) {
     assert.equal(values.id, expected);
     assert.deepEqual(values.layers, layers);
     for (const [k, v] of Object.entries(camera))
-      assert.equal(+new URLSearchParams(values.url.slice(1)).get(k), +v.toFixed(2));
+      assert.equal(new URLSearchParams(values.url.slice(1)).get(k), String(v));
   };
   const load = async (p, data) => {
     const chosen = p.waitForEvent('filechooser');
