@@ -1,6 +1,6 @@
 # What it takes to ship a world
 
-**Reviewed estimate • 90 / 100** &nbsp; **Target • 95 / 100** &nbsp; **Scope • offline JavaScript game maps**
+**Reviewed estimate • 93 / 100** &nbsp; **Target • 95 / 100** &nbsp; **Scope • offline JavaScript game maps**
 
 A player should be able to pick an unfamiliar seed, plan a journey, visit a real entrance, save the game and return to the same street after an update. A developer should be able to export that district and use it without the viewer.
 
@@ -42,7 +42,7 @@ Run `node tools/readiness.mjs` to total the reviewed evidence. `--release` also 
 | :-- | --: | :-- | :-- |
 | coast | 2 | [Reviewed](Release-evidence.md#coast) | Trace both the rendered coast and game terrain in 100 or more marinas, including at least 40 fresh sites. All sampled basins and ferry exits must be wet. Verify dry walks and preserve working berths. |
 | seams | 1 | [Reviewed](Release-evidence.md#seams) | Compare at least 100 views, including 30 fresh ones. Record at least 10,000 overlapping features across pans and zooms with no unexplained changes. Show skipped views. |
-| crossings | 1 | Open | Test river crossings, grades and dry approaches at 20 or more sites. Reject unmarked walks across open water and bridges that return to the same bank without a valid viaduct. |
+| crossings | 1 | [Reviewed](Release-evidence.md#crossings) | Test river crossings, grades and dry approaches at 20 or more sites. Reject unmarked walks across open water and bridges that return to the same bank without a valid viaduct. |
 
 ### Journeys and access
 
@@ -62,8 +62,8 @@ Run `node tools/readiness.mjs` to total the reviewed evidence. `--release` also 
 | housing | 1 | [Reviewed](Release-evidence.md#housing) | Distinguish six housing traditions with labels off. Check at least 10,000 homes for compatible materials, valid outlines, correctly placed doors and indoor tenants. |
 | growth | 1 | [Reviewed](Release-evidence.md#growth) | Measure building coverage from centre to countryside in at least 12 towns. Compare roads with adjacent open ground, then inspect 20 different farmyards for access and repeated designs. |
 | landforms | 1 | [Reviewed](Release-evidence.md#landforms) | Show connected water and terrain at coast, catchment and mountain scales. Follow 20 drainage profiles with no unexplained uphill flows. Inspect estuaries and wetland transitions. |
-| services | 1 | Open | Search local services across all language regions. Test realistic hours, demand, addresses and access at 100 or more businesses. Show new, functional civic or utility sites. |
-| labels | 1 | Open | Inspect 30 matched views at three or more scales. Check neighbouring languages, route shields, names and points of interest. No duplicated or unreadable priority labels in the accepted set. |
+| services | 1 | [Reviewed](Release-evidence.md#services) | Search local services across all language regions. Test realistic hours, demand, addresses and access at 100 or more businesses. Show new, functional civic or utility sites. |
+| labels | 1 | [Reviewed](Release-evidence.md#labels) | Inspect 30 matched views at three or more scales. Check neighbouring languages, route shields, names and points of interest. No duplicated or unreadable priority labels in the accepted set. |
 
 ### Saved worlds
 

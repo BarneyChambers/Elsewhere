@@ -126,7 +126,7 @@ They do not establish the age or rate of sediment deposition.
 
 ## Paired review on 21 December 2026
 
-These results cover viewer code at `4de7b68` with review tools through `e7e2ccb`. All browser reports identify the same offline HTML by SHA-256 `cb2556e1e3e6d0d07ddaa974af20cb9d9d08c748862cbbc3e2afb83755369911` and generator `eaa07b5649d0d58beb3882557589692ed29e560666416c55c5ba59cbaac3f2f0`. Reference hardware was an Apple M5 Max with 48 GiB of memory. The scripts used Node 22.24 and headless Chrome 158.0.8127.108 unless indicated. Raw local reports are under `dist/review` in the respective checkouts.
+These results cover viewer code at `4de7b68` with review tools through `e7e2ccb`. The initial browser reports identify the same offline HTML by SHA-256 `cb2556e1e3e6d0d07ddaa974af20cb9d9d08c748862cbbc3e2afb83755369911` and generator `eaa07b5649d0d58beb3882557589692ed29e560666416c55c5ba59cbaac3f2f0`. Reference hardware was an Apple M5 Max with 48 GiB of memory. The scripts used Node 22.24 and headless Chrome 158.0.8127.108 unless indicated. Raw local reports are under `dist/review` in the respective checkouts.
 
 ## boarding
 
@@ -144,9 +144,9 @@ Run [street continuity](../tools/street-continuity.py) with Python 3.12. Nine of
 
 [Neighbourhood review](../tools/neighbourhood-review.mjs) measured the 12 nearest inland towns to (72000, 67000) in Halcyon. Footprint area by building centroid divided by ground area estimated on a 40 m grid was 26.47% within 500 m and 8.86% at 500–1,000 m. At 1–2.4 km the share was 2.19% within 60 m of ordinary roads and 0.007% elsewhere. All 12 centres exceeded their middle rings. [Farmyard checks](../tests/farmyards.test.js) inspect 12 yards in Survey-ae7c4dfd and 18 in barney for a joined approach, dry plots, house and barn sizes, outlines and building counts.
 
-### Open findings for destinations and services
+### Open findings for destinations
 
-Run `node tools/neighbourhood-review.mjs` for the complete sample including failures. Search in 16 Halcyon language regions yielded 150 businesses, eight schools and 21 parks. From a street at least 100 m away, 174 of 179 routes reached a door or park path within 5 cm (97.2%). No edges from 59,210 private ways entered the public walking graph. Two schools (German and Portuguese) lacked a main door, one Italian park lacked a walking entrance and two Portuguese park paths could not be reached from the sampled street. The command returns a failure until the access threshold is met. All 150 businesses had an address and a weekly schedule with open hours. The Portuguese centre had no business in the sample. Demand and civic services still need review.
+Run `node tools/neighbourhood-review.mjs` for the complete sample including failures. Search in 16 Halcyon language regions yielded 150 businesses, eight schools and 21 parks. From a street at least 100 m away, 174 of 179 routes reached a door or park path within 5 cm (97.2%). No edges from 59,210 private ways entered the public walking graph. Two schools (German and Portuguese) lacked a main door, one Italian park lacked a walking entrance and two Portuguese park paths could not be reached from the sampled street. The command returns a failure until the access threshold is met. All 150 businesses had an address and a weekly schedule with open hours. The Portuguese centre had no business in the sample. The separate service checks below cover demand and utility sites.
 
 ## formats
 
@@ -183,3 +183,17 @@ From Elsewhere 3D, run `node tools/district-replay.mjs --corpus ../Elsewhere/dis
 ## holdout
 
 The 3D tool `node tools/atlas-roundtrip.mjs 47b3063b-dd12-4e79-a098-0df051255a80 100` replays the fresh series drawn for this review. No tuning used this series. All 100 seeds restored the same camera, progress, feature IDs, coordinates and tags. Each seed sampled one 128 m sector within 512 m of the origin along each axis. There were 9,074 atlas features, 8,292 IDs shared with 3D and 422,500 finite terrain heights. The clients render different feature subsets. Each sector required shared IDs. This checks local agreement and excludes distant geography. Omit the arguments to draw a new independent series.
+
+## crossings
+
+The [crossing review](../tools/crossing-review.mjs) sampled the first eight walkable river decks in each 7.2 km square centred at the origin in Halcyon, Survey-5e84131d and tidal-5. All 24 passed. Each had a raised layer, an odd number of river-axis crossings, an endpoint gradient within 15%, dry approach samples over the first eight metres or the full shorter arm, and a walk via the deck for every pair of approaches. The first pass required matching street IDs and flagged Survey-5e84131d at (0, 0). The deck ends at a junction there. The revised check follows every joined public arm and tests both streets. [Meander tests](../tests/metro-meanders.test.js) also exercise roads that must stay on the same bank. This measures endpoint grade, not a continuous deck survey.
+
+## services
+
+The [neighbourhood sample](../tools/neighbourhood-review.mjs) searched every language region. All 150 sampled businesses had a street, number, city, weekly opening interval and connected customer door. The Portuguese search returned civic and leisure results only. [Commerce tests](../tests/commerce.test.js) checked district demand in a separate sample of over 150 riverfront businesses in Survey-5a47af32. They verify service counts, minimum floorspace and allocation per block for pharmacies and post offices. The postal search and export checks cover translated service categories. [Opening hours](../tests/opening-hours.test.js) include split shifts, overnight trade and closed-day filtering. [Hydropower tests](../tests/hydropower.test.js) verify the utility site's approach, working watercourse, entrance, search and export. Access to the five school and park destinations remains a separate open check.
+
+## labels
+
+The [label review](../tools/label-review.mjs) captured 30 matched Halcyon views offline at 780 × 540 in Chrome. Ten language destinations (English, Arabic, French, German, Hindi, Italian, Japanese, Chinese, Russian and Spanish) used zooms 10.5, 14.5 and 17.5. Comparing the first capture with `a43cfd2` exposed two street-scale problems. Northwick appeared twice at its station and entrance. A traffic signal overlapped Via del Porto in Fonte del Sole. The viewer now reserves room for signals and avoids repeating a visible station label at its linked exit. An independently named entrance keeps its own label.
+
+The recheck recorded identical strings and coordinates in 23 views. In the seven changed street views I checked the new positions, including the single Northwick label and unobstructed signals. Town names, route shields and nearby service labels remained readable in the reviewed map interiors. Long streets can legitimately repeat their name further along. This visual check excludes text clipped at the edge of the viewport and does not certify translations. The updated offline HTML has SHA-256 `647ce1f796358412dfd640aee8551254f7f43bb2e70a2b6263696bfc21ec3e54`. Its generator is unchanged.
