@@ -576,7 +576,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
     buffers = [],
     trees = [],
     furniture = [],
-    zebras = [],
+    roadMarkings = [],
     marineAreas = [],
     marine = [],
     quayRoads = [],
@@ -1498,7 +1498,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
           count = Math.max(5, Math.round(span / 2.1)),
           stripe = span / (2 * count - 1),
           angle = f.angle || 0;
-        zebras.push([...p, span, width, 1, angle + Math.PI / 2]);
+        roadMarkings.push([...p, span, width, 1, angle + Math.PI / 2]);
         ctx.save();
         ctx.translate(...p);
         ctx.rotate(angle);
@@ -1508,7 +1508,10 @@ export function renderMap(ctx, features, camera, opts = {}) {
       } else if (t.highway === 'traffic_signals') {
         if (z < 17) continue;
         const im = iconImage(poiSymbol({ amenity: 'traffic_light' }));
-        if (im?.complete) ctx.drawImage(im, p[0] - 6, p[1] - 7, 12, 14);
+        if (im?.complete) {
+          ctx.drawImage(im, p[0] - 6, p[1] - 7, 12, 14);
+          roadMarkings.push([...p, 12, 14]);
+        }
       } else if (t.highway === 'street_lamp') {
         ctx.lineWidth = 0.72;
         ctx.strokeStyle = '#bbb884';
@@ -1539,7 +1542,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
       historicSites,
       placeLabels: opts.placeLabels,
       world: opts.world,
-      zebras,
+      roadMarkings,
       landmarks,
       places,
       sea,
@@ -2568,7 +2571,7 @@ function drawLabels(
     historicSites,
     placeLabels,
     world,
-    zebras,
+    roadMarkings,
     landmarks,
     places,
     sea,
@@ -2627,7 +2630,7 @@ function drawLabels(
     for (const box of boxes) grid.add(box, box);
     return true;
   }
-  for (const stripe of zebras) reserve(...stripe);
+  for (const marking of roadMarkings) reserve(...marking);
   if (layers.labels === false) return drawDirections(ctx, roads, px, project, w, h, reserve);
   for (const f of yardSites) {
     const plot = f.yard.type === 'lot';
@@ -3375,6 +3378,7 @@ function drawLabels(
   const priorities = { station: 14, entrance: 13, hospital: 12, pharmacy: 10, bus_stop: 8, parking: 4, bench: 1 };
   const minimumZoom = { station: 12, entrance: 17, bench: 18 };
   const exits = new Map();
+  const stationNames = new Map();
   // Filter before sorting and compute each stable tie-breaker only once.
   const ordered = [];
   if (layers.pois !== false && z >= 12) {
@@ -3419,6 +3423,7 @@ function drawLabels(
       const name = f.tags.name;
       if (
         !name ||
+        (ico === 'entrance' && stationNames.get(f.stationId) === name) ||
         z < (ico === 'station' ? 13 : worshipSite ? 15 : ico === 'bus_stop' ? 17 : f.tags.shop ? 17 : 16.4)
       )
         continue;
@@ -3440,6 +3445,9 @@ function drawLabels(
       for (const sign of above ? [-1, 1] : [1, -1]) {
         const cy = y + sign * dy;
         if (reserve(x, cy, ww, fs, 0.9)) {
+          // Keep the entrance symbol, and use its name as a fallback
+          // when the linked station label was hidden or off screen.
+          if (ico === 'station' && inside([x, cy], [0, 0, w, h])) stationNames.set(f.id, name);
           label(name, x, cy, f.tags.shop ? C['shop-text'] : col, 2.4, '#ffffffe6');
           break;
         }
