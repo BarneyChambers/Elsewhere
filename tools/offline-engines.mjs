@@ -1,4 +1,6 @@
 // Run after node tools/build.mjs. Both engines open the exact release file.
+import { createRequire } from 'node:module';
+import { launchReview } from './check.cjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -96,23 +98,34 @@ async function portableWorld(page) {
   return { script, saved };
 }
 
-const chromium = await chrome(async browser => {
+async function playwrightCheck(browser, engine) {
   const { page, requests, errors } = await offlinePage(browser, viewport);
   await page.goto(url);
-  const result = await check('chromium', {
+  const result = await check(engine, {
     version: browser.version(), requests, errors,
     evaluate: fn => page.evaluate(fn),
     screenshot: path => page.screenshot({ path }),
     download: async fn => {
       const [file] = await Promise.all([page.waitForEvent('download'), page.evaluate(fn)]);
-      const path = join(out, 'chromium-world.json');
+      const path = join(out, engine + '-world.json');
       await file.saveAs(path);
       return readFile(path, 'utf8');
     },
   });
-  result.portable = await portableWorld(page);
+  if (engine === 'chromium') result.portable = await portableWorld(page);
   checkOffline({ requests, errors });
   return result;
-});
-const gecko = await firefox(out, url, viewport, driver => check('firefox', driver));
-await record({ viewport, chromium, gecko });
+}
+const chromium = await chrome(browser => playwrightCheck(browser, 'chromium'));
+if (process.argv.includes('--webkit')) {
+  const { webkit } = createRequire(import.meta.url)('playwright');
+  const browser = await launchReview(webkit, { headless: true });
+  try {
+    await record({ viewport, chromium, webkit: await playwrightCheck(browser, 'webkit') });
+  } finally {
+    await browser.close();
+  }
+} else {
+  const gecko = await firefox(out, url, viewport, driver => check('firefox', driver));
+  await record({ viewport, chromium, gecko });
+}
