@@ -1,6 +1,6 @@
 # What it takes to ship a world
 
-**Reviewed estimate • 93 / 100** &nbsp; **Target • 95 / 100** &nbsp; **Scope • offline JavaScript game maps**
+**Reviewed estimate • 94 / 100** &nbsp; **Target • 95 / 100** &nbsp; **Scope • offline JavaScript game maps**
 
 A player should be able to pick an unfamiliar seed, plan a journey, visit a real entrance, save the game and return to the same street after an update. A developer should be able to export that district and use it without the viewer.
 
@@ -100,12 +100,14 @@ Run `node tools/readiness.mjs` to total the reviewed evidence. `--release` also 
 
 | Check | Points | Evidence | What must work |
 | :-- | --: | :-- | :-- |
-| clean | 1 | Open | Build and test from a clean checkout. Match the distribution to the reviewed source, check documentation links and verify the packaged files by hash. |
+| clean | 1 | [Reviewed](Release-evidence.md#clean) | Build and test from a clean checkout. Match the distribution to the reviewed source, check documentation links and verify the packaged files by hash. |
 | holdout | 1 | [Reviewed](Release-evidence.md#holdout) | Run the final candidate against a fresh set of at least 100 unseen seeds. Retain failures and coverage counts. Any tuning on that sample requires another unseen set. |
 
 ## Release decision
 
 **Status • In development**
+
+The [current public access survey](Release-evidence.md#open-findings-for-destinations) found five unreachable destinations in 179 attempts. Keep the release open until the street-to-door and park results meet the 98% target on the original set and a fresh sample.
 
 Keep a release candidate tied to its generator identity. Cite the tested build, sample definition, observed counts, timings and remaining exceptions with each reviewed result. A passing unit suite alone cannot decide visual realism.
 
