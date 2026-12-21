@@ -208,13 +208,18 @@ async function review(browser, width, height, touch) {
       await tabTo('#floor-start');
       await press('Tab');
       await expectFocus('#floor-end');
-      await press('ArrowDown');
+      // macOS Chrome opens the native picker on arrow keys. Type the
+      // first character of the option instead, still using only the keyboard.
+      await press(process.platform === 'darwin' ? '+' : 'ArrowDown');
     }
     assert.equal(await level.inputValue(), '1');
     assert.equal(await page.innerText('#floor-toggle'), 'G→+1');
     await view('floor-changed');
     if (touch) await level.selectOption('0');
-    else await press('ArrowUp');
+    else if (process.platform === 'darwin') {
+      await page.waitForTimeout(1100); // Let native select type-ahead reset.
+      await press('g');
+    } else await press('ArrowUp');
     assert.equal(await level.inputValue(), '0');
     await page.locator('#route-status').filter({ hasText: 'on foot' }).waitFor();
     assert.equal(await page.innerText('#route-status'), route);
