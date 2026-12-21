@@ -4,6 +4,10 @@
 
 Start with [World](src/world.js) for a change to places and [the viewer](app/viewer.js) for a change to how people explore them. The native entry point is [src/index.js](src/index.js). The 3D game pins this entire repository as `Elsewhere`. Its embedded viewer and its world workers share that pin.
 
+For an embedded atlas, set `data-atlas="1"` on the same-origin iframe before assigning the unmodified viewer to `srcdoc`. Supply the initial view in `data-viewport`, the active character’s seed in `data-survivor` and optional `data-link` and `data-close-keys`. The [viewer bridge](app/embedded.js) posts `elsewhere-atlas` views on render changes. Reply from the parent with `source="elsewhere-game"` and an action of `view`, `focus` or `progress`. Echo the generator, seed and revision from the latest view. The revision changes on every world load, even on return to a previous seed. Progress inside an explicitly opened file belongs to that file.
+
+The [shared planner](src/routing.js) takes the atlas or field profile. A lift can change the floor without changing the horizontal coordinates. Both clients check this with `usableRoute`. The [save reader](src/saves.js) preserves the ordinary format for current water levels. Other stages require the atlas and use `elsewhere.world/lake-1` so old readers cannot silently change the terrain.
+
 ```mermaid
 flowchart LR
   Seed["Seed + bounds"] --> World["World.query"]
@@ -174,7 +178,7 @@ Turn viable sites into roads, districts, small settlements, farms and tracks. La
 - **Tests** [town-speeds](tests/town-speeds.test.js) · [vacant-streets](tests/vacant-streets.test.js) · [village-forks](tests/village-forks.test.js) · [village-frontage](tests/village-frontage.test.js) · [village-housing](tests/village-housing.test.js) · [village-industry](tests/village-industry.test.js) · [neighbourhoods](tests/neighbourhoods.test.js) · [infields](tests/infields.test.js)
 - **Tests** [recreation](tests/recreation.test.js) · [park](tests/park.test.js) · [public-park-routes](tests/public-park-routes.test.js)
 - **Tools** [arrival-audit](tools/arrival-audit.mjs) · [density-audit.py](tools/density-audit.py) · [settlement-audit](tools/settlement-audit.mjs) · [town-audit](tools/town-audit.mjs)
-- **Tools** [twelve-centre street replay](tools/street-continuity.py)
+- **Tools** [twelve-centre street replay](tools/street-continuity.py) · [destinations and growth](tools/neighbourhood-review.mjs)
 - **Docs** [Neighbourhoods.md](docs/Neighbourhoods.md) · [V2-design.md](docs/V2-design.md) · [V2-assessment.md](docs/V2-assessment.md)
 
 ### Names and local life

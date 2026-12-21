@@ -1,6 +1,6 @@
 # What it takes to ship a world
 
-**Reviewed estimate • 76 / 100** &nbsp; **Target • 95 / 100** &nbsp; **Scope • offline JavaScript game maps**
+**Reviewed estimate • 90 / 100** &nbsp; **Target • 95 / 100** &nbsp; **Scope • offline JavaScript game maps**
 
 A player should be able to pick an unfamiliar seed, plan a journey, visit a real entrance, save the game and return to the same street after an update. A developer should be able to export that district and use it without the viewer.
 
@@ -50,17 +50,17 @@ Run `node tools/readiness.mjs` to total the reviewed evidence. `--release` also 
 | :-- | --: | :-- | :-- |
 | doors | 2 | [Reviewed](Release-evidence.md#doors) | Inspect at least 50,000 residential doors and 100 schools. At least 99.99% of residential doors need a real arrival path. Explain any exceptions. All sampled school walks must end at the wall. |
 | turns | 1 | [Reviewed](Release-evidence.md#turns) | Verify legal and prohibited approaches at 100 or more motorway exits, including partial starts and exported turn restrictions. No wrong-way shortcuts. |
-| boarding | 1 | Open | Check at least 100 mainline stations and 30 surface metro stops. At least 98% must have a connected boarding point. Explicitly classify any blocked sites. |
+| boarding | 1 | [Reviewed](Release-evidence.md#boarding) | Check at least 100 mainline stations and 30 surface metro stops. At least 98% must have a connected boarding point. Explicitly classify any blocked sites. |
 | destinations | 1 | Open | Reach at least 98% of 100 sampled public destinations from nearby connected streets. Include shops, civic buildings and parks. Verify that private paths cannot become public shortcuts. |
-| multimodal | 2 | Open | Ship usable public transport and cycling routes. Demonstrate boarding, transfers, alighting and final walks in three different cities, plus a bike trip that avoids prohibited roads. |
+| multimodal | 2 | [Reviewed](Release-evidence.md#multimodal) | Ship usable public transport and cycling routes. Demonstrate boarding, transfers, alighting and final walks in three different cities, plus a bike trip that avoids prohibited roads. |
 
 ### Regional realism
 
 | Check | Points | Evidence | What must work |
 | :-- | --: | :-- | :-- |
-| streets | 1 | Open | Compare the same 12 or more centres with the original street survey. Improve through streets in at least six low-continuity centres while retaining varied layouts. Test at least one new junction family. |
+| streets | 1 | [Reviewed](Release-evidence.md#streets) | Compare the same 12 or more centres with the original street survey. Improve through streets in at least six low-continuity centres while retaining varied layouts. Test at least one new junction family. |
 | housing | 1 | [Reviewed](Release-evidence.md#housing) | Distinguish six housing traditions with labels off. Check at least 10,000 homes for compatible materials, valid outlines, correctly placed doors and indoor tenants. |
-| growth | 1 | Open | Measure building coverage from centre to countryside in at least 12 towns. Compare roads with adjacent open ground, then inspect 20 different farmyards for access and repeated designs. |
+| growth | 1 | [Reviewed](Release-evidence.md#growth) | Measure building coverage from centre to countryside in at least 12 towns. Compare roads with adjacent open ground, then inspect 20 different farmyards for access and repeated designs. |
 | landforms | 1 | [Reviewed](Release-evidence.md#landforms) | Show connected water and terrain at coast, catchment and mountain scales. Follow 20 drainage profiles with no unexplained uphill flows. Inspect estuaries and wetland transitions. |
 | services | 1 | Open | Search local services across all language regions. Test realistic hours, demand, addresses and access at 100 or more businesses. Show new, functional civic or utility sites. |
 | labels | 1 | Open | Inspect 30 matched views at three or more scales. Check neighbouring languages, route shields, names and points of interest. No duplicated or unreadable priority labels in the accepted set. |
@@ -77,31 +77,31 @@ Run `node tools/readiness.mjs` to total the reviewed evidence. `--release` also 
 
 | Check | Points | Evidence | What must work |
 | :-- | --: | :-- | :-- |
-| formats | 1 | Open | Independently parse OSM XML, GeoJSON, game data and street exports for 20 districts. Validate references, geometry and bounds. A bad file must fail the check. |
-| integration | 1 | Open | Read an exported district back in an independent game client. Reproduce a journey and a feature lookup, including a small crop, without running world generation again. |
+| formats | 1 | [Reviewed](Release-evidence.md#formats) | Independently parse OSM XML, GeoJSON, game data and street exports for 20 districts. Validate references, geometry and bounds. A bad file must fail the check. |
+| integration | 1 | [Reviewed](Release-evidence.md#integration) | Read an exported district back in an independent game client. Reproduce a journey and a feature lookup, including a small crop, without running world generation again. |
 
 ### Performance
 
 | Check | Points | Evidence | What must work |
 | :-- | --: | :-- | :-- |
-| latency | 1 | Open | Measure five camera types including dense urban and world views in a 1,440 × 900 browser. Target a median first complete frame under 3 s and a 95th percentile completed pan under 750 ms on the reference machine. |
-| memory | 1 | Open | Run 200 camera changes, including seed switches and revisits. Measure retained memory in a repeatable harness and verify cache bounds, eviction, post-clear recovery and absence of stale results. |
-| slow | 1 | Open | Test an emulated slow processor and a phone-sized viewport. Verify a usable preview within 3 s and working cancel or recovery for interrupted long jobs. Report hardware and emulation separately. |
+| latency | 1 | [Reviewed](Release-evidence.md#latency) | Measure five camera types including dense urban and world views in a 1,440 × 900 browser. Target a median first complete frame under 3 s and a 95th percentile completed pan under 750 ms on the reference machine. |
+| memory | 1 | [Reviewed](Release-evidence.md#memory) | Run 200 camera changes, including seed switches and revisits. Measure retained memory in a repeatable harness and verify cache bounds, eviction, post-clear recovery and absence of stale results. |
+| slow | 1 | [Reviewed](Release-evidence.md#slow) | Test an emulated slow processor and a phone-sized viewport. Verify a usable preview within 3 s and working cancel or recovery for interrupted long jobs. Report hardware and emulation separately. |
 
 ### Usability and recovery
 
 | Check | Points | Evidence | What must work |
 | :-- | --: | :-- | :-- |
-| mobile | 1 | Open | Complete exploration, nearby search, directions, inspection and export at widths from 320 to 1,440 pixels. Include touch and keyboard use. Check focus and clipping. |
-| recovery | 1 | Open | Trigger a failed worker, interrupted export and invalid input. Give a useful message, retain the world and demonstrate a working retry. |
-| engines | 1 | Open | Exercise the offline viewer in two browser engines. Check loading, navigation and a generated download without network requests. |
+| mobile | 1 | [Reviewed](Release-evidence.md#mobile) | Complete exploration, nearby search, directions, inspection and export at widths from 320 to 1,440 pixels. Include touch and keyboard use. Check focus and clipping. |
+| recovery | 1 | [Reviewed](Release-evidence.md#recovery) | Trigger a failed worker, interrupted export and invalid input. Give a useful message, retain the world and demonstrate a working retry. |
+| engines | 1 | [Reviewed](Release-evidence.md#engines) | Exercise the offline viewer in two browser engines. Check loading, navigation and a generated download without network requests. |
 
 ### Release checks
 
 | Check | Points | Evidence | What must work |
 | :-- | --: | :-- | :-- |
 | clean | 1 | Open | Build and test from a clean checkout. Match the distribution to the reviewed source, check documentation links and verify the packaged files by hash. |
-| holdout | 1 | Open | Run the final candidate against a fresh set of at least 100 unseen seeds. Retain failures and coverage counts. Any tuning on that sample requires another unseen set. |
+| holdout | 1 | [Reviewed](Release-evidence.md#holdout) | Run the final candidate against a fresh set of at least 100 unseen seeds. Retain failures and coverage counts. Any tuning on that sample requires another unseen set. |
 
 ## Release decision
 
