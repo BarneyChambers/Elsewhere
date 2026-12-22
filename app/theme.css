@@ -1088,6 +1088,7 @@ kbd {
   text-align: center;
 }
 body.clean header,
+body.clean #directions,
 body.clean #tools,
 body.clean #location,
 body.clean #attribution,

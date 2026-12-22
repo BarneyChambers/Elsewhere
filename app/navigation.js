@@ -24,6 +24,35 @@ function closedPanel(restore) {
   if (restore) focusControl(panelOrigin);
   panelOrigin = null;
 }
+// Fit the snapped path only after the guide row has its final size.
+// Coordinates are relative to the map canvas in both the full page and
+// the game's smaller frame. Leave an already visible journey untouched.
+function revealRoute(points) {
+  const canvas = map.getBoundingClientRect(),
+    card = $('directions').getBoundingClientRect(),
+    tools = $('tools').getBoundingClientRect(),
+    location = $('location').getBoundingClientRect();
+  if (!card.height || !canvas.width || !canvas.height) return;
+  const pad = 19;
+  let left = pad, top = pad, bottom = canvas.height - pad;
+  const right = canvas.width - pad;
+  if (tools.width > tools.height) top = tools.bottom - canvas.top + pad;
+  else left = tools.right - canvas.left + pad;
+  if (location.height) bottom = location.top - canvas.top - pad;
+  if (card.top - canvas.top < canvas.bottom - card.bottom)
+    top = Math.max(top, card.bottom - canvas.top + pad);
+  else bottom = Math.min(bottom, card.top - canvas.top - pad);
+  if (right <= left || bottom <= top) return;
+  const [x, y, x2, y2] = bounds(points);
+  const [a, b] = screen([x, y]), [c, d] = screen([x2, y2]);
+  if (a >= left && b >= top && c <= right && d <= bottom) return;
+  const scale = Math.max(metersPerPixel(state.z), (x2 - x) / (right - left), (y2 - y) / (bottom - top));
+  focusMap(
+    (x + x2 + (canvas.width - left - right) * scale) / 2,
+    (y + y2 + (canvas.height - top - bottom) * scale) / 2,
+    Math.log2(metersPerPixel(0) / scale)
+  );
+}
 function chooseRoute(on) {
   if (on && !routeMode) routeOrigin = active ? map : document.activeElement;
   setRoute(on);
@@ -60,7 +89,7 @@ function centreKeys(e) {
     if (!e.repeat) chooseCentre();
     return true;
   }
-  if (routeMode && !active && e.key === 'Tab' && $('map-job').hidden) {
+  if (routeMode && !active && e.key === 'Tab' && $('map-job').hidden && $('directions').offsetHeight) {
     const modes = $('route-modes');
     if (!e.shiftKey && e.target === map) {
       e.preventDefault();
@@ -74,6 +103,37 @@ function centreKeys(e) {
     }
   }
   return false;
+}
+// Keep the result order and real coordinates intact. With at most twelve
+// matches, a short search in rings around a crowded pin is cheap. Start on
+// the outside of the group so neighbouring leader lines seldom cross.
+function nearbyPinPositions(origins) {
+  const w = map.clientWidth,
+    h = map.clientHeight,
+    panel = $('places').getBoundingClientRect().left - map.getBoundingClientRect().left;
+  const right = panel > 180 ? panel : w;
+  const pins = [];
+  const free = p => inside(p, [17, 17, right - 17, h - 17]) && pins.every(q => !q || dist2(p, q) >= 30 ** 2);
+  for (const origin of origins) {
+    const [x, y] = origin;
+    let pin = free(origin) ? origin : null;
+    if (!pin && inside(origin, [0, 0, right, h])) {
+      const start = Math.atan2(y - h / 2, x - w / 2);
+      for (let ring = 1; ring <= 5 && !pin; ring++) {
+        const n = ring * 6;
+        for (let i = 0; i < n; i++) {
+          const turn = i % 2 ? (i + 1) / 2 : -i / 2;
+          const p = add(origin, dir(start + TAU * turn / n), 32 * ring);
+          if (free(p)) {
+            pin = p;
+            break;
+          }
+        }
+      }
+    }
+    pins.push(pin);
+  }
+  return pins;
 }
 function rememberResult(place) {
   returnResult = { id: place.feature.id, request: nearbyId };

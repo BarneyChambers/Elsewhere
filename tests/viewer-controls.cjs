@@ -21,7 +21,83 @@ const { launchReview } = require('../tools/check.cjs');
   const click = name => page.getByRole('button', { name, exact: true }).click();
   const ready = () => loc('#map[aria-busy="false"]').waitFor();
   try {
+    // Read the labels at their painted positions. The map is a canvas, so
+    // the DOM positions of the list entries do not tell us what is visible.
+    await page.addInitScript(() => {
+      const draw = CanvasRenderingContext2D.prototype.fillText;
+      window.pinLabels = {};
+      CanvasRenderingContext2D.prototype.fillText = function(text, x, y, ...rest) {
+        if (this.canvas.id === 'map' && this.fillStyle === '#ffffff' && /^(?:[AB]|[0-9]{1,2})$/.test(text)) {
+          const box = this.canvas.getBoundingClientRect();
+          window.pinLabels[text] = [box.left + x, box.top + y];
+        }
+        return draw.call(this, text, x, y, ...rest);
+      };
+    });
     await page.goto(file);
+    await ready();
+    await key('p');
+    await click('Nearby');
+    await page.waitForFunction(() => window.pinLabels[12]);
+    const pins = await page.evaluate(() => Array.from({ length: 12 }, (_, i) => window.pinLabels[i + 1]));
+    for (const [i, a] of pins.entries()) {
+      assert(a, 'Missing pin ' + (i + 1));
+      for (const b of pins.slice(0, i)) assert(Math.hypot(a[0] - b[0], a[1] - b[1]) >= 30);
+    }
+    const wanted = await loc('.nearby-entry strong').nth(1).textContent();
+    await page.mouse.click(...pins[1]);
+    await loc('#inspect').waitFor();
+    assert.equal(await loc('#picked').textContent(), wanted);
+    await key('Escape');
+    await click('Starting city');
+    await ready();
+    const status = loc('#route-status');
+    const routed = () => status.filter({ hasText: /by road|on foot/ }).waitFor();
+    await key('d');
+    await page.mouse.click(396, 325);
+    await page.mouse.click(931, 469);
+    await routed();
+    await loc('#journey-toggle').click();
+    const guide = await loc('#directions').innerText();
+    for (const restore of ['m', 'Escape']) {
+      await key('m');
+      assert(await loc('#directions').isHidden());
+      await key('Enter');
+      await key(restore);
+      assert.equal(await loc('#directions').innerText(), guide);
+      assert.equal(await loc('[data-travel=drive]').getAttribute('aria-pressed'), 'true');
+    }
+    await key('Escape');
+    for (const mode of ['Drive', 'Walk']) {
+      await click('Starting city');
+      await key('d');
+      await click(mode);
+      await loc('#map').focus();
+      await key('Enter');
+      await key('Enter');
+      assert.match(await status.textContent(), /different destination/);
+      assert.match(await loc('#aim-label').textContent(), /Set destination/);
+      await key('ArrowRight');
+      await key('Enter');
+      await routed();
+      await key('Escape');
+    }
+    await click('Starting city');
+    await page.setViewportSize({ width: 844, height: 390 });
+    await ready();
+    await key('d');
+    await click('Drive');
+    await page.evaluate(() => { window.pinLabels = {}; });
+    await page.mouse.click(300, 310);
+    await page.mouse.click(700, 305);
+    await routed();
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const card = await loc('#directions').boundingBox();
+    const tools = await loc('#tools').boundingBox();
+    for (const [, y] of await page.evaluate(() => [window.pinLabels.A, window.pinLabels.B]))
+      assert(y - 15 > tools.y + tools.height && y + 15 < card.y);
+    await key('Escape');
+    await page.setViewportSize({ width: 1366, height: 768 });
     await ready();
     await key('l');
     for (const language of [true, false]) {

@@ -142,6 +142,7 @@ let placeMode = 'explore',
   nearbyId = 0,
   nearbyTimer,
   nearbyRows = [],
+  nearbyPins = [],
   nearbyFocus = -1,
   nearbyKey = '',
   nearbyOrigin = null;
@@ -261,12 +262,23 @@ function paintOverlay() {
     });
   }
   if (active === 'places' && nearbyRows.length) {
-    const marked = [];
-    function mapPin(row, i) {
-      const [x, y] = screen(row.p),
+    const origins = nearbyRows.map(row => screen(row.p));
+    nearbyPins = nearbyPinPositions(origins);
+    nearbyPins.forEach((pin, i) => {
+      if (!pin || pin === origins[i]) return;
+      ctx.beginPath();
+      ctx.moveTo(...origins[i]);
+      ctx.lineTo(...pin);
+      ctx.strokeStyle = 'white';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.strokeStyle = i === nearbyFocus ? '#ac3f1b' : '#096855';
+      ctx.lineWidth = i === nearbyFocus ? 2.5 : 1.5;
+      ctx.stroke();
+    });
+    function mapPin(i) {
+      const [x, y] = nearbyPins[i],
         selected = i === nearbyFocus;
-      if (!selected && marked.some(q => dist2(q, [x, y]) < 23 ** 2)) return;
-      marked.push([x, y]);
       ctx.beginPath();
       ctx.arc(x, y, selected ? 15 : 11, 0, Math.PI * 2);
       ctx.fillStyle = selected ? '#ac3f1b' : '#096855';
@@ -280,10 +292,10 @@ function paintOverlay() {
       ctx.font = 'bold 11px "Noto Sans"';
       ctx.fillText(i + 1, x, y + 0.5);
     }
-    nearbyRows.forEach((a, i) => {
-      if (i !== nearbyFocus) mapPin(a, i);
+    nearbyPins.forEach((pin, i) => {
+      if (pin && i !== nearbyFocus) mapPin(i);
     });
-    if (nearbyRows[nearbyFocus]) mapPin(nearbyRows[nearbyFocus], nearbyFocus);
+    if (nearbyPins[nearbyFocus]) mapPin(nearbyFocus);
   }
   if (picked?.tags.place === 'country') {
     // Frame the displaced country name. A point marker would cover the
@@ -1880,12 +1892,19 @@ function updateRoute() {
   requestPaint();
 }
 function pickRoute(p) {
+  if (document.body.classList.contains('clean')) return;
   if (state.z < 12) {
     notify('Zoom to level 12 or closer to choose a street.');
     return;
   }
   if (waypoints.length > 1) setRoute(true);
-  const range = floorSelection() ? 1.2 : travelMode === 'transit' ? 64 : parkingSelected() ? 6.2 : 28;
+  const floors = floorSelection();
+  // The very same coordinates can represent two different storeys.
+  if (waypoints.length && dist2(waypoints[0], p) < 0.01 ** 2 && (!floors || floors.startLevel === floors.endLevel)) {
+    $('route-status').textContent = 'Choose a different destination. Move the map or pick another point.';
+    return;
+  }
+  const range = floors ? 1.2 : travelMode === 'transit' ? 64 : parkingSelected() ? 6.2 : 28;
   if (waypoints.length && dist(waypoints[0], p) > range * 1000) {
     notify('Choose an end point within ' + range + ' km.');
     return;
@@ -1945,6 +1964,7 @@ function showRoute(path) {
       transit:'by transit' }[travelMode];
     msg.textContent = measure(path.metres) + ' ' + label + ' · ~' + duration;
     if (path.legs || path.roadbook?.steps.length) showJourneyDetails(path);
+    if (!airportTrip) revealRoute(path.p);
   } else if (floorSelection()) {
     msg.textContent = 'No public route on these floors. Pick points within 4 m of a passage.';
   } else {
@@ -2223,14 +2243,13 @@ function release(e) {
   }
   map.classList.remove('panning');
   if (!drag.moved && e.type === 'pointerup' && e.detail < 2) {
-    const p = worldAt(local(e));
-    if (routeMode) pickRoute(p);
+    const point = local(e), p = worldAt(point);
+    const pin = active === 'places' ? nearbyPins.findIndex(q => q && dist2(q, point) < 15 ** 2) : -1;
+    if (pin !== -1) openNearby(nearbyRows[pin]);
+    else if (routeMode) pickRoute(p);
     else if (e.shiftKey) surveyAt(p);
     else if (active==='streets')streetView.select(p);
-    else if (active === 'places' && nearbyRows.some(r => dist(r.p, p) < metersPerPixel(state.z) * 13)) {
-      const i = nearbyRows.findIndex(r => dist(r.p, p) < metersPerPixel(state.z) * 13);
-      openNearby(nearbyRows[i]);
-    } else if (active && active !== 'inspect') closePanel();
+    else if (active && active !== 'inspect') closePanel();
     else selectFeature(p);
   }
   drag = null;
@@ -2318,11 +2337,10 @@ $('reset-route').onclick = () => chooseRoute(true);
 $('cancel-route').onclick = () => chooseRoute(false);
 function cleanView(on) {
   closePanel();
-  setRoute(false);
   document.body.classList.toggle('clean', on);
   $('restore').hidden = !on;
   resize();
-  focusControl(on ? map : $('clean'));
+  focusControl(on || routeMode ? map : $('clean'));
 }
 $('clean').onclick = () => cleanView(true);
 $('restore').onclick = () => cleanView(false);
@@ -2397,8 +2415,8 @@ window.addEventListener('keydown', e => {
     e.preventDefault();
     if (e.repeat) return;
     if (active) closePanel(true);
-    else if (routeMode) chooseRoute(false);
     else if (document.body.classList.contains('clean')) cleanView(false);
+    else if (routeMode) chooseRoute(false);
     else focusControl(map);
     return;
   }
@@ -2412,7 +2430,13 @@ window.addEventListener('keydown', e => {
     l: () => panel('layers'),
     e: () => panel('export'),
     '?': () => panel('help'),
-    d: () => chooseRoute(!routeMode),
+    d: () => {
+      if (document.body.classList.contains('clean')) {
+        cleanView(false);
+        if (routeMode) return;
+      }
+      chooseRoute(!routeMode);
+    },
     s: () => surveyAt([state.x, state.y]),
     r: randomize,
     m: () => cleanView(!document.body.classList.contains('clean')),
@@ -2523,6 +2547,7 @@ function clearNearby() {
   clearTimeout(nearbyTimer);
   nearbyId = 0;
   nearbyRows = [];
+  nearbyPins = [];
   nearbyFocus = -1;
   nearbyKey = '';
   nearbyOrigin = null;
