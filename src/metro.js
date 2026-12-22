@@ -970,18 +970,59 @@ function wardZone(t, district, model) {
   for (const end of model.buffers) if (hits(pad(end.box, 12), district.box)) (zone.buffers ??= []).push(end.p[0]);
   return { zone, green, hub, relative, strength, A, n };
 }
+// A side road may support another turn between its end and the next
+// surveyed bend. Keep that junction fixed. Otherwise rotating the whole
+// segment would strand the streets that depend on it.
+function sideAnchors(children, plan) {
+  const anchors = [];
+  for (const { g, p } of children) {
+    const q = p === g.p[0] ? g.p[1] : g.p.at(-2);
+    let at, nearest = dist(p, q);
+    for (const road of plan) {
+      if (road === g || !hits(g.box, road.box)) continue;
+      for (const r of [road.p[0], road.p.at(-1)]) {
+        if (segDist2(r, p, q) > 1e-6) continue;
+        const d = dist(p, r);
+        if (d > 0.001 && d < nearest - 0.001) {
+          at = r;
+          nearest = d;
+        }
+      }
+    }
+    if (at) anchors.push({ g, p, at });
+  }
+  return anchors;
+}
+
 // Move the shared subdivision vertices as one transaction. If a junction
 // passes a bend in the crossing road, one ring gains the bend and the
 // opposite ring loses it. Each road still labels the edge after its vertex.
-function riversideBlocks(blocks, replace, tip, { corner, street }) {
+function riversideBlocks(blocks, replace, tip, { corner, street }, anchors) {
   const shapes = new Map();
   let gained = 0,
     lost = 0;
   for (const bl of blocks) {
-    const ps = bl.ps.map(replace);
-    let roads = bl.roads;
-    if (corner && bl.ps.includes(tip)) {
-      const i = bl.ps.indexOf(tip),
+    let ring = bl.ps,
+      roads = bl.roads;
+    // The subdivision on the opposite side need not share this turn.
+    // Add the bend to both outlines before moving the common endpoint.
+    for (const { g, p, at } of anchors) {
+      const i = ring.indexOf(p);
+      if (i < 0) continue;
+      const j = roads[i] === g ? i : (i + ring.length - 1) % ring.length;
+      if (roads[j] !== g) continue;
+      const a = ring[j], b = ring[(j + 1) % ring.length];
+      if (dist(at, a) < 0.001 || dist(at, b) < 0.001 || segDist2(at, a, b) > 1e-6) continue;
+      if (ring === bl.ps) {
+        ring = ring.slice();
+        roads = roads.slice();
+      }
+      ring.splice(j + 1, 0, at);
+      roads.splice(j + 1, 0, g);
+    }
+    const ps = ring.map(replace);
+    if (corner && ring.includes(tip)) {
+      const i = ring.indexOf(tip),
         n = ps.length,
         step = roads[i] === street ? 1 : -1,
         j = (i + step + n) % n;
@@ -1072,6 +1113,7 @@ function riversideCut(f, ends, plan, blocks, edges, members, parents) {
           break;
         }
       }
+  const anchors = sideAnchors(children, plan);
   const affected = blocks.filter(bl =>
     bl.roads.some(g => members.includes(g)) || bl.ps.some(p => children.some(c => c.p === p))
   );
@@ -1150,13 +1192,19 @@ function riversideCut(f, ends, plan, blocks, edges, members, parents) {
           }
         }
         const replace = p => move.get(p) || p;
-        const attached = children.map(({ g }) => ({ ...g, p: g.p.map(replace) }));
-        const crossings = bridges(attached);
+        const bends = anchors.filter(({ p }) => dist(p, replace(p)) > 0.001);
+        if (bends.some(({ p, at }) => dist(at, replace(p)) < 3)) continue;
+        const attached = new Map(children.map(({ g }) => [g, g.p.slice()]));
+        for (const { g, p, at } of bends) {
+          const points = attached.get(g);
+          if (!points.some(q => dist(at, q) < 0.001)) points.splice(p === points[0] ? 1 : points.length - 1, 0, at);
+        }
+        const crossings = bridges(Array.from(attached, ([g, ps]) => ({ ...g, p: ps.map(replace) })));
         if (children.some(c => onDeck(move.get(c.p), crossings))) continue;
-        const shapes = riversideBlocks(affected, replace, tip, start.corner ? start : end);
+        const shapes = riversideBlocks(affected, replace, tip, start.corner ? start : end, bends);
         if (!shapes) continue;
-        for (const g of [...members, ...children.map(c => c.g)]) {
-          g.p = g.p.map(replace);
+        for (const g of [...members, ...attached.keys()]) {
+          g.p = (attached.get(g) || g.p).map(replace);
           if (hinge && g === f) g.p.splice(1, 0, hinge);
           g.box = bounds(g.p);
           if (g.turningHead) g.turningHead = replace(g.turningHead);

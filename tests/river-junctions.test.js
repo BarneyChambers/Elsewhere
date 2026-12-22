@@ -176,3 +176,22 @@ for (const [seed, id, old, opposite] of [
     assert.deepEqual(w.query(centerBox(tip, 3), 18).find(f => f.id === id)?.p, street.p);
   });
 }
+
+test('a dry historic turn keeps the next side street joined on both sides of the block', () => {
+  const w = new World('Survey-efc5be6e');
+  const fs = w.query(centerBox([75, 185], 190), 18);
+  const road = id => fs.find(g => g.id === 'p0/0/0/ward/3a~' + id + '/s');
+  const bank = road('babab'), side = road('bababb'), lane = road('bababbb');
+  assert.ok(onWay(bank, side.p.at(-1)));
+  assert.ok(onWay(side, lane.p.at(-1)));
+  const from = along(lane.p, length(lane.p) - 20);
+  const to = along(bank.p, 18);
+  for (const mode of ['drive', 'walk']) {
+    const graph = roadGraph(fs, { mode });
+    for (const [a, b] of [[from, to], [to, from]]) {
+      const trip = pathfind(graph, a, b, { maxSnap: 0.05 });
+      assert.ok(trip && trip.metres < 105);
+      for (const f of [bank, side, lane]) assert.ok(trip.ways.includes(f.id));
+    }
+  }
+});

@@ -28,7 +28,7 @@ import {
   point,
   line
 } from './math.js';
-import { activeStreet, clearOfCorridors, corridorIndex, develop, rightOfWay } from './blocks.js';
+import { activeStreet, clearOfCorridors, corridorIndex, crossesKerb, develop, rightOfWay } from './blocks.js';
 import { land } from './terrain.js';
 import { roadWidth } from './traffic-rules.js';
 import { walkConnection } from './topology.js';
@@ -515,7 +515,7 @@ function schoolCrossings(fixtures, grid, box, out) {
       // including those just outside the viewport.
       if (
         Math.min(dist2(p, a), dist2(p, q)) < schoolClearance ** 2 ||
-        Math.abs(dot(unit(sub(walk.p[1], p)), unit(sub(q, a)))) > 0.9 ||
+        !crossesKerb(p, walk.p[1], a, q) ||
         !crossingPoint(f, a, q, dist(a, q), corridors, p)
       )
         continue;

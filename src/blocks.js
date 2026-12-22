@@ -357,13 +357,20 @@ function recreation(b, sides, corridors, out, link, path) {
   // Leave an irregular recreation ground open for informal games.
   if (clearOfCorridors([c], bounds([c]), corridors)) link(c, 0, path);
 }
+// School walks can share a zebra only when the approach actually crosses
+// the kerb. Use the same angle when selecting an entrance and painting it.
+export function crossesKerb(gate, door, a, b) {
+  return Math.abs(dot(unit(sub(door, gate)), unit(sub(b, a)))) <= 0.9;
+}
+
 // Recessed plots and abutments can make the longest side of a campus
 // unusable. Try nearby positions on that side before the next frontage.
 // Every candidate has to face the street and stay inside the actual site.
-function campusEntrance(ps, sides, ring, corridors) {
+function campusEntrance(ps, sides, ring, corridors, school) {
   for (const { a, b } of sides) {
     for (const t of [0.5, 0.46, 0.54, 0.39, 0.61, 0.28, 0.72, 0.15, 0.85]) {
       const gate = lerp(a, b, t);
+      let fallback;
       for (const wall of [0, 1, 3, 2]) {
         const p = ring[wall],
           q = ring[(wall + 1) % 4],
@@ -372,8 +379,13 @@ function campusEntrance(ps, sides, ring, corridors) {
         if (ps.some((z, i) => intersection(z, ps.at(i - 1), door, lerp(door, gate, 0.9999)))) continue;
         const road = clearGate(corridors, gate, door);
         if (!road || road.tags.access === 'customers') continue;
+        if (school && road.tags.highway === 'residential' && !crossesKerb(gate, door, a, b)) {
+          fallback ??= { wall, gate, door };
+          continue;
+        }
         return { wall, gate, door };
       }
+      if (fallback) return fallback;
     }
   }
 }
@@ -569,7 +581,7 @@ function civic(b, town, corridors, out, detail) {
     // The front wall, paved approach and tagged entrance share a
     // single point. Preserve the wall vertex even in compact overviews.
     const publicCampus = school || church,
-      entry = publicCampus && campusEntrance(ps, sides, ps2, corridors);
+      entry = publicCampus && campusEntrance(ps, sides, ps2, corridors, school);
     if (entry) ps2.splice(entry.wall + 1, 0, entry.door);
     out.push(polygon(id + '/main', ps2, tags));
     if (entry) {

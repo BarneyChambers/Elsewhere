@@ -13,7 +13,7 @@ test('the Atlas worker returns a road guide the viewer can open and focus', asyn
   const source = name => readFileSync(new URL('../app/'+name+'.js',import.meta.url),'utf8');
   const q = { cmd:'route',id:3,mode:'drive',seed:'Survey-a27172ef',maxSnap:2,
     start:[9274.013,1759.167],end:[9423.211,1588.173] };
-  let reply, focus;
+  let reply, focus, revealed;
   const self = { postMessage:m=>{reply=structuredClone(m);} };
   runInNewContext(source('worker'),{self,World,route,displayTransfer});
   await self.onmessage({data:q});
@@ -27,9 +27,10 @@ test('the Atlas worker returns a road guide the viewer can open and focus', asyn
   const fragment = viewer.slice(viewer.indexOf('function setJourneyDetails('),viewer.indexOf('function exportBounds('));
   const scene = { $, document:{createElement:el}, roadInstructions, measure:n=>Math.round(n)+' m',
     focusMap:(...args)=>{focus=args;}, routeMode:true, journey:null, waypoints:[q.start,q.end],
-    airportTrip:null, travelMode:q.mode, requestPaint(){} };
+    airportTrip:null, travelMode:q.mode, requestPaint(){}, revealRoute(points){revealed=points;} };
   runInNewContext(fragment,scene);
   scene.showRoute(reply.payload);
+  assert.deepEqual(revealed,reply.payload.p);
   assert.equal($('journey-options').hidden,false);
   assert.equal($('journey-toggle').hidden,false);
   assert.match($('journey-toggle').textContent,/Road guide · 2 sections/);
