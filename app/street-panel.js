@@ -197,8 +197,7 @@ function createStreetView() {
     loadSeed('Briar-AFCQWT', false);
     focusMap(11945503.376, 6504345.685, 18.1);
     mode.value = 'explore';
-    slider.value = '480';
-    changeTime();
+    $('flow-rush').click();
     panel('streets');
   };
   $('flow-stop').onclick = () => {

@@ -1,13 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { World, route, extract, toOSM } from '../src/index.js';
-import { along, centerBox, contains, dist, hits, length, pad, segDist2 } from '../src/math.js';
+import { World, route, roadGraph, pathfind, extract, toOSM } from '../src/index.js';
+import { along, centerBox, contains, dist, hits, intersection, length, pad, segDist2 } from '../src/math.js';
 
 function bankStreet(fs, id, river) {
   const street = fs.find(f => f.id === id),
     bank = fs.find(f => f.id === river + '/banks');
   assert.ok(street && !street.tags.bridge && !street.tags.layer, id);
+  for (const p of street.p) assert.ok(!contains(p, bank.p), id);
   for (let d = 0; d <= length(street.p); d++) assert.ok(!contains(along(street.p, d), bank.p), id);
+  for (let i = 1; i < street.p.length; i++)
+    assert.ok(!bank.p.some((p, j) => intersection(street.p[i - 1], street.p[i], p, bank.p.at(j - 1))), id);
   for (const f of fs) {
     if (!f.tags.building || !hits(f.box, pad(street.box, 6))) continue;
     for (const q of f.p)
@@ -87,6 +90,21 @@ test('both long frontages turn on dry land before the bridge on улица Ле�
   const a = bankStreet(fs, 'bay/ward/y~bbaab/s', 'river/-3/18');
   const b = bankStreet(fs, 'bay/ward/y~bbaaabb/s', 'river/-3/18');
   const [near, deck, far] = fs.filter(f => f.source === 'bay/ward/y~bbaa/s');
+  for (const street of [a, b]) {
+    const full = w.query(pad(street.box, 40), 18);
+    const occupied = new Set(
+      full.filter(f => f.tags.building && f.tags['addr:street'] === street.tags.name).map(f => f.id + '/access')
+    );
+    const gates = full
+      .filter(f => occupied.has(f.id))
+      .flatMap(f => [f.p[0], f.p.at(-1)])
+      .filter(p => onWay(street, p));
+    assert(gates.length >= 10, street.id);
+    for (const mode of ['drive', 'walk']) {
+      const graph = roadGraph(full, { mode });
+      for (const p of gates) assert(pathfind(graph, p, deck.p[0], { maxSnap: 0.05 }), street.id);
+    }
+  }
   assert.equal(deck.tags.bridge, 'yes');
   assert.ok(length(deck.p) < 28);
   for (const p of [a.p.at(-1), b.p[0]]) {
@@ -110,5 +128,70 @@ test('both long frontages turn on dry land before the bridge on улица Ле�
   for (const street of [a, b]) {
     const narrow = w.query(centerBox(centre, 30), 14, { roadsOnly: true });
     assert.deepEqual(narrow.find(f => f.id === street.id)?.p, street.p);
+  }
+});
+
+function onWay(f, p) {
+  return f.p.some((q, i) => i && segDist2(p, q, f.p[i - 1]) < 0.005 ** 2);
+}
+
+// The remaining surveyed examples include curved cuts, an abutment that
+// changes bearing and two cul-de-sac or parallel streets on the far bank.
+for (const [seed, id, old, opposite] of [
+  ['Halcyon', 'bay/ward/c9/s', [-183354.216, 301990.254], 'bay/ward/cb~aa/s'],
+  ['Survey-a87bd493', 'bay/ward/61~bba/s', [-219841.87, 214620.943]],
+  ['Survey-297319e3', 'p0/0/0/ward/3d~bbb/s', [792.271, 1023.698]],
+  ['Survey-e49fe6ab', 'bay/ward/51~bbab/s', [-59310.509, 279750.277], 'bay/ward/51~bbaaa/s'],
+  ['Survey-ae7c4dfd', 'p0/0/0/ward/n0~ab/s', [706.425, 1274.614]],
+  ['Halcyon', 'bay/ward/5c~baaaba/s', [-182613.372, 283393.795]],
+  ['Survey-c9877a4f', 'p0/0/0/ward/4g~babbbb/s', [-195.671, 322.06]]
+]) {
+  test(seed + ' keeps ' + id + ' on the bank with a turn before the bridge', () => {
+    const w = new World(seed);
+    const fs = w.query(centerBox(old, 200), 18);
+    const bank = fs.find(f => f.id.endsWith('/banks') && contains(old, f.p));
+    const deck = fs.find(f => f.tags.bridge && f.tags.highway && onWay(f, old));
+    assert(bank && deck?.source);
+    const street = bankStreet(w.query(pad(fs.find(f => f.id === id).box, 25), 18), id, bank.id.slice(0, -6));
+    if (opposite) bankStreet(fs, opposite, bank.id.slice(0, -6));
+    const start = dist(street.p[0], old) < dist(street.p.at(-1), old);
+    const tip = start ? street.p[0] : street.p.at(-1);
+    const landing = fs.find(f => f.source === deck.source && !f.tags.bridge && onWay(f, tip));
+    assert(landing && !onWay(deck, tip));
+    const p = along(street.p, start ? 50 : length(street.p) - 50);
+    const q = dist(deck.p[0], tip) < dist(deck.p.at(-1), tip) ? deck.p.at(-1) : deck.p[0];
+    for (const mode of ['drive', 'walk']) {
+      const graph = roadGraph(fs, { mode });
+      for (const [a, b] of [[p, q], [q, p]]) {
+        const trip = pathfind(graph, a, b, { maxSnap: 0.05 });
+        assert(trip?.ways.includes(id) && trip.ways.includes(deck.id) && trip.ways.includes(landing.id));
+      }
+    }
+    for (const r of [3, 150]) {
+      const data = extract(w, centerBox(tip, r), { zoom: 18 });
+      for (const way of [street, landing])
+        assert(data.features.find(f => f.id === way.id)?.p.some(q => dist(tip, q) < 0.005), way.id);
+    }
+    w.clear();
+    assert.deepEqual(w.query(centerBox(tip, 3), 18).find(f => f.id === id)?.p, street.p);
+  });
+}
+
+test('a dry historic turn keeps the next side street joined on both sides of the block', () => {
+  const w = new World('Survey-efc5be6e');
+  const fs = w.query(centerBox([75, 185], 190), 18);
+  const road = id => fs.find(g => g.id === 'p0/0/0/ward/3a~' + id + '/s');
+  const bank = road('babab'), side = road('bababb'), lane = road('bababbb');
+  assert.ok(onWay(bank, side.p.at(-1)));
+  assert.ok(onWay(side, lane.p.at(-1)));
+  const from = along(lane.p, length(lane.p) - 20);
+  const to = along(bank.p, 18);
+  for (const mode of ['drive', 'walk']) {
+    const graph = roadGraph(fs, { mode });
+    for (const [a, b] of [[from, to], [to, from]]) {
+      const trip = pathfind(graph, a, b, { maxSnap: 0.05 });
+      assert.ok(trip && trip.metres < 105);
+      for (const f of [bank, side, lane]) assert.ok(trip.ways.includes(f.id));
+    }
   }
 });
