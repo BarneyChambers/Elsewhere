@@ -34,6 +34,8 @@ Plan a [public transport journey](../src/journey.js) on [surface lines and ferri
 
 Find a [public stand](../src/blocks.js) and [ride to work](../src/cycle-parking.js). The [Clamaumont test](../tests/cycle-commute.test.js) checks the cycleway, the parking entrance and the separate walking link to a shop in the exported network.
 
+Check the [river approaches](../docs/Bridge-approaches.md) against the [bank and junction tests](../tests/river-junctions.test.js) and the [3D road tiles](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/signals.test.mjs).
+
 Follow [busy street pavements](../src/active-streets.js) through a [side road or marked crossing](../tests/active-streets.test.js). The [3D street](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/active-street.js) places tactile strips and signed cycle routes at the same points.
 
 For metropolitan railways, follow the [Underworld contract](../docs/Underworld.md) from [line planning](../src/underworld.js) through the [vertical survey](../src/railway-survey.js) to [playable station geometry](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/underworld-station.js). The [railway checks](../tests/underworld.test.js) and [network audit](../tools/underworld.mjs) cover this system separately from the 100 visits.

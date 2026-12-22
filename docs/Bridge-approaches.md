@@ -1,6 +1,14 @@
 # Keep a long residential approach from joining the centre of a stream bridge at water level
 
-## What happens
+## Repair and verification
+
+[River junction tests](../tests/river-junctions.test.js) replay the eight approaches below. The [ward planner](../src/metro.js) moves each wet end to the bank along the crossing road. It keeps dry frontage beyond a suitable bend, moves side-street junctions and rebuilds the neighbouring plots before placing buildings. A bend at the abutment can change which plot touches each segment of the crossing road. A turning circle can move without moving the railway beyond it.
+
+At Яроградск stream the two frontage streets now join the cross street 20 m and 16 m from the old turn, on opposite banks. The original 26.311 m bridge stays in use. Start 140 m up the eastern frontage and end 110 m up the western one for a 286 m trip in either mode. The tests check occupied driveways, full bank outlines, small and wide extracts and two-way travel.
+
+The observations below describe the original survey and preserve its reproduction coordinates.
+
+## What happened
 
 A local street follows a bend in Яроградск stream, leaves the bank and joins the middle of a bridge at water level. The router permits the turn. The affected arm is much longer than the short residential blocks in #127 and only its final 10.44% is in the water.
 
@@ -41,7 +49,7 @@ Each selected endpoint shares a bridge node in an OSM extract of 5 m half-width.
 
 The sweep uses 3.6 km windows, z14 road queries, and z18 bank polygons for streams of nominal width up to 17 m. It finds bank intersections along each surface way and measures the continuous wet length from the affected end. The targeted checks repeat the measurements at z18 with one-metre samples. The first dry sample came within one metre of the polygon boundary in all eight cases.
 
-## Proposed change
+## Original proposal
 
 Check partial intrusions against the bank outline as well as centreline crossings. In `src/metro.js`, `riversideCut` skips ways longer than 480 m and requires most of the span to be immersed. In `src/topology.js`, `spanRanges` has no centreline hit for this approach. Break the affected long frontage at a dry point, move the shared turn to the correct bank and refit local accesses before creating lots. Keep the existing good transverse crossing. Adding a bridge tag to the entire 1.08 km street would leave a mid-channel turn and invalidate dry frontage.
 

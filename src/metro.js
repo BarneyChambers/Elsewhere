@@ -970,11 +970,62 @@ function wardZone(t, district, model) {
   for (const end of model.buffers) if (hits(pad(end.box, 12), district.box)) (zone.buffers ??= []).push(end.p[0]);
   return { zone, green, hub, relative, strength, A, n };
 }
+// Move the shared subdivision vertices as one transaction. If a junction
+// passes a bend in the crossing road, one ring gains the bend and the
+// opposite ring loses it. Each road still labels the edge after its vertex.
+function riversideBlocks(blocks, replace, tip, { corner, street }) {
+  const shapes = new Map();
+  let gained = 0,
+    lost = 0;
+  for (const bl of blocks) {
+    const ps = bl.ps.map(replace);
+    let roads = bl.roads;
+    if (corner && bl.ps.includes(tip)) {
+      const i = bl.ps.indexOf(tip),
+        n = ps.length,
+        step = roads[i] === street ? 1 : -1,
+        j = (i + step + n) % n;
+      if (step < 0 && roads[j] !== street) return;
+      roads = roads.slice();
+      if (dist(ps[j], corner) < 0.001) {
+        const k = (j + step + n) % n;
+        // Never slide past another side street.
+        if (roads[step > 0 ? j : k] !== street || segDist2(ps[i], corner, ps[k]) > 1e-6 || dist(ps[i], ps[k]) < 4)
+          return;
+        ps.splice(j, 1);
+        roads.splice(j, 1);
+        lost++;
+      } else {
+        const k = step > 0 ? i + 1 : i;
+        ps.splice(k, 0, corner);
+        roads.splice(k, 0, street);
+        gained++;
+      }
+    }
+    const A = area(ps);
+    if (A < Math.max(315, bl.A * 0.28)) return;
+    // Concave blocks can turn inside out even when the area is sufficient.
+    if (
+      ps.some((p, i) =>
+        ps.some(
+          (q, j) =>
+            j > i + 1 &&
+            (i > 0 || j < ps.length - 1) &&
+            intersection(p, ps[(i + 1) % ps.length], q, ps[(j + 1) % ps.length])
+        )
+      )
+    )
+      return;
+    shapes.set(bl, { ps, roads, A });
+  }
+  if (corner && (lost !== 1 || gained !== 1)) return;
+  return shapes;
+}
+
 // A smaller channel does not get a district-scale quayside. A local cut
-// can then run *along* the water between two otherwise valid crossings.
-// Slide both junctions on their original parent edges. Subdivision uses
-// the same vertex objects for streets and lots, so move them together.
-function riversideCut(f, ends, plan, blocks, edges, members) {
+// can then run along the water between two otherwise valid crossings.
+// Slide submerged junctions on their parent roads before creating lots.
+function riversideCut(f, ends, plan, blocks, edges, members, parents) {
   const first = f.p[0],
     last = f.p.at(-1);
   const axis = unit(sub(last, first)),
@@ -984,9 +1035,10 @@ function riversideCut(f, ends, plan, blocks, edges, members) {
   const span = length(f.p);
   if (span < 38) return;
   const tip = near(first, 0) ? first : near(last, 0) ? last : null;
-  const partial = tip && members.length === 1 && f.p.length === 2 && !near(tip === first ? last : first, 6);
-  const samples = Math.ceil(span / 6);
+  const partial = tip && members.length === 1 && !near(tip === first ? last : first, 6);
+  const curved = partial && f.p.length > 2;
   if (!partial) {
+    const samples = Math.ceil(span / 6);
     if (span > 480 || !near(first, 15) || !near(last, 15)) return;
     let immersed = 0;
     for (let j = 0; j <= samples; j++) if (near(along(f.p, (span * j) / samples), 0)) immersed++;
@@ -994,15 +1046,15 @@ function riversideCut(f, ends, plan, blocks, edges, members) {
   }
   const streams = [...new Set(edges.map(g => g.f))];
   const bridges = ways => (ways.length ? splitBridges(ways, streams, null, []).filter(g => g.tags.bridge) : []);
-  const decks = bridges(ends);
+  const decks = bridges(ends.filter(Boolean));
   const onDeck = (p, spans) => spans.some(g => g.p.some((q, i) => i && segDist2(p, q, g.p[i - 1]) < 2 ** 2));
   const parentEdge = (street, p) => {
     const i = street.p.findIndex((q, k) => k && segDist2(p, q, street.p[k - 1]) < 1e-6);
-    if (i > 0) return [street.p[i - 1], street.p[i]];
+    if (i > 0) return { street, i };
   };
   const a = parentEdge(ends[0], first),
-    b = parentEdge(ends[1], last);
-  if (!a || !b || (partial && !onDeck(tip, decks))) return;
+    b = ends[1] && parentEdge(ends[1], last);
+  if (!a || (ends[1] && !b) || (partial && !onDeck(tip, decks))) return;
   const children = [];
   for (const g of plan)
     if (!members.includes(g) && hits(g.box, f.box))
@@ -1013,43 +1065,70 @@ function riversideCut(f, ends, plan, blocks, edges, members) {
           if (segDist2(p, u, v) > 1e-6) continue;
           // Independent cuts on opposite sides of a crossing can meet at
           // the same coordinate. They may need to join opposite banks.
-          if (partial && (dist(p, tip === first ? last : first) < 0.001 || (dist(p, tip) < 0.001 && p !== tip)))
+          if (ends.some((e, j) => e && dist(p, j ? last : first) < 0.001 && parents.get(g)?.includes(e)))
             continue;
-          if (dist(p, first) < 2 || dist(p, last) < 2) return;
+          if (dist(p, first) < 2 || (ends[1] && dist(p, last) < 2)) return;
           children.push({ g, p, u, v, t: dist(p, u) / dist(u, v) });
           break;
         }
       }
-  const affected = blocks.filter(bl => bl.ps.some(p => f.p.includes(p) || children.some(child => p === child.p)));
+  const affected = blocks.filter(bl =>
+    bl.roads.some(g => members.includes(g)) || bl.ps.some(p => children.some(c => c.p === p))
+  );
   if (!affected.length || affected.some(bl => bl.kind === 'landmark')) return;
-  const shifted = (edge, p, d) => {
+  const shifted = ({ street, i }, p, d) => {
+    if (partial && p !== tip) return { at: p };
     const q = add(p, side, d);
-    const at = intersection(edge[0], edge[1], add(q, axis, -38), add(q, axis, 38))?.p;
-    if (!at || edge.some(v => dist(v, at) < 4) || onDeck(at, decks)) return;
-    return at;
+    const project = (u, v) => intersection(u, v, add(q, axis, -65), add(q, axis, 65))?.p;
+    const usable = (at, u, v) => dist(p, at) <= 65 && dist(u, at) >= 4 && dist(v, at) >= 4 && !onDeck(at, decks);
+    const left = street.p[i - 1],
+      right = street.p[i],
+      at = project(left, right);
+    if (at) return usable(at, left, right) ? { at } : null;
+    if (!partial) return;
+    // A bearing change at the abutment can leave too little dry road
+    // to join on this segment. Try the next segment on either side.
+    for (const [corner, next] of [[left, street.p[i - 2]], [right, street.p[i + 1]]]) {
+      if (!next || dist(p, corner) > 65) continue;
+      const at = project(corner, next);
+      if (at && usable(at, corner, next)) return { at, corner, street };
+    }
   };
   // Retain dry frontage beyond the first usable side-street junction.
   // Using a subdivision vertex as the bend keeps both rings incident on
   // the new alignment without inserting a spurious lot or access road.
-  const hinges = partial
-    ? [
-        ...new Set(
-          children
-            .map(c => dist(c.p, tip))
-            .filter(d => d > 45)
-            .concat(span)
-        )
-      ].sort((u, v) => u - v)
-    : [span];
+  const offsets = new Map();
+  let hinges = [span];
+  if (curved) {
+    // Use the existing bend vertices in order from the wet end. A short
+    // taper keeps the untouched section on its original alignment.
+    const path = tip === first ? f.p : f.p.slice().reverse();
+    let d = 0;
+    for (let i = 1; i < path.length; i++) {
+      d += dist(path[i - 1], path[i]);
+      offsets.set(path[i], d);
+    }
+    hinges = [...offsets.values()];
+  } else if (partial) {
+    const distances = children.map(c => dist(c.p, tip)).filter(d => d > 45);
+    hinges = [...new Set([...distances, span])].sort((u, v) => u - v);
+  }
   for (const reach of hinges) {
-    const hinge = partial && reach < span ? lerp(tip, tip === first ? last : first, reach / span) : null;
+    const hinge = partial && !curved && reach < span ? lerp(tip, tip === first ? last : first, reach / span) : null;
     if (hinge && near(hinge, 6)) continue;
     for (let distance = 14; distance <= 42; distance += 2)
       for (const d of [-distance, distance]) {
-        const u = partial && tip === last ? first : shifted(a, first, d);
-        const v = partial && tip === first ? last : shifted(b, last, d);
-        if (!u || !v) continue;
-        const path = f.p.map(p => (p === first ? u : p === last ? v : add(p, side, d)));
+        const start = shifted(a, first, d);
+        const end = b ? shifted(b, last, d) : { at: add(last, side, d) };
+        if (!start || !end) continue;
+        const u = start.at,
+          v = end.at;
+        const path = f.p.map(p => {
+          if (p === first) return u;
+          if (p === last) return v;
+          const at = offsets.get(p) || 0;
+          return at >= reach ? p : add(p, side, d * Math.min(1, 2 * (1 - at / reach)));
+        });
         const len = length(path);
         if (len < span * 0.6 || len > span * 1.45) continue;
         const check = hinge ? [tip === first ? u : v, hinge] : path;
@@ -1074,22 +1153,8 @@ function riversideCut(f, ends, plan, blocks, edges, members) {
         const attached = children.map(({ g }) => ({ ...g, p: g.p.map(replace) }));
         const crossings = bridges(attached);
         if (children.some(c => onDeck(move.get(c.p), crossings))) continue;
-        if (
-          affected.some(bl => {
-            const ps = bl.ps.map(replace);
-            if (area(ps) < Math.max(315, bl.A * 0.28)) return true;
-            // Never move a junction past an earlier side road or form a bow tie.
-            return ps.some((p, i) =>
-              ps.some(
-                (q, j) =>
-                  j > i + 1 &&
-                  (i > 0 || j < ps.length - 1) &&
-                  intersection(p, ps[(i + 1) % ps.length], q, ps[(j + 1) % ps.length])
-              )
-            );
-          })
-        )
-          continue;
+        const shapes = riversideBlocks(affected, replace, tip, start.corner ? start : end);
+        if (!shapes) continue;
         for (const g of [...members, ...children.map(c => c.g)]) {
           g.p = g.p.map(replace);
           if (hinge && g === f) g.p.splice(1, 0, hinge);
@@ -1097,9 +1162,8 @@ function riversideCut(f, ends, plan, blocks, edges, members) {
           if (g.turningHead) g.turningHead = replace(g.turningHead);
         }
         for (const bl of affected) {
-          bl.ps = bl.ps.map(replace);
+          Object.assign(bl, shapes.get(bl));
           bl.box = bounds(bl.ps);
-          bl.A = area(bl.ps);
           bl.c = centroid(bl.ps);
         }
         return;
@@ -1111,25 +1175,34 @@ function fitRiverStreets(plan, blocks, parents, wet, box) {
     .query(pad(box, 38))
     .filter(g => g.f.width > 3 && g.f.width <= 17 && hits(pad(g.box, 38), box));
   if (!streams.length) return;
+  let verges;
   for (const f of plan) {
     const ends = parents.get(f);
     if (!ends?.[0] || f.tags.highway === 'footway') continue;
     const reach = pad(f.box, 65);
     if (!streams.some(g => hits(g.box, reach))) continue;
     const edges = streams.filter(g => hits(g.box, reach));
-    if (ends[1]) riversideCut(f, ends, plan, blocks, edges, [f]);
+    if (ends[1]) riversideCut(f, ends, plan, blocks, edges, [f], parents);
     else if (f.turningHead) {
       // A short footway commonly completes a cul-de-sac. The turning
       // circle and the walk must follow the same bank as its approach.
       const walk = plan.find(g => g.tags.highway === 'footway' && g.id === f.id.slice(0, -2) + '/walk');
-      if (!walk || walk.p.length !== 2 || !walk.p.includes(f.turningHead)) continue;
+      if (!walk) {
+        // Against a railway the head meets a reserved verge instead.
+        // Translate the head with the street and leave the rail end fixed.
+        verges ??= new Map(blocks.flatMap(bl => bl.roads).filter(g => g.reserved).map(g => [g.id, g]));
+        const verge = verges.get(f.id.slice(0, -2) + '/verge');
+        if (verge) riversideCut(f, ends, plan, blocks, edges, [f, verge], parents);
+        continue;
+      }
+      if (walk.p.length !== 2 || !walk.p.includes(f.turningHead)) continue;
       const tip = walk.p.find(p => p !== f.turningHead);
       const parent = plan.find(
         g => g !== walk && g !== f && g.p.some((q, i) => i && segDist2(tip, q, g.p[i - 1]) < 1e-6)
       );
       if (!parent) continue;
       const p = f.p.concat([tip]);
-      riversideCut({ ...f, p, box: bounds(p) }, [ends[0], parent], plan, blocks, edges, [f, walk]);
+      riversideCut({ ...f, p, box: bounds(p) }, [ends[0], parent], plan, blocks, edges, [f, walk], parents);
     }
   }
 }
