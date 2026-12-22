@@ -772,7 +772,7 @@ function loadSeed(seed, reset = true, progress) {
   fileError(null);
   // restoreView can already have applied the new camera and seed.
   const seedChanged = lookupWorld && lookupWorld.seed !== next;
-  if (seedChanged) resetTrailEditor();
+  if (seedChanged) switchTrailEditor(lookupWorld.seed, next);
   state.seed = next;
   if (seedChanged) {
     geoResults = null;
@@ -2058,11 +2058,20 @@ $('world-file').onchange = e => {
 };
 $('world-version').textContent = VERSION + ' · ' + GENERATOR_ID.slice(0, 8);
 let trailStops = [], trailRecipes = [];
-function resetTrailEditor() {
-  trailStops = [];
-  trailRecipes = [];
-  $('trail-title').value = 'My field trip';
-  $('trail-stop').value = '';
+// Keep drafts private to this tab. The camera can already contain the new
+// seed when restoring a view, so always save under the outgoing world.
+const trailDrafts = new Map();
+function switchTrailEditor(previous, next) {
+  const title = $('trail-title').value;
+  const pending = $('trail-stop').value;
+  if (trailStops.length || trailRecipes.length || pending || title !== 'My field trip')
+    trailDrafts.set(previous, { title, pending, stops: trailStops, recipes: trailRecipes });
+  const draft = trailDrafts.get(next);
+  trailDrafts.delete(next);
+  trailStops = draft?.stops ?? [];
+  trailRecipes = draft?.recipes ?? [];
+  $('trail-title').value = draft?.title ?? 'My field trip';
+  $('trail-stop').value = draft?.pending ?? '';
   showTrailStops();
 }
 function showTrailStops() {
@@ -2078,11 +2087,14 @@ function showTrailStops() {
     $('trail-stops').append(line);
   });
   $('trail-add').disabled = trailStops.length >= 16;
-  $('trail-info').textContent = trailStops.length + '/16 stops · ' + trailRecipes.length + ' recipes · Download before changing seeds.';
+  $('trail-info').textContent = trailStops.length + '/16 stops · ' + trailRecipes.length +
+    ' recipes · Drafts stay with each seed in this tab. Download before reloading or closing.';
 }
 $('trail-add').onclick = () => {
   if (trailStops.length >= 16) return;
-  const title = $('trail-stop').value.trim() || 'Stop ' + (trailStops.length + 1);
+  let number = trailStops.length + 1;
+  while (trailStops.some(stop => stop.title === 'Stop ' + number)) number++;
+  const title = $('trail-stop').value.trim() || 'Stop ' + number;
   trailStops.push({ title, p: [state.x, state.y].map(Math.round) });
   $('trail-stop').value = '';
   showTrailStops();
@@ -2373,7 +2385,7 @@ $('jump').onsubmit = e => {
   jumpTo(Number($('east').value), Number($('south').value), state.z);
 };
 $('reset-layers').onclick = () => {
-  for (const box of all('#toggles input')) box.checked = layers[box.name] = box.name !== 'languages';
+  for (const box of all('#toggles input')) box.checked = layers[box.name] = true;
   refreshLayers();
 };
 $('format').onchange = $('extent').onchange = exportInfo;

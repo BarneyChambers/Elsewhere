@@ -22,16 +22,32 @@ test('trail packs keep route order and custom recipes, with no code, foreign wor
   assert.throws(() => readTrail('{'));
 });
 
-test('viewer can load a workshop, append a stop at the map centre, revisit and remove it, then save', async () => {
+function trailEditor() {
   const viewer = readFileSync(new URL('../app/viewer.js', import.meta.url), 'utf8');
   const fragment = viewer.slice(viewer.indexOf('let trailStops'), viewer.indexOf('\nshowTrailStops();') + 18);
   const nodes = {}, el = (tag, cls, label) => ({ tag, label, value: '', children: [],
     append(...children) { this.children.push(...children); }, replaceChildren() { this.children = []; } });
   const $ = id => nodes[id] ??= el('div');
   let blob, point;
-  runInNewContext(fragment, { $, el, Blob, trailLimit, GENERATOR_ID, trailFormat, readTrail, checkTrail,
-    state: { seed: 'Halcyon', x: -130.5, y: 98.9 }, download: file => { blob = file; }, jumpTo: (...p) => { point = p; } });
+  const state = { seed: 'Halcyon', x: -130.5, y: 98.9 };
+  const change = runInNewContext(fragment + '\nswitchTrailEditor', {
+    $, el, Blob, trailLimit, GENERATOR_ID, trailFormat, readTrail, checkTrail,
+    state, download: file => { blob = file; }, jumpTo: (...p) => { point = p; }
+  });
   const open = obj => $('trail-file').onchange({ target: { files: [new Blob([JSON.stringify(obj)])] } });
+  return {
+    $, open, point: () => point,
+    switchSeed(seed) { change(state.seed, seed); state.seed = seed; },
+    async save() {
+      blob = null;
+      $('trail-save').onclick();
+      return JSON.parse(await blob.text());
+    }
+  };
+}
+
+test('viewer can load a workshop, append a stop at the map centre, revisit and remove it, then save', async () => {
+  const { $, open, point, save } = trailEditor();
   await open(pack);
   await open({ ...pack, seed: 'other' });
   assert.match($('trail-info').textContent, /matching world/);
@@ -39,22 +55,57 @@ test('viewer can load a workshop, append a stop at the map centre, revisit and r
   $('trail-add').onclick();
   const [go, remove] = $('trail-stops').children[1].children[0].children;
   go.onclick();
-  assert.deepEqual(point, [-130, 99, 17]);
-  $('trail-save').onclick();
-  assert.deepEqual(JSON.parse(await blob.text()).stops[1], { title: 'Cove', p: [-130, 99] });
+  assert.deepEqual(point(), [-130, 99, 17]);
+  assert.deepEqual((await save()).stops[1], { title: 'Cove', p: [-130, 99] });
   remove.onclick();
-  $('trail-save').onclick();
-  assert.deepEqual(JSON.parse(await blob.text()), pack);
+  assert.deepEqual(await save(), pack);
 });
 
-test('restoring a world clears the trail of the previous seed even after the camera has changed', () => {
+test('automatic names skip remaining and custom stop names after deleting any row', async () => {
+  const { $, save } = trailEditor();
+  $('trail-title').value = 'Local shops';
+  for (const title of ['', '', 'Stop 4', 'Market']) {
+    $('trail-stop').value = title;
+    $('trail-add').onclick();
+  }
+  for (const index of [0, 1]) {
+    $('trail-stops').children[index].children[0].children[1].onclick();
+    $('trail-add').onclick();
+    const names = (await save()).stops.map(s => s.title);
+    assert.equal(new Set(names).size, 4);
+    assert(names.includes('Market'));
+  }
+});
+
+test('seed drafts keep their own unfinished stop, imported recipes and deletions', async () => {
+  const { $, open, save, switchSeed } = trailEditor();
+  await open(pack);
+  $('trail-stop').value = 'Still writing';
+  switchSeed('Coast');
+  assert.equal($('trail-stops').children.length, 0);
+  assert.equal($('trail-stop').value, '');
+  $('trail-add').onclick();
+  const coast = await save();
+  assert.deepEqual(coast.recipes, []);
+  switchSeed('Halcyon');
+  assert.deepEqual(await save(), pack);
+  assert.equal($('trail-stop').value, 'Still writing');
+  switchSeed('Coast');
+  assert.deepEqual(await save(), coast);
+  $('trail-stops').children[0].children[0].children[1].onclick();
+  switchSeed('Halcyon');
+  switchSeed('Coast');
+  assert.equal($('trail-stops').children.length, 0);
+});
+
+test('restoring a seed uses the previous world even after the camera has changed', () => {
   const viewer = readFileSync(new URL('../app/viewer.js', import.meta.url), 'utf8');
   const load = viewer.slice(viewer.indexOf('function loadSeed('), viewer.indexOf('  state.seed = next;')) + '}';
   for (const previous of ['Coast', 'Halcyon']) {
     let resets = 0;
     runInNewContext(load + '\nloadSeed("Halcyon")', {
       state: { seed: 'Halcyon' }, lookupWorld: { seed: previous }, fileError() {},
-      resetTrailEditor() { resets++; }
+      switchTrailEditor(from, to) { assert.equal(from, previous); assert.equal(to, 'Halcyon'); resets++; }
     });
     assert.equal(resets, Number(previous !== 'Halcyon'));
   }
