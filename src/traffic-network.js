@@ -136,6 +136,12 @@ export function streetPatch(features, box) {
           la = levelAt(f, a),
           lb = levelAt(f, b);
         const line = { a, b, way: f.id, h, kph, width, offset, one };
+        // Number exits on the whole plan. A sector split within a curved
+        // segment must never count as an extra turn.
+        if (f.circle) {
+          line.circle = f.circle.arms.length;
+          line.exit = f.circle.arms.findIndex(arm => key(arm.join, 100) === key(b, 100));
+        }
         if (kph !== reverseKph) line.reverseKph = reverseKph;
         if (t.name || t.ref) line.name = t.name || t.ref;
         if (walk) line.walk = true;
@@ -257,6 +263,10 @@ export class StreetNetwork {
           ya: rev ? lane.yb : lane.ya,
           yb: rev ? lane.ya : lane.yb
         };
+        if (lane.circle) {
+          edge.circle = lane.circle;
+          edge.exit = lane.exit;
+        }
         from.next.push(edge);
         from.links.add(edge);
         to.links.add(edge);

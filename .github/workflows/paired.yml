@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+    # Batch reviewed features here. A release PR into main still runs everything.
+    branches-ignore: [set-of-features]
   schedule:
     - cron: '19 5 * * *'
   workflow_dispatch:

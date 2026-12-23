@@ -19,6 +19,13 @@ function chooseTurn(net, c, edge, delayed) {
     if (through.length) choices = through;
   }
   if (choices.length < 2) return choices[0];
+  // Choose a destination for the entire roundabout. Weighting every
+  // short arc as a straight road can keep a driver circling for laps.
+  if (edge.circle && edge.exit >= 0) {
+    const leave = hash(edge.way, c.seed) % edge.circle === edge.exit;
+    const turn = choices.find(e => leave ? !e.circle : e.circle);
+    if (turn) return turn;
+  }
   let total = 0;
   const weights = choices.map(e => {
     const straight = Math.max(0, dot(e.u, edge.u));
@@ -230,6 +237,7 @@ function directTraffic(agents) {
         } else if (c.space > d - 5) {
           const straight = dot(edge.u, next.u) > 0.96;
           const score =
+            (edge.circle ? 150 : 0) +
             (d <= 6 ? 100 : 0) +
             edge.priority * 1.5 +
             (straight ? 0.4 : 0) +
