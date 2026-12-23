@@ -76,6 +76,8 @@ The game API, save, XML generator field, GeoJSON, local feature data, street dat
 
 On 21 December the [identity tool](../tools/identity.mjs) switched to parsed engine syntax with a separate application version. The geometry libraries retain their byte checks. The known equivalent syntax digest maps to the existing generator ID. Unknown engine changes produce a new ID. The clean build and changed seed experiment passed again. Existing current-stage worlds keep their original schema. A saved high or low lake stage has a separate schema so an older viewer refuses it. The game also refuses stages it cannot render.
 
+The map bridge, shared route planner and lake save update used the same engine as [the published districts](https://github.com/BarneyChambers/Elsewhere/tree/1566824d85dda864bd27d683e0fd7b06ab7793f4). The parsed generator input matched before and after that change. The identity tool records this match for `b577f6796e6b`. Current lake levels retain the ordinary save format. Low and high stages use `elsewhere.world/lake-1` and require the atlas.
+
 ## restore
 
 The [round-trip test](../tests/saves.test.js) compared IDs, coordinates, geometry types and tags at zoom 18 in **20 distinct worlds**. Each comparison used a new instance with a different cache size. All 20 retained the full seed, sub-metre camera, layer flags and JSON game progress, including the stored identifier of an actual feature. The second serialization was identical.
@@ -146,7 +148,13 @@ Run [street continuity](../tools/street-continuity.py) with Python 3.12. Nine of
 
 ### Open findings for destinations
 
-Run `node tools/neighbourhood-review.mjs` for the complete sample including failures. Search in 16 Halcyon language regions yielded 150 businesses, eight schools and 21 parks. From a street at least 100 m away, 174 of 179 routes reached a door or park path within 5 cm (97.2%). No edges from 59,210 private ways entered the public walking graph. Two schools (German and Portuguese) lacked a main door, one Italian park lacked a walking entrance and two Portuguese park paths could not be reached from the sampled street. The command returns a failure until the access threshold is met. All 150 businesses had an address and a weekly schedule with open hours. The Portuguese centre had no business in the sample. The separate service checks below cover demand and utility sites.
+The full `node tools/neighbourhood-review.mjs` replay on 23 December used generator `b577f6796e6b`. In 16 Halcyon regions, 175 of 180 public routes (97.2%) reached a working door or park path within 5 cm. The sample included 150 businesses, eight schools and 22 parks. No edge from the 58,543 private ways entered the public walking graph. The 98% check remains open.
+
+* At Hirschels, a street setback and a pond each prevent all eight school layouts from fitting at the selected centre.
+* At Fonte del Sole, the concave park's initial centre falls in the sea. Moving the search pin into the park does not create a path.
+* At Praia da Serra, dry street fragments lie outside the connected network. A school and two parks lack a public approach.
+
+The earlier sample in 16 Halcyon language regions yielded 150 businesses, eight schools and 21 parks. From a street at least 100 m away, 174 of 179 routes reached a door or park path within 5 cm (97.2%). No edges from 59,210 private ways entered the public walking graph. Two schools (German and Portuguese) lacked a main door, one Italian park lacked a walking entrance and two Portuguese park paths could not be reached from the sampled street. The command returns a failure until the access threshold is met. All 150 businesses had an address and a weekly schedule with open hours. The Portuguese centre had no business in the sample. The separate service checks below cover demand and utility sites.
 
 ## formats
 

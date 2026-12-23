@@ -107,7 +107,7 @@ Run `node tools/readiness.mjs` to total the reviewed evidence. `--release` also 
 
 **Status • In development**
 
-The [current public access survey](Release-evidence.md#open-findings-for-destinations) found five unreachable destinations in 179 attempts. Keep the release open until the street-to-door and park results meet the 98% target on the original set and a fresh sample.
+The [current public access survey](Release-evidence.md#open-findings-for-destinations) found five unreachable destinations in 180 attempts on generator `b577f6796e6b`. Keep the release open until the street-to-door and park results meet the 98% target on the original set and a fresh sample.
 
 Keep a release candidate tied to its generator identity. Cite the tested build, sample definition, observed counts, timings and remaining exceptions with each reviewed result. A passing unit suite alone cannot decide visual realism.
 
