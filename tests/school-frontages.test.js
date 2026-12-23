@@ -27,12 +27,16 @@ function enclosed(child, ring) {
 
 // At Hirschels both a pond and a waterfront street cut across the old
 // centred plans. Start on a different street to test the public approach.
-for (const [seed, id, start, street] of [
+for (const [seed, id, start, street, fullYard] of [
   ['Halcyon', 'p0/129/-30/bteg0s0~bbabbabbaba', [6868430.911, -1606783.507], 'Oberbachstraße'],
   // The frontage on улица Васильское clears the chart contour but puts
   // both hall and playground in the inlet on the continuous terrain.
   ['Halcyon', 'p0/-56/-47/b1sglzch~aabbabaaa', [-2987004.294, -2525857.465], 'улица Николов'],
-  ['Salt-1XQQGTC', 'p0/70/-93/bpoqi1z~aabbbab', [3724887.098, -4976782.496], '新华街']
+  ['Salt-1XQQGTC', 'p0/70/-93/bpoqi1z~aabbbab', [3724887.098, -4976782.496], '新华街'],
+  // The shore cuts into the centred plan between the contour vertices.
+  // A move towards the same public street leaves room for a full yard.
+  ['coast-check-26', 'p0/240/-213/b145zuaj~abaabab', [12824553.036, -11363322.784], 'Avenida del Carmen', 1006],
+  ['coast-check-27', 'p0/-292/-354/bqfvcqj~bbbaabb', [-15581624.115, -18890153.532], 'Vicolo della Pace', 1040]
 ])
   test(street + ' serves a dry school hall and playground away from the obstructed centre', () => {
     const w = new World(seed),
@@ -51,6 +55,7 @@ for (const [seed, id, start, street] of [
     const corridors = corridorIndex([...streets, ...obstacles], box);
     assert.equal(hall.tags.building, 'school');
     assert.equal(yard.tags.leisure, 'playground');
+    if (fullYard) assert.ok(Math.abs(area(yard.p)) >= fullYard);
     for (const shape of [hall, yard]) {
       assert.ok(enclosed(shape.p, campus.p));
       assert.ok(clearOfCorridors(shape.p, shape.box, corridors));
@@ -59,6 +64,7 @@ for (const [seed, id, start, street] of [
     }
     assert.ok(!ringsIntersect(hall.p, yard.p) && !ringsIntersect(walk.p, yard.p));
     const [gate, end] = walk.p;
+    for (let k = 0; k <= 100; k++) assert.ok(land(w, ...lerp(gate, end, k / 100)) > 0, walk.id);
     assert.equal(door.tags.entrance, 'main');
     assert.deepEqual(door.p[0], end);
     assert.equal(hall.p.filter(p => dist(p, end) < 0.001).length, 1);

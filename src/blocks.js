@@ -378,26 +378,33 @@ function campusStreet(ps, gate, door, corridors) {
   if (street && street.tags.access !== 'customers') return street;
 }
 
+function campusDoor(ring, wall, gate) {
+  const p = ring[wall],
+    q = ring[(wall + 1) % 4],
+    door = lerp(p, q, 0.5);
+  if (dot(sub(gate, door), normal(unit(sub(q, p)))) <= -0.2) return door;
+}
+
 // Recessed plots and abutments can make the longest side of a campus
 // unusable. Try nearby positions on that side before the next frontage.
 // Every candidate has to face the street and stay inside the actual site.
 function campusEntrance(ps, sides, ring, corridors, school) {
-  for (const { a, b } of sides) {
+  for (const side of sides) {
+    const { a, b } = side;
     for (const t of [0.5, 0.46, 0.54, 0.39, 0.61, 0.28, 0.72, 0.15, 0.85]) {
       const gate = lerp(a, b, t);
       let fallback;
       for (const wall of [0, 1, 3, 2]) {
-        const p = ring[wall],
-          q = ring[(wall + 1) % 4],
-          door = lerp(p, q, 0.5);
-        if (dot(sub(gate, door), normal(unit(sub(q, p)))) > -0.2) continue;
+        const door = campusDoor(ring, wall, gate);
+        if (!door) continue;
         const road = campusStreet(ps, gate, door, corridors);
         if (!road) continue;
+        const entry = { wall, gate, door, side };
         if (school && road.tags.highway === 'residential' && !crossesKerb(gate, door, a, b)) {
-          fallback ??= { wall, gate, door };
+          fallback ??= entry;
           continue;
         }
-        return { wall, gate, door };
+        return entry;
       }
       if (fallback) return fallback;
     }
@@ -419,7 +426,31 @@ function campusYard(c, u, w, h, school, entry, fits) {
     const q = add(c, normal(u), h * 0.5 + gap + 7.5 * scale);
     const yard = rectangle(q, u, w * 0.88 * scale, 15 * scale);
     if (!fits(yard) || (entry && ringsIntersect(yard, [entry.gate, entry.door]))) continue;
-    return { q, yard };
+    return { q, yard, scale };
+  }
+}
+
+function schoolWalk(ps, gate, door, corridors) {
+  const street = campusStreet(ps, gate, door, corridors),
+    path = [gate, door];
+  if (!street || travelDirection(street.tags, 'walk') == null) return false;
+  return clearOfCorridors(path, bounds(path), corridors, { street, p: gate });
+}
+
+// A shallow inlet can cut across the back of a centred school. Before
+// accepting a smaller hall, try moving it towards its original street.
+// Keep the same gate and require a dry approach and full play area.
+function shoreSchool(b, corridors, u, w, h, { gate, wall, side }, fits) {
+  const front = nearest(b.c, side.a, side.b);
+  for (const t of [0.25, 0.5]) {
+    const c = lerp(b.c, front, t),
+      ring = rectangle(c, u, w, h);
+    if (!fits(ring)) continue;
+    const door = campusDoor(ring, wall, gate);
+    if (!door || !schoolWalk(b.ps, gate, door, corridors) || !dryLotBoundary([gate, door], corridors.onLand)) continue;
+    const entry = { gate, door, wall },
+      space = campusYard(c, u, w, h, true, entry, fits);
+    if (space?.scale === 1) return { ring, w, h, entry, space };
   }
 }
 
@@ -435,11 +466,8 @@ function schoolFrontage(b, sides, corridors, width, height, fits) {
     if (span <= width * hallLimit) continue;
     for (const t of [0.5, 0.28, 0.72]) {
       const gate = lerp(a, end, t),
-        door = add(gate, normal(u), rightOfWay(f) + 3),
-        path = [gate, door];
-      const street = campusStreet(b.ps, gate, door, corridors);
-      if (!street || travelDirection(street.tags, 'walk') == null) continue;
-      if (!clearOfCorridors(path, bounds(path), corridors, { street, p: gate })) continue;
+        door = add(gate, normal(u), rightOfWay(f) + 3);
+      if (!schoolWalk(b.ps, gate, door, corridors)) continue;
       fronts.push({ u, span, entry: { gate, door, wall: 0 } });
     }
   }
@@ -731,13 +759,12 @@ function civic(b, town, corridors, out, detail) {
   // against both boundaries, including recesses between the corners.
   const grounds = school && outline(b);
   const onLand = coastalLotTest(town, b, corridors);
-  const fits = shape =>
-    contained(shape, ps) &&
-    clearOfCorridors(shape, bounds(shape), corridors) &&
-    (!onLand || dryLotBoundary(shape, onLand));
+  const clear = shape => contained(shape, ps) && clearOfCorridors(shape, bounds(shape), corridors);
+  const dry = shape => !onLand || dryLotBoundary(shape, onLand);
+  const fits = shape => clear(shape) && dry(shape);
   const available = shape => fits(shape) && (!grounds || contained(shape, grounds));
   const publicCampus = school || church;
-  let site;
+  let site, wetHall;
   const size = Math.sqrt(A),
     width = church ? 31 : Math.min(81, size * 0.62),
     height = church ? 13 : width * r(0.37, 0.68);
@@ -745,7 +772,11 @@ function civic(b, town, corridors, out, detail) {
     const w = width * mult,
       h = height * mult,
       ps2 = rectangle(c, u, w, h);
-    if (!fits(ps2)) continue;
+    if (!clear(ps2)) continue;
+    if (!dry(ps2)) {
+      wetHall = true;
+      continue;
+    }
     if (grounds && !contained(ps2, grounds)) {
       // The inset can be centimetres away. A whole size down would waste
       // much of the floor space on a small plot.
@@ -757,6 +788,8 @@ function civic(b, town, corridors, out, detail) {
     site = { ring: ps2, w, h, entry, space };
     break;
   }
+  if (school && wetHall && site?.entry && A > 4000)
+    site = shoreSchool(b, corridors, u, width, height, site.entry, available) || site;
   if (!site && school) site = schoolFrontage(b, sides, corridors, width, height, available);
   if (site) {
     const { ring: ps2, w, h, entry, space } = site;
