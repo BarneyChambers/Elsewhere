@@ -77,6 +77,7 @@ import {
 import { roadRelief } from './climbs.js';
 import { gradedSections, profileRoad, streetFrontage } from './pass-grade.js';
 import { townMargin } from './fringe.js';
+import { reserveCircles, joinCircles } from './circle-streets.js';
 import { planTown } from './city.js';
 import { corridorIndex, reserveCorridors, develop, zone, roadsideZones } from './blocks.js';
 import { countryside, cultivatedLand, mayReachFarm, woodlandClearings } from './country.js';
@@ -840,7 +841,7 @@ export class World {
         z >= 14 ? 33800 : z >= 12 ? 131000 : z >= 10 ? 545000 : z >= 8 ? 2200000 : z >= 6 ? 8560000 : 34800000;
     if (Math.max(b[2] - b[0], b[3] - b[1]) > maxSize || b.some(x => Math.abs(x) > 2 ** 40))
       throw new RangeError('Query a smaller window or coarser zoom');
-    const out = [],
+    const out = [], circles = [],
       world = this;
     let atlas, woodlands;
     let basins = [],
@@ -1157,6 +1158,7 @@ export class World {
           if (index >= 0) out[index] = { ...out[index], railStop:town.railStop,
             ...(opts.poisOnly && town.platform && { focus:town.platform.p[0] }) };
         }
+        circles.push(...town.circles);
         for (const f of town.plan) streets.push(f);
         for (const f of town.extra) {
           if (opts.poisOnly && town.platform && f.tags.railway === 'station')
@@ -1252,6 +1254,7 @@ export class World {
       if (access) for (const box of neighbourhoods) constraints.push(...sheets(this, box, 14, 'sea'));
       else if (z >= 14) constraints.push(...detailedSea);
       corridors = corridorIndex(constraints, corridorBox, z < 12 ? 590 : 92, p => land(this, ...p) > 0);
+      reserveCircles(corridors, circles, corridorBox);
       // Reserve the whole former town, including the last edge of its
       // concave boundary. A track must not enter through the open end of
       // a polyline or cut across a deserted yard on a short route query.
@@ -1462,6 +1465,7 @@ export class World {
           if (reservations.some(([p, r]) => dist2(p, f.p[0]) < r * r)) out.splice(i, 1);
         }
     }
+    joinCircles(out, circles, b, append);
     return finish();
   }
 }
