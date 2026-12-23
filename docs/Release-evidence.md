@@ -70,9 +70,11 @@ Tested [ef44a6b](https://github.com/BarneyChambers/Elsewhere/tree/ef44a6b8a07a09
 | Original HTML, both copies | `06c60b5a86fdfd175c4d915440ee8e4424912dff63946621dc2493dfa5b6cfc4` |
 | Modified generator | `6d11d4fa3f400f562062082fccf0765f513f723650c647261c2abd074674e596` |
 
-The [identity tool](../tools/identity.mjs) hashes the normalized engine sources and geometry libraries. It excludes the renderer, styles, save codec and generated revision file. Even a harmless change to a hashed file can require the original engine. This deliberately favours reproducibility. Production builds check `node tools/identity.mjs --check` after building. The CLI also refused a stale revision when another edit was made mid-test. Running against the isolated source succeeded.
+That candidate hashed normalized engine text and geometry libraries. Edits to comments could require the original engine. Production builds check `node tools/identity.mjs --check` after building. The CLI also refused a stale revision when another edit was made mid-test. Running against the isolated source succeeded.
 
 The game API, save, XML generator field, GeoJSON, local feature data, street data and command-line manifest all reported the same identity. The [viewer smoke test](../tests/browser.cjs) verified downloads including PNG with zero remote requests. PNG is a picture, so this check applies to data files.
+
+On 21 December the [identity tool](../tools/identity.mjs) switched to parsed engine syntax with a separate application version. The geometry libraries retain their byte checks. The known equivalent syntax digest maps to the existing generator ID. Unknown engine changes produce a new ID. The clean build and changed seed experiment passed again. Existing current-stage worlds keep their original schema. A saved high or low lake stage has a separate schema so an older viewer refuses it. The game also refuses stages it cannot render.
 
 ## restore
 
@@ -121,3 +123,85 @@ Delta-2 failure is covered in the drainage and floodplain tests.
 estuary mouths, creeks, mudflats, marsh fringes, bars, oxbow levels and
 the transition from backswamp to meadow. These checks concern hydrology.
 They do not establish the age or rate of sediment deposition.
+
+## Paired review on 21 December 2026
+
+These results cover viewer code at `4de7b68` with review tools through `e7e2ccb`. The initial browser reports identify the same offline HTML by SHA-256 `cb2556e1e3e6d0d07ddaa974af20cb9d9d08c748862cbbc3e2afb83755369911` and generator `eaa07b5649d0d58beb3882557589692ed29e560666416c55c5ba59cbaac3f2f0`. Reference hardware was an Apple M5 Max with 48 GiB of memory. The scripts used Node 22.24 and headless Chrome 158.0.8127.108 unless indicated. Raw local reports are under `dist/review` in the respective checkouts.
+
+## boarding
+
+[Railway boarding](../tools/railway-boarding.mjs) selected stations independently of the presence of a platform. Halcyon, Survey-5e84131d and tidal-5 each had 36 connected mainline stations. They had 40, 41 and 68 connected surface stops respectively. All 108 mainline and 149 surface stations passed. None required an exception.
+
+## multimodal
+
+The game's `node tools/passenger-journeys.mjs` exercised boarding, transfers, alighting and the final walk in the same three cities. Journeys covered 2,212.63 m, 3,146 m and 962.41 m with six rides, 67 sectors and 37,266 checks. The [cycle commute](../tests/cycle-commute.test.js) verifies each ridden way against bicycle permissions, parks at a public stand and walks to Castille & Fils. [Parking controls](../tests/cycle-parking.test.js) include a closed gate and an absent stand.
+
+## streets
+
+Run [street continuity](../tools/street-continuity.py) with Python 3.12. Nine of 12 original 1.6 km squares improved against `293f948`. Each had more four-way junctions by share, longer median spans, fewer spans under 30 m by share and no increase in dead-end density. Halcyon, Tango and Wintersea missed at least one condition. Wintersea kept the highest share of four-way junctions at 47.29%. [Historic junction tests](../tests/historic-junctions.test.js) distinguish new cross streets, staggered lanes and an aligned grid.
+
+## growth
+
+[Neighbourhood review](../tools/neighbourhood-review.mjs) measured the 12 nearest inland towns to (72000, 67000) in Halcyon. Footprint area by building centroid divided by ground area estimated on a 40 m grid was 26.47% within 500 m and 8.86% at 500–1,000 m. At 1–2.4 km the share was 2.19% within 60 m of ordinary roads and 0.007% elsewhere. All 12 centres exceeded their middle rings. [Farmyard checks](../tests/farmyards.test.js) inspect 12 yards in Survey-ae7c4dfd and 18 in barney for a joined approach, dry plots, house and barn sizes, outlines and building counts.
+
+### Open findings for destinations
+
+Run `node tools/neighbourhood-review.mjs` for the complete sample including failures. Search in 16 Halcyon language regions yielded 150 businesses, eight schools and 21 parks. From a street at least 100 m away, 174 of 179 routes reached a door or park path within 5 cm (97.2%). No edges from 59,210 private ways entered the public walking graph. Two schools (German and Portuguese) lacked a main door, one Italian park lacked a walking entrance and two Portuguese park paths could not be reached from the sampled street. The command returns a failure until the access threshold is met. All 150 businesses had an address and a weekly schedule with open hours. The Portuguese centre had no business in the sample. The separate service checks below cover demand and utility sites.
+
+## formats
+
+Run `node tools/district-survey.mjs dist/review/districts`, then `python3 tools/district-check.py --corpus dist/review/districts --controls`. The [independent parser](../tools/district-check.py) read 20 districts, 57,514 features in each of the native and GeoJSON sets, 17,619 street edges and 133,883 XML nodes, 32,392 ways and 148 relations. All nine deliberately damaged controls were rejected. No valid district failed.
+
+## integration
+
+From Elsewhere 3D, run `node tools/district-replay.mjs --corpus ../Elsewhere/dist/review/districts`. The independent reader reproduced 20 lookups and 19 routes with 1,100 points and 15,676.06 m using only exported data. The sample includes a 200 × 160 m crop and a roadless waterfall where only a lookup is expected.
+
+## latency
+
+[Latency review](../tools/latency-review.mjs) sampled a dense city, street, mountains, regional view and world view at 1,440 × 900. Across 15 cold loads the median first complete frame took 767 ms. Across 75 pans the 95th percentile was 183 ms. All five cameras also passed individually.
+
+## memory
+
+[Memory review](../tools/memory-review.mjs) alternated Halcyon and Cedar over 200 changes and 129 revisits. It saw 40 cached views and 16 evicted frames. Retained JS heap went from 59,390,868 to 62,498,936 bytes. The separate eviction exercise checked promotion and rebuilding of a culture entry. Cache bounds, post-clear recovery and stale-result checks passed. This finite run does not establish a long-term memory ceiling.
+
+## slow
+
+[Phone review](../tools/phone-review.mjs) emulated a 390 × 844 touch screen at DPR 2 on the reference Mac. Three trials each at home and in the dense city ran at normal speed and with 4× CPU slowdown. The slowest preview under throttling took 680 ms. The recovery exercise below interrupted both map and export work. A physical low-end phone remains untested.
+
+## mobile
+
+[Navigation review](../tools/mobile-review.mjs) passed 14 runs across seven sizes from 320 to 1,440 px including landscape. Each size exercised touch and keyboard exploration, nearby search, directions, inspection, focus, clipping and export. On macOS the keyboard test uses native select type-ahead. The sample journey to Cambrook Coffee covered 355 m on foot.
+
+## recovery
+
+[Recovery review](../tools/recovery-review.mjs) exercised worker startup, worker reply and message errors, a stalled map and a cancelled export. The world survived retry, the final view contained 4,279 features and three downloads completed. The [world file test](../tests/world-files.cjs) also verifies invalid input and a fresh browser session. The packaged 3D check returned from Cedar to Halcyon and verified live survivor progress after export and reopening.
+
+## engines
+
+[Offline engines](../tools/offline-engines.mjs) passed loading, navigation and generated downloads in Chrome 158 and WebKit 27.2 with no remote requests. Use `--webkit` with Playwright. Firefox could not open a profile on this host and is unverified here.
+
+## holdout
+
+The 3D tool `node tools/atlas-roundtrip.mjs 47b3063b-dd12-4e79-a098-0df051255a80 100` replays the fresh series drawn for this review. No tuning used this series. All 100 seeds restored the same camera, progress, feature IDs, coordinates and tags. Each seed sampled one 128 m sector within 512 m of the origin along each axis. There were 9,074 atlas features, 8,292 IDs shared with 3D and 422,500 finite terrain heights. The clients render different feature subsets. Each sector required shared IDs. This checks local agreement and excludes distant geography. Omit the arguments to draw a new independent series.
+
+## crossings
+
+The [crossing review](../tools/crossing-review.mjs) sampled the first eight walkable river decks in each 7.2 km square centred at the origin in Halcyon, Survey-5e84131d and tidal-5. All 24 passed. Each had a raised layer, an odd number of river-axis crossings, an endpoint gradient within 15%, dry approach samples over the first eight metres or the full shorter arm, and a walk via the deck for every pair of approaches. The first pass required matching street IDs and flagged Survey-5e84131d at (0, 0). The deck ends at a junction there. The revised check follows every joined public arm and tests both streets. [Meander tests](../tests/metro-meanders.test.js) also exercise roads that must stay on the same bank. This measures endpoint grade, not a continuous deck survey.
+
+## services
+
+The [neighbourhood sample](../tools/neighbourhood-review.mjs) searched every language region. All 150 sampled businesses had a street, number, city, weekly opening interval and connected customer door. The Portuguese search returned civic and leisure results only. [Commerce tests](../tests/commerce.test.js) checked district demand in a separate sample of over 150 riverfront businesses in Survey-5a47af32. They verify service counts, minimum floorspace and allocation per block for pharmacies and post offices. The postal search and export checks cover translated service categories. [Opening hours](../tests/opening-hours.test.js) include split shifts, overnight trade and closed-day filtering. [Hydropower tests](../tests/hydropower.test.js) verify the utility site's approach, working watercourse, entrance, search and export. Access to the five school and park destinations remains a separate open check.
+
+## labels
+
+The [label review](../tools/label-review.mjs) captured 30 matched Halcyon views offline at 780 × 540 in Chrome. Ten language destinations (English, Arabic, French, German, Hindi, Italian, Japanese, Chinese, Russian and Spanish) used zooms 10.5, 14.5 and 17.5. Comparing the first capture with `a43cfd2` exposed two street-scale problems. Northwick appeared twice at its station and entrance. A traffic signal overlapped Via del Porto in Fonte del Sole. The viewer now reserves room for signals and avoids repeating a visible station label at its linked exit. An independently named entrance keeps its own label.
+
+The recheck recorded identical strings and coordinates in 23 views. In the seven changed street views I checked the new positions, including the single Northwick label and unobstructed signals. Town names, route shields and nearby service labels remained readable in the reviewed map interiors. Long streets can legitimately repeat their name further along. This visual check excludes text clipped at the edge of the viewport and does not certify translations. The updated offline HTML has SHA-256 `647ce1f796358412dfd640aee8551254f7f43bb2e70a2b6263696bfc21ec3e54`. Its generator is unchanged.
+
+## clean
+
+Both source trees were clean for the packaged candidate `324551e` paired with 3D `5c0bc54`. The independent atlas build and the one from the game's committed submodule matched in source, inventory, format, generator, byte count and HTML hash. The atlas SHA-256 was `647ce1f796358412dfd640aee8551254f7f43bb2e70a2b6263696bfc21ec3e54`. The 3D SHA-256 was `d2bd020cc6f28a8ddf93916af58e57236d665f8daa422ff700d8e867ba7da433`. The game includes its Git revision, so a subsequent documentation pin changes its hash. Use the local manifests to verify that pair.
+
+The complete suites passed 952 atlas and 2,985 game tests. The later floor retry and label changes received focused checks. The clean candidate reran 32 atlas and 47 game checks including integration, navigation, geography and saves. Both code maps passed, and 3,400 relative file links in the maps, player guide, release plan and evidence resolved. The final offline game check switched seeds and reopened a downloaded standalone atlas. On Apple silicon the vegetation fixture uses exact placement and mesh digests reproduced on the unmodified game and the original fixture revision. Other platforms keep their previous expectations.
+
+Run `node tools/artifact.mjs` and `node tools/identity.mjs --check` in Elsewhere. In Elsewhere 3D run `pnpm atlas:check`, `pnpm lint` and `pnpm verify:release`. Compare receipts from the independent atlas checkout with `node tools/artifact.mjs --compare dist/atlas-manifest.json ../Elsewhere-3D/Elsewhere/dist/atlas-manifest.json`. Packaging checks do not clear the destination failures above.

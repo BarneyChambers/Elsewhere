@@ -42,7 +42,8 @@ function receiveTerrain(port, q) {
     const timer = setTimeout(() => finish(null), 15000);
     awaitingTerrain = { id: q.id, cancel: () => finish(null) };
     port.onmessageerror = awaitingTerrain.cancel;
-    port.onmessage = ({ data }) => finish(data.id === q.id && data.seed === q.seed ? data.payload?.relief : null);
+    port.onmessage = ({ data }) => finish(data.id === q.id && data.seed === q.seed &&
+      data.payload?.lakeStage === (q.lakeStage ?? 'current') ? data.payload.relief : null);
   });
 }
 self.onmessage = async ({ data: q, ports }) => {
@@ -52,8 +53,8 @@ self.onmessage = async ({ data: q, ports }) => {
       if (awaitingTerrain?.id === q.id) awaitingTerrain.cancel();
       return;
     }
-    if (!workerWorld || workerWorld.seed !== q.seed) {
-      workerWorld = new World(q.seed, { cacheScale: 0.82 });
+    if (!workerWorld || workerWorld.seed !== q.seed || workerWorld.lakeStage !== (q.lakeStage ?? 'current')) {
+      workerWorld = new World(q.seed, { cacheScale: 0.82, lakeStage: q.lakeStage });
       sentFrame = previewRaster = null;
     }
     let payload;
@@ -80,7 +81,7 @@ self.onmessage = async ({ data: q, ports }) => {
       previewRaster = null;
       payload.relief = relief || displayRelief(world, q.bounds, q.z);
     } else if (q.cmd === 'terrain') {
-      payload = { relief: displayRelief(workerWorld, q.bounds, q.z) };
+      payload = { lakeStage: workerWorld.lakeStage, relief: displayRelief(workerWorld, q.bounds, q.z) };
     } else if (q.cmd === 'formationSearch') {
       const seed=q.compare && q.compare!==q.seed ? q.compare : null;
       const worlds=seed ? [workerWorld,new World(seed,{cacheScale:.15})] : [workerWorld];
@@ -122,13 +123,7 @@ self.onmessage = async ({ data: q, ports }) => {
               : JSON.stringify(model);
       payload = { blob: new Blob([str], { type: q.format === 'osm' ? 'application/xml' : 'application/json' }) };
     } else if (q.cmd === 'route') {
-      payload = q.floors
-        ? planIndoor(workerWorld, q.start, q.end, { mode:q.mode, ...q.floors })
-        : q.mode === 'transit'
-        ? planJourney(workerWorld, q.start, q.end, { access: q.access, maxSnap: q.maxSnap, parkBike: q.parkBike })
-        : q.parking
-          ? parkingJourney(workerWorld, q.start, q.end, { maxSnap: q.maxSnap })
-          : route(workerWorld, q.start, q.end, { mode: q.mode, maxSnap: q.maxSnap, roadbook:q.mode === 'drive' });
+      payload = planRoute(workerWorld, q.start, q.end, q);
     }
     reply.postMessage({ cmd: q.cmd, id: q.id, seed: q.seed, payload }, displayTransfer(payload));
   } catch (e) {

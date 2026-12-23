@@ -2,6 +2,9 @@ import { GENERATOR_ID } from './revision.js';
 import { World, VERSION } from './world.js';
 
 export const SAVE_SCHEMA = 'elsewhere.world/1';
+// Use a distinct schema for alternate terrain so older viewers fail closed.
+const stageSchema = 'elsewhere.world/lake-1';
+const compatibleVersions = new Set([VERSION, '1.4.0']);
 export const MAX_SAVE_BYTES = 8 * 1024 * 1024;
 // A compact file is an envelope around a complete, checksummed native
 // document. Keep ordinary saves byte-compatible with existing viewers.
@@ -43,8 +46,9 @@ function checkProgress(x, depth = 0, seen = new Set()) {
   seen.delete(x);
 }
 function checkSavedState(data) {
-  if (!jsonObject(data) || data.schema !== SAVE_SCHEMA) saveError('Choose an Elsewhere world save (.json).');
-  if (data.generator !== GENERATOR_ID || data.version !== VERSION)
+  if (!jsonObject(data) || !(data.schema === SAVE_SCHEMA && !Object.hasOwn(data, 'lakeStage') ||
+    data.schema === stageSchema && ['low', 'high'].includes(data.lakeStage))) saveError('Choose an Elsewhere world save (.json).');
+  if (data.generator !== GENERATOR_ID || !compatibleVersions.has(data.version))
     saveError(
       'This world needs the generator it was saved with. Open the matching portable HTML copy to continue.',
       'DIFFERENT_GENERATOR'
@@ -141,7 +145,8 @@ export async function saveWorld(
     saveError('Save this world with its original generator.', 'DIFFERENT_GENERATOR');
   if (!jsonObject(camera) || !jsonObject(layers)) saveError('Use a valid camera and map layers.');
   const data = {
-    schema: SAVE_SCHEMA,
+    ...(world.lakeStage == null || world.lakeStage === 'current'
+      ? { schema: SAVE_SCHEMA } : { schema: stageSchema, lakeStage: world.lakeStage }),
     version: VERSION,
     generator: GENERATOR_ID,
     seed: world.seed,
@@ -186,10 +191,12 @@ export async function readWorldSave(text) {
     saveError('The save appears damaged or has been edited. Try the original file.', 'DAMAGED_SAVE');
   checkSavedState(data);
   const { x, y, z } = data.camera;
-  return { seed: data.seed, camera: { x, y, z }, layers: data.layers, progress: data.progress };
+  return { seed: data.seed, ...(data.lakeStage && { lakeStage: data.lakeStage }), camera: { x, y, z }, layers: data.layers, progress: data.progress };
 }
 
 export async function restoreWorld(text, options) {
-  const { seed, camera, layers, progress } = await readWorldSave(text);
-  return { world: new World(seed, options), camera, layers, progress };
+  const { seed, camera, layers, progress, lakeStage = 'current' } = await readWorldSave(text);
+  if (options?.lakeStage != null && options.lakeStage !== lakeStage)
+    saveError('The requested lake stage conflicts with this save.');
+  return { world: new World(seed, { ...options, lakeStage }), camera, layers, progress };
 }

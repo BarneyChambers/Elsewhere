@@ -163,6 +163,13 @@ test('a station label can move above a linked entrance at street zoom and obey t
   try {
     const both = [station, exit];
     assert.equal(scene(both, 17).images.length, 2);
+    const named = { ...exit, p: [[42, 8]], tags: { ...exit.tags, name: station.tags.name } };
+    const linked = scene([station, named], 17.5);
+    assert.equal(linked.images.length, 2);
+    assert.deepEqual(linked.labels.map(l => l.name), ['North End']);
+    assert.deepEqual(scene([named], 17.5).labels.map(l => l.name), ['North End']);
+    named.tags.name = 'West gate';
+    assert.deepEqual(scene([station, named], 17.5).labels.map(l => l.name), ['North End', 'West gate']);
     assert.ok(scene(both, 17).labels[0].y < 120);
     assert.ok(scene([station], 17).labels[0].y > 120);
     assert.deepEqual(scene(both, 16), scene([station], 16));
