@@ -364,6 +364,13 @@ export function crossesKerb(gate, door, a, b) {
   return Math.abs(dot(unit(sub(door, gate)), unit(sub(b, a)))) <= 0.9;
 }
 
+function campusStreet(ps, gate, door, corridors) {
+  const inside = lerp(door, gate, 0.9999);
+  if (ps.some((z, i) => intersection(z, ps.at(i - 1), door, inside))) return;
+  const street = clearGate(corridors, gate, door);
+  if (street && street.tags.access !== 'customers') return street;
+}
+
 // Recessed plots and abutments can make the longest side of a campus
 // unusable. Try nearby positions on that side before the next frontage.
 // Every candidate has to face the street and stay inside the actual site.
@@ -377,9 +384,8 @@ function campusEntrance(ps, sides, ring, corridors, school) {
           q = ring[(wall + 1) % 4],
           door = lerp(p, q, 0.5);
         if (dot(sub(gate, door), normal(unit(sub(q, p)))) > -0.2) continue;
-        if (ps.some((z, i) => intersection(z, ps.at(i - 1), door, lerp(door, gate, 0.9999)))) continue;
-        const road = clearGate(corridors, gate, door);
-        if (!road || road.tags.access === 'customers') continue;
+        const road = campusStreet(ps, gate, door, corridors);
+        if (!road) continue;
         if (school && road.tags.highway === 'residential' && !crossesKerb(gate, door, a, b)) {
           fallback ??= { wall, gate, door };
           continue;
@@ -389,6 +395,65 @@ function campusEntrance(ps, sides, ring, corridors, school) {
       if (fallback) return fallback;
     }
   }
+}
+
+const hallStep = 0.105,
+  hallLimit = 0.24;
+function campusYard(c, u, w, h, school, entry, fits) {
+  // Close part of the gap behind a school before reducing play space.
+  for (const [scale, gap] of school
+    ? [
+        [1, 4.5],
+        [1, 2],
+        [0.9, 2],
+        [0.75, 2]
+      ]
+    : [[1, 4.5]]) {
+    const q = add(c, normal(u), h * 0.5 + gap + 7.5 * scale);
+    const yard = rectangle(q, u, w * 0.88 * scale, 15 * scale);
+    if (!fits(yard) || (entry && ringsIntersect(yard, [entry.gate, entry.door]))) continue;
+    return { q, yard };
+  }
+}
+
+// A pond or a through road can occupy the centre but leave a dry strip
+// beside the street. Try the same hall sizes behind a short, perpendicular
+// walk. A block edge alone does not prove there is still a street at grade.
+function schoolFrontage(b, sides, corridors, width, height, fits) {
+  const fronts = [],
+    clockwise = area(b.ps) > 0;
+  for (const { a, b: end, f } of sides) {
+    const u = unit(clockwise ? sub(end, a) : sub(a, end)),
+      span = dist(a, end);
+    if (span <= width * hallLimit) continue;
+    for (const t of [0.5, 0.28, 0.72]) {
+      const gate = lerp(a, end, t),
+        door = add(gate, normal(u), rightOfWay(f) + 3),
+        path = [gate, door];
+      const street = campusStreet(b.ps, gate, door, corridors);
+      if (!street || travelDirection(street.tags, 'walk') == null) continue;
+      if (!clearOfCorridors(path, bounds(path), corridors, { street, p: gate })) continue;
+      fronts.push({ u, span, entry: { gate, door, wall: 0 } });
+    }
+  }
+  // Prefer a complete campus. If there is no room for play space at
+  // any scale, keep the largest hall with a verified entrance.
+  let largest;
+  for (let mult = 1; mult > hallLimit; mult -= hallStep) {
+    const w = width * mult,
+      h = height * mult;
+    for (const { u, span, entry } of fronts) {
+      if (w > span) continue;
+      const c = add(entry.door, normal(u), h * 0.5),
+        ring = rectangle(c, u, w, h);
+      if (!fits(ring)) continue;
+      const space = b.A > 4000 && campusYard(c, u, w, h, true, entry, fits);
+      const site = { ring, w, h, entry, space };
+      if (space || b.A <= 4000) return site;
+      largest ??= site;
+    }
+  }
+  return largest;
 }
 
 // Walk around the outside of the rectangular hall. Test the full paving
@@ -554,10 +619,13 @@ function civic(b, town, corridors, out, detail) {
   // against both boundaries, including recesses between the corners.
   const grounds = school && outline(b);
   const fits = shape => contained(shape, ps) && clearOfCorridors(shape, bounds(shape), corridors);
+  const available = shape => fits(shape) && (!grounds || contained(shape, grounds));
+  const publicCampus = school || church;
+  let site;
   const size = Math.sqrt(A),
     width = church ? 31 : Math.min(81, size * 0.62),
     height = church ? 13 : width * r(0.37, 0.68);
-  for (let mult = 1, step = 0.105; mult > 0.24; mult -= step) {
+  for (let mult = 1, step = hallStep; mult > hallLimit; mult -= step) {
     const w = width * mult,
       h = height * mult,
       ps2 = rectangle(c, u, w, h);
@@ -568,6 +636,14 @@ function civic(b, town, corridors, out, detail) {
       step = 0.01;
       continue;
     }
+    const entry = publicCampus && campusEntrance(ps, sides, ps2, corridors, school);
+    const space = A > 4000 && campusYard(c, u, w, h, school, entry, available);
+    site = { ring: ps2, w, h, entry, space };
+    break;
+  }
+  if (!site && school) site = schoolFrontage(b, sides, corridors, width, height, available);
+  if (site) {
+    const { ring: ps2, w, h, entry, space } = site;
     let tags;
     if (church) {
       const [building, religion] = worship(town.l);
@@ -581,40 +657,24 @@ function civic(b, town, corridors, out, detail) {
     } else tags = { building: school ? 'school' : 'hospital', 'building:levels': school ? '2' : '4' };
     // The front wall, paved approach and tagged entrance share a
     // single point. Preserve the wall vertex even in compact overviews.
-    const publicCampus = school || church,
-      entry = publicCampus && campusEntrance(ps, sides, ps2, corridors, school);
     if (entry) ps2.splice(entry.wall + 1, 0, entry.door);
     out.push(polygon(id + '/main', ps2, tags));
     if (entry) {
       out.push(line(id + '/walk0', [entry.gate, entry.door], path));
       out.push(point(id + '/main/door', entry.door, { entrance: 'main' }, { detail: 17 }));
     } else if (!publicCampus && sides.length) link(add(c, normal(u), -h * 0.5), 0, path);
-    if (A > 4000) {
-      // Close part of the gap behind the school before reducing play space.
-      for (const [scale, gap] of school
-        ? [
-            [1, 4.5],
-            [1, 2],
-            [0.9, 2],
-            [0.75, 2]
-          ]
-        : [[1, 4.5]]) {
-        const q = add(c, normal(u), h * 0.5 + gap + 7.5 * scale);
-        const yard = rectangle(q, u, w * 0.88 * scale, 15 * scale);
-        if (!fits(yard) || (grounds && !contained(yard, grounds))) continue;
-        if (entry && ringsIntersect(yard, [entry.gate, entry.door])) continue;
-        if (school) out.push(polygon(id + '/yard', yard, { leisure: 'playground' }));
-        else {
-          const taken = new Grid(33),
-            box = bounds(ps2);
-          taken.add(box, { box, test: ps2 });
-          if (customerParking(b, '/yard', yard, q, corridors, taken, out) && church && entry) {
-            const walk = parkingWalk(c, u, w, h, q, entry, fits);
-            if (walk)
-              out.push(line(id + '/parking-walk', walk, { ...path, width: '1.8', access: 'customers', vehicle: 'no' }));
-          }
+    if (space) {
+      const { q, yard } = space;
+      if (school) out.push(polygon(id + '/yard', yard, { leisure: 'playground' }));
+      else {
+        const taken = new Grid(33),
+          box = bounds(ps2);
+        taken.add(box, { box, test: ps2 });
+        if (customerParking(b, '/yard', yard, q, corridors, taken, out) && church && entry) {
+          const walk = parkingWalk(c, u, w, h, q, entry, fits);
+          if (walk)
+            out.push(line(id + '/parking-walk', walk, { ...path, width: '1.8', access: 'customers', vehicle: 'no' }));
         }
-        break;
       }
     }
     return;
