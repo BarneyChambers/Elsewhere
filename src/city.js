@@ -1,3 +1,4 @@
+import { markOfficeAvenues } from './districts.js';
 import { townCircles } from './town-circles.js';
 import { hillGrade, hillside, hillStreets } from './climbs.js';
 import { staysDry } from './alignment.js';
@@ -1545,6 +1546,7 @@ export function planTown(w, town, transport, waters) {
       town
     );
   const industry = town.t === 2 ? villageWorks(w, town, regional, blocks) : undefined;
+  markOfficeAvenues(town, blocks);
   nameWorshipSites(town, blocks);
   const circles = townCircles(town, roads.plan, retained, [...hydro, ...lakes]);
   return { ...roads, blocks, extra, landmarks, industry, circles };

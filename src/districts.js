@@ -1,7 +1,13 @@
 import { add, clamp, dist, noise, rectangle, roll } from './math.js';
 import { writeFabric } from './fabric.js';
+import { languages } from './languages.js';
 
 const districtKey = 'elsewhere:district';
+const officeCentre = 312;
+const largeCity = (region, town) => town.metro || town.population >= (region === 'ru' ? 154000 : 115000);
+
+// Leave room below the 64-floor boundary in glass and shutter addresses.
+export const maxTowerStoreys = 56;
 
 // The location of the district comes from the block, not from a particular
 // viewport or from whichever tenant happened to open its front door first.
@@ -35,6 +41,58 @@ const districtPlots = {
   hillside:  [15, 13, 2.2], villas: [23, 17, 4.8]
 };
 
+// Choose extensions to the centre from the finished street plan. A road
+// crop must never decide which part of the skyline is built. Prefer a
+// long frontage on a through road and an approach with no large offices.
+export function markOfficeAvenues(town, blocks) {
+  if (town.t !== 0 || town.metro) return;
+  const region = languages[town.l]?.code;
+  if (region !== 'zh' && region !== 'ru' && region !== 'ar') return;
+  if (region !== 'zh' && !largeCity(region, town)) return;
+  const radius = region === 'zh' && town.population >= 210000 ? 650 : 576;
+  const sites = [], centres = [];
+  for (const b of blocks) {
+    if (b.kind !== 'commercial' || b.A < 4200 || b.roadOffset) continue;
+    const d = dist(town.p, b.c);
+    if (d <= officeCentre) {
+      // Broad central offices already have space for a cluster.
+      if (b.A >= 6450) centres.push(b.c);
+      continue;
+    }
+    if (d > radius || b.fringe > 0.35) continue;
+    let access = 0;
+    for (let i = 0; i < b.ps.length; i++) {
+      const road = b.roads[i]?.tags.highway;
+      if (!road || road === 'footway' || road === 'path') continue;
+      const factor = road === 'primary' ? 1.5 : road === 'secondary' ? 1.3 : 1;
+      access = Math.max(access, factor * dist(b.ps[i], b.ps[(i + 1) % b.ps.length]));
+    }
+    if (access < 50) continue;
+    const quality = Math.min(135, access) + Math.min(120, Math.sqrt(b.A)) - Math.abs(d - 440) * 0.36;
+    sites.push({ b, quality });
+  }
+  // Limit expansion to the strongest approaches. Stop once the city
+  // has six candidate blocks including its broad central offices.
+  const limit = region === 'zh' ? (centres.length < 3 ? 4 : 3) : region === 'ru' ? 2 : 1;
+  const count = Math.min(limit, Math.max(0, 6 - centres.length));
+  for (let i = 0; i < count; i++) {
+    let best, top = -Infinity;
+    for (const site of sites) {
+      let gap = region === 'zh' ? 580 : 380;
+      for (const p of centres) gap = Math.min(gap, dist(p, site.b.c));
+      if (gap < 145) continue;
+      const score = site.quality + gap * 0.51;
+      if (score > top || (score === top && site.b.id < best.id)) {
+        best = site.b;
+        top = score;
+      }
+    }
+    if (!best) break;
+    best.officeAvenue = true;
+    centres.push(best.c);
+  }
+}
+
 export function districtPlanFor(c, town, b) {
   const region = c?.lang;
   if (region !== 'zh' && region !== 'ru' && region !== 'ar') return null;
@@ -46,10 +104,10 @@ export function districtPlanFor(c, town, b) {
   // Neighbours usually share an era. Along the seams keep some of the
   // original plots between newer developments. Hills interrupt the grid.
   const phase = noise(town.s + 57631, b.c[0] / 420, b.c[1] / 375) + 0.21 * (roll(b.s, 812) - 0.5);
-  const large = town.metro || town.population >= (region === 'ru' ? 154000 : 115000);
+  const large = largeCity(region, town);
   const business = city && (region === 'zh' || large || (region === 'ar' && town.port));
-  const centre = d <= (town.metro ? 690 : 312);
-  const core = !!(business && centre && office && b.A >= 3800 && !b.roadOffset);
+  const centre = d <= (town.metro ? 690 : officeCentre);
+  const core = !!(business && (centre || b.officeAvenue) && office && b.A >= 3800 && !b.roadOffset);
   const growth = city && !edge && !b.hillside;
   let district;
   if (region === 'zh') {
@@ -74,6 +132,11 @@ export function districtPlanFor(c, town, b) {
   const inherited = !!(industry || town.metro || town.t === 1 || c.shoreline || b.roadOffset ||
     (village && town.form === 'riverside') || (city && !business && town.population < 100000) || b.hillside || b.A < 1250 || (b.kind === 'residential' && c.historic && b.A < 4200));
   const plan = { region, district, core, city, village, inherited };
+  if (core) {
+    const lead = region === 'zh' ? 46 : region === 'ru' ? 40 : 43;
+    if (region === 'zh') plan.focus = town.p;
+    plan.peak = lead + (town.metro ? 5 : large ? 1 : -3) - (centre ? 0 : 5);
+  }
   if (inherited) return plan;
   const [pitch, depth, verge] = districtPlots[district];
   const wide = (district === 'lilong' || district === 'quay') && roll(b.s, 816) < (village ? 0.74 : 0.44);
@@ -273,8 +336,11 @@ export function districtLot(plan, seed, tags, origin, u, v, w, h, box, holes) {
 export function commissionTowers(plan, plots, hillsideGrade) {
   if (plots.length < 3) return;
   const occupied = [];
-  const limit = plan.region === 'zh' && plots.length >= 6 ? 4 : 3;
-  for (const lot of plots.slice().sort((a, b) => b.score - a.score)) {
+  const limit = plan.region === 'zh' && plots.length >= 8 && plan.peak >= 46 ? 4 : 3;
+  // Give a broad floor plate on the inward edge first claim to the
+  // landmark. Step down toward the houses at the edge of the quarter.
+  const rank = lot => lot.score - (plan.focus ? dist(lot.centre, plan.focus) * 0.12 : 0);
+  for (const lot of plots.slice().sort((a, b) => rank(b) - rank(a))) {
     if (occupied.some(p => dist(p.centre, lot.centre) < 24)) continue;
     // A hillside district can still have level sites on the same contour.
     // Reject a site needing more than one storey of retaining structure.
@@ -290,7 +356,15 @@ export function commissionTowers(plan, plots, hillsideGrade) {
   for (const [index, lot] of occupied.entries()) {
     const { tags, seed, w, h } = lot;
     tags[districtKey] = plan.region + '/' + plan.district + '/tower';
-    tags['building:levels'] = String(band[index] + Math.floor(roll(seed, 875) * (index === 0 ? 5 : 4)));
+    const draw = roll(seed, 875);
+    let levels = band[index] + Math.floor(draw * (index === 0 ? 5 : 4));
+    if (index === 0 && plan.peak) {
+      // Scale extra floors to the narrow dimension of the supporting
+      // floor plate, allowing 26 m for rooftop plant and a crown.
+      const envelope = Math.floor((Math.min(w, h) * 8.8 - 26) / 3.18);
+      levels = Math.max(levels, Math.min(maxTowerStoreys, envelope, plan.peak + Math.floor(draw * 9) - 3));
+    }
+    tags['building:levels'] = String(levels);
     districtConstruction(plan, tags, seed, 'tower', 'hall', Math.min(w, h));
   }
 }

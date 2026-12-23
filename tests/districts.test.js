@@ -6,7 +6,8 @@ import { site } from '../src/network.js';
 import { fabricDefects, fabricFor } from '../src/fabric.js';
 import { buildingHeight } from '../src/grade.js';
 import { displayQuery, visibleBuildings } from '../src/display.js';
-import { districtPlanFor, commissionTowers } from '../src/districts.js';
+import { districtPlanFor, commissionTowers, markOfficeAvenues, maxTowerStoreys } from '../src/districts.js';
+import { languages } from '../src/languages.js';
 
 const seed = 'Salt-1XQQGTC';
 const centres = [['zh', 70, -93, 'point'], ['ru', 74, -25, 'slab'], ['ar', -228, 62, 'court']];
@@ -14,7 +15,9 @@ const centres = [['zh', 70, -93, 'point'], ['ru', 74, -25, 'slab'], ['ar', -228,
 test('each centre has a glass cluster and its own housing scale, with the same frontage in the map packet', () => {
   for (const [region, i, j, housing] of centres) {
     const w = new World(seed), town = site(w, 0, i, j);
-    const b = centerBox(town.p, 410);
+    // Include the whole of the outlying groups, even where the old
+    // crop would have captured only one corner of a block.
+    const b = centerBox(town.p, 840);
     // Generate the map first, including lots that wait for a tower decision.
     const map = displayQuery(w, b, 15);
     const index = new Map([...visibleBuildings(map.houses), ...map.fs].map(f => [f.id, f]));
@@ -54,10 +57,13 @@ test('each centre has a glass cluster and its own housing scale, with the same f
     assert.ok(groups.size >= 1, region);
     for (const levels of groups.values()) {
       assert.ok(levels.length >= 3 && Math.min(...levels) >= 20);
-      assert.ok(Math.max(...levels) >= 30 && Math.max(...levels) <= 34);
+      assert.equal(levels.filter(n => n >= 30).length, 1);
+      assert.ok(Math.max(...levels) <= maxTowerStoreys);
       assert.ok(new Set(levels).size >= 3);
     }
-    const tower = [...index.values()].find(f => districtFor(f.tags)?.form === 'tower');
+    const tower = [...index.values()].filter(f => districtFor(f.tags)?.form === 'tower')
+      .sort((a, b) => +b.tags['building:levels'] - +a.tags['building:levels'])[0];
+    assert.ok(+tower.tags['building:levels'] > 34, town.name);
     const crop = centerBox(tower.p[0], 4);
     // Reversing cache order or showing only the corner cannot demote a tower.
     w.clear();
@@ -116,4 +122,65 @@ test('redevelopment keeps established stairs, service yards and the homes around
     assert.equal(f.tags['roof:shape'], roof, id);
     assert.ok(items.some(a => a.id === id + '/door'), id);
   }
+});
+
+test('commercial avenues prefer separated through streets and keep narrow plots and housing intact', () => {
+  const city = (code, population = 215000) => ({
+    t: 0, population, p: [0, 0], r: 3000, l: languages.findIndex(l => l.code === code)
+  });
+  const square = (id, x, y, highway = 'secondary', kind = 'commercial') => ({
+    id, c: [x, y], A: 8000, s: 12, kind,
+    ps: [[x - 50, y - 40], [x + 50, y - 40], [x + 50, y + 40], [x - 50, y + 40]],
+    roads: [{ tags: { highway } }]
+  });
+  const blocks = [
+    square('centre', 0, 0), square('south', 0, 440, 'primary'), square('adjacent', 104, 440, 'residential'),
+    square('north', 0, -440), square('east', 440, 0), square('west', -440, 0),
+    square('footway', 300, 300, 'footway'), square('out of town', 890, -500),
+    square('homes', -300, -300, 'primary', 'residential'),
+    { ...square('metro entrance', 310, -310), roadOffset: 3 },
+    { ...square('tiny', -340, 340), A: 2300 }, { ...square('fringe', -300, 300), fringe: 0.8 }
+  ];
+  function planned(town, reverse = false) {
+    const list = structuredClone(blocks);
+    if (reverse) list.reverse();
+    markOfficeAvenues(town, list);
+    return list.filter(b => b.officeAvenue).map(b => b.id).sort();
+  }
+  const chinese = city('zh');
+  assert.deepEqual(planned(chinese), ['east', 'north', 'south', 'west']);
+  for (const code of ['zh', 'ru', 'ar']) {
+    const town = city(code);
+    assert.deepEqual(planned(town), planned(town, true));
+    assert.deepEqual(planned({ ...town, metro: true }), []);
+    assert.deepEqual(planned({ ...town, t: 1 }), []);
+    assert.deepEqual(planned({ ...town, t: 2 }), []);
+  }
+  assert.equal(planned(city('ru')).length, 2);
+  assert.equal(planned(city('ar')).length, 1);
+  for (const code of ['ru', 'ar', 'en']) assert.deepEqual(planned(city(code, 95000)), []);
+  assert.deepEqual(planned(city('en')), []);
+  assert.equal(districtPlanFor({ lang: 'zh' }, chinese, blocks[1]).core, false);
+  markOfficeAvenues(chinese, blocks);
+  assert.ok(districtPlanFor({ lang: 'zh' }, chinese, blocks[1]).core);
+  assert.equal(districtPlanFor({ lang: 'zh' }, chinese, blocks[2]).core, false);
+});
+
+test('an inward office landmark steps down toward housing and respects its floor plate', () => {
+  const t = { p: [0, 0], r: 3500, t: 0, population: 250000 };
+  const b = { c: [250, 0], A: 13000, s: 11, kind: 'commercial' };
+  const plan = districtPlanFor({ lang: 'zh' }, t, b);
+  function heights(plan, span) {
+    const lots = [286, 250, 214].map(x => ({
+      tags: {}, centre: [x, 0], seed: x, w: 32, h: span, score: 40
+    }));
+    commissionTowers(plan, lots);
+    return lots.map(p => +p.tags['building:levels']);
+  }
+  const wide = heights(plan, 23);
+  assert.ok(wide[2] >= 40 && wide[2] <= maxTowerStoreys);
+  assert.ok(wide[0] < wide[1] && wide[1] < wide[2]);
+  assert.ok(heights(plan, 14)[2] <= 34);
+  assert.ok(heights(districtPlanFor({ lang: 'zh' }, t, { ...b, c: [460, 0], officeAvenue: true }), 23)[2] < wide[2]);
+  assert.equal(heights({ ...plan, peak: 99 }, 36)[2], maxTowerStoreys);
 });
