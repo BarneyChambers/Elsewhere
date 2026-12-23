@@ -47,18 +47,48 @@ function junctionGroup(first, nodes, seen) {
 function circleApproach(ray, centre, nodes) {
   const { f, i, step } = ray;
   const p = f.p[i], u = unit(sub(f.p[i + step], p)), n = normal(u);
-  let reach = 0, junction = false;
+  let reach = 0, junction;
   for (let k = i + step; f.p[k]; k += step) {
     const d = sub(f.p[k], p);
     if (Math.abs(dot(d, n)) > 0.002 || dot(d, u) <= reach) break;
     reach = dot(d, u);
-    junction = nodes.get(key(f.p[k], 100))?.arms.length >= 3;
+    const node = nodes.get(key(f.p[k], 100));
+    if (node?.arms.length >= 3) junction = node;
     if (junction || reach > 48) break;
   }
   const limit = dot(sub(p, centre), u) +
     (junction ? Math.min(23, reach > 32 ? reach - 16 : reach * 0.5) : Math.min(23, reach)) - 0.16;
   if (limit < 12.75) return;
-  return { p, u, host: f.id, width: roadWidth(f.tags), limit };
+  return { p, u, host: f.id, width: roadWidth(f.tags), limit, node: junction };
+}
+
+// Two short spokes can lead straight back to the same uninterrupted
+// street. Keeping them makes a tiny triangular block and two consecutive
+// decisions on the ring. Keep the better separated entrance. Only retire
+// local links with no intermediate crossroads or frontage access.
+function commonStreet(rays, streets, keep) {
+  const alternatives = [];
+  for (const a of rays) {
+    if (!a.node || dist(a.p, a.node.p) > 43) continue;
+    for (const { f, i, step } of a.node.arms) {
+      const next = f.p[i + step];
+      const b = rays.find(r => r !== a && r.node && dist2(r.node.p, next) < 0.0001);
+      if (!b || dist(b.p, next) > 43 || dist(next, a.node.p) > 61 || a.host === b.host) continue;
+      if (rays.some(r => r.host === f.id)) continue;
+      // A single straight segment with both cuts on it. A through street
+      // on the opposite side remains connected at the new T junction.
+      const original = streets.find(s => s.id === a.host);
+      if (!original || circleRanks[original.tags.highway] >= circleRanks[f.tags.highway]) continue;
+      const to = a.node.p, from = a.p;
+      const index = original.p.findIndex((p, j) => j && segDist2(from, original.p[j-1], p) < 1e-6 &&
+        segDist2(to, original.p[j-1], p) < 1e-6);
+      if (index < 1 || keep.some(g => g.p.some(q => segDist2(q, from, to) < 4 ** 2))) continue;
+      const crowding = Math.max(...rays.filter(r => r !== a).map(r => dot(r.u, a.u)));
+      alternatives.push({ remove: a, host: a.host, index, from, to, street: f.id,
+        via: b.host, score: crowding - 0.035 * circleRanks[original.tags.highway] });
+    }
+  }
+  return alternatives.sort((a, b) => b.score - a.score)[0];
 }
 
 function circleClear(features, centre, r) {
@@ -95,15 +125,21 @@ export function townCircles(town, streets, boundary, obstacles = []) {
     const seed = hash(id, town.s);
     if (outside.length === 4 && (rank < 10 || count > 1 || seed % 19 !== 0)) continue;
     if (outside.length === 5 && rank < 10) continue;
-    const rays = outside.map(ray => circleApproach(ray, centre, nodes));
+    let rays = outside.map(ray => circleApproach(ray, centre, nodes));
     if (rays.some(a => !a)) continue;
     if (!circleClear(keep, centre, 19) || !circleClear(obstacles, centre, 23)) continue;
     const hosts = new Set(rays.map(a => a.host));
     if (!circleClear(roads.filter(f => !hosts.has(f.id)), centre, 18.5)) continue;
+    const shared = rays.length > 4 && commonStreet(rays, streets, keep);
+    if (shared) rays = rays.filter(a => a !== shared.remove);
     let plan;
     for (const radius of [13.5, 12.55, 11.85, 11.25]) {
       plan = circleLayout(centre, rays, radius);
       if (plan) break;
+    }
+    if (plan && shared) {
+      const { host, index, from, to, street, via } = shared;
+      plan.shared = { host, index, from, to, street, via };
     }
     if (plan) sites.push({ id, seed, plan, score: outside.length * 100 + count * 6 + rank });
   }

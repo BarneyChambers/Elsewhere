@@ -105,6 +105,26 @@ function circleFragments(f, site) {
   return [f];
 }
 
+// Retire the redundant link before pavements, traffic furniture, lamp
+// posts and parking are generated. Split only the affected host and keep
+// its identity on the approach to the island.
+export function circleStreets(town) {
+  if (!town.circles.some(s => s.plan.shared)) return town.plan;
+  return town.plan.flatMap(f => {
+    const link = town.circles.find(s => s.plan.shared?.host === f.id)?.plan.shared;
+    if (!link) return f;
+    const { index, from, to } = link;
+    const a = f.p[index - 1], b = f.p[index];
+    const forward = dist2(a, from) < dist2(a, to);
+    const l = forward ? from : to, r = forward ? to : from;
+    const left = f.p.slice(0, index), right = f.p.slice(index);
+    if (dist2(a, l) > 1e-6) left.push(l);
+    if (dist2(b, r) > 1e-6) right.unshift(r);
+    return (forward ? [left, right] : [right, left]).filter(p => p.length > 1)
+      .map((p, i) => ({ ...f, id: i ? f.id + '/continuation' : f.id, p, box: bounds(p) }));
+  });
+}
+
 export function reserveCircles(corridors, sites, box) {
   for (const { plan: { centre, radius } } of sites) {
     const w = radius + 1.7, buffer = centerBox(centre, w);

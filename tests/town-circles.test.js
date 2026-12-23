@@ -21,9 +21,9 @@ function simple(p) {
   }
 }
 
-test('高湾 combines the staggered six approaches into one navigable loop', () => {
+test('高湾 combines six incoming streets into a navigable five-arm loop', () => {
   const { centre, track, radius, arms, p } = ring.circle;
-  assert.equal(arms.length, 6);
+  assert.equal(arms.length, 5);
   assert.ok(dist(centre, focus) < 2);
   assert.ok(area(ring.p) < 0);
   assert.ok(length(ring.p) > Math.PI * track * 1.99);
@@ -60,10 +60,35 @@ test('高湾 combines the staggered six approaches into one navigable loop', () 
   }
 });
 
+test('one opening serves the parallel street and the former link is a connected T on its far side', () => {
+  const { shared, arms, centre } = ring.circle;
+  const graph = roadGraph(fs);
+  const through = fs.find(f => f.id === shared.street);
+  const connected = arms.filter(a => {
+    const end = circleStation(a, 45);
+    return through.p.some((p, i) => i && intersection(through.p[i-1], p, a.join, end));
+  });
+  assert.deepEqual(connected.map(a => a.host), [shared.via]);
+  const cut = graph.nodes.find(n => dist(shared.to, n.p) < 0.001);
+  assert.equal(cut.next.length, 3);
+  for (const arm of arms) for (const reverse of [false, true]) {
+    const start = shared.to, end = circleStation(arm, 14);
+    const trip = reverse ? pathfind(graph, end, start, exact) : pathfind(graph, start, end, exact);
+    assert.ok(trip.ways.includes(shared.street));
+    assert.ok(trip.ways.includes(shared.via));
+    assert.ok(trip.p.every(p => dist(p, centre) > ring.circle.apron));
+  }
+  const gap = add(centre, sub(shared.to, centre), 0.62);
+  for (const f of fs) if (f.kind === 'line' && /^(secondary|tertiary|residential)$/.test(f.tags.highway))
+    for (let j = 1; j < f.p.length; j++) assert.ok(segDist2(gap, f.p[j-1], f.p[j]) > 4 ** 2, f.id);
+  const tiny = new World(seed).query(centerBox(shared.to, 6), 19);
+  assert.equal(roadGraph(tiny).nodes.find(n => dist(shared.to, n.p) < 0.001).next.length, 3);
+});
+
 test('walks, crossings and road exports agree on the new island', () => {
   const { centre, radius, p } = ring.circle;
   const paths = fs.filter(f => f.rotary?.kind === 'walk');
-  assert.equal(paths.length, 12);
+  assert.equal(paths.length, 10);
   const crossings = paths.filter(f => f.tags.footway === 'crossing');
   for (const mode of ['walk', 'wheelchair', 'cycle']) {
     const graph = roadGraph(paths, { mode });
@@ -120,11 +145,11 @@ test('tangent returns handle a skew mouth and reject overlapping approaches', ()
   assert.equal(townCircles(town, ways, [line('rail', [[128, -100], [128, -60]], { railway: 'rail' })]).length, 0);
 });
 
-test('six simultaneous drivers yield, make one circuit or less and leave the junction', () => {
+test('five simultaneous drivers yield, make one circuit or less and leave the junction', () => {
   const net = new StreetNetwork();
   for (const { id, patch } of streetTiles(world, focus)) net.attach(id, patch);
   const approaches = [...net.edges.values()].filter(e => !e.circle && e.to.next.some(o => o.way === ring.id));
-  assert.equal(approaches.length, 6);
+  assert.equal(approaches.length, 5);
   const sim = new StreetLife(net, 72);
   const cars = approaches.map(e => sim.enter(e, e.len - 12, { speed: 3 }));
   const travel = new Map(), exited = new Set();
@@ -144,7 +169,7 @@ test('six simultaneous drivers yield, make one circuit or less and leave the jun
     }
   }
   assert.ok(yielded);
-  assert.equal(exited.size, 6);
+  assert.equal(exited.size, 5);
 });
 
 test('a second city approach can host a smaller ring without a junction-specific override', () => {

@@ -77,7 +77,7 @@ import {
 import { roadRelief } from './climbs.js';
 import { gradedSections, profileRoad, streetFrontage } from './pass-grade.js';
 import { townMargin } from './fringe.js';
-import { reserveCircles, joinCircles } from './circle-streets.js';
+import { circleStreets, reserveCircles, joinCircles } from './circle-streets.js';
 import { planTown } from './city.js';
 import { corridorIndex, reserveCorridors, develop, zone, roadsideZones } from './blocks.js';
 import { countryside, cultivatedLand, mayReachFarm, woodlandClearings } from './country.js';
@@ -1159,7 +1159,7 @@ export class World {
             ...(opts.poisOnly && town.platform && { focus:town.platform.p[0] }) };
         }
         circles.push(...town.circles);
-        for (const f of town.plan) streets.push(f);
+        for (const f of circleStreets(town)) streets.push(f);
         for (const f of town.extra) {
           if (opts.poisOnly && town.platform && f.tags.railway === 'station')
             append({ ...f, focus: town.platform.p[0] });
