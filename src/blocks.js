@@ -1,7 +1,7 @@
 import { reserveLot, surveyPlots, joinTerraces } from './parcels.js';
 import { regionalHouse, regionalPlans, residentialMaterials } from './architecture.js';
 import { fabricContext, designLot } from './fabric.js';
-import { districtPlanFor, districtCourt, districtLot, commissionTowers } from './districts.js';
+import { districtPlanFor, districtCourt, districtLot, keepStructure, describeStructure, commissionTowers } from './districts.js';
 import { courtVoid } from './courts.js';
 import { recordDwelling } from './dwellings.js';
 import { frontageAddress } from './addresses.js';
@@ -1294,7 +1294,6 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
       if (b.urbanTerrace && levels < (flats ? 6 : 4))
         tags['building:levels'] = String(Math.max(levels + 1, terraced && density < 0.52 ? 3 : 2));
       if (town.t === 2 && kind === 'residential') villageHome(tags, town, b, seed, w, main, terraced);
-      if (local && !district) residentialMaterials(tags, local, seed, style === 'rect' && w / h > 0.77 && w / h < 1.3);
       if (road.tags.name) {
         tags['addr:street'] = road.tags.name;
         const frontage = road.numbering?.path || road.from ? roadPt : origin;
@@ -1307,14 +1306,16 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
         holes = [rectangle(add(origin, v, h * 0.5), u, w * 0.38, h * 0.43).reverse()];
       }
       let outline;
-      if (district) {
+      if (district && !keepStructure(district, seed, tags, w, h, holes)) {
         holes ||= districtCourt(district, seed, origin, u, v, w, h, tags);
         outline = districtLot(district, seed, tags, origin, u, v, w, h, test, holes);
       } else {
+        if (local) residentialMaterials(tags, local, seed, style === 'rect' && w / h > 0.77 && w / h < 1.3);
         const residentialCourt = !holes && courtVoid(context, seed, origin, u, v, w, h, terraced || !!rowEdges, tags);
         if (residentialCourt) holes = residentialCourt;
         const baseline = residentialCourt ? test : holes ? shape : regionalHouse(local, seed, origin, u, v, w, h, terraced, shape);
         outline = designLot(context, seed, tags, origin, u, v, w, h, terraced || !!rowEdges, baseline, holes);
+        if (district) describeStructure(district, seed, tags, w, h, holes);
       }
       recordDwelling(context, seed, tags);
       // A display packet can consume the ordinary lot directly. Keep more

@@ -72,7 +72,7 @@ export function districtPlanFor(c, town, b) {
   // small-town businesses and established irregular blocks. Rebuild within
   // those reservations, keeping their addresses and their paths to transit.
   const inherited = !!(industry || town.metro || town.t === 1 || c.shoreline || b.roadOffset ||
-    b.hillside || b.A < 1250 || (b.kind === 'residential' && c.historic && b.A < 4200));
+    (village && town.form === 'riverside') || (city && !business && town.population < 100000) || b.hillside || b.A < 1250 || (b.kind === 'residential' && c.historic && b.A < 4200));
   const plan = { region, district, core, city, village, inherited };
   if (inherited) return plan;
   const [pitch, depth, verge] = districtPlots[district];
@@ -108,7 +108,6 @@ function districtForm(plan, tags, seed, w, h, holes) {
   if (district === 'villas') return 'villa';
   if (district === 'coastal') return 'merchant';
   if (district === 'hillside') return 'terrace';
-  if (district === 'workUnits') return 'walkup';
   return village ? 'homestead' : 'row';
 }
 
@@ -224,10 +223,27 @@ function districtConstruction(plan, tags, seed, form, footprint, span) {
   writeFabric(tags, a, year, wear, renovated, rise);
 }
 
-export function districtLot(plan, seed, tags, origin, u, v, w, h, box, holes) {
+// Keep the foundations and interior circulation of inherited row houses,
+// workshops and established tenants. They receive the local street design
+// on the same footprint. Large redevelopment sites can still take a new
+// residential block, court or office campus within these reservations.
+export function keepStructure(plan, seed, tags, w, h, holes) {
+  if (!plan?.inherited || tags.building === 'commercial') return false;
   const form = districtForm(plan, tags, seed, w, h, holes);
-  const span = Math.min(w, h);
+  if (form === 'slab' || form === 'point') return false;
+  const yard = plan.district === 'courts' || plan.district === 'villas';
+  return !yard || !plan.city || !!holes || tags.building === 'apartments' || Math.min(w, h) < 14;
+}
+
+export function describeStructure(plan, seed, tags, w, h, holes) {
+  const form = districtForm(plan, tags, seed, w, h, holes);
   tags[districtKey] = plan.region + '/' + plan.district + '/' + form;
+  return form;
+}
+
+export function districtLot(plan, seed, tags, origin, u, v, w, h, box, holes) {
+  const form = describeStructure(plan, seed, tags, w, h, holes);
+  const span = Math.min(w, h);
   tags['building:levels'] = String(districtLevels(plan, form, seed, +tags['building:levels'], span));
   let outline = box, footprint = holes ? 'ring' : 'hall';
   const q = (x, y) => add(add(origin, u, w * (x - 0.5)), v, h * y);

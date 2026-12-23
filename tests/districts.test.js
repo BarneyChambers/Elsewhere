@@ -99,3 +99,21 @@ test('a constrained lot never forces a single tower, and the plan leaves other r
   commissionTowers(plan, plots);
   assert.ok(plots.every(p => districtFor(p.tags).form === 'tower'));
 });
+
+test('redevelopment keeps established stairs, service yards and the homes around a historic court', () => {
+  const w = new World(seed);
+  const sites = [
+    [[3725742.67, -4977889.22], 'p0/70/-93/bpoqi1z~bbbabbbaba/lot3-1', 'workUnits', 3, 'gambrel'],
+    [[3968271.82, -1349001.96], 'p0/74/-25/b1g6twrv~babaabba/lot3-3', 'estate', 3, 'half-hipped'],
+    [[3968885.03, -1348054.68], 'p0/74/-25/budbxa7~abbbbbaa/lot1-1', 'foundry', 2, 'flat'],
+    [[-120952.84, -6638189.68], 'p0/-2/-124/bclnyer~baaa/lot3-3', 'courts', 5, 'half-hipped']
+  ];
+  for (const [p, id, district, floors, roof] of sites) {
+    const items = w.query(centerBox(p, 72), 19);
+    const f = items.find(a => a.id === id);
+    assert.equal(districtFor(f.tags).district, district, id);
+    assert.equal(+f.tags['building:levels'], floors, id);
+    assert.equal(f.tags['roof:shape'], roof, id);
+    assert.ok(items.some(a => a.id === id + '/door'), id);
+  }
+});
