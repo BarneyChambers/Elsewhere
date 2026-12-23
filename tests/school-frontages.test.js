@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { World, route } from '../src/index.js';
+import { land } from '../src/terrain.js';
 import { clearOfCorridors, corridorIndex, develop, zone } from '../src/blocks.js';
 import {
   area,
@@ -10,6 +11,7 @@ import {
   contains,
   dist,
   intersection,
+  lerp,
   line,
   polygon,
   rectangle,
@@ -27,7 +29,9 @@ function enclosed(child, ring) {
 // centred plans. Start on a different street to test the public approach.
 for (const [seed, id, start, street] of [
   ['Halcyon', 'p0/129/-30/bteg0s0~bbabbabbaba', [6868430.911, -1606783.507], 'Oberbachstraße'],
-  ['Halcyon', 'p0/-56/-47/b1sglzch~aabbabaaa', [-2987004.294, -2525857.465], 'улица Васильское'],
+  // The frontage on улица Васильское clears the chart contour but puts
+  // both hall and playground in the inlet on the continuous terrain.
+  ['Halcyon', 'p0/-56/-47/b1sglzch~aabbabaaa', [-2987004.294, -2525857.465], 'улица Николов'],
   ['Salt-1XQQGTC', 'p0/70/-93/bpoqi1z~aabbbab', [3724887.098, -4976782.496], '新华街']
 ])
   test(street + ' serves a dry school hall and playground away from the obstructed centre', () => {
@@ -50,6 +54,8 @@ for (const [seed, id, start, street] of [
     for (const shape of [hall, yard]) {
       assert.ok(enclosed(shape.p, campus.p));
       assert.ok(clearOfCorridors(shape.p, shape.box, corridors));
+      for (const [i, p] of shape.p.entries())
+        for (let k = 0; k < 100; k++) assert.ok(land(w, ...lerp(shape.p.at(i - 1), p, k / 100)) > 0, shape.id);
     }
     assert.ok(!ringsIntersect(hall.p, yard.p) && !ringsIntersect(walk.p, yard.p));
     const [gate, end] = walk.p;

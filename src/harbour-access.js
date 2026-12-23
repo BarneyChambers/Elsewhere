@@ -1,16 +1,13 @@
-import { add, bounds, dist, key, lerp, normal, rectangle, sub, unit } from './math.js';
+import { bounds, key } from './math.js';
 import { Heap, roadGraph } from './path.js';
-import { clearOfCorridors, corridorIndex, rightOfWay } from './blocks.js';
-import { shoreMarginAt } from './geography.js';
-import { passHeight } from './relief.js';
-import { sheets } from './terrain.js';
-import { booleanRings, ringExterior } from './geometry.js';
+import { corridorIndex, rightOfWay } from './blocks.js';
+import { dryHarbourLane } from './harbour-blocks.js';
 
-const lane = { highway: 'service', service: 'alley', surface: 'paving_stones', maxspeed: '10' };
+const serviceLaneTags = { highway: 'service', service: 'alley', surface: 'paving_stones', maxspeed: '10' };
 
 // Only ordinary subdivision cuts. A reserved verge, station walk, landing
 // or pier has its own access contract even where its ends meet two roads.
-function passage(f) {
+function harbourPassage(f) {
   const t = f.tags;
   return (
     f.kind === 'line' && !f.reserved && f.tier === 3 && /\/(s|walk)(?:_shore\d+)?$/.test(f.id) &&
@@ -19,32 +16,10 @@ function passage(f) {
   );
 }
 
-function clearLane(w, a, b, obstacles) {
-  const width = rightOfWay({ tags: lane }),
-    len = dist(a, b),
-    u = unit(sub(b, a)),
-    v = normal(u),
-    strip = rectangle(lerp(a, b, 0.5), u, len, 2 * width),
-    box = bounds(strip);
-  if (!clearOfCorridors(strip, box, obstacles)) return false;
-  const n = Math.ceil(len / 4);
-  let last;
-  for (let i = 0; i <= n; i++) {
-    const p = lerp(a, b, i / n);
-    if (shoreMarginAt(w, p) < 0.00033 || shoreMarginAt(w, add(p, v, width)) <= 0 ||
-        shoreMarginAt(w, add(p, v, -width)) <= 0) return false;
-    const h = passHeight(w, p, true, true);
-    if (h < 0 || (i && Math.abs(h - last) * n > len * 0.15)) return false;
-    last = h;
-  }
-  const water = sheets(w, box, 14, 'sea');
-  return !water.length || !booleanRings([strip], water.map(ringExterior), 'intersect').length;
-}
-
 // Charge only for opening new pavement and trace back from real streets.
 // Look for physical gaps here. balanceStreetEnds checks the direction of
 // one-way streets on the resulting network before it opens to traffic.
-function neededLinks({ nodes, edges }, cuts, targets, quays, start, blocked) {
+function harbourLaneLinks({ nodes, edges }, cuts, targets, quays, start, blocked) {
   const adjacent = nodes.map(() => []),
     distance = nodes.map(() => Infinity),
     back = [],
@@ -82,7 +57,7 @@ function neededLinks({ nodes, edges }, cuts, targets, quays, start, blocked) {
 
 // The trial graph splits a cut at every junction. Keep the original path
 // past the last street, including foot traffic continuing to a landing.
-function sections(f, edges, nodes, used) {
+function harbourLaneSections(f, edges, nodes, used) {
   if (!edges?.some(e => used.has(e))) return [f];
   const parts = [];
   for (const e of edges) {
@@ -90,7 +65,7 @@ function sections(f, edges, nodes, used) {
     let part = parts.at(-1);
     if (!part || (part.tags.highway === 'service') !== open) {
       const id = parts.length ? f.id + '/part' + parts.length : f.id;
-      part = { ...f, id, p: [nodes[e.a].p], tags: open ? { ...lane } : f.tags };
+      part = { ...f, id, p: [nodes[e.a].p], tags: open ? { ...serviceLaneTags } : f.tags };
       parts.push(part);
     }
     part.p.push(nodes[e.b].p);
@@ -102,13 +77,14 @@ function sections(f, edges, nodes, used) {
 // Shore clipping can leave a street reachable only through a pedestrian
 // passage. Restore service before lot setbacks and turning heads are set.
 export function connectHarbourStreets(w, roads, retained, waters) {
-  const cuts = new Map(roads.plan.filter(passage).map(f => [f.id, []]));
+  const cuts = new Map(roads.plan.filter(harbourPassage).map(f => [f.id, []]));
   const quays = new Set(roads.shore
     .filter(f => f.tags.highway === 'tertiary' && f.id.includes('/waterfront/promenade'))
     .map(f => f.id));
   if (!cuts.size && !quays.size) return;
+  const harbourLaneLimits = { width: rightOfWay({ tags: serviceLaneTags }), grade: 0.15, setback: 0.00033 };
   const targets = new Set(roads.plan.filter(f => !cuts.has(f.id)).map(f => f.id));
-  const trial = roads.plan.map(f => cuts.has(f.id) ? { ...f, tags: lane } : f);
+  const trial = roads.plan.map(f => cuts.has(f.id) ? { ...f, tags: serviceLaneTags } : f);
   const graph = roadGraph([...trial, ...retained]), { nodes, edges } = graph;
   const root = edges.find(e => e.way.includes('/harbour/'));
   if (!root) return;
@@ -125,14 +101,14 @@ export function connectHarbourStreets(w, roads, retained, waters) {
   const blocked = new Set(), safe = new Set();
   let obstacles, used;
   for (;;) {
-    used = neededLinks(graph, cuts, targets, quays, root.a, blocked);
+    used = harbourLaneLinks(graph, cuts, targets, quays, root.a, blocked);
     const before = blocked.size;
     for (const e of used) {
       if (!cuts.has(e.way) || safe.has(e)) continue;
       obstacles ??= corridorIndex([
         ...waters, ...retained.filter(f => f.tags.railway === 'rail' && !f.tags.bridge && !f.tags.tunnel)
       ], bounds(nodes.map(n => n.p)));
-      if (clearLane(w, nodes[e.a].p, nodes[e.b].p, obstacles)) safe.add(e);
+      if (dryHarbourLane(w, nodes[e.a].p, nodes[e.b].p, obstacles, harbourLaneLimits)) safe.add(e);
       else blocked.add(e);
     }
     if (blocked.size === before) break;
@@ -147,7 +123,7 @@ export function connectHarbourStreets(w, roads, retained, waters) {
         f = { ...f };
         delete f.turningHead;
       }
-      return sections(f, cuts.get(f.id), nodes, used);
+      return harbourLaneSections(f, cuts.get(f.id), nodes, used);
     });
   }
   // The waterfront cache also feeds other planning passes. Change only

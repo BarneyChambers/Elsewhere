@@ -730,7 +730,11 @@ function civic(b, town, corridors, out, detail) {
   // The school grounds are inset from the street block. Test entire edges
   // against both boundaries, including recesses between the corners.
   const grounds = school && outline(b);
-  const fits = shape => contained(shape, ps) && clearOfCorridors(shape, bounds(shape), corridors);
+  const onLand = coastalLotTest(town, b, corridors);
+  const fits = shape =>
+    contained(shape, ps) &&
+    clearOfCorridors(shape, bounds(shape), corridors) &&
+    (!onLand || dryLotBoundary(shape, onLand));
   const available = shape => fits(shape) && (!grounds || contained(shape, grounds));
   const publicCampus = school || church;
   let site;
@@ -811,6 +815,24 @@ function houseShape(origin, u, w, h, type, r) {
   if (type === 'T')
     return [pt(0, 0), pt(1, 0), pt(1, y), pt(1 - d, y), pt(1 - d, 1), pt(d, 1), pt(d, y), pt(0, y)];
   return [pt(0, 0), pt(1, 0), pt(1, y), pt(x, y), pt(x, 1), pt(0, 1)];
+}
+// The analytic shoreline can fall just inside a 50 m contour segment.
+// Only blocks near water need the additional terrain samples.
+function coastalLotTest(town, b, corridors) {
+  return town.coast && corridors.onLand && corridors.test(pad(b.box, 65), g => g.area) ? corridors.onLand : null;
+}
+// A small inlet can pass between two dry corners of a lot and escape
+// the coarser shoreline polygon. Try a shallower reservation before
+// committing the footprint or any of its paths and address records.
+function dryLotBoundary(ps, onLand) {
+  if (!ps.every(onLand)) return false;
+  for (let i = 0; i < ps.length; i++) {
+    const a = ps.at(i - 1),
+      b = ps[i],
+      n = Math.ceil(dist(a, b) / 3);
+    for (let j = 1; j < n; j++) if (!onLand(lerp(a, b, j / n))) return false;
+  }
+  return true;
 }
 // Shore clipping can split or remove the original side of a block. A lot
 // needs a surviving street at its gate and a dry path to its front wall.
@@ -1060,7 +1082,7 @@ function sharedCourt(b, town, fronts, taken, corridors, out, detail, convex, onL
   function vacant(ring, curb) {
     const box = bounds(ring);
     return (
-      (!onLand || ring.every(onLand)) &&
+      (!onLand || dryLotBoundary(ring, onLand)) &&
       !taken.test(box, e => hits(e.box, box) && ringsIntersect(e.test, ring)) &&
       !frontages.some(f => ring.some((p, i) => intersection(p, ring.at(i - 1), f.p, f.origin))) &&
       clearOfCorridors(ring, box, corridors, curb)
@@ -1193,7 +1215,7 @@ function rearGarden(b, taken, corridors, out, detail, convex, onLand) {
         box = bounds(buffer);
       if (
         !contained(buffer, b.ps, convex) ||
-        (onLand && !buffer.every(onLand)) ||
+        (onLand && !dryLotBoundary(buffer, onLand)) ||
         taken.test(box, e => hits(e.box, box) && ringsIntersect(e.test, buffer)) ||
         !clearOfCorridors(buffer, box, corridors)
       )
@@ -1391,10 +1413,7 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
     }
   }
   candidates.sort((a, b) => b.score - a.score);
-  // The analytic shoreline can fall just inside a 50 m contour segment.
-  // Only blocks near a sea polygon need the additional terrain samples.
-  const onLand =
-    town.coast && corridors.onLand && corridors.test(pad(b.box, 65), g => g.area) ? corridors.onLand : null;
+  const onLand = coastalLotTest(town, b, corridors);
   const busy = (urban ? (density < 0.22 ? 0.44 : density < 0.48 ? 0.22 : 0.085) : 0.064) * (1 - fringe * 0.92);
   // A village can convert a planned flat into a house after the plot
   // is placed. Keep that physical row stable across population changes.
@@ -1426,7 +1445,7 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
         box = bounds(test);
       if (
         !contained(test, ps, convex) ||
-        (onLand && !test.every(onLand)) ||
+        (onLand && !dryLotBoundary(test, onLand)) ||
         taken.test(box, e => e.edge !== k && hits(e.box, box) && ringsIntersect(e.test, test)) ||
         !clearOfCorridors(test, box, corridors)
       )
