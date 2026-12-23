@@ -5,6 +5,28 @@ import { passHeight } from './relief.js';
 import { sheets } from './terrain.js';
 import { booleanRings, ringExterior } from './geometry.js';
 
+// The school approach may be the only public way left after the cut.
+// Reserve the grounds and this walk before choosing either the loop or
+// the side streets. Both the original block and its gate keep their IDs.
+export function harbourSchool({ plan, blocks }) {
+  const walk = plan.find(f => f.id.endsWith('/approach'));
+  if (!walk) return;
+  const school = blocks.find(b => b.kind === 'school' && b.id + '/approach' === walk.id);
+  if (!school) return;
+  const reserve = corridorIndex([walk], walk.box);
+  reserve.add(school.box, { area: school.ps, buffer: school.box });
+  function clear(cut) {
+    for (let j = 1; j < cut.length; j++) {
+      const a = cut[j - 1],
+        b = cut[j],
+        strip = rectangle(lerp(a, b, 0.5), unit(sub(b, a)), dist(a, b) + 12, 12);
+      if (!clearOfCorridors(strip, bounds(strip), reserve)) return false;
+    }
+    return true;
+  }
+  return { school, walk, clear, overlaps: b => !clearOfCorridors(b.ps, b.box, reserve) };
+}
+
 // A harbour loop needs street corners where it meets the quay. Apply
 // the same clearance when cutting smaller streets along its sides.
 export function clearHarbourTurns(ps, approaches, inner) {
@@ -72,7 +94,7 @@ export function dryHarbourLane(w, a, b, exclusion, { width, grade, setback, marg
 // indented shore the cuts at the waterline can then leave the inner street
 // and the landing with no way into the buildable part of the settlement.
 // Close a block on the actual inner street before subdividing the land.
-export function harbourBlock(w, town, shape, ring, regional, waters) {
+export function harbourBlock(w, town, shape, ring, regional, waters, campus) {
   const inner = ring.find(f => f.p.some(p => dist2(p, town.p) < 1));
   if (!town.coast) return;
   const atGrade = regional.filter(f => !f.tags.bridge && !f.tags.tunnel);
@@ -81,6 +103,7 @@ export function harbourBlock(w, town, shape, ring, regional, waters) {
   const approaches = [...ring, ...atGrade.filter(f => f.tags.highway)];
   function clear(a, b, link = false) {
     return (
+      (!campus || campus.clear([a, b])) &&
       clearHarbourTurns([a, b], approaches, inner) &&
       dryHarbourLane(w, a, b, exclusion, {
         width: 6,

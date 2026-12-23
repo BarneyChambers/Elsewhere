@@ -7,7 +7,7 @@ import { harbourBlock, clearHarbourTurns } from '../src/harbour-blocks.js';
 import { add, bounds, centerBox, dist, lerp, line, normal, rectangle, sub, unit } from '../src/math.js';
 import { booleanRings, ringExterior } from '../src/geometry.js';
 import { land, sheets } from '../src/terrain.js';
-import { rightOfWay } from '../src/blocks.js';
+import { clearOfCorridors, corridorIndex, rightOfWay } from '../src/blocks.js';
 
 const ports = [
   ['Survey-d8257a483bd4', 1, -795, 1535], // Малиново, one remaining street
@@ -134,6 +134,28 @@ test('a school beside an inlet keeps the same dry hall in street and overview qu
   assert.deepEqual(overview.find(f => f.id === id)?.p, hall.p);
   for (const [i, p] of hall.p.entries())
     for (let j = 0; j < 100; j++) assert.ok(land(w, ...lerp(hall.p.at(i - 1), p, j / 100)) > 0, id);
+});
+
+test('the new streets of Österyd preserve the existing school, door and public walk', () => {
+  const w = new World('Audit-f9c09f1f'),
+    town = site(w, 0, 172, -239),
+    box = centerBox(town.p, 540),
+    id = town.id + '/bcx3cka~abbbaaab',
+    road = w.query(box, 13, { roadsOnly: true });
+  assert.ok(harbourRoads(road, town).length);
+  const fs = w.query(box, 18),
+    own = fs.filter(f => f.id.startsWith(town.id + '/')),
+    by = new Map(own.map(f => [f.id, f]));
+  assert.equal(by.size, own.length);
+  assert.ok(own.filter(f => f.tags.building).length > 100);
+  const grounds = by.get(id + '/use'),
+    entrance = by.get(id + '/main/door').p[0],
+    streets = own.filter(f => f.kind === 'line' && f.tags.highway && !f.id.startsWith(id + '/'));
+  assert.ok(dist(entrance, [9196255.587, -12771146.079]) < 0.01);
+  assert.ok(clearOfCorridors(grounds.p, grounds.box, corridorIndex(streets, box)));
+  const trip = pathfind(roadGraph(fs, { mode: 'walk' }), town.p, entrance, { maxSnap: 0.01 });
+  assert.deepEqual(trip.ways.slice(-2), [id + '/approach', id + '/walk0']);
+  assert.ok(dist(trip.p.at(-1), entrance) < 0.01);
 });
 
 test('healthy harbours and the capital keep their existing road plans', () => {

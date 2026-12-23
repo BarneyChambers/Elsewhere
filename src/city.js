@@ -1,4 +1,4 @@
-import { clearHarbourTurns, harbourBlock } from './harbour-blocks.js';
+import { clearHarbourTurns, harbourBlock, harbourSchool } from './harbour-blocks.js';
 import { connectHarbourStreets } from './harbour-access.js';
 import { markOfficeAvenues } from './districts.js';
 import { townCircles } from './town-circles.js';
@@ -520,6 +520,7 @@ function blockedCut(town, trial) {
   const { cut, sideA, sideB } = trial;
   if (blocksTerminus(town.buffers, cut)) return true;
   if (town.harbourStreets && !clearHarbourTurns(cut, town.harbourStreets)) return true;
+  if (town.harbourCampus && !town.harbourCampus.clear(cut)) return true;
   if (!town.tracks) return false;
   for (let i = 1; i < cut.length; i++) {
     let a = cut[i - 1],
@@ -1299,11 +1300,11 @@ export function planTown(w, town, transport, waters) {
     ordinary.blocks.some(b => b.kind === 'residential' || b.kind === 'landmark')
   )
     return ordinary;
-  const repaired = layOutTown(w, town, transport, waters, true);
+  const repaired = layOutTown(w, town, transport, waters, ordinary);
   return repaired?.blocks.some(b => b.kind === 'residential') ? repaired : ordinary;
 }
 
-function layOutTown(w, town, transport, waters, repair = false) {
+function layOutTown(w, town, transport, waters, repair) {
   const hill = hillside(w, town);
   if (hill) town = { ...town, hill };
   const shape = footprint(w, town),
@@ -1318,11 +1319,12 @@ function layOutTown(w, town, transport, waters, repair = false) {
   const surfaceRail = regional.filter(f => f.tags.railway === 'rail' && !f.tags.bridge && !f.tags.tunnel);
   const tracks = surfaceRail.length ? segments(surfaceRail, 160, limit).all : null;
   let plan;
+  const campus = repair && harbourSchool(repair);
   if (repair) {
-    const streets = harbourBlock(w, town, shape, ring, regional, waters);
+    const streets = harbourBlock(w, town, shape, ring, regional, waters, campus);
     if (!streets) return;
     plan = streets.map((ps, i) => localRoad(town, town.id + '/harbour/' + i, ps, 'tertiary'));
-    town = { ...town, harbourStreets: [...plan, ...ring] };
+    town = { ...town, harbourStreets: [...plan, ...ring], harbourCampus: campus };
   } else {
     plan = skeleton(town, shape.p, regional, hydro, tracks);
     if (town.t === 2 && !plan.length) {
@@ -1398,6 +1400,15 @@ function layOutTown(w, town, transport, waters, repair = false) {
     );
     for (const d of candidates) parcelate({ ...d.zone, reserved: d.reserved }, d.face, plan, blocks, d.id);
   }
+  if (campus) {
+    for (let i = blocks.length - 1; i >= 0; i--) {
+      const b = blocks[i];
+      if (!campus.overlaps(b)) continue;
+      if (b.kind === 'landmark') return;
+      blocks.splice(i, 1);
+    }
+    if (blocks.some(b => b.id === campus.school.id)) return;
+  }
   // Development thins in pockets near the edge and reaches farther along
   // arterial corridors. Service lanes are served by real occupied blocks.
   const arterials = segments(
@@ -1469,7 +1480,7 @@ function layOutTown(w, town, transport, waters, repair = false) {
     }
   }
   const limits = { church: 731, hospital: 1950, school: 640, pitch: 458, park: 265 },
-    locations = {};
+    locations = campus ? { school: [campus.school.c] } : {};
   for (const b of blocks) {
     const kind = b.kind;
     if (!limits[kind]) continue;
@@ -1549,6 +1560,10 @@ function layOutTown(w, town, transport, waters, repair = false) {
   // A simplified town boundary can extend a little past the analytic
   // shore. Keep the existing junction vertices when trimming its streets.
   const roads = shore ? coastalStreets(w, finished, approaches, shore) : { plan: finished };
+  if (campus) {
+    blocks.unshift(campus.school);
+    roads.plan.push(campus.walk);
+  }
   if (shore) reconnectSchools(w, roads.plan, approaches, blocks, waters);
   // A cove can remove the last junction on a formerly continuous road.
   if (town.t < 2) roads.plan = retireEmptyEnds(roads.plan, blocks, approaches, limit, hill);

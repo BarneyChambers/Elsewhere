@@ -16,7 +16,7 @@ The seed and two coordinates below each picture let you revisit these areas. The
 
 ## Streets at the landing
 
-When a shoreline cuts every housing block off from the waterfront, the [harbour planner](../src/harbour-blocks.js) tries a second layout around the surviving high street. It measures the two verges, the slope, both representations of the waterline and the railway reservation before subdividing the land. A narrow inlet can cut into a schoolyard or a home even when all four corners clear the water. The lot check samples each edge before committing the plot.
+When a shoreline cuts every housing block off from the waterfront, the [harbour planner](../src/harbour-blocks.js) tries a second layout around the surviving high street. It measures the two verges, the slope, both representations of the waterline and the railway reservation before subdividing the land. If a school approach is the only public path left, the planner reserves its grounds and walk first. In Österyd the new streets turn around the existing school, preserving its entrance within a centimetre. A narrow inlet can cut into a schoolyard or a home even when all four corners clear the water. The lot check samples each edge before committing the plot.
 
 The [service lane check](../src/harbour-access.js) can open a short section of an ordinary paved path to reach an inhabited side street. It leaves restricted paths, piers and pedestrian promenades separate. If no safe layout fits, the earlier plan remains.
 
