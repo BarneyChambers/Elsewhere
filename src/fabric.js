@@ -360,10 +360,15 @@ export function designLot(context, seed, tags, origin, u, v, w, h, attached, ori
       Object.assign(d, { tradition: 'southAsian', window: 'jali', portal: 'pointed', ornament: 'corbel' });
     }
   }
-  tags['roof:shape'] = roof;
-  tags['roof:material'] = cover;
-  tags['building:material'] = d.wall;
-  if (roof !== 'flat') tags['roof:height'] = clamp(rise, 0.55, 7.2).toFixed(2);
-  tags[signature] = [FABRIC_VERSION, year, wear, +renovated, ...fabricKeys.map(k => fabricCatalog[k][d[k]])].join('/');
+  writeFabric(tags, d, year, wear, renovated, rise);
   return ring;
+}
+
+export function writeFabric(tags, d, year, wear, renovated, rise) {
+  tags['roof:shape'] = d.roof;
+  tags['roof:material'] = d.cover;
+  tags['building:material'] = d.wall;
+  if (d.roof !== 'flat') tags['roof:height'] = clamp(rise, 0.55, 7.2).toFixed(2);
+  else if (tags['roof:height']) delete tags['roof:height'];
+  tags[signature] = [FABRIC_VERSION, year, wear, +renovated, ...fabricKeys.map(k => fabricCatalog[k][d[k]])].join('/');
 }

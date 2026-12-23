@@ -4,6 +4,14 @@ Inspect a house in the atlas to see its construction year estimate, plan, suppor
 
 [Fitted interiors](Installed-interiors.md) describes the rendered observations for furniture, services and shared gallery volumes. Use the occupied-floor tests for these selectors. A parcel plan alone cannot certify that a particular fixture fits.
 
+## Reading a district
+
+Open a building in the atlas to see its neighbourhood, building form and height to the eaves. The [district plan](../src/districts.js) uses the settlement, surrounding blocks, slope, coast, age and land use to propose frontages and setbacks. It preserves the land reservations on small historic sites and sloping ground. Each successful lot retains its actual entrance, building use, floor count and structural record. Its `elsewhere:district` tag adds the region, neighbourhood and building form to both the compact frame and the full export.
+
+Try seed `Salt-1XQQGTC` at `p0/70/-93` for garden towers and arcaded shopping streets, `p0/74/-25` for long apartment slabs and perimeter blocks, or `p0/-228/62` for walled courts near a commercial boulevard. In each city a block of offices can support a group of three or four glass towers if three wide floor plates fit with enough separation. The highest has 30 to 34 occupied floors. The walkable client reads the same floor count. The roof treatment above the eaves is additional. Smaller towns and villages stay low.
+
+The proportions and thresholds are game design choices. The regions are fictional and combine several building traditions. Heritage sites, campuses, churches, mosques and other special sites keep their own commissioned plans.
+
 ## Reproduce a design
 
 These commands run in Elsewhere. Each number is a Getty AAT ID. The first query intersects the tent hierarchy with felt. The second selects houses with a jali.

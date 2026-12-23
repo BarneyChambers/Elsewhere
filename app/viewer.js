@@ -1688,6 +1688,15 @@ function inspectFeature(f, back = null, selection = null) {
   const list = $('tags');
   list.replaceChildren();
   for (const [k, v] of Object.entries(f.tags)) {
+    if (k === 'elsewhere:district') {
+      const plan = districtFor(f.tags);
+      if (plan) {
+        list.append(el('dt', null, 'Neighbourhood'), el('dd', null, districtNames[plan.district]));
+        list.append(el('dt', null, 'Building form'), el('dd', null, word(plan.form)));
+        list.append(el('dt', null, 'Height to eaves'), el('dd', null, buildingHeight(f.tags).toFixed(1) + ' m'));
+        continue;
+      }
+    }
     if (k === 'elsewhere:dwelling') {
       const brief = householdBrief(f.tags);
       list.append(el('dt', null, 'Interior materials'), el('dd', null, brief.craft));

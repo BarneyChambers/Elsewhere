@@ -22,6 +22,7 @@ export { drivingBook, roadInstructions, roadCue } from './roadbook.js';
 export { indoorGraph, indoorRoute, planIndoor } from './indoor.js';
 export { levelAt } from './topology.js';
 export { renderMap, loadSymbols } from './render.js';
+export { districtFor, districtNames } from './districts.js';
 export { architectureAt } from './architecture.js';
 export { FABRIC_VERSION, fabricCatalog, fabricFor, fabricConcepts, designLot } from './fabric.js';
 export { STAIR_VERSION, stairDesign, stairCatalog, stairConcepts, stairNiche, stairCarriage } from './stair-concepts.js';

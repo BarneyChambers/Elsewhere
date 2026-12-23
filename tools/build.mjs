@@ -103,6 +103,7 @@ const coreFiles = [
   'entrance',
   'rain',
   'fabric',
+  'districts',
   'dwellings',
   'installation',
   'stair-concepts',
