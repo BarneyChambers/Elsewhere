@@ -1,6 +1,7 @@
 import { reserveLot, surveyPlots, joinTerraces } from './parcels.js';
 import { regionalHouse, regionalPlans, residentialMaterials } from './architecture.js';
 import { fabricContext, designLot } from './fabric.js';
+import { districtPlanFor, districtCourt, districtLot, keepStructure, describeStructure, commissionTowers } from './districts.js';
 import { courtVoid } from './courts.js';
 import { recordDwelling } from './dwellings.js';
 import { frontageAddress } from './addresses.js';
@@ -1131,19 +1132,21 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
     urban && dense && kind === 'residential' && A >= 13500 && !garden && !b.roadOffset ? ps.map(() => []) : null;
   const local = kind === 'residential' ? regionalPlans(world, town, b) : null;
   const context = fabricContext(world, town, b);
-  const terraced =
+  const district = districtPlanFor(context, town, b);
+  const towers = district?.core ? [] : null;
+  const terraced = district?.attached ?? (
     fringe < 0.47 &&
     !industry &&
     !garden &&
     (rows || historic || town.k === 2 || town.k === 0 || town.k === 3 || dense) &&
-    r() < (rows ? 0.933 : dense ? 0.87 : 0.54);
-  const flats =
+    r() < (rows ? 0.933 : dense ? 0.87 : 0.54));
+  const flats = district?.flats ?? (
     fringe < 0.55 &&
     !industry &&
     !rows &&
     (!garden || dense) &&
-    ((urban && dense && r() < 0.65) || r() < (town.k === 1 ? 0.39 : 0.19));
-  const verge =
+    ((urban && dense && r() < 0.65) || r() < (town.k === 1 ? 0.39 : 0.19)));
+  const verge = district?.verge ?? (
     (garden
       ? r(5.5, 11)
       : historic
@@ -1151,7 +1154,7 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
         : rows
           ? r(0.92, 3.4)
           : r(dense ? 0.52 : 1.35, dense ? 3.3 : town.k === 5 ? 12 : 7)) +
-    fringe * 5.8;
+    fringe * 5.8);
   let market,
     inhabited = false;
   const venueNames = new Set(),
@@ -1168,7 +1171,7 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
       v = normal(u),
       main = ['primary', 'secondary', 'tertiary', 'trunk'].includes(hw);
     const major = industry || office,
-      base = industry
+      base = district?.spacing ?? (industry
         ? r(31, 68)
         : office
           ? r(19, 42)
@@ -1180,12 +1183,12 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
                   ? Math.max(profile.front * 1.55, 17)
                   : profile.front * (dense ? 0.92 : 1.24) * (terraced ? 0.91 : 1.18)) *
               (town.t === 2 ? 1.31 : 1) *
-              (1 + fringe * 0.71);
+              (1 + fringe * 0.71));
     const n = Math.max(1, Math.round((l - 9) / base)),
       interval = (l - 9) / n;
     if (interval < 5.9) continue;
     const front = verge + rightOfWay(road) + r(0.1, 1.62),
-      depth = industry ? r(22, 58) : office ? r(17, 33) : flats ? r(14, 22) : dense ? r(12, 19) : r(9, 15.4);
+      depth = district?.depth ?? (industry ? r(22, 58) : office ? r(17, 33) : flats ? r(14, 22) : dense ? r(12, 19) : r(9, 15.4));
     for (let i = 0; i < n; i++) {
       if (r() < (town.t === 2 ? 0.19 : dense ? 0.012 : density > 0.7 ? 0.105 : 0.052) + fringe ** 2 * 0.41)
         continue;
@@ -1291,7 +1294,6 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
       if (b.urbanTerrace && levels < (flats ? 6 : 4))
         tags['building:levels'] = String(Math.max(levels + 1, terraced && density < 0.52 ? 3 : 2));
       if (town.t === 2 && kind === 'residential') villageHome(tags, town, b, seed, w, main, terraced);
-      if (local) residentialMaterials(tags, local, seed, style === 'rect' && w / h > 0.77 && w / h < 1.3);
       if (road.tags.name) {
         tags['addr:street'] = road.tags.name;
         const frontage = road.numbering?.path || road.from ? roadPt : origin;
@@ -1300,13 +1302,21 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
       }
       const center = add(origin, v, h * 0.36);
       let holes;
-      if (style === 'rect' && w > 25 && h > 26 && !industry && lr() < 0.6) {
+      if ((!district || district.inherited) && style === 'rect' && w > 25 && h > 26 && !industry && lr() < 0.6) {
         holes = [rectangle(add(origin, v, h * 0.5), u, w * 0.38, h * 0.43).reverse()];
       }
-      const residentialCourt = !holes && courtVoid(context, seed, origin, u, v, w, h, terraced || !!rowEdges, tags);
-      if (residentialCourt) holes = residentialCourt;
-      const baseline = residentialCourt ? test : holes ? shape : regionalHouse(local, seed, origin, u, v, w, h, terraced, shape);
-      const outline = designLot(context, seed, tags, origin, u, v, w, h, terraced || !!rowEdges, baseline, holes);
+      let outline;
+      if (district && !keepStructure(district, seed, tags, w, h, holes)) {
+        holes ||= districtCourt(district, seed, origin, u, v, w, h, tags);
+        outline = districtLot(district, seed, tags, origin, u, v, w, h, test, holes);
+      } else {
+        if (local) residentialMaterials(tags, local, seed, style === 'rect' && w / h > 0.77 && w / h < 1.3);
+        const residentialCourt = !holes && courtVoid(context, seed, origin, u, v, w, h, terraced || !!rowEdges, tags);
+        if (residentialCourt) holes = residentialCourt;
+        const baseline = residentialCourt ? test : holes ? shape : regionalHouse(local, seed, origin, u, v, w, h, terraced, shape);
+        outline = designLot(context, seed, tags, origin, u, v, w, h, terraced || !!rowEdges, baseline, holes);
+        if (district) describeStructure(district, seed, tags, w, h, holes);
+      }
       recordDwelling(context, seed, tags);
       // A display packet can consume the ordinary lot directly. Keep more
       // complex footprints and any extended tags as regular features.
@@ -1315,7 +1325,10 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
       // known. A smaller retry has lost its party wall and stands alone.
       const inRow = rowEdges && m === 1 && !holes && lot.interval - w <= 0.25;
       if (rowEdges && tags.building === 'house') tags.building = 'detached';
-      const packed = !inRow && packLot && detail < 16 && !holes && packLot(suffix, outline, tags);
+      // Resolve the skyline on the complete block before freezing the
+      // compact map attributes. Every approach still uses the original gate.
+      const tower = towers && !holes && w >= 14 && h >= 14 && w * h >= 265;
+      const packed = !tower && !inRow && packLot && detail < 16 && !holes && packLot(suffix, outline, tags);
       let fid;
       if (!packed) {
         fid = id + '/lot' + suffix;
@@ -1327,12 +1340,14 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
             dist2(origin,roadPt) < 14**2 && dist2(town.p,roadPt) < (town.metro ? 25400 : 0.9*town.r)**2)
           home.frontGrade = add(origin,v,-1);
         if (inRow) (rowEdges[k] ??= [])[i] = { site, home, interval: lot.interval, suffix };
-        if (!inRow || !packLot || detail >= 16) out.push(home);
+        if (tower) towers.push({ home, suffix, seed, tags, w, h, centre: add(origin, v, h / 2),
+          score: Math.min(w, h) + Math.sqrt(w * h) + (main ? 6 : 0) });
+        if ((!inRow && !tower) || !packLot || detail >= 16) out.push(home);
       }
       if (fronts) fronts[k].push({ p: roadPt, origin, w });
       let customer = false;
       if (!industry && lr() < (shop ? 0.88 : office ? 0.58 : busy * (main ? 1.93 : 0.68))) {
-        const occupant = tenant((market ??= marketPlan(b, town)), seed, lr, main, Math.abs(area(shape)));
+        const occupant = tenant((market ??= marketPlan(b, town)), seed, lr, main, Math.abs(area(district && !district.inherited ? outline : shape)));
         if (occupant) {
           const { key, type, cuisine } = occupant;
           // Work through the whole block in stable lot order, including stores
@@ -1400,6 +1415,11 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
       }
       break;
     }
+  }
+  if (towers?.length) {
+    commissionTowers(district, towers, b.hillside && world?.grade);
+    if (packLot && detail < 16)
+      for (const { home, suffix, tags } of towers) if (!packLot(suffix, home.p, tags)) out.push(home);
   }
   if (rowEdges) {
     joinTerraces(rowEdges, taken, clearPlot);
