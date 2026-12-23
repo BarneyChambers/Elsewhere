@@ -1260,6 +1260,20 @@ export class World {
       // a polyline or cut across a deserted yard on a short route query.
       for (const { claim } of [...ghosts, ...utilities]) corridors.add(claim.box, { area: claim.p, buffer: claim.box });
       if (gradeAccess) corridors.gradeAccess = gradeAccess;
+      // A walking request may have no endpoints here. Its normal
+      // corridor index then omits local streets and coastal polygons.
+      // Survey the full park on demand. The visible signed spans can
+      // stop halfway across a long block at the lower map zooms.
+      corridors.parkSurvey = box => {
+        const water = rivers(this, box, 18).concat(sheets(this, box, 14, 'sea'));
+        const fronts = lakesideStreets(streets.filter(f => hits(f.box, box)), water.filter(f => f.surface === 'basin'));
+        const spans = fronts.flatMap(f => gradedSections(this, f, sections(f), box));
+        const roads = splitBridges(spans, water, box).filter(f => !f.tags.tunnel);
+        const wet = water.filter(f => f.tags.waterway || f.surface === 'basin' || f.surface === 'sea');
+        const view = corridorIndex(roads.concat(wet), box, 92, p => land(this, ...p) > 0);
+        view.banks = water.filter(f => f.surface === 'river');
+        return view;
+      };
       // A street beside a railway may have a usable pavement on just one
       // side. Generate the same paths as the map, only on failed approaches.
       if (detailed)
@@ -1349,7 +1363,7 @@ export class World {
                 plotsReady = true;
               }
               if (!access) roadsideZones(block, t, corridors, append);
-            } else if (!access) append(zone(block, t));
+            } else if (!access) append(zone(block, t, corridors));
             if (z >= 14 || access) {
               if (opts.compact && !access) {
                 const cached = this.displayBlocks.read(block, t, corridors, this);
