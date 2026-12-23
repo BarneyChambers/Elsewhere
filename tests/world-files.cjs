@@ -88,7 +88,7 @@ function build(folder, copy) {
     assert.equal(values.id, expected);
     assert.deepEqual(values.layers, layers);
     for (const [k, v] of Object.entries(camera))
-      assert.equal(+new URLSearchParams(values.url.slice(1)).get(k), +v.toFixed(2));
+      assert.equal(new URLSearchParams(values.url.slice(1)).get(k), String(v));
   };
   const load = async (p, data) => {
     const chosen = p.waitForEvent('filechooser');
@@ -187,6 +187,28 @@ function build(folder, copy) {
     await drawn(last);
     await check(last, a.id);
     assert.equal(await snapshot(last), geometry);
+    // A portable copy must boot with the imported terrain, even if it
+    // replaces a world of the same seed and the user saves again.
+    for (const lakeStage of ['high', 'low']) {
+      const alternate = await last.evaluate(
+        ({ seed, options, lakeStage }) => Elsewhere.saveWorld(new Elsewhere.World(seed, { lakeStage }), options),
+        { ...state, lakeStage }
+      );
+      await options(last);
+      await load(last, alternate);
+      await last.locator('#export').waitFor({ state: 'hidden' });
+      await drawn(last);
+      await options(last);
+      const portable = await download(last, 'save-html', lakeStage + '.html');
+      await last.keyboard.press('Escape');
+      const restored = await open(portable);
+      await check(restored, a.id);
+      await options(restored);
+      const resaved = await download(restored, 'save-json', lakeStage + '.json');
+      assert.deepEqual(JSON.parse(fs.readFileSync(resaved, 'utf8')).world, JSON.parse(alternate).world);
+      await restored.close();
+    }
+    await last.close();
     assert.deepEqual(errors, []);
     assert.deepEqual(network, []);
     const result = {

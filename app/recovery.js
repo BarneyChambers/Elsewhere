@@ -9,7 +9,7 @@ const worker = {
       interrupted.set(request.cmd, request);
     if (!mapWorker) return;
     try {
-      mapWorker.postMessage(request, transfer);
+      mapWorker.postMessage({ ...request, lakeStage: lookupWorld.lakeStage }, transfer);
     } catch {
       failMap();
     }
@@ -135,7 +135,7 @@ function exportArea(format) {
       if (job !== saveId || data.id !== job || data.seed !== state.seed) return;
       completeExport(job, format, data.payload?.blob);
     };
-    generator.postMessage({ cmd: 'export', format, id: job, seed: state.seed, bounds: exportBounds() });
+    generator.postMessage({ cmd: 'export', format, id: job, lakeStage: lookupWorld.lakeStage, seed: state.seed, bounds: exportBounds() });
   } catch {
     failExport();
   }

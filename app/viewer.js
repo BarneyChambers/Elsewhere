@@ -59,6 +59,7 @@ for (const el of all('[data-icon]'))
 const map = $('map'),
   vp = $('viewport'),
   ctx = map.getContext('2d', { alpha: false });
+const hostFrame = window.frameElement?.dataset?.atlas === '1' ? window.frameElement : null;
 const state = { seed: 'Halcyon', x: 0, y: -165, z: 15.65 };
 const defaultLayers = {
   languages: false,
@@ -79,7 +80,7 @@ const ratio = () => Math.min(window.devicePixelRatio || 1, 2);
 let cameraHash, requestedPlace, tourLink, requestedTraffic;
 function readLink() {
   cameraHash = location.hash;
-  const params = new URLSearchParams(cameraHash.slice(1));
+  const params = new URLSearchParams(cameraHash.slice(1) || hostFrame?.dataset.viewport || '');
   // Only restore a place that the world worker finds in a known tour.
   // The URL never supplies a worker command or a feature to render.
   requestedTraffic=params.get('traffic')==='1';
@@ -500,6 +501,7 @@ function paint() {
     }
   paintOverlay();
   updateHUD();
+  embedded?.sync();
 }
 function requestPaint() {
   if (!paintId) paintId = requestAnimationFrame(paint);
@@ -666,7 +668,7 @@ function loadNext() {
         };
       }
       const { port1, port2 } = new MessageChannel();
-      terrainWorker.postMessage({ ...pending, cmd: 'terrain' }, [port2]);
+      terrainWorker.postMessage({ ...pending, cmd: 'terrain', lakeStage: lookupWorld.lakeStage }, [port2]);
       worker.postMessage(pending, [port1]);
       return;
     } catch {
@@ -777,7 +779,7 @@ function focusMap(x, y, z) {
   requestPaint();
   schedule(0, true);
 }
-function loadSeed(seed, reset = true, progress) {
+function loadSeed(seed, reset = true, progress, lakeStage) {
   lastUpdate = 0;
   const next = seed.trim() || 'Halcyon';
   if (progress !== undefined || lookupWorld?.seed !== next) worldProgress = progress ?? null;
@@ -793,7 +795,9 @@ function loadSeed(seed, reset = true, progress) {
   $('seed').value = state.seed;
   $('apply').hidden = true;
   recentMaps.clear();
-  lookupWorld = new World(state.seed, { cacheScale: 0.3 });
+  lookupWorld = new World(state.seed, { cacheScale: 0.3,
+    lakeStage: lakeStage ?? (seedChanged ? 'current' : lookupWorld?.lakeStage) });
+  embedded?.worldChanged();
   document.title = lookupWorld.home.name + ' · Elsewhere';
   shot = extraShot = null;
   interrupted.clear();
@@ -1876,13 +1880,13 @@ function updateRoute() {
       transit:$('journey-bike').checked ? 'Choose where to start cycling' : 'Choose where to start walking'
     }[travelMode];
   else if (waypoints.length === 1) msg.textContent = 'Now choose the destination';
-  else if (floors && dist(...waypoints) > 1200)
-    msg.textContent = 'Public floors cover 1.2 km. Try a closer point.';
-  else if (parkingSelected() && dist(...waypoints) > 6200)
-    msg.textContent = 'Park and walk covers 6.2 km. Try a closer point.';
-  else if (travelMode !== 'transit' && dist(...waypoints) > 28000)
-    msg.textContent = 'Street routes cover 28 km. Try Transit or a closer point.';
   else {
+    const problem = routeLimit(...waypoints, { mode: travelMode, floors, parking: parkingSelected() });
+    if (problem) {
+      msg.textContent = problem;
+      requestPaint();
+      return;
+    }
     msg.textContent = 'Finding a route…';
     worker.postMessage({
       cmd: 'route',
@@ -1961,7 +1965,7 @@ function showJourneyDetails(path) {
 function showRoute(path) {
   if (!routeMode || waypoints.length !== 2) return;
   const msg = $('route-status');
-  if (path && (path.p.length > 1 || (path.mode === 'indoor' && path.legs.length > 1))) {
+  if (usableRoute(path)) {
     journey = path;
     if (airportTrip) fitAirportTrip(path.p);
     const minutes = Math.max(1, Math.round(path.seconds / 60));
@@ -2041,42 +2045,6 @@ function portableCopy(text) {
     .replace('>null</script>', () => '>' + safe + '</script>')
     .replace('/*APP*/', () => viewerScript);
   return new Blob([html], { type: 'text/html;charset=utf-8' });
-}
-function restoreView(data) {
-  Object.assign(state, data.camera, { seed: data.seed });
-  Object.assign(layers, defaultLayers, data.layers);
-  for (const box of all('#toggles input')) box.checked = layers[box.name];
-}
-function fileError(error) {
-  $('world-error').hidden = !error;
-  $('world-error').textContent = error?.message || '';
-  if (error && active === 'export') $('world-error').scrollIntoView({ block: 'nearest' });
-}
-async function worldFile(command, file) {
-  const source = lookupWorld;
-  const buttons = all('#world-files button');
-  for (const b of buttons) b.disabled = true;
-  fileError(null);
-  try {
-    if (command === 'open') {
-      if (!file || file.size > MAX_SAVE_BYTES) throw new Error('Choose a world save no larger than 8 MiB.');
-      const data = await readWorldSave(await file.text());
-      if (lookupWorld !== source) return;
-      restoreView(data);
-      loadSeed(data.seed, false, data.progress);
-      notify('Restored ' + data.seed);
-      document.querySelector('[data-panel="export"]').focus();
-      return;
-    }
-    const text = await saveWorld(source, { camera: state, layers, progress: worldProgress, compact: true });
-    if (lookupWorld !== source) return;
-    download(command === 'html' ? portableCopy(text) : new Blob([text], { type: 'application/json' }), command);
-  } catch (error) {
-    if (lookupWorld === source) fileError(error);
-  } finally {
-    for (const b of buttons) b.disabled = false;
-    $('world-file').value = '';
-  }
 }
 $('save-html').onclick = () => worldFile('html');
 $('save-json').onclick = () => worldFile('json');
@@ -2502,20 +2470,23 @@ function outlineView(world, q) {
 }
 
 async function startViewer() {
-  let failure;
+  let failure, lakeStage;
   const saved = $('world-state').textContent;
   if (saved !== 'null') {
     try {
       const data = await readWorldSave(saved);
       restoreView(data);
       if (location.hash) readLink();
-      if (data.seed === state.seed.trim()) worldProgress = data.progress;
+      if (data.seed === state.seed.trim()) {
+        worldProgress = data.progress;
+        lakeStage = data.lakeStage;
+      }
     } catch (error) {
       failure = error;
     }
   }
   buildToggles();
-  loadSeed(state.seed, false, worldProgress);
+  loadSeed(state.seed, false, worldProgress, lakeStage);
   if (failure) {
     panel('export');
     fileError(failure);
@@ -2547,6 +2518,7 @@ async function startViewer() {
     }).then(fonts);
   } else readyFonts = fonts();
 }
+const embedded = hostFrame && connectAtlas(hostFrame);
 bindRecovery();
 bindNavigation();
 startViewer();

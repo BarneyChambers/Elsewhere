@@ -4,6 +4,10 @@
 
 Start with [World](src/world.js) for a change to places and [the viewer](app/viewer.js) for a change to how people explore them. The native entry point is [src/index.js](src/index.js). The 3D game pins this entire repository as `Elsewhere`. Its embedded viewer and its world workers share that pin.
 
+For an embedded atlas, set `data-atlas="1"` on the same-origin iframe before assigning the unmodified viewer to `srcdoc`. Supply the initial view in `data-viewport`, the active character’s seed in `data-survivor` and optional `data-link` and `data-close-keys`. The [viewer bridge](app/embedded.js) posts `elsewhere-atlas` views on render changes. Reply from the parent with `source="elsewhere-game"` and an action of `view`, `focus` or `progress`. Echo the generator, seed and revision from the latest view. The revision changes on every world load, even on return to a previous seed. Progress inside an explicitly opened file belongs to that file. Read the live view with `window.atlasView()`. Check `pending` for an edited seed and send `applySeed` to load it before starting a game.
+
+The [shared planner](src/routing.js) takes the atlas or field profile. A lift can change the floor without changing the horizontal coordinates. Both clients check this with `usableRoute`. The [save reader](src/saves.js) preserves the ordinary format for current water levels. Other stages require the atlas and use `elsewhere.world/lake-1` so old readers cannot silently change the terrain.
+
 ```mermaid
 flowchart LR
   Seed["Seed + bounds"] --> World["World.query"]
@@ -55,7 +59,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Check a mountain pass | [alignment](src/alignment.js) → [pass grades](src/pass-grade.js) → [elevations](src/grade.js) → [profile chart](app/river.js) | [pass grades](tests/pass-grade.test.js) · [hillside roads](tests/hillside-roads.test.js) |
 | Connect streets and trains | [network](src/network.js) → [alignment](src/alignment.js) → [detail](src/detail.js) → [topology](src/topology.js) → [path](src/path.js) | [rail-crossings](tests/rail-crossings.test.js) · [transport](tests/transport.test.js) |
 | Follow a route or pick a crowded map pin | [viewport and input](app/navigation.js) → [route and labels](app/viewer.js) → [responsive controls](app/theme.css) | [viewer controls](tests/viewer-controls.cjs) · [journeys](tests/routes.cjs) |
-| Compare walking, cycling and step-free journeys | [planner](app/viewer.js) → [worker](app/worker.js) → [access rules](src/travel-modes.js) → [graph](src/path.js) → [3D · field map](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/map.js) | [travel modes](tests/travel-modes.test.js) · [planner layout](tests/routes.cjs) |
+| Compare walking, cycling and step-free journeys | [planner](app/viewer.js) → [worker](app/worker.js) → [route profiles](src/routing.js) → [access rules](src/travel-modes.js) → [graph](src/path.js) → [3D · field map](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/map.js) | [travel modes](tests/travel-modes.test.js) · [planner layout](tests/routes.cjs) |
 | Plan a train or ferry journey | [public services](src/passenger-services.js) → [boarding faces](src/rail-platforms.js) → [journey planner](src/journey.js) → [3D · connecting walks](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/itinerary.js) | [changes and service costs](tests/journey.test.js) · [accessible platforms and ferries](tests/passenger-services.test.js) |
 | Ride to a stand and continue on foot | [park entrances](src/blocks.js) → [search](src/search.js) → [bicycle parking](src/cycle-parking.js) → [3D · dismount](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/cycles/access.js) | [stand spacing](tests/park-stands.test.js) · [connections](tests/cycle-parking.test.js) · [Clamaumont](tests/cycle-commute.test.js) |
 | Follow the pavement across a side street | [street plan](src/detail.js) → [shared track and kerb cuts](src/active-streets.js) → [export](src/export.js) → [3D · tactile paving](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/active-street.js) | [continuous paths](tests/active-streets.test.js) |
@@ -76,7 +80,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Trace a controlled boarding route | [terminal](src/aviation.js) → [bridge and apron clearance](src/boarding.js) → [export nodes](src/export.js) → [3D · boarding](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/airfield.js) | [boarding](tests/boarding.test.js) · [aviation audit](tools/aviation-audit.mjs) |
 | Place a runway | [aviation](src/aviation.js) → [airstrips](src/airstrips.js) → [commercial](src/commercial.js) → [facilities](src/facilities.js) → [3D · airfield](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/airfield.js) | [aviation](tests/aviation.test.js) · [3D · airfields](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/airfields.test.mjs) |
 | Project a district to OSM | [world](src/world.js) → [topology](src/topology.js) → [export](src/export.js) → [export](tools/export.mjs) | [exports](tests/exports.test.js) |
-| Restore a saved seed | [view links](app/view-link.js) → [identity](tools/identity.mjs) → [revision](src/revision.js) → [saves](src/saves.js) → [3D · saves](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/saves.js) | [view links](tests/view-link.test.js) · [saves](tests/saves.test.js) · [3D · world](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/world.test.mjs) |
+| Restore a saved seed | [world files](app/world-files.js) → [view links](app/view-link.js) → [identity](tools/identity.mjs) → [revision](src/revision.js) → [saves](src/saves.js) → [3D · saves](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/saves.js) | [view links](tests/view-link.test.js) · [saves](tests/saves.test.js) · [3D · world](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/world.test.mjs) |
 | Ship the pair | [build](tools/build.mjs) → [pair](tools/pair.mjs) → [publish-pair](tools/publish-pair.mjs) → [3D · pin](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tools/pin.mjs) → [3D · build](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tools/build.mjs) | [checks](tests/check.test.js) · [pair](tests/pair.test.js) · [codemap](tests/codemap.test.js) · [3D · codemap](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/codemap.test.mjs) |
 
 ## Paired release
@@ -180,7 +184,7 @@ Turn viable sites into roads, districts, small settlements, farms and tracks. La
 - **Tests** [town-speeds](tests/town-speeds.test.js) · [vacant-streets](tests/vacant-streets.test.js) · [village-forks](tests/village-forks.test.js) · [village-frontage](tests/village-frontage.test.js) · [village-housing](tests/village-housing.test.js) · [village-industry](tests/village-industry.test.js) · [neighbourhoods](tests/neighbourhoods.test.js) · [infields](tests/infields.test.js)
 - **Tests** [recreation](tests/recreation.test.js) · [park](tests/park.test.js) · [public-park-routes](tests/public-park-routes.test.js)
 - **Tools** [arrival-audit](tools/arrival-audit.mjs) · [density-audit.py](tools/density-audit.py) · [settlement-audit](tools/settlement-audit.mjs) · [town-audit](tools/town-audit.mjs)
-- **Tools** [twelve-centre street replay](tools/street-continuity.py)
+- **Tools** [twelve-centre street replay](tools/street-continuity.py) · [destinations and growth](tools/neighbourhood-review.mjs)
 - **Docs** [Neighbourhoods.md](docs/Neighbourhoods.md) · [V2-design.md](docs/V2-design.md) · [V2-assessment.md](docs/V2-assessment.md)
 
 ### Names and local life
@@ -253,7 +257,7 @@ Align roads and railway lines through hills, bays, bends and motorway interchang
 - **Tests** [rail-termini](tests/rail-termini.test.js) · [regional-passes](tests/regional-passes.test.js) · [pass grades](tests/pass-grade.test.js) · [verge](tests/road-verge.test.js) · [school-crossings](tests/school-crossings.test.js) · [shared-mainlines](tests/shared-mainlines.test.js) · [slip-turns](tests/slip-turns.test.js) · [station-identity](tests/station-identity.test.js) · [station-underpasses](tests/station-underpasses.test.js) · [street-furniture](tests/street-furniture.test.js)
 - **Tests** [subway-entrances](tests/subway-entrances.test.js) · [subway-terminals](tests/subway-terminals.test.js) · [subway-topology](tests/subway-topology.test.js) · [terminal-bends](tests/terminal-bends.test.js) · [terminal-islands](tests/terminal-islands.test.js) · [terminal-walk](tests/terminal-walk.test.js) · [terrace-walls](tests/terrace-walls.test.js) · [tower-supports](tests/tower-supports.test.js)
 - **Tests** [transport](tests/transport.test.js) · [tree-clearance](tests/tree-clearance.test.js) · [zebra-crossings](tests/zebra-crossings.test.js) · [zebra-links](tests/zebra-links.test.js) · [zebra-paint](tests/zebra-paint.test.js) · [approach-survey](tests/approach-survey.js) · [road-profiles.cjs](tests/road-profiles.cjs) · [routes.cjs](tests/routes.cjs)
-- **Tools** [continuity-audit](tools/continuity-audit.mjs) · [metro-audit](tools/metro-audit.mjs) · [mountain-audit](tools/mountain-audit.mjs) · [network-audit](tools/network-audit.mjs) · [pedestrian-audit](tools/pedestrian-audit.mjs) · [street-edge-audit](tools/street-edge-audit.mjs)
+- **Tools** [continuity-audit](tools/continuity-audit.mjs) · [river crossings](tools/crossing-review.mjs) · [metro-audit](tools/metro-audit.mjs) · [mountain-audit](tools/mountain-audit.mjs) · [network-audit](tools/network-audit.mjs) · [pedestrian-audit](tools/pedestrian-audit.mjs) · [street-edge-audit](tools/street-edge-audit.mjs)
 - **Docs** [Mountain-roads.md](docs/Mountain-roads.md) · [Bridge-approaches.md](docs/Bridge-approaches.md)
 
 ### Utilities Way
@@ -288,7 +292,7 @@ Choose catchments and runway sites, protect approaches and construct airstrips, 
 
 Start the viewer, send work to its worker and reconstruct partial frames. Render features, labels and symbols. Survey a selected feature and show a section.
 
-- **Source** [app/shell.html](app/shell.html) · [app/theme.css](app/theme.css) · [app/viewer.js](app/viewer.js) · [view links](app/view-link.js) · [app/street-panel.js](app/street-panel.js) · [app/worker.js](app/worker.js) · [recovery and cancellation](app/recovery.js) · [keyboard navigation](app/navigation.js) · [app/frame-data.js](app/frame-data.js) · [app/survey.js](app/survey.js) · [field survey](app/field-survey.js) · [display](src/display.js) · [render](src/render.js)
+- **Source** [embedded mode](app/embedded.js) · [world files](app/world-files.js) · [app/shell.html](app/shell.html) · [app/theme.css](app/theme.css) · [app/viewer.js](app/viewer.js) · [view links](app/view-link.js) · [app/street-panel.js](app/street-panel.js) · [app/worker.js](app/worker.js) · [recovery and cancellation](app/recovery.js) · [keyboard navigation](app/navigation.js) · [app/frame-data.js](app/frame-data.js) · [app/survey.js](app/survey.js) · [field survey](app/field-survey.js) · [display](src/display.js) · [render](src/render.js)
 - **Source** [portable trail and recipe format](app/trail-pack.js)
 - **Tests** [viewer controls](tests/viewer-controls.cjs) · [field survey](tests/field-survey.test.js) · [trail editor and validation](tests/trail-pack.test.js)
 - **Source** [style](src/style.js)
@@ -302,10 +306,10 @@ Start the viewer, send work to its worker and reconstruct partial frames. Render
 
 Check the identity of the generator before restoring a world. Clip a district, project to geographic coordinates and serialise features for map tools.
 
-- **Source** [saves](src/saves.js) · [revision](src/revision.js) · [export](src/export.js) · [multiplayer identity and sectors](src/world-contract.js)
+- **Source** [route profiles](src/routing.js) · [saves](src/saves.js) · [revision](src/revision.js) · [export](src/export.js) · [multiplayer identity and sectors](src/world-contract.js)
 - **Tests** [world contract](tests/world-contract.test.js)
 - **Tests** [exports](tests/exports.test.js) · [district turns](tests/district-streets.test.js) · [saves](tests/saves.test.js) · [view links](tests/view-link.test.js) · [world-files.cjs](tests/world-files.cjs)
-- **Tools** [identity](tools/identity.mjs) · [artifact](tools/artifact.mjs) · [offline notices](tools/notices.mjs) · [export](tools/export.mjs) · [district survey](tools/district-survey.mjs) · [independent reader](tools/district-check.py) · [feature-inventory](tools/feature-inventory.mjs) · [turn-xml.py](tools/turn-xml.py) · [carto/Dockerfile](carto/Dockerfile) · [carto/draw.mjs](carto/draw.mjs) · [carto/mapnik_render.py](carto/mapnik_render.py) · [carto/render.sh](carto/render.sh)
+- **Tools** [Acorn parser](tools/acorn.mjs) · [Acorn licence](tools/acorn.LICENSE) · [identity](tools/identity.mjs) · [artifact](tools/artifact.mjs) · [offline notices](tools/notices.mjs) · [export](tools/export.mjs) · [district survey](tools/district-survey.mjs) · [independent reader](tools/district-check.py) · [feature-inventory](tools/feature-inventory.mjs) · [turn-xml.py](tools/turn-xml.py) · [carto/Dockerfile](carto/Dockerfile) · [carto/draw.mjs](carto/draw.mjs) · [carto/mapnik_render.py](carto/mapnik_render.py) · [carto/render.sh](carto/render.sh)
 - **Docs** [carto/README.md](carto/README.md) · [OSM-and-generation.md](docs/OSM-and-generation.md) · [feature-inventory.json](docs/feature-inventory.json) · [carto-layers.csv](docs/carto-layers.csv)
 
 ### Release and pairing
@@ -324,7 +328,7 @@ Measure generation and browser performance. Audit regression sites and inspect h
 - **Tests** [checks.cjs](tests/checks.cjs) · [compare-reviews](tests/compare-reviews.test.js) · [feature-inventory](tests/feature-inventory.test.js) · [quality-audits](tests/quality-audits.test.js) · [readiness](tests/readiness.test.js) · [reviews.cjs](tests/reviews.cjs) · [street_form.py](tests/street_form.py) · [test_street_form.py](tests/test_street_form.py)
 - **Tests** [browser timing statistics](tests/browser-timing.test.js)
 - **Tools** [browser metrics](tools/browser-timing.mjs) · [latency checks](tools/latency-review.mjs) · [phone preview](tools/phone-review.mjs) · [retained heaps and cache reuse](tools/memory-review.mjs)
-- **Tools** [browser review](tools/browser-review.mjs) · [Firefox driver](tools/firefox-review.mjs) · [offline engine checks](tools/offline-engines.mjs) · [recovery checks](tools/recovery-review.mjs) · [mobile and keyboard checks](tools/mobile-review.mjs)
+- **Tools** [browser review](tools/browser-review.mjs) · [matched label views](tools/label-review.mjs) · [Firefox driver](tools/firefox-review.mjs) · [offline engine checks](tools/offline-engines.mjs) · [recovery checks](tools/recovery-review.mjs) · [mobile and keyboard checks](tools/mobile-review.mjs)
 - **Tools** [benchmark](tools/benchmark.mjs) · [browser-benchmark.cjs](tools/browser-benchmark.cjs) · [build-reviews](tools/build-reviews.mjs) · [compare-reviews](tools/compare-reviews.mjs) · [control-sites.json](tools/control-sites.json) · [fetch-upstream](tools/fetch-upstream.mjs) · [readiness](tools/readiness.mjs) · [review](tools/review.mjs)
 - **Tools** [review-checks](tools/review-checks.mjs) · [survey-locations](tools/survey-locations.mjs) · [catalog](docs/reviews/catalog.js) · [checks.css](docs/reviews/checks.css) · [checks.html](docs/reviews/checks.html) · [checks](docs/reviews/checks.js) · [index.html](docs/reviews/index.html) · [review.css](docs/reviews/review.css)
 - **Tools** [review](docs/reviews/review.js)

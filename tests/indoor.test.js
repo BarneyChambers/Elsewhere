@@ -167,3 +167,17 @@ test('cutting a stair flight or removing its step survey disconnects its floors'
     assert.equal(indoorRoute(graph,start,end,options),null);
   }
 });
+
+test('both route profiles accept a vertical journey and share distance rules', async () => {
+  const { routeLimit, usableRoute } = await import('../src/routing.js');
+  const p = [1, 2], floors = { startLevel: 0, endLevel: 1 };
+  assert.ok(usableRoute({ mode: 'indoor', p: [p], legs: [{}, { role: 'lift' }, {}] }));
+  assert.equal(usableRoute({ mode: 'walk', p: [p] }), false);
+  for (const profile of ['field', 'atlas']) {
+    assert.match(routeLimit(p, [1300, 2], { floors }, profile), /1.2 km/);
+    assert.equal(routeLimit(p, [35000, 2], { mode: 'transit' }, profile), '');
+    assert.match(routeLimit(p, [7100, 2], { mode: 'park' }, profile), /6.2 km/);
+  }
+  assert.equal(routeLimit(p, [7000, 2], {}, 'atlas'), '');
+  assert.match(routeLimit(p, [7000, 2], {}, 'field'), /World Atlas/);
+});

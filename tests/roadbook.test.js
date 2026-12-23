@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { World, route, roadCue, roadInstructions } from '../src/index.js';
+import { World, route, planRoute, usableRoute, roadCue, roadInstructions } from '../src/index.js';
 import { displayTransfer } from '../src/display.js';
 import { along, centerBox, length, line } from '../src/math.js';
 
@@ -15,7 +15,7 @@ test('the Atlas worker returns a road guide the viewer can open and focus', asyn
     start:[9274.013,1759.167],end:[9423.211,1588.173] };
   let reply, focus, revealed;
   const self = { postMessage:m=>{reply=structuredClone(m);} };
-  runInNewContext(source('worker'),{self,World,route,displayTransfer});
+  runInNewContext(source('worker'),{self,World,planRoute,displayTransfer});
   await self.onmessage({data:q});
   assert.ok(reply.payload?.roadbook,reply.error);
   const el = () => ({children:[],hidden:true,
@@ -25,7 +25,7 @@ test('the Atlas worker returns a road guide the viewer can open and focus', asyn
   $('journey-legs').querySelector = ()=>ol;
   const viewer = source('viewer');
   const fragment = viewer.slice(viewer.indexOf('function setJourneyDetails('),viewer.indexOf('function exportBounds('));
-  const scene = { $, document:{createElement:el}, roadInstructions, measure:n=>Math.round(n)+' m',
+  const scene = { $, usableRoute, document:{createElement:el}, roadInstructions, measure:n=>Math.round(n)+' m',
     focusMap:(...args)=>{focus=args;}, routeMode:true, journey:null, waypoints:[q.start,q.end],
     airportTrip:null, travelMode:q.mode, requestPaint(){}, revealRoute(points){revealed=points;} };
   runInNewContext(fragment,scene);
