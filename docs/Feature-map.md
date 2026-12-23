@@ -129,6 +129,8 @@ Use [surveyWater](../src/boat-water.js) for still water and [boatSites](../src/b
 
 ### Street networks
 
+On **Survey-d8257a483bd4**, follow the quay in Малиново near [−12479004, 24095777] inland to a shop entrance. The [harbour planner](../src/harbour-blocks.js) fits streets to dry ground around the landing. Compare [the same approaches at two zoom levels](../tests/harbour-blocks.test.js) and [the driveways in Nusa Wangi](../tests/harbour-lanes.test.js). The separate promenades remain open for walking.
+
 Compare [the original centres](../docs/Neighbourhoods.md) with [fresh OSM street counts](../tools/street-continuity.py). The [paired driving check](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tools/through-streets.mjs) follows a through street in both directions in each centre.
 
 | No. | Feature | Use | Atlas | 3D | Checks | What to look for |

@@ -95,6 +95,8 @@ const coreFiles = [
   'circle-layout',
   'circle-streets',
   'town-circles',
+  'harbour-blocks',
+  'harbour-access',
   'city',
   'addresses',
   'commerce',

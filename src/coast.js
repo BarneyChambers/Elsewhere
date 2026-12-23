@@ -125,7 +125,8 @@ function dryFrontage(w, ps, halfWidth = 5) {
 // remove that junction as well as a section in the middle of the road.
 // Resolve it before subdivision so the full roadway reserves its own lots.
 function dryHarbourAccess(w, f, parts) {
-  if (!parts.length || f.p.length !== 2 || !f.id.endsWith('/waterfront/access')) return false;
+  if (!parts.length || f.p.length !== 2) return false;
+  if (!f.id.endsWith('/waterfront/access') && !f.id.includes('/harbour/')) return false;
   const [a, b] = f.p;
   if (parts.length === 1 && parts[0][0] === a && parts[0].at(-1) === b) return false;
   if (

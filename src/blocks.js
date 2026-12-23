@@ -7,11 +7,13 @@ import { recordDwelling } from './dwellings.js';
 import { frontageAddress } from './addresses.js';
 import { insetRing, booleanRings } from './geometry.js';
 import { parkCrossing } from './topology.js';
+import { roadGraph } from './path.js';
 import { marketPlan, tenant, businessHours } from './commerce.js';
 import { worship } from './languages.js';
 import {
   add,
   area,
+  centroid,
   sub,
   dist,
   dist2,
@@ -145,7 +147,7 @@ function outline(b) {
   const factor = 1 - Math.min(0.3, 8 / Math.sqrt(b.A));
   return ps.map(p => lerp(c, p, factor));
 }
-export function zone(b, town) {
+export function zone(b, town, corridors) {
   const { kind, s, id } = b,
     tag = {};
   switch (kind) {
@@ -175,7 +177,12 @@ export function zone(b, town) {
     tag.industrial = 'factory';
     tag.product = b.product;
   }
-  return polygon(id + '/use', outline(b), tag);
+  const site = polygon(id + '/use', outline(b), tag);
+  if (kind === 'park' && corridors && !contains(b.c, b.ps)) {
+    const walk = insetParkWalk(b, corridors);
+    if (walk) site.arrival = walk.p[1];
+  }
+  return site;
 }
 // Keep the original lot datum on either side of an agricultural drive.
 // A land-use split must not renumber houses down the street.
@@ -364,31 +371,124 @@ export function crossesKerb(gate, door, a, b) {
   return Math.abs(dot(unit(sub(door, gate)), unit(sub(b, a)))) <= 0.9;
 }
 
+function campusStreet(ps, gate, door, corridors) {
+  const inside = lerp(door, gate, 0.9999);
+  if (ps.some((z, i) => intersection(z, ps.at(i - 1), door, inside))) return;
+  const street = clearGate(corridors, gate, door);
+  if (street && street.tags.access !== 'customers') return street;
+}
+
+function campusDoor(ring, wall, gate) {
+  const p = ring[wall],
+    q = ring[(wall + 1) % 4],
+    door = lerp(p, q, 0.5);
+  if (dot(sub(gate, door), normal(unit(sub(q, p)))) <= -0.2) return door;
+}
+
 // Recessed plots and abutments can make the longest side of a campus
 // unusable. Try nearby positions on that side before the next frontage.
 // Every candidate has to face the street and stay inside the actual site.
 function campusEntrance(ps, sides, ring, corridors, school) {
-  for (const { a, b } of sides) {
+  for (const side of sides) {
+    const { a, b } = side;
     for (const t of [0.5, 0.46, 0.54, 0.39, 0.61, 0.28, 0.72, 0.15, 0.85]) {
       const gate = lerp(a, b, t);
       let fallback;
       for (const wall of [0, 1, 3, 2]) {
-        const p = ring[wall],
-          q = ring[(wall + 1) % 4],
-          door = lerp(p, q, 0.5);
-        if (dot(sub(gate, door), normal(unit(sub(q, p)))) > -0.2) continue;
-        if (ps.some((z, i) => intersection(z, ps.at(i - 1), door, lerp(door, gate, 0.9999)))) continue;
-        const road = clearGate(corridors, gate, door);
-        if (!road || road.tags.access === 'customers') continue;
+        const door = campusDoor(ring, wall, gate);
+        if (!door) continue;
+        const road = campusStreet(ps, gate, door, corridors);
+        if (!road) continue;
+        const entry = { wall, gate, door, side };
         if (school && road.tags.highway === 'residential' && !crossesKerb(gate, door, a, b)) {
-          fallback ??= { wall, gate, door };
+          fallback ??= entry;
           continue;
         }
-        return { wall, gate, door };
+        return entry;
       }
       if (fallback) return fallback;
     }
   }
+}
+
+const hallStep = 0.105,
+  hallLimit = 0.24;
+function campusYard(c, u, w, h, school, entry, fits) {
+  // Close part of the gap behind a school before reducing play space.
+  for (const [scale, gap] of school
+    ? [
+        [1, 4.5],
+        [1, 2],
+        [0.9, 2],
+        [0.75, 2]
+      ]
+    : [[1, 4.5]]) {
+    const q = add(c, normal(u), h * 0.5 + gap + 7.5 * scale);
+    const yard = rectangle(q, u, w * 0.88 * scale, 15 * scale);
+    if (!fits(yard) || (entry && ringsIntersect(yard, [entry.gate, entry.door]))) continue;
+    return { q, yard, scale };
+  }
+}
+
+function schoolWalk(ps, gate, door, corridors) {
+  const street = campusStreet(ps, gate, door, corridors),
+    path = [gate, door];
+  if (!street || travelDirection(street.tags, 'walk') == null) return false;
+  return clearOfCorridors(path, bounds(path), corridors, { street, p: gate });
+}
+
+// A shallow inlet can cut across the back of a centred school. Before
+// accepting a smaller hall, try moving it towards its original street.
+// Keep the same gate and require a dry approach and full play area.
+function shoreSchool(b, corridors, u, w, h, { gate, wall, side }, fits) {
+  const front = nearest(b.c, side.a, side.b);
+  for (const t of [0.25, 0.5]) {
+    const c = lerp(b.c, front, t),
+      ring = rectangle(c, u, w, h);
+    if (!fits(ring)) continue;
+    const door = campusDoor(ring, wall, gate);
+    if (!door || !schoolWalk(b.ps, gate, door, corridors) || !dryLotBoundary([gate, door], corridors.onLand)) continue;
+    const entry = { gate, door, wall },
+      space = campusYard(c, u, w, h, true, entry, fits);
+    if (space?.scale === 1) return { ring, w, h, entry, space };
+  }
+}
+
+// A pond or a through road can occupy the centre but leave a dry strip
+// beside the street. Try the same hall sizes behind a short, perpendicular
+// walk. A block edge alone does not prove there is still a street at grade.
+function schoolFrontage(b, sides, corridors, width, height, fits) {
+  const fronts = [],
+    clockwise = area(b.ps) > 0;
+  for (const { a, b: end, f } of sides) {
+    const u = unit(clockwise ? sub(end, a) : sub(a, end)),
+      span = dist(a, end);
+    if (span <= width * hallLimit) continue;
+    for (const t of [0.5, 0.28, 0.72]) {
+      const gate = lerp(a, end, t),
+        door = add(gate, normal(u), rightOfWay(f) + 3);
+      if (!schoolWalk(b.ps, gate, door, corridors)) continue;
+      fronts.push({ u, span, entry: { gate, door, wall: 0 } });
+    }
+  }
+  // Prefer a complete campus. If there is no room for play space at
+  // any scale, keep the largest hall with a verified entrance.
+  let largest;
+  for (let mult = 1; mult > hallLimit; mult -= hallStep) {
+    const w = width * mult,
+      h = height * mult;
+    for (const { u, span, entry } of fronts) {
+      if (w > span) continue;
+      const c = add(entry.door, normal(u), h * 0.5),
+        ring = rectangle(c, u, w, h);
+      if (!fits(ring)) continue;
+      const space = b.A > 4000 && campusYard(c, u, w, h, true, entry, fits);
+      const site = { ring, w, h, entry, space };
+      if (space || b.A <= 4000) return site;
+      largest ??= site;
+    }
+  }
+  return largest;
 }
 
 // Walk around the outside of the rectangular hall. Test the full paving
@@ -455,12 +555,117 @@ function parkStand(id, sides, boundary, walks, corridors) {
   }
 }
 
+// A retained frontage can be only a short, isolated piece of the street
+// that originally bounded this block. Prefer the connected public ways
+// around the whole park, including roads renamed by shoreline clipping.
+function publicParkStreet(t) {
+  return groundStreet(t) && t.motorroad !== 'yes' && (!t.access || ['yes', 'public', 'permissive'].includes(t.access)) &&
+    travelDirection(t, 'walk') != null;
+}
+function parkNetwork(index, box) {
+  const roads = new Set();
+  for (const { f, buffer } of index.query(box))
+    if (hits(box, buffer) && publicParkStreet(f?.tags)) roads.add(f);
+  const { nodes } = roadGraph([...roads], { mode: 'walk' });
+  const seen = new Set();
+  let best = new Set();
+  for (const node of nodes) {
+    if (seen.has(node.id)) continue;
+    const queue = [node.id], ways = new Set();
+    while (queue.length) {
+      const i = queue.pop();
+      if (seen.has(i)) continue;
+      seen.add(i);
+      for (const [j, , way] of nodes[i].next) {
+        ways.add(way);
+        if (!seen.has(j)) queue.push(j);
+      }
+    }
+    if (ways.size > best.size) best = ways;
+  }
+  return best;
+}
+
+// Reserve the whole paved strip. The street end follows the kerb even
+// when the walk approaches obliquely. Keep its other end inside the
+// mapped green and both edges back from the banks of an open channel.
+function dryParkWalk(b, index, entry, hub) {
+  const { p, u } = entry, axis = unit(sub(hub, p)), v = normal(axis);
+  const cross = dot(u, v), span = dist(p, hub);
+  if (span < 6 || Math.abs(cross) < 0.5) return;
+  const landing = rectangle(hub, axis, 2.2, 2.2);
+  if (!contained(landing, outline(b)) || !clearOfCorridors(landing, bounds(landing), index)) return;
+  const lip = 1.1 / cross, end = add(hub, axis, 1.1);
+  const strip = [add(p, u, -lip), add(p, u, lip), add(end, v, 1.1), add(end, v, -1.1)];
+  const box = bounds(strip);
+  if (!contained(strip.map((q, i) => i < 2 ? add(q, axis, 0.04) : q), b.ps) ||
+      !clearOfCorridors(strip, box, index, entry) ||
+      index.banks?.some(f => hits(f.box, box) && ringsIntersect(f.p, strip) && !f.holes?.some(h => contained(strip, h))))
+    return;
+  if (index.onLand) {
+    if (!index.onLand(hub)) return;
+    const steps = Math.ceil((span + 1.1) / 4);
+    for (let i = 0; i <= steps; i++)
+      if (!index.onLand(lerp(p, end, i / steps)) || !index.onLand(lerp(strip[0], strip[3], i / steps)) ||
+          !index.onLand(lerp(strip[1], strip[2], i / steps))) return;
+  }
+  return line(b.id + '/walk0', [p, hub], { highway: 'footway', surface: 'paving_stones' });
+}
+
+function insetParkWalk(b, corridors) {
+  // The map may ask for the area before the walk. Cache only for this
+  // survey, never on the shared town block or across different worlds.
+  const walks = corridors.insetWalks ??= new Map();
+  if (walks.has(b)) return walks.get(b);
+  const box = pad(bounds(b.ps), 96);
+  const index = corridors.parkSurvey?.(box) || corridors;
+  const network = parkNetwork(index, box);
+  const gates = [], pin = centroid(outline(b));
+  const edges = b.ps.map((p, i) => ({ p, q: b.ps[(i + 1) % b.ps.length], road: b.roads[i] }))
+    .filter(e => publicParkStreet(e.road.tags))
+    .sort((a, b) => dist2(b.p, b.q) - dist2(a.p, a.q));
+  if (network.size > 1) for (const fraction of [0.5, 0.25, 0.75]) {
+    for (const { p, q } of edges) {
+      const gate = lerp(p, q, fraction), u = unit(sub(q, p));
+      for (const g of index.query(pad(bounds([gate]), 0.1))) {
+        if (!network.has(g.f?.id) || !publicParkStreet(g.f.tags) || segDist2(gate, g.a, g.b) > 0.001 ** 2 ||
+            Math.abs(dot(unit(sub(g.b, g.a)), u)) < 0.999) continue;
+        gates.push({ p: nearest(gate, g.a, g.b), u, street: g.f });
+        break;
+      }
+    }
+  }
+  // Prefer the existing search pin. A U-shaped park can have both
+  // centroids outside. Try a short walk into either arm from its street.
+  let walk;
+  for (const entry of gates) {
+    walk = dryParkWalk(b, index, entry, pin);
+    if (walk) break;
+  }
+  if (!walk) {
+    const sense = Math.sign(area(b.ps));
+    for (const depth of [28, 18, 11]) {
+      for (const entry of gates) {
+        walk = dryParkWalk(b, index, entry, add(entry.p, normal(entry.u), depth * sense));
+        if (walk) break;
+      }
+      if (walk) break;
+    }
+  }
+  walks.set(b, walk);
+  return walk;
+}
+
 function civic(b, town, corridors, out, detail) {
   const { c, id, ps, kind, axis, A, s } = b,
     r = random(s);
   const park = kind === 'park',
     sport = kind === 'pitch';
-  if (!contains(c, ps)) return;
+  if (!contains(c, ps)) {
+    const walk = park && insetParkWalk(b, corridors);
+    if (walk) out.push(walk);
+    return;
+  }
   const sides = ps
     .map((a, i) => ({ a, b: ps[(i + 1) % ps.length], f: b.roads[i] }))
     .filter(g => g.f.tags.highway && !['motorway', 'motorway_link'].includes(g.f.tags.highway))
@@ -553,21 +758,41 @@ function civic(b, town, corridors, out, detail) {
   // The school grounds are inset from the street block. Test entire edges
   // against both boundaries, including recesses between the corners.
   const grounds = school && outline(b);
-  const fits = shape => contained(shape, ps) && clearOfCorridors(shape, bounds(shape), corridors);
+  const onLand = coastalLotTest(town, b, corridors);
+  const clear = shape => contained(shape, ps) && clearOfCorridors(shape, bounds(shape), corridors);
+  const dry = shape => !onLand || dryLotBoundary(shape, onLand);
+  const fits = shape => clear(shape) && dry(shape);
+  const available = shape => fits(shape) && (!grounds || contained(shape, grounds));
+  const publicCampus = school || church;
+  let site, wetHall;
   const size = Math.sqrt(A),
     width = church ? 31 : Math.min(81, size * 0.62),
     height = church ? 13 : width * r(0.37, 0.68);
-  for (let mult = 1, step = 0.105; mult > 0.24; mult -= step) {
+  for (let mult = 1, step = hallStep; mult > hallLimit; mult -= step) {
     const w = width * mult,
       h = height * mult,
       ps2 = rectangle(c, u, w, h);
-    if (!fits(ps2)) continue;
+    if (!clear(ps2)) continue;
+    if (!dry(ps2)) {
+      wetHall = true;
+      continue;
+    }
     if (grounds && !contained(ps2, grounds)) {
       // The inset can be centimetres away. A whole size down would waste
       // much of the floor space on a small plot.
       step = 0.01;
       continue;
     }
+    const entry = publicCampus && campusEntrance(ps, sides, ps2, corridors, school);
+    const space = A > 4000 && campusYard(c, u, w, h, school, entry, available);
+    site = { ring: ps2, w, h, entry, space };
+    break;
+  }
+  if (school && wetHall && site?.entry && A > 4000)
+    site = shoreSchool(b, corridors, u, width, height, site.entry, available) || site;
+  if (!site && school) site = schoolFrontage(b, sides, corridors, width, height, available);
+  if (site) {
+    const { ring: ps2, w, h, entry, space } = site;
     let tags;
     if (church) {
       const [building, religion] = worship(town.l);
@@ -581,40 +806,24 @@ function civic(b, town, corridors, out, detail) {
     } else tags = { building: school ? 'school' : 'hospital', 'building:levels': school ? '2' : '4' };
     // The front wall, paved approach and tagged entrance share a
     // single point. Preserve the wall vertex even in compact overviews.
-    const publicCampus = school || church,
-      entry = publicCampus && campusEntrance(ps, sides, ps2, corridors, school);
     if (entry) ps2.splice(entry.wall + 1, 0, entry.door);
     out.push(polygon(id + '/main', ps2, tags));
     if (entry) {
       out.push(line(id + '/walk0', [entry.gate, entry.door], path));
       out.push(point(id + '/main/door', entry.door, { entrance: 'main' }, { detail: 17 }));
     } else if (!publicCampus && sides.length) link(add(c, normal(u), -h * 0.5), 0, path);
-    if (A > 4000) {
-      // Close part of the gap behind the school before reducing play space.
-      for (const [scale, gap] of school
-        ? [
-            [1, 4.5],
-            [1, 2],
-            [0.9, 2],
-            [0.75, 2]
-          ]
-        : [[1, 4.5]]) {
-        const q = add(c, normal(u), h * 0.5 + gap + 7.5 * scale);
-        const yard = rectangle(q, u, w * 0.88 * scale, 15 * scale);
-        if (!fits(yard) || (grounds && !contained(yard, grounds))) continue;
-        if (entry && ringsIntersect(yard, [entry.gate, entry.door])) continue;
-        if (school) out.push(polygon(id + '/yard', yard, { leisure: 'playground' }));
-        else {
-          const taken = new Grid(33),
-            box = bounds(ps2);
-          taken.add(box, { box, test: ps2 });
-          if (customerParking(b, '/yard', yard, q, corridors, taken, out) && church && entry) {
-            const walk = parkingWalk(c, u, w, h, q, entry, fits);
-            if (walk)
-              out.push(line(id + '/parking-walk', walk, { ...path, width: '1.8', access: 'customers', vehicle: 'no' }));
-          }
+    if (space) {
+      const { q, yard } = space;
+      if (school) out.push(polygon(id + '/yard', yard, { leisure: 'playground' }));
+      else {
+        const taken = new Grid(33),
+          box = bounds(ps2);
+        taken.add(box, { box, test: ps2 });
+        if (customerParking(b, '/yard', yard, q, corridors, taken, out) && church && entry) {
+          const walk = parkingWalk(c, u, w, h, q, entry, fits);
+          if (walk)
+            out.push(line(id + '/parking-walk', walk, { ...path, width: '1.8', access: 'customers', vehicle: 'no' }));
         }
-        break;
       }
     }
     return;
@@ -639,6 +848,24 @@ function houseShape(origin, u, w, h, type, r) {
   if (type === 'T')
     return [pt(0, 0), pt(1, 0), pt(1, y), pt(1 - d, y), pt(1 - d, 1), pt(d, 1), pt(d, y), pt(0, y)];
   return [pt(0, 0), pt(1, 0), pt(1, y), pt(x, y), pt(x, 1), pt(0, 1)];
+}
+// The analytic shoreline can fall just inside a 50 m contour segment.
+// Only blocks near water need the additional terrain samples.
+function coastalLotTest(town, b, corridors) {
+  return town.coast && corridors.onLand && corridors.test(pad(b.box, 65), g => g.area) ? corridors.onLand : null;
+}
+// A small inlet can pass between two dry corners of a lot and escape
+// the coarser shoreline polygon. Try a shallower reservation before
+// committing the footprint or any of its paths and address records.
+function dryLotBoundary(ps, onLand) {
+  if (!ps.every(onLand)) return false;
+  for (let i = 0; i < ps.length; i++) {
+    const a = ps.at(i - 1),
+      b = ps[i],
+      n = Math.ceil(dist(a, b) / 3);
+    for (let j = 1; j < n; j++) if (!onLand(lerp(a, b, j / n))) return false;
+  }
+  return true;
 }
 // Shore clipping can split or remove the original side of a block. A lot
 // needs a surviving street at its gate and a dry path to its front wall.
@@ -888,7 +1115,7 @@ function sharedCourt(b, town, fronts, taken, corridors, out, detail, convex, onL
   function vacant(ring, curb) {
     const box = bounds(ring);
     return (
-      (!onLand || ring.every(onLand)) &&
+      (!onLand || dryLotBoundary(ring, onLand)) &&
       !taken.test(box, e => hits(e.box, box) && ringsIntersect(e.test, ring)) &&
       !frontages.some(f => ring.some((p, i) => intersection(p, ring.at(i - 1), f.p, f.origin))) &&
       clearOfCorridors(ring, box, corridors, curb)
@@ -1021,7 +1248,7 @@ function rearGarden(b, taken, corridors, out, detail, convex, onLand) {
         box = bounds(buffer);
       if (
         !contained(buffer, b.ps, convex) ||
-        (onLand && !buffer.every(onLand)) ||
+        (onLand && !dryLotBoundary(buffer, onLand)) ||
         taken.test(box, e => hits(e.box, box) && ringsIntersect(e.test, buffer)) ||
         !clearOfCorridors(buffer, box, corridors)
       )
@@ -1219,10 +1446,7 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
     }
   }
   candidates.sort((a, b) => b.score - a.score);
-  // The analytic shoreline can fall just inside a 50 m contour segment.
-  // Only blocks near a sea polygon need the additional terrain samples.
-  const onLand =
-    town.coast && corridors.onLand && corridors.test(pad(b.box, 65), g => g.area) ? corridors.onLand : null;
+  const onLand = coastalLotTest(town, b, corridors);
   const busy = (urban ? (density < 0.22 ? 0.44 : density < 0.48 ? 0.22 : 0.085) : 0.064) * (1 - fringe * 0.92);
   // A village can convert a planned flat into a house after the plot
   // is placed. Keep that physical row stable across population changes.
@@ -1254,7 +1478,7 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
         box = bounds(test);
       if (
         !contained(test, ps, convex) ||
-        (onLand && !test.every(onLand)) ||
+        (onLand && !dryLotBoundary(test, onLand)) ||
         taken.test(box, e => e.edge !== k && hits(e.box, box) && ringsIntersect(e.test, test)) ||
         !clearOfCorridors(test, box, corridors)
       )

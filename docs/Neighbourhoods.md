@@ -14,6 +14,14 @@ The seed and two coordinates below each picture let you revisit these areas. The
 
 [Regional construction](../src/architecture.js) uses climate, elevation and regional practice. A change of language alone leaves the house plan intact. [The housing audit](../tools/housing-audit.mjs) checks wall and roof combinations, simple footprints, courtyard orientation, door positions and tenants. It also compares the full features with the compact map representation.
 
+## Streets at the landing
+
+When a shoreline cuts every housing block off from the waterfront, the [harbour planner](../src/harbour-blocks.js) tries a second layout around the surviving high street. It measures the two verges, the slope, both representations of the waterline and the railway reservation before subdividing the land. If a school approach is the only public path left, the planner reserves its grounds and walk first. In Österyd the new streets turn around the existing school, preserving its entrance within a centimetre. A narrow inlet can cut into a schoolyard or a home even when all four corners clear the water. The lot check samples each edge before committing the plot.
+
+The [service lane check](../src/harbour-access.js) can open a short section of an ordinary paved path to reach an inhabited side street. It leaves restricted paths, piers and pedestrian promenades separate. If no safe layout fits, the earlier plan remains.
+
+Run `node tools/neighbourhood-review.mjs` to repeat the destination search. The 23 December review reached 188 of 188 selected entrances, including 160 businesses with addresses and opening hours, 7 schools and 21 parks. The previous map reached 175 of 180. The search reranks when a new street adds shops, so these totals describe the destinations on each map. The [school](../tests/school-frontages.test.js), [park](../tests/concave-parks.test.js) and [harbour](../tests/harbour-blocks.test.js) cases also check specific sites and dry approaches.
+
 ## How streets meet
 
 Two lanes arriving on opposite sides of a street can share one crossing if their angles, setbacks and remaining plots allow it. Keeping some staggered junctions prevents an old centre from turning into a uniform grid. The neighbourhood chooses these alignments independently of which map tiles have already loaded.
