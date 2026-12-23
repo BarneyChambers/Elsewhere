@@ -7,11 +7,13 @@ import { recordDwelling } from './dwellings.js';
 import { frontageAddress } from './addresses.js';
 import { insetRing, booleanRings } from './geometry.js';
 import { parkCrossing } from './topology.js';
+import { roadGraph } from './path.js';
 import { marketPlan, tenant, businessHours } from './commerce.js';
 import { worship } from './languages.js';
 import {
   add,
   area,
+  centroid,
   sub,
   dist,
   dist2,
@@ -145,7 +147,7 @@ function outline(b) {
   const factor = 1 - Math.min(0.3, 8 / Math.sqrt(b.A));
   return ps.map(p => lerp(c, p, factor));
 }
-export function zone(b, town) {
+export function zone(b, town, corridors) {
   const { kind, s, id } = b,
     tag = {};
   switch (kind) {
@@ -175,7 +177,12 @@ export function zone(b, town) {
     tag.industrial = 'factory';
     tag.product = b.product;
   }
-  return polygon(id + '/use', outline(b), tag);
+  const site = polygon(id + '/use', outline(b), tag);
+  if (kind === 'park' && corridors && !contains(b.c, b.ps)) {
+    const walk = insetParkWalk(b, corridors);
+    if (walk) site.arrival = walk.p[1];
+  }
+  return site;
 }
 // Keep the original lot datum on either side of an agricultural drive.
 // A land-use split must not renumber houses down the street.
@@ -455,12 +462,117 @@ function parkStand(id, sides, boundary, walks, corridors) {
   }
 }
 
+// A retained frontage can be only a short, isolated piece of the street
+// that originally bounded this block. Prefer the connected public ways
+// around the whole park, including roads renamed by shoreline clipping.
+function publicParkStreet(t) {
+  return groundStreet(t) && t.motorroad !== 'yes' && (!t.access || ['yes', 'public', 'permissive'].includes(t.access)) &&
+    travelDirection(t, 'walk') != null;
+}
+function parkNetwork(index, box) {
+  const roads = new Set();
+  for (const { f, buffer } of index.query(box))
+    if (hits(box, buffer) && publicParkStreet(f?.tags)) roads.add(f);
+  const { nodes } = roadGraph([...roads], { mode: 'walk' });
+  const seen = new Set();
+  let best = new Set();
+  for (const node of nodes) {
+    if (seen.has(node.id)) continue;
+    const queue = [node.id], ways = new Set();
+    while (queue.length) {
+      const i = queue.pop();
+      if (seen.has(i)) continue;
+      seen.add(i);
+      for (const [j, , way] of nodes[i].next) {
+        ways.add(way);
+        if (!seen.has(j)) queue.push(j);
+      }
+    }
+    if (ways.size > best.size) best = ways;
+  }
+  return best;
+}
+
+// Reserve the whole paved strip. The street end follows the kerb even
+// when the walk approaches obliquely. Keep its other end inside the
+// mapped green and both edges back from the banks of an open channel.
+function dryParkWalk(b, index, entry, hub) {
+  const { p, u } = entry, axis = unit(sub(hub, p)), v = normal(axis);
+  const cross = dot(u, v), span = dist(p, hub);
+  if (span < 6 || Math.abs(cross) < 0.5) return;
+  const landing = rectangle(hub, axis, 2.2, 2.2);
+  if (!contained(landing, outline(b)) || !clearOfCorridors(landing, bounds(landing), index)) return;
+  const lip = 1.1 / cross, end = add(hub, axis, 1.1);
+  const strip = [add(p, u, -lip), add(p, u, lip), add(end, v, 1.1), add(end, v, -1.1)];
+  const box = bounds(strip);
+  if (!contained(strip.map((q, i) => i < 2 ? add(q, axis, 0.04) : q), b.ps) ||
+      !clearOfCorridors(strip, box, index, entry) ||
+      index.banks?.some(f => hits(f.box, box) && ringsIntersect(f.p, strip) && !f.holes?.some(h => contained(strip, h))))
+    return;
+  if (index.onLand) {
+    if (!index.onLand(hub)) return;
+    const steps = Math.ceil((span + 1.1) / 4);
+    for (let i = 0; i <= steps; i++)
+      if (!index.onLand(lerp(p, end, i / steps)) || !index.onLand(lerp(strip[0], strip[3], i / steps)) ||
+          !index.onLand(lerp(strip[1], strip[2], i / steps))) return;
+  }
+  return line(b.id + '/walk0', [p, hub], { highway: 'footway', surface: 'paving_stones' });
+}
+
+function insetParkWalk(b, corridors) {
+  // The map may ask for the area before the walk. Cache only for this
+  // survey, never on the shared town block or across different worlds.
+  const walks = corridors.insetWalks ??= new Map();
+  if (walks.has(b)) return walks.get(b);
+  const box = pad(bounds(b.ps), 96);
+  const index = corridors.parkSurvey?.(box) || corridors;
+  const network = parkNetwork(index, box);
+  const gates = [], pin = centroid(outline(b));
+  const edges = b.ps.map((p, i) => ({ p, q: b.ps[(i + 1) % b.ps.length], road: b.roads[i] }))
+    .filter(e => publicParkStreet(e.road.tags))
+    .sort((a, b) => dist2(b.p, b.q) - dist2(a.p, a.q));
+  if (network.size > 1) for (const fraction of [0.5, 0.25, 0.75]) {
+    for (const { p, q } of edges) {
+      const gate = lerp(p, q, fraction), u = unit(sub(q, p));
+      for (const g of index.query(pad(bounds([gate]), 0.1))) {
+        if (!network.has(g.f?.id) || !publicParkStreet(g.f.tags) || segDist2(gate, g.a, g.b) > 0.001 ** 2 ||
+            Math.abs(dot(unit(sub(g.b, g.a)), u)) < 0.999) continue;
+        gates.push({ p: nearest(gate, g.a, g.b), u, street: g.f });
+        break;
+      }
+    }
+  }
+  // Prefer the existing search pin. A U-shaped park can have both
+  // centroids outside. Try a short walk into either arm from its street.
+  let walk;
+  for (const entry of gates) {
+    walk = dryParkWalk(b, index, entry, pin);
+    if (walk) break;
+  }
+  if (!walk) {
+    const sense = Math.sign(area(b.ps));
+    for (const depth of [28, 18, 11]) {
+      for (const entry of gates) {
+        walk = dryParkWalk(b, index, entry, add(entry.p, normal(entry.u), depth * sense));
+        if (walk) break;
+      }
+      if (walk) break;
+    }
+  }
+  walks.set(b, walk);
+  return walk;
+}
+
 function civic(b, town, corridors, out, detail) {
   const { c, id, ps, kind, axis, A, s } = b,
     r = random(s);
   const park = kind === 'park',
     sport = kind === 'pitch';
-  if (!contains(c, ps)) return;
+  if (!contains(c, ps)) {
+    const walk = park && insetParkWalk(b, corridors);
+    if (walk) out.push(walk);
+    return;
+  }
   const sides = ps
     .map((a, i) => ({ a, b: ps[(i + 1) % ps.length], f: b.roads[i] }))
     .filter(g => g.f.tags.highway && !['motorway', 'motorway_link'].includes(g.f.tags.highway))
