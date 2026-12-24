@@ -123,7 +123,7 @@ export function shireGardens(sites, out) {
 // The ends of a cottage row continue into low banks, field gates and
 // mature standards. Work in each actual road bearing. On a narrow corner
 // the bank can stop short, leaving room for the next turn or a house.
-export function shireMargins(block, sites, setback, fits, out) {
+export function shireMargins(block, sites, setback, fits, out, corridors) {
   const { ps, roads, id, s } = block;
   if (block.A < 975) return;
   const occupied = new Grid(28);
@@ -205,6 +205,51 @@ export function shireMargins(block, sites, setback, fits, out) {
       }
       if (empty && start === undefined) start = j;
     }
+  }
+  // The main plot survey has already set aside every doorstep, apple
+  // tree and gate. Use the remaining ground above each flood channel.
+  if (corridors?.banks?.length) shireWillows(block, corridors, out, free);
+}
+
+// Pollard the sunny banks in groups with open views between them.
+// Addresses follow the original stream survey, so moving the query
+// edge or adding a house cannot move the other willows along a reach.
+function shireWillows(block, corridors, out, free) {
+  const box = bounds(block.ps), trunks = [], hedges = [], candidates = [];
+  const visit = pad(box, 9);
+  for (const g of corridors.query(visit)) {
+    const f = g.f;
+    if (!f || !hits(visit, g.buffer) || !(f.tags.waterway === 'river' || f.tags.waterway === 'stream') ||
+        f.tags.tunnel || f.tags.covered || !(g.w >= 3 && g.w <= 42)) continue;
+    const run = dist(g.a, g.b);
+    if (run < 1) continue;
+    const count = Math.ceil(run / 12), u = unit(sub(g.b, g.a)), v = normal(u);
+    const key = hash(f.id + '/' + g.a.join('/') + '/' + g.b.join('/'), block.s);
+    for (const sign of [-1, 1]) for (let j = 0; j < count; j++) {
+      const n = hash((sign * (j + 1)).toString(), key);
+      if (roll(n, 1) > 0.645 * Math.min(1, run / 8)) continue;
+      const toe = lerp(g.a, g.b, (j + 0.16 + roll(n, 2) * 0.68) / count);
+      const p = add(toe, v, sign * (g.w + 2.56 + roll(n, 3) * 1.92));
+      if (!contains(p, block.ps)) continue;
+      const root = rectangle(p, u, 5.62, 4.29);
+      if (!free(root)) continue;
+      candidates.push({ n, p, toWater: [-sign * v[0], -sign * v[1]] });
+    }
+  }
+  if (!candidates.length) return;
+  for (const f of out) {
+    if (f.tags.natural === 'tree') trunks.push(f.p[0]);
+    if (f.shire?.kind === 'boundary') hedges.push(f.p);
+  }
+  candidates.sort((a, b) => a.n - b.n);
+  for (const { n, p, toWater } of candidates) {
+    if (trunks.some(q => dist2(p, q) < 9.25 ** 2) ||
+        hedges.some(([a, b]) => segDist2(p, a, b) < 1.75 ** 2)) continue;
+    trunks.push(p);
+    out.push(point(block.id + '/willow/' + n.toString(36), p, {
+      natural: 'tree', genus: 'Salix', leaf_type: 'broadleaved',
+      height: String(6 + Math.floor(roll(n, 4) * 5)), [shireKey]: 'english'
+    }, { detail: 16, shire: { kind: 'tree', toWater } }));
   }
 }
 

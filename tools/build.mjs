@@ -84,6 +84,7 @@ const coreFiles = [
   'express',
   'shires',
   'shire-approaches',
+  'shire-paths',
   'network',
   'countryside',
   'foothills',

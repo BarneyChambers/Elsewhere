@@ -768,7 +768,7 @@ function civic(b, town, corridors, out, detail) {
   if (kind === 'meadow' && isShire(town) && detail >= 16) {
     const convex = convexBlock(ps);
     shireMargins(b, [], rightOfWay,
-      (p, box) => contained(p, ps, convex) && clearOfCorridors(p, box, corridors), out);
+      (p, box) => contained(p, ps, convex) && clearOfCorridors(p, box, corridors), out, corridors);
   }
   if (kind === 'meadow' || kind === 'grass' || kind === 'allotments') return;
   const church = kind === 'church',
@@ -1735,6 +1735,6 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
     surveyPlots(b, town, sites, taken, visible, clearPlot, survey, hillside && world);
     if (shire) shireGardens(sites, visible);
   }
-  if (shire) shireMargins(b, sites || [], rightOfWay, clearPlot, visible);
+  if (shire && sites) shireMargins(b, sites, rightOfWay, clearPlot, visible, corridors);
   return visible;
 }

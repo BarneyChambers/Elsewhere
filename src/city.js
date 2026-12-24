@@ -1,4 +1,5 @@
 import { isShire, shireLane, shireBend, shireBlocks, shireStreet, shireWetCut, reserveShireSpan } from './shires.js';
+import { shirePassages } from './shire-paths.js';
 import { clearHarbourTurns, harbourBlock, harbourSchool } from './harbour-blocks.js';
 import { connectHarbourStreets } from './harbour-access.js';
 import { markOfficeAvenues } from './districts.js';
@@ -1613,7 +1614,10 @@ function layOutTown(w, town, transport, waters, repair) {
       blocks,
       town
     );
-  if (isShire(town)) shireBlocks(town, blocks, hydro);
+  if (isShire(town)) {
+    shireBlocks(town, blocks, hydro);
+    shirePassages(w, town, blocks, roads.plan, retained, waters);
+  }
   const industry = town.t === 2 ? villageWorks(w, town, regional, blocks) : undefined;
   markOfficeAvenues(town, blocks);
   nameWorshipSites(town, blocks);

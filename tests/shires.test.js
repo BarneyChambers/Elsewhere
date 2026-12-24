@@ -98,6 +98,47 @@ test('village lanes only turn or end on dry banks, including shallow cul-de-sacs
   }
 });
 
+test('a dry public passage joins the two Northchine frontages before any gardens are surveyed', () => {
+  const seed = 'Salt-1XQQGTC', w = new World(seed), town = site(w, 2, -2507, -2149);
+  const box = centerBox(town.p, 373), fs = w.query(box, 19), graph = roadGraph(fs, { mode: 'walk' });
+  const passage = fs.find(f => f.id.startsWith(town.id + '/') && f.id.endsWith('/passage'));
+  assert.equal(passage.tags.highway, 'footway');
+  assert.equal(passage.tags.vehicle, 'no');
+  assert.ok(!roadGraph(fs, { mode: 'drive' }).edges.some(e => e.way === passage.id));
+  const doors = local(fs, town).filter(f => f.id.endsWith('/access') && f.tags.highway);
+  assert.ok(doors.length >= 40);
+  let across = 0;
+  for (const f of doors) {
+    const walk = pathfind(graph, town.p, f.p[0], { maxSnap: 0.25 });
+    assert.ok(walk && walk.metres < 485, f.id);
+    if (walk.ways.includes(passage.id)) across++;
+  }
+  assert.ok(across > 8);
+  for (const f of fs) if (f.tags.building || f.tags.waterway || f.shire?.kind === 'boundary') {
+    for (let i = 0; i < f.p.length; i++)
+      if (i || f.kind === 'area') assert.ok(!intersection(...passage.p, f.p.at(i - 1), f.p[i]), f.id);
+  }
+  const crop = new World(seed).query(centerBox(centroid(passage.p), 33), 17);
+  assert.deepEqual(crop.find(f => f.id === passage.id)?.p, passage.p);
+});
+
+test('willow pollards follow the stream and stay off the lanes and private frontages on a fresh crop', () => {
+  const p = [-2904, -72695], full = new World(seed).query(centerBox(p, 490), 19);
+  const near = new World(seed).query(centerBox(p, 148), 18);
+  const willows = near.filter(f => f.tags.genus === 'Salix');
+  assert.ok(willows.length >= 3);
+  const streams = full.filter(f => f.tags.waterway), roads = full.filter(f => f.tags.highway);
+  for (const f of willows) {
+    const centre = f.p[0], direction = f.shire.toWater;
+    assert.ok(isShire(f) && +f.tags.height >= 6 && +f.tags.height <= 10);
+    assert.ok(Math.abs(Math.hypot(...direction) - 1) < 0.0001);
+    assert.deepEqual(full.find(g => f.id === g.id)?.p, f.p);
+    assert.ok(streams.some(g => g.p.some((b, i) => i && intersection(centre, add(centre, direction, 52), g.p[i - 1], b))));
+    assert.ok(!roads.some(g => g.p.some((b, i) => i && segDist2(centre, g.p[i - 1], b) < 1.8 ** 2)));
+    assert.ok(!full.some(g => g.tags.building && contains(centre, g.p)));
+  }
+});
+
 test('two lanes leaving Glenford share one river crossing and fork beyond its approaches', () => {
   const w = new World('Willow'), t = site(w, 2, -44, -6), centre = [-183328, -23670];
   const crop = centerBox(centre, 38), box = centerBox(t.p, 550);

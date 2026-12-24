@@ -54,6 +54,8 @@ In **Halcyon**, try **Hencastle** at [−86849, 28005] for the church, the green
 
 The [site rules](../src/shires.js) apply to inland hamlets and villages of up to 500 people and 315 m founding radius. They require the Atlantic English naming region and a European settlement profile in temperate grassland or woodland. The local landscape keeps its underlying climate. [Public streets](../src/city.js) and [private fronts](../src/blocks.js) share a plan. Crossing and rail reservations take priority over gardens, shops, a [churchyard](../src/shire-church.js) and [field walls](../src/shire-gardens.js). Compare the [atlas checks](../tests/shires.test.js) with the [street walk](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/shire-village.test.mjs).
 
+At a narrow river the [approach survey](../src/shire-approaches.js) can bring two lanes together on dry ground before a shared bridge. Look for pollard willows leaning towards the stream above the flood channel. In a block with a long detour, a [public passage](../src/shire-paths.js) can link the two frontages on foot. The survey reserves the passage before allocating gardens.
+
 ## Geography index
 
 ### Valleys and rock
