@@ -11,6 +11,26 @@ import { shireWetCut } from './shires.js';
 // parallel carriageways, railway bridges or two unrelated road networks.
 const shireJunctions = new WeakMap();
 
+// Regional facilities score candidate entrances by the original survey
+// station. Inserting a few bends at the village end must never re-roll
+// every gate kilometres along an unchanged road. Keep the original
+// points by identity, without serialising this index with map features.
+const approachSurveys = new WeakMap();
+
+export function retainSurvey(path, original) {
+  if (path !== original) approachSurveys.set(path, approachSurveys.get(original) ||
+    new Map(original.map((p, i) => [p, i])));
+  return path;
+}
+
+export function entranceStation(path, j) {
+  const survey = approachSurveys.get(path);
+  if (!survey) return j;
+  const i = survey.get(path[j]);
+  // Do not place a campus gate on a new bend or an abutment.
+  return i > 0 && survey.get(path[j - 1]) === i - 1 ? i : null;
+}
+
 function firstShireCrossing(town, road, wet, radius) {
   const inward = road.to === town.id;
   const ps = inward ? road.p.slice().reverse() : road.p;
@@ -157,5 +177,5 @@ export function villageApproach(w, town, road, arms) {
   if (!edit) return road;
   const { reverse, cut, arc } = edit;
   const p = reverse ? road.p.slice(0, -cut).concat(arc.slice().reverse()) : arc.concat(road.p.slice(cut));
-  return { ...road, p, box: bounds(p) };
+  return { ...road, p: retainSurvey(p, road.p), box: bounds(p) };
 }

@@ -1,5 +1,5 @@
 import { isShire, shireSite, shireKey, shireBend, shireLane } from './shires.js';
-import { villageApproach } from './shire-approaches.js';
+import { retainSurvey, villageApproach } from './shire-approaches.js';
 import { depositAt } from './sediment.js';
 import { reclaimedAt } from './lowlands.js';
 import { motorwayNumber, motorwayLayout, motorwayFork, terminalBend, motorwayTerminal } from './express.js';
@@ -658,10 +658,11 @@ function approachAnchor(w, town, other) {
   return town.coast && land(w, ...p) < 0.002 ? town.p : p;
 }
 function surfaceRoute(w, x, y, s, tier) {
-  let path = curveRoad(approachAnchor(w, x, y), approachAnchor(w, y, x), s, tier === 0 ? 0.76 : 1, false);
-  if (tier === 2 && isShire(x)) path = shireBend(x, path, s);
-  if (tier === 2 && isShire(y)) path = shireBend(y, path.reverse(), s + 1).reverse();
-  return path;
+  const survey = curveRoad(approachAnchor(w, x, y), approachAnchor(w, y, x), s, tier === 0 ? 0.76 : 1, false);
+  if (tier !== 2) return survey;
+  let path = isShire(x) ? shireBend(x, survey, s) : survey;
+  if (isShire(y)) path = shireBend(y, path.slice().reverse(), s + 1).reverse();
+  return retainSurvey(path, survey);
 }
 
 // Inspect the approaches before motorway ramps ask for the finished

@@ -4,6 +4,7 @@ import { pathfind, roadGraph, clipFeatures, extract, isShire, roadWidth, shireKe
 import { add, area, intersection, bounds, centerBox, centroid, contains, dist, line, rectangle, polygon, segDist2 } from '../src/math.js';
 import { site, transport } from '../src/network.js';
 import { segments } from '../src/topology.js';
+import { entranceStation, retainSurvey } from '../src/shire-approaches.js';
 import { shireWetCut, shireBend, shireBridges, shireLane, shireSite } from '../src/shires.js';
 import { shireField, shireFolds, shireHedges } from '../src/shire-gardens.js';
 import { categoryOf } from '../src/search.js';
@@ -35,6 +36,18 @@ test('only small Atlantic English settlements in temperate European country qual
     } else others++;
   }
   assert.ok(shires && others);
+});
+
+test('bends at both ends of a road retain the survey stations of unaffected regional entrances', () => {
+  const original = [[0, 0], [240, 0], [410, 0], [750, 0]];
+  const first = retainSurvey(shireBend({ r: 190 }, original, 140), original);
+  const path = retainSurvey(shireBend({ r: 191 }, first.slice().reverse(), 99).reverse(), first);
+  const station = path.indexOf(original[2]);
+  assert.ok(station > 2 && station < path.length - 2);
+  assert.equal(entranceStation(original, 2), 2);
+  assert.equal(entranceStation(path, station), 2);
+  assert.equal(entranceStation(path, station - 1), null);
+  assert.equal(entranceStation(path, station + 1), null);
 });
 
 test('the main lane keeps its endpoints, width and walkability, with masonry reserved for small, clear river spans', () => {
