@@ -83,7 +83,7 @@ import { circleStreets, reserveCircles, joinCircles } from './circle-streets.js'
 import { planTown } from './city.js';
 import { corridorIndex, reserveCorridors, develop, zone, roadsideZones } from './blocks.js';
 import { countryside, cultivatedLand, mayReachFarm, woodlandClearings } from './country.js';
-import { splitBridges, lakesideStreets, physicalMainlines, mainlineTurnouts } from './topology.js';
+import { sections, splitBridges, lakesideStreets, physicalMainlines, mainlineTurnouts } from './topology.js';
 import {
   streetDetails,
   busPlatforms,
@@ -102,31 +102,6 @@ function atlasSites(borders, towns) {
   return { sites: countries.concat(towns), hidden: new Set() };
 }
 
-// Split long corridors on fixed world vertices before detecting spans. A bridge
-// anywhere on a section is then visible to every query touching that section.
-function sections(f) {
-  if (!f.works && f.box[2] - f.box[0] < 5350 && f.box[3] - f.box[1] < 5350) return [f];
-  const out = [];
-  // Vertical profiles belong to the original chain. Export the structures
-  // as regular connected ways before bridge clipping inserts more vertices.
-  const base = f.works ? { tier: f.tier, from: f.from, to: f.to, kind: f.kind } : f;
-  let start = 0,
-    d = 0;
-  for (let i = 1; i < f.p.length; i++) {
-    d += dist(f.p[i - 1], f.p[i]);
-    const work = f.works?.[i];
-    if (d >= 4050 || i === f.p.length - 1 || (f.works && work !== f.works[i + 1])) {
-      const ps = f.p.slice(start, i + 1);
-      const tags = work ? { ...f.tags, [work]: 'yes' } : f.tags;
-      if (work === 'tunnel') tags.layer = '-1';
-      if (work === 'bridge') tags.layer = '1';
-      out.push({ ...base, tags, id: f.id + ':' + start, p: ps, box: bounds(ps), parent: f.id });
-      start = i;
-      d = 0;
-    }
-  }
-  return out;
-}
 export const VERSION = '1.4.0';
 export const metersPerPixel = z => 100000 / 2 ** z;
 export const chunkSize = z => Math.pow(2, Math.max(8, 25 - Math.floor(z)));
@@ -1199,10 +1174,14 @@ export class World {
       ways = physicalMainlines(
         local.filter(f => hits(f.box, reach) || f.tags.usage === 'main').flatMap(f=>gradedSections(this,f,sections(f),reach))
       ).filter(f => hits(f.box, reach));
-      const motorways = trunks.filter(f => f.tags.highway === 'motorway').flatMap(sections);
-      cut = splitBridges(ways, ponds.length ? waters.concat(ponds) : waters, pad(b, 9200), motorways);
+      // A street in the crop can cross a motorway well outside the visible
+      // grade survey. Keep the whole motorway for the lazy crossing check.
+      const motorways = trunks.filter(f => f.tags.highway === 'motorway');
+      const spanBox = pad(b, 9200);
+      cut = splitBridges(ways, ponds.length ? waters.concat(ponds) : waters, spanBox, motorways,
+        f => gradedSections(this, f, sections(f), spanBox));
       if (towns.some(isShire))
-        cut = shireBridges(cut, towns, waters, motorways.concat(ways.filter(f => f.tags.railway === 'rail')));
+        cut = shireBridges(cut, towns, waters, motorways.flatMap(sections).concat(ways.filter(f => f.tags.railway === 'rail')));
       signed = townSpeeds(this, ways, cut, towns);
       if (z >= 14 && !opts.roadsOnly)
         for (const marker of mainlineTurnouts(signed)) append(marker);

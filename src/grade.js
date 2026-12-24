@@ -3,7 +3,8 @@ import { Lowlands } from './countryside.js';
 import { settlementFold } from './relief.js';
 import { Foothills } from './foothills.js';
 import { coastalCeiling } from './geography.js';
-import { fallGround } from './drainage.js';
+import { fallGround, naturalProfile, rivers } from './drainage.js';
+import { isShire, shireRiverReach } from './shires.js';
 import { canyonDetail } from './canyons.js';
 import { karstDetail } from './karst.js';
 import { hydroGround } from './hydropower.js';
@@ -50,6 +51,41 @@ import { formationHeight } from './landforms.js';
 // new scarp into the 16 m control lattice and then add it a second time.
 function referenceElevation(t) {
   return t.referenceElevation ?? t.elevation;
+}
+
+// A small village's usual 165 m transition into open country can run
+// down one side of the valley and back up the other at the bridge.
+// Spread that rise across the pasture. Where a stream drains into a
+// lake, its water cannot be lowered to suit the village's street datum.
+// Use the natural catchment here. Dams and road grades depend on us.
+const shireLevels = new WeakMap();
+function shireLevel(w, town, h) {
+  if (!isShire(town)) return { h };
+  const saved = shireLevels.get(town);
+  if (saved) return saved;
+  const reach = shireRiverReach(town);
+  let relief = 0;
+  const banks = [];
+  for (const f of rivers(w, centerBox(town.p, reach), 14)) {
+    if (!f.tags.waterway || !/^(river|brook)\//.test(f.id) ||
+        !f.p.some(p => dist2(p, town.p) <= reach * reach)) continue;
+    const channel = naturalProfile(w, f.id);
+    if (!channel) continue;
+    for (const q of channel.points) {
+      if (dist2(q.p, town.p) > reach * reach) continue;
+      relief = Math.max(relief, Math.abs(h - q.elevation));
+      if (channel.receivingLake || q.spill) banks.push(q);
+    }
+  }
+  // Keep a broad shelf alongside a lake inlet, fading into the street
+  // grade at up to 5.5 cm per metre. Do not raise an entire settlement
+  // to the elevation of the highest point of a nearby hillside stream.
+  // Allow about 17 metres of pasture for each metre of fall. Bound the
+  // footprint so the grade cache includes its full area of influence.
+  const apron = clamp(17 * relief, banks.length ? 590 : 165, 1150);
+  const level = { h, apron, banks: banks.length ? banks : null };
+  shireLevels.set(town, level);
+  return level;
 }
 
 export class BuiltGround {
@@ -110,7 +146,7 @@ export class BuiltGround {
         .filter(s => dist(c, s.p) < (s.extent ?? s.r) + gradeRegion * 0.71 + 1700)
         .map(s => ({
           p: s.p,
-          h: this.w.terrainAt(...s.p).elevation,
+          ...shireLevel(this.w, s, this.w.terrainAt(...s.p).elevation),
           r: s.extent ?? s.r,
           mean: gradeSpline(this.coarse, ...s.p, gradeField),
           port: !!s.coast,
@@ -149,7 +185,7 @@ export class BuiltGround {
       // The boundary is an extent, not the last flat street. Ease off
       // inside it. A hamlet should not flatten the next mountain road.
       // Keep the longer coastal ramp to meet low quays without a cliff.
-      const apron = s.port ? (s.r < 600 ? 720 : 1680) : clamp(s.r * 0.41, 165, 1380);
+      const apron = s.apron ?? (s.port ? (s.r < 600 ? 720 : 1680) : clamp(s.r * 0.41, 165, 1380));
       const k = gradeEase((s.r + apron - d) / (apron + (s.port ? 0 : s.r * 0.39)));
       if (!k) continue;
       // A high city centre must not raise the working waterfront. Set
@@ -162,7 +198,11 @@ export class BuiltGround {
       // Anchor a town at its actual altitude, retaining broad contours and
       // a little local relief. Avoid large gradients at the edge of a port.
       const slope = s.port ? 0.07 : 0.28;
-      const street = s.h + (local - s.mean) * slope + (h - s.h) * 0.038;
+      let street = s.h + (local - s.mean) * slope + (h - s.h) * 0.038;
+      if (s.banks) for (const q of s.banks) {
+        const gap = Math.max(0, Math.hypot(x - q.p[0], z - q.p[1]) - q.width / 2 - 36);
+        street = Math.max(street, q.elevation + 4.1 - gap * 0.055);
+      }
       value += Math.max(0, street) * k;
       weight += k;
       if (s.port) coast += k;

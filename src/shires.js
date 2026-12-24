@@ -10,6 +10,10 @@ import {
 export const shireKey = 'elsewhere:village';
 export const isShire = feature => feature?.tags?.[shireKey] === 'english';
 
+// Include approaches beyond the last gardens. Plan the terrain and
+// road junctions against exactly the same part of the floodplain.
+export const shireRiverReach = town => town.r * 1.65 + 225;
+
 // English has two geography profiles. The Atlantic shires use naming
 // style 2. Prairie grids use style 5 even though both say "en" in a map.
 // Check the settlement profile independently as well as its language.

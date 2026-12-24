@@ -31,6 +31,32 @@ export function walkConnection(f) {
   return { ...f, p, box: bounds(p) };
 }
 
+// Split long corridors on fixed world vertices before detecting spans. A bridge
+// anywhere on a section is then visible to every query touching that section.
+export function sections(f) {
+  if (!f.works && f.box[2] - f.box[0] < 5350 && f.box[3] - f.box[1] < 5350) return [f];
+  const out = [];
+  // Vertical profiles belong to the original chain. Export the structures
+  // as regular connected ways before bridge clipping inserts more vertices.
+  const base = f.works ? { tier: f.tier, from: f.from, to: f.to, kind: f.kind } : f;
+  let start = 0,
+    d = 0;
+  for (let i = 1; i < f.p.length; i++) {
+    d += dist(f.p[i - 1], f.p[i]);
+    const work = f.works?.[i];
+    if (d >= 4050 || i === f.p.length - 1 || (f.works && work !== f.works[i + 1])) {
+      const ps = f.p.slice(start, i + 1);
+      const tags = work ? { ...f.tags, [work]: 'yes' } : f.tags;
+      if (work === 'tunnel') tags.layer = '-1';
+      if (work === 'bridge') tags.layer = '1';
+      out.push({ ...base, tags, id: f.id + ':' + start, p: ps, box: bounds(ps), parent: f.id });
+      start = i;
+      d = 0;
+    }
+  }
+  return out;
+}
+
 export function segments(fs, step = 130, limit = null) {
   const grid = new Grid(step),
     all = [];
@@ -185,6 +211,17 @@ export function mainlineTurnouts(ways) {
   return markers;
 }
 
+function passStructure(f) {
+  return f?.pass && !f.pass.section && f.structure?.path && (f.tags.tunnel || f.tags.bridge);
+}
+
+// Only the actual abutments and tunnel mouths meet the surface. An end
+// introduced by the fixed-length survey sections can still be mid-span.
+function passEnd(f, p) {
+  const path = f.structure.path;
+  return (f.pass.entrance && dist2(path[0], p) < 1e-8) || (f.pass.exit && dist2(path.at(-1), p) < 1e-8);
+}
+
 // The generated subway references identify independent tunnel services.
 // Clipped sections and station nodes retain the same service reference.
 // A layer orders paint. Only a deliberately surveyed level separates
@@ -193,9 +230,8 @@ export function levelAt(f, p) {
   // Survey sections can end in the middle of a long structure. Keep the
   // actual portals and abutments at street level, and join the rest only
   // at the same surveyed height, even at an exact shared XY vertex.
-  if (f?.pass && !f.pass.section && f.structure?.path && (f.tags.tunnel || f.tags.bridge)) {
-    const path = f.structure.path;
-    if ((f.pass.entrance && dist2(path[0], p) < 1e-8) || (f.pass.exit && dist2(path.at(-1), p) < 1e-8)) return 0;
+  if (passStructure(f)) {
+    if (passEnd(f, p)) return 0;
     return Math.round(100 * structureAt(f.structure, p));
   }
   if (!f?.stratum) return 0;
@@ -549,13 +585,24 @@ export function lakesideStreets(streets, basins) {
   }
   return out;
 }
-function spanRanges(roads, rivers, limit, motorways) {
+function spanRanges(roads, rivers, limit, motorways, surveyMotorway) {
   const basins = rivers.filter(f => f.surface === 'basin');
   const barriers = rivers
     .filter(f => f.tags.waterway)
     .concat(motorways || roads.filter(f => f.tags.highway === 'motorway'));
   const spans = new Map(),
     hydro = segments(barriers, 195, limit);
+  // Keep the original horizontal alignment for distances and bridge IDs.
+  // Only a real crossing needs the motorway's vertical profile. Its bore
+  // or viaduct already separates the roads, even across a section seam.
+  let structures;
+  function separated(f, p) {
+    if (!surveyMotorway) return passStructure(f) && !passEnd(f, p);
+    structures ??= new Map();
+    if (!structures.has(f)) structures.set(f, surveyMotorway(f).filter(passStructure));
+    return structures.get(f).some(g => !passEnd(g, p) &&
+      g.p.some((b, i) => i && segDist2(p, g.p[i - 1], b) < 1e-8));
+  }
   for (const f of roads) {
     if (f.tags.tunnel === 'yes' || f.tags.bridge === 'yes') continue;
     let d = 0;
@@ -573,7 +620,8 @@ function spanRanges(roads, rivers, limit, motorways) {
           const motorway = !!s.f.tags.highway;
           if (
             motorway &&
-            (f.tags.highway === 'motorway' || dist(hit.p, f.p[0]) < 1 || dist(hit.p, f.p.at(-1)) < 1)
+            (f.tags.highway === 'motorway' || dist(hit.p, f.p[0]) < 1 || dist(hit.p, f.p.at(-1)) < 1 ||
+              separated(s.f, hit.p))
           )
             continue;
           const width = motorway ? 24 : s.f.widths ? s.f.widths[s.i] : Number(s.f.tags.width || 8);
@@ -597,8 +645,8 @@ function spanRanges(roads, rivers, limit, motorways) {
 }
 // Keep a single physical way in the source. Split just the deck for the
 // bridge overlay or a topology export, preserving the two shared approaches.
-export function splitBridges(roads, rivers, limit = null, motorways = null) {
-  const spans = spanRanges(roads, rivers, limit, motorways),
+export function splitBridges(roads, rivers, limit = null, motorways = null, surveyMotorway = null) {
+  const spans = spanRanges(roads, rivers, limit, motorways, surveyMotorway),
     out = [];
   for (const f of roads) {
     if (!spans.has(f)) {
