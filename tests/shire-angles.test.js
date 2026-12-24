@@ -64,3 +64,31 @@ test('Fernden Road skirts one meander on dry land while Claystead still crosses 
     if (f.p.some((b, i) => i && intersection(f.p[i - 1], b, g.a, g.b))) channels.add(g.f.id);
   assert.equal(channels.size, 2);
 });
+
+test('the floodplain below Harbrook meets the lake inlet on both banks', () => {
+  const w = new World('Silver'), centre = [13145994, 7472564];
+  const road = w.query(centerBox(centre, 75), 19)
+    .find(f => f.tags.name === 'Harbrook Road' && f.tags.bridge);
+  const channel = w.riverProfile('river/698/-541'), lake = channel.receivingLake;
+  assert.ok(road && lake);
+  const elevations = road.p.map(p => w.grade.height(...p));
+  for (const y of elevations) {
+    assert.ok(y >= lake.elevation + 2.6 && y <= lake.elevation + 10);
+  }
+  w.clear();
+  assert.deepEqual(road.p.map(p => w.grade.height(...p)), elevations);
+});
+
+test('a village facing a steep valley spreads the descent beyond the abutments', () => {
+  for (const [seed, p, name] of [
+    ['Quay', [-10696402, 739540], 'Farnley Road'],
+    ['Cotswold', [-3611958, 10191667], 'Wincastle Road'],
+    ['Weald', [-11330845, -10043504], 'Cleveley Road']
+  ]) {
+    const w = new World(seed);
+    const deck = w.query(centerBox(p, 60), 19).find(f => f.tags.bridge && f.tags.name === name);
+    assert.ok(deck, name);
+    const a = deck.p[0], b = deck.p.at(-1);
+    assert.ok(Math.abs(w.grade.height(...a) - w.grade.height(...b)) < 0.09 * dist(a, b), name);
+  }
+});

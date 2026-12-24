@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { World, pathfind, roadGraph } from '../src/index.js';
-import { centerBox, dist, intersection, segDist2 } from '../src/math.js';
+import { centerBox, dist, intersection, line, segDist2 } from '../src/math.js';
 import { site, transport } from '../src/network.js';
 import { joinThroughBridge } from '../src/shire-junctions.js';
-import { segments } from '../src/topology.js';
+import { segments, splitBridges } from '../src/topology.js';
 
 const crossings = [
   // Seed, site, road in service, redirected lane, local ends retained.
@@ -81,5 +81,47 @@ test('a nearby elevated, controlled, private or rail crossing cannot take a vill
     { highway: 'motorway' }, { motorroad: 'yes' }, { lanes: '4' }, { layer: '1' }, { access: 'private' }]) {
     const excluded = { ...host, tags: { ...host.tags, ...tags } };
     assert.equal(joinThroughBridge(w, lane, [excluded], env), undefined, JSON.stringify(tags));
+  }
+});
+
+test('Beckmoor Road stays on the ground under the M8 viaduct even when the motorway is outside the crop', () => {
+  const p = [-10362918.47, 1391322.77], fs = new World('Quay').query(centerBox(p, 380), 19);
+  const crossing = fs.filter(f => f.tags.highway && f.p.some((b, i) => i && segDist2(p, f.p[i - 1], b) < 0.01));
+  const upper = crossing.find(f => f.tags.ref === 'M8');
+  const lower = crossing.find(f => f.tags.name === 'Beckmoor Road');
+  assert.ok(upper?.pass && upper.structure && upper.tags.bridge === 'yes');
+  assert.ok(lower && !lower.tags.bridge && !lower.tags.layer);
+  const trip = pathfind(roadGraph(fs), lower.p[0], lower.p.at(-1), { maxSnap: 0.05 });
+  assert.deepEqual(trip?.ways, [lower.id]);
+  const far = lower.p.at(-2);
+  assert.ok(dist(far, p) > 1800);
+  const crop = new World('Quay').query(centerBox(far, 6), 12, { roadsOnly: true });
+  assert.ok(!crop.some(f => f.tags.highway === 'motorway'));
+  assert.deepEqual(crop.find(f => f.id === lower.id)?.p, lower.p);
+});
+
+test('survey seams inside a viaduct or bore stay separated from the lane without suppressing river decks', () => {
+  const motorway = line('M', [[0, -95], [0, 0], [0, 95]], { highway: 'motorway' });
+  const lane = y => line('street/' + y, [[-90, y], [90, y]], { highway: 'residential' });
+  const centre = lane(0), portal = lane(54), surface = lane(75);
+  const brook = line('brook', [[48, -10], [48, 10]], { waterway: 'stream' });
+  for (const work of ['bridge', 'tunnel']) {
+    const part = (a, b, pass) => {
+      const path = [[0, a], [0, b]];
+      return line('section/' + a, path, { highway: 'motorway', [work]: 'yes' },
+        { pass, structure: { path, heights: [120, 120] } });
+    };
+    const sections = [part(-54, 0, { entrance: true }), part(0, 54, { exit: true })];
+    let surveys = 0;
+    const roads = splitBridges([centre, portal, surface], [], null, [motorway], () => {
+      surveys++;
+      return sections;
+    });
+    assert.equal(surveys, 1);
+    assert.ok(roads.includes(centre));
+    assert.deepEqual(roads.filter(f => f.tags.bridge).map(f => f.source), [portal.id, surface.id]);
+    const wet = splitBridges([centre], [brook], null, sections).filter(f => f.tags.bridge);
+    assert.equal(wet.length, 1);
+    assert.ok(wet[0].p.every(([x]) => x > 30), 'only the water crossing has a deck');
   }
 });

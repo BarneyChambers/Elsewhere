@@ -1174,10 +1174,14 @@ export class World {
       ways = physicalMainlines(
         local.filter(f => hits(f.box, reach) || f.tags.usage === 'main').flatMap(f=>gradedSections(this,f,sections(f),reach))
       ).filter(f => hits(f.box, reach));
-      const motorways = trunks.filter(f => f.tags.highway === 'motorway').flatMap(sections);
-      cut = splitBridges(ways, ponds.length ? waters.concat(ponds) : waters, pad(b, 9200), motorways);
+      // A street in the crop can cross a motorway well outside the visible
+      // grade survey. Keep the whole motorway for the lazy crossing check.
+      const motorways = trunks.filter(f => f.tags.highway === 'motorway');
+      const spanBox = pad(b, 9200);
+      cut = splitBridges(ways, ponds.length ? waters.concat(ponds) : waters, spanBox, motorways,
+        f => gradedSections(this, f, sections(f), spanBox));
       if (towns.some(isShire))
-        cut = shireBridges(cut, towns, waters, motorways.concat(ways.filter(f => f.tags.railway === 'rail')));
+        cut = shireBridges(cut, towns, waters, motorways.flatMap(sections).concat(ways.filter(f => f.tags.railway === 'rail')));
       signed = townSpeeds(this, ways, cut, towns);
       if (z >= 14 && !opts.roadsOnly)
         for (const marker of mainlineTurnouts(signed)) append(marker);

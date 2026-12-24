@@ -3,7 +3,7 @@ import { staysDry } from './alignment.js';
 import { rivers } from './drainage.js';
 import { dryShireTurn, forkOnBank, joinThroughBridge, shireAnchor, shireArc } from './shire-junctions.js';
 import { segments } from './topology.js';
-import { reserveShireSpan } from './shires.js';
+import { reserveShireSpan, shireRiverReach } from './shires.js';
 
 // For example, two radial connections out of Glenford cross the same
 // stream only 16 metres apart. Use one two-way road out of the village.
@@ -150,7 +150,7 @@ function sharedShireBridges(w, town, arms, regional) {
   const result = new Map();
   // A lane just beyond the outer gardens can still meet its neighbour
   // at the stream. Leave room for a bend and the whole wet grid lookup.
-  const radius = town.r * 1.65 + 225, box = centerBox(town.p, radius + 204 + 144);
+  const radius = shireRiverReach(town), box = centerBox(town.p, radius + 204 + 144);
   const water = rivers(w, box, 14);
   const streams = water.filter(f => f.tags.waterway);
   if (!streams.length) return result;
