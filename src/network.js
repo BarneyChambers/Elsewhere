@@ -930,7 +930,9 @@ export function transport(w, b, maxTier = 2, includeRail = true, connectCities =
           for (const town of [edge.x, edge.y]) if (isShire(town)) {
             f = villageApproach(w, town, f, () => edgesNear(w, centerBox(town.p, 2), 2)
               .filter(e => e.x.id === town.id || e.y.id === town.id)
-              .flatMap(e => linkGeometry(w, e, 2, false)));
+              .flatMap(e => linkGeometry(w, e, 2, false)),
+              reach => transport(w, reach, 1, true),
+              stub => { if (hits(stub.box, b)) map.set(stub.id, stub); });
           }
         }
         if (hits(f.box, b)) map.set(f.id, f);

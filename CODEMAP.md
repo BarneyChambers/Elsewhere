@@ -195,9 +195,10 @@ Turn viable sites into roads, districts, small settlements, farms and tracks. La
 
 The founding site owns the village identity. The shared plan supplies street widths, terraced plots, roof materials, village trades, the parish close and the surrounding hedged fields. See English countryside in the geography index.
 
-- **Source** [village survey and architecture](src/shires.js) · [river forks](src/shire-approaches.js) · [public passages](src/shire-paths.js) · [parish grounds](src/shire-church.js) · [gardens and fields](src/shire-gardens.js)
+- **Source** [village survey and architecture](src/shires.js) · [river forks](src/shire-approaches.js) · [shared crossings](src/shire-junctions.js) · [public passages](src/shire-paths.js) · [parish grounds](src/shire-church.js) · [gardens and fields](src/shire-gardens.js)
 - **Source** [nearby places and walks](src/shire-survey.js) · [illustrated building guide](app/shire-panel.js)
 - **Tests** [villages](tests/shires.test.js) · [parish sites](tests/shire-church.test.js)
+- **Tests** [approach angles](tests/shire-angles.test.js) · [junctions](tests/shire-junctions.test.js) · [bank access](tests/shire-river-paths.test.js)
 
 ### Names and local life
 

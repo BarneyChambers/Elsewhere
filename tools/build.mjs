@@ -83,6 +83,7 @@ const coreFiles = [
   'alignment',
   'express',
   'shires',
+  'shire-junctions',
   'shire-approaches',
   'shire-paths',
   'network',
