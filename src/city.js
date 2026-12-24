@@ -1,3 +1,4 @@
+import { isShire, shireLane, shireBend, shireBlocks, shireStreet } from './shires.js';
 import { clearHarbourTurns, harbourBlock, harbourSchool } from './harbour-blocks.js';
 import { connectHarbourStreets } from './harbour-access.js';
 import { markOfficeAvenues } from './districts.js';
@@ -98,6 +99,10 @@ function localRoad(town, id, ps, type = 'residential', seedKey = id) {
     tags.maxspeed = '20';
     tags.surface = 'paving_stones';
   }
+  if (isShire(town)) {
+    shireLane(tags);
+    if (tags.name) tags.name = shireStreet(s, id.endsWith('/lane'));
+  }
   return line(id, ps, tags, { tier: major ? 2 : 3 });
 }
 // Reserve enough room on both sides of a surface track for the rail bed,
@@ -151,7 +156,7 @@ function skeleton(town, shape, roads, hydro, tracks) {
   }
   if (town.hill) {
     for (const path of hillStreets(town, shape, roads)) emit(path, 'residential');
-  } else if (townGrid(town.form, rnd)) {
+  } else if (!isShire(town) && townGrid(town.form, rnd)) {
     for (const d of [rotation, rotation + Math.PI / 2]) {
       const u = dir(d),
         n = normal(u),
@@ -247,6 +252,9 @@ function skeleton(town, shape, roads, hydro, tracks) {
       emit(simplify(ps, 2.6), rnd() < 0.77 ? 'tertiary' : 'residential');
     }
   }
+  // A hamlet keeps its natural banks and the road into town. Disconnected
+  // quay fragments would also suppress the continuation of a lone lane.
+  if (isShire(town)) return plan;
   // River banks are promenades. Local streets end at these lines.
   for (const f of hydro)
     if (needsQuays(f)) {
@@ -294,6 +302,8 @@ export function districtPlan(town, c, hub, grade, principal = town.rotation) {
   const renewal = town.metro ? roll(town.s, 368) : 0;
   const main = dist(c, town.p) < (town.metro ? 1940 : town.r * 0.34);
   const established = main || (hub?.level === 1 && dist(c, centre) < 1230);
+  if (isShire(town)) return { layout: 'lanes', pattern: 0.087, rotation: principal,
+    scale: 1.06 + 0.21 * roll(seed, 578) + 0.18 * Math.max(0, 1 - town.population / 285), lattice: null, renewal };
   const regular = town.k === 5 || town.form === 'grid' || town.form === 'seaside';
   const bay = town.form === 'bay',
     country = town.t === 2;
@@ -369,9 +379,9 @@ function axial(ps, preferred) {
 function bendStreet(a, b, axis, ps, style, size, r) {
   const historic = style === 'historic',
     garden = style === 'garden';
-  if (!style || size < (historic ? 91 : garden ? 128 : 184)) return [a.p, b.p];
+  if (!style || size < (historic ? 91 : style === 'shire' ? 107 : garden ? 128 : 184)) return [a.p, b.p];
   const sCurve = size > 235 && r() < (garden ? 0.47 : 0.32);
-  const count = Math.min(garden ? 12 : 8, Math.max(sCurve ? 5 : 3, Math.ceil(size / (garden ? 51 : 72))));
+  const count = Math.min(garden ? 12 : 8, Math.max(sCurve ? 5 : 3, Math.ceil(size / (style === 'shire' ? 43 : garden ? 51 : 72))));
   const amp =
     Math.min(garden ? 106 : historic ? 51 : 61, size * (garden ? 0.191 : historic ? 0.135 : 0.105)) *
     (r() < 0.5 ? -1 : 1) *
@@ -608,7 +618,7 @@ function emitStreet(town, choice, plan, base, type, seedKey, endStreet, latticeK
     const taken = main ? register?.main : register?.all;
     const clash = name => name === sideA.tags.name || name === sideB.tags.name || taken?.has(name);
     for (let n = 1; n <= 24 && clash(f.tags.name); n++) {
-      f.tags.name = streetName(
+      f.tags.name = isShire(town) ? shireStreet(hash(seedKey + '/name/' + n, town.s)) : streetName(
         town.l,
         hash(seedKey + '/name/' + n, town.s),
         type === 'tertiary' || type === 'secondary',
@@ -824,7 +834,7 @@ export function parcelate(
         ratio,
         s + test,
         grid ? Math.sqrt(step * crossStep) * 0.77 : spacing,
-        !grid && rnd() > (style === 'historic' ? 0.235 : pattern) ? style : null
+        !grid && rnd() > (style === 'historic' ? 0.235 : pattern) ? (isShire(town) ? 'shire' : style) : null
       );
       if (trial && town.hill) {
         const slope = hillGrade(trial.cut, town.hill);
@@ -1176,22 +1186,21 @@ function villageLane(w, town, shape, roads) {
       if (hit && (!end || hit.t < end.t)) end = hit;
     }
     if (!end || dist(p, end.p) < 58) continue;
-    const ps = [p, end.p],
+    const ps = isShire(town) ? shireBend(town, [p, end.p], town.s) : [p, end.p],
       box = pad(bounds(ps), 12);
     if (!staysDry(w, ps) || (town.hill && hillGrade(ps, town.hill) > 0.18)) continue;
-    const occupied = f => f.p.some((q, j) => j && intersection(p, end.p, f.p[j - 1], q));
+    const occupied = f => f.p.some((q, j) => j && ps.some((z, i) => i && intersection(ps[i - 1], z, f.p[j - 1], q)));
     if (roads.some(g => g !== road && hits(g.box, box) && occupied(g))) continue;
     if (
       waters.some(g => {
         if (!hits(g.box, pad(box, 90))) return false;
-        if (g.kind === 'area' && (contains(end.p, g.p) || intersection(p, end.p, g.p.at(-1), g.p[0]))) return true;
+        if (g.kind === 'area' && ps.some((q, i) => i && (contains(q, g.p) || intersection(ps[i - 1], q, g.p.at(-1), g.p[0])))) return true;
         if (occupied(g)) return true;
         const gap = ((g.width || 0) / 2 + 14) ** 2;
-        return g.p.some(
-          (q, j) =>
-            segDist2(q, p, end.p) < gap ||
-            (j && Math.min(segDist2(end.p, g.p[j - 1], q), segDist2(p, g.p[j - 1], q)) < gap)
-        );
+        return g.p.some((q, j) => ps.some((z, i) => i && (
+          segDist2(q, ps[i - 1], z) < gap ||
+          (j && Math.min(segDist2(z, g.p[j - 1], q), segDist2(ps[i - 1], g.p[j - 1], q)) < gap)
+        )));
       })
     )
       continue;
@@ -1541,7 +1550,7 @@ function layOutTown(w, town, transport, waters, repair) {
   if (parents) streets = pruneVacantStreets(streets, blocks, parents);
   const joined = new Set(streets.map(f => f.id));
   for (const b of blocks)
-    if (!b.fringe && b.roads.some(f => f.id.startsWith(town.id + '/b') && !joined.has(f.id))) {
+    if ((!b.fringe || isShire(town)) && b.roads.some(f => f.id.startsWith(town.id + '/b') && !joined.has(f.id))) {
       b.roads = b.roads.map(f => (f.id.startsWith(town.id + '/b') && !joined.has(f.id) ? { ...f, tags: {} } : f));
     }
   for (const site of landmarks)
@@ -1589,6 +1598,7 @@ function layOutTown(w, town, transport, waters, repair) {
       blocks,
       town
     );
+  if (isShire(town)) shireBlocks(town, blocks, hydro);
   const industry = town.t === 2 ? villageWorks(w, town, regional, blocks) : undefined;
   markOfficeAvenues(town, blocks);
   nameWorshipSites(town, blocks);

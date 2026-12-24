@@ -90,6 +90,8 @@ export function clipFeatures(features, b) {
         }
         if (f.railwayLines) piece.railwayLines = f.railwayLines;
         if (f.structure) piece.structure = f.structure;
+        if (f.parish) piece.parish = f.parish;
+        if (f.shire) piece.shire = f.shire;
         if (f.stratum) piece.stratum = f.stratum;
         if (f.transit) piece.transit = f.transit;
         if (f.port) piece.port = f.port;

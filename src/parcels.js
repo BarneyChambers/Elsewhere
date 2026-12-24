@@ -82,6 +82,10 @@ export function joinTerraces(edges, taken, clear) {
             taken.add(box, site);
           site.box = box;
           home.box = bounds(home.p);
+          // The inn can be the end of the row. Preserve its use while
+          // carrying the same shared-gable constraint into the roof.
+          if (home.tags.building === 'retail' && home.tags['elsewhere:village'] === 'english')
+            home.tags.house = 'terraced';
           if (home.tags.building === 'detached') {
             home.tags.building = 'house';
             home.tags.house = 'terraced';
@@ -240,7 +244,8 @@ export function surveyPlots(block, town, sites, taken, features, clear, survey, 
       access = index.get(id + '/access'),
       tenant = index.get(id + '/business');
     const ownership =
-      block.kind !== 'residential' ? 'business' : t.building === 'apartments' ? 'shared' : 'household';
+      block.kind !== 'residential' || (t['elsewhere:village'] === 'english' && t.building === 'retail') ?
+        'business' : t.building === 'apartments' ? 'shared' : 'household';
     const titleId = ownership === 'business' && block.kind === 'industrial' ? block.id : id;
     survey.records.push({
       id: id + '/plot',

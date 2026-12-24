@@ -82,6 +82,7 @@ const coreFiles = [
   'climbs',
   'alignment',
   'express',
+  'shires',
   'network',
   'countryside',
   'foothills',
@@ -113,6 +114,8 @@ const coreFiles = [
   'installation',
   'stair-concepts',
   'hillside-home',
+  'shire-church',
+  'shire-gardens',
   'parcels',
   'blocks',
   'display',
@@ -126,6 +129,7 @@ const coreFiles = [
   'active-streets',
   'detail',
   'rail-platforms',
+  'shire-survey',
   'search',
   'boarding',
   'aviation',
@@ -171,6 +175,7 @@ const render = code('src/style.js') + '\nconst C=colors;\n' + code('src/render.j
 const workerApp = read('app/worker.js');
 const viewerApp = code('app/view-link.js') + '\n' + code('app/soundings.js') + '\n' + code('app/field-survey.js') + '\n' + code('app/trail-pack.js') + '\n' + [
   'architecture',
+  'shire-panel',
   'section',
   'interchange-panel',
   'geomorphology',

@@ -33,7 +33,7 @@ flowchart LR
 ## Systems
 
 - [World and geometry](#world-and-geometry) · [Terrain and climate](#terrain-and-climate) · [Rivers and coasts](#rivers-and-coasts) · [Karst and heritage](#karst-and-heritage) · [Water engineering](#water-engineering)
-- [Settlement growth](#settlement-growth) · [Names and local life](#names-and-local-life) · [Blocks and buildings](#blocks-and-buildings) · [Street levels](#street-levels) · [Roads and rail](#roads-and-rail)
+- [Settlement growth](#settlement-growth) · [English villages](#english-villages) · [Names and local life](#names-and-local-life) · [Blocks and buildings](#blocks-and-buildings) · [Street levels](#street-levels) · [Roads and rail](#roads-and-rail)
 - [Outer Isles](#outer-isles) · [Ports and campuses](#ports-and-campuses) · [Airfields](#airfields) · [Interactive atlas](#interactive-atlas) · [Saves and exports](#saves-and-exports) · [Release and pairing](#release-and-pairing)
 - [Review and benchmarks](#review-and-benchmarks) · [Geometry libraries and fonts](#geometry-libraries-and-fonts)
 
@@ -48,6 +48,8 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Follow a signed road or a mainline turnout | [corridors](src/network.js) → [motorway numbers](src/express.js) → [shared rail and turnout geometry](src/topology.js) → [XML](src/export.js) | [regional roads](tests/metro-routes.test.js) · [ramps](tests/motorway-forks.test.js) · [shared tracks](tests/shared-mainlines.test.js) |
 | Walk to a surface train | [regional service](src/network.js) → [coastal halts](src/coast.js) → [town plan](src/city.js) → [city lines](src/metro.js) → [platforms](src/rail-platforms.js) → [street](src/detail.js) → [3D · shelter](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/rail-platform.js) | [directions](tests/rail-platforms.test.js) · [boarding audit](tools/railway-boarding.mjs) |
 | Survey an underground railway | [settlement](src/metro.js) → [network](src/underworld.js) → [profiles](src/railway-survey.js) → [street access](src/detail.js) → [world](src/world.js) → [kerb links](src/topology.js) → [walking graph](src/path.js) · [export](src/export.js) | [network](tests/underworld.test.js) · [swept clearances](tests/railway-clearance.test.js) · [station walks](tests/oversized-wards.test.js) · [outer approaches](tests/subway-entrances.test.js) · [3D · street to platform](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/underworld-access.test.mjs) |
+| Find an English village | [site](src/network.js) → [village rules](src/shires.js) → [plan](src/city.js) → [tour](src/shire-survey.js) · [search](src/search.js) → [guide](app/shire-panel.js) | [village visits](tests/shires.test.js) |
+| Follow the village lane | [blocks](src/blocks.js) → [churchyard](src/shire-church.js) · [gardens](src/shire-gardens.js) · [pasture](src/country.js) → [3D · lanes](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/shire-lanes.js) | [farms and cottages](tests/shires.test.js) · [church](tests/shire-church.test.js) |
 | Generate a district | [index](src/index.js) → [world](src/world.js) → [network](src/network.js) → [metro](src/metro.js) → [blocks](src/blocks.js) | [world](tests/world.test.js) · [neighbourhoods](tests/neighbourhoods.test.js) |
 | Check viewer controls and per-seed drafts | [controls](app/shell.html) → [viewer](app/viewer.js) → [traffic](app/street-panel.js) · [trail packs](app/trail-pack.js) | [viewer controls](tests/viewer-controls.cjs) · [trail editor](tests/trail-pack.test.js) |
 | Draw a map frame | [viewer](app/viewer.js) → [worker](app/worker.js) → [display](src/display.js) → [frame-data](app/frame-data.js) → [render](src/render.js) | [frame-data](tests/frame-data.test.js) · [rendering](tests/rendering.test.js) |
@@ -188,6 +190,14 @@ Turn viable sites into roads, districts, small settlements, farms and tracks. La
 - **Tools** [arrival-audit](tools/arrival-audit.mjs) · [density-audit.py](tools/density-audit.py) · [settlement-audit](tools/settlement-audit.mjs) · [town-audit](tools/town-audit.mjs)
 - **Tools** [twelve-centre street replay](tools/street-continuity.py) · [destinations and growth](tools/neighbourhood-review.mjs)
 - **Docs** [Neighbourhoods.md](docs/Neighbourhoods.md) · [V2-design.md](docs/V2-design.md) · [V2-assessment.md](docs/V2-assessment.md)
+
+### English villages
+
+The founding site owns the village identity. The shared plan supplies street widths, terraced plots, roof materials, village trades, the parish close and the surrounding hedged fields. See English countryside in the geography index.
+
+- **Source** [village survey and architecture](src/shires.js) · [parish grounds](src/shire-church.js) · [gardens and fields](src/shire-gardens.js)
+- **Source** [nearby places and walks](src/shire-survey.js) · [illustrated building guide](app/shire-panel.js)
+- **Tests** [villages](tests/shires.test.js) · [parish sites](tests/shire-church.test.js)
 
 ### Names and local life
 

@@ -1,3 +1,4 @@
+import { isShire, shireSite, shireKey, shireBend, shireLane } from './shires.js';
 import { depositAt } from './sediment.js';
 import { reclaimedAt } from './lowlands.js';
 import { motorwayNumber, motorwayLayout, motorwayFork, terminalBend, motorwayTerminal } from './express.js';
@@ -16,6 +17,7 @@ import {
   sub,
   dist,
   dist2,
+  segDist2,
   centerBox,
   dot,
   cross,
@@ -249,6 +251,7 @@ function makeSite(w, t, i, j) {
     name
   };
   tags['name:' + languages[l].code] = name;
+  if (t === 2 && shireSite(w, { t, k, l, r, p, population, metro, coast })) tags[shireKey] = 'english';
   if (home) tags.capital = 'yes';
   const form = metro
     ? 'metro'
@@ -385,7 +388,7 @@ export function townSpeeds(w, ways, roads, towns) {
     }
     if (!t) return null;
     const ps = t.metro ? metroGround(w, t).planning : footprint(w, t).p;
-    const shape = { ps, box: bounds(ps) };
+    const shape = { ps, box: bounds(ps), name: t.name, p: t.p, shire: isShire(t) ? t.id : undefined };
     edges.set(id, shape);
     return shape;
   }
@@ -402,6 +405,21 @@ export function townSpeeds(w, ways, roads, towns) {
       continue;
     }
     const urban = f.tags.highway === 'trunk' ? '60' : '50';
+    const signedSection = (section, part) => {
+      const tags = { ...f.tags, maxspeed: part.limit };
+      if (!part.shire) return { ...section, tags };
+      shireLane(tags);
+      const flip = part.shire === link.to ? -1 : 1;
+      const destination = ring(flip < 0 ? link.from : link.to)?.name;
+      const edge = ring(part.shire);
+      const inner = flip < 0 ? section.p.at(-1) : section.p[0];
+      const outer = flip < 0 ? section.p[0] : section.p.at(-1);
+      // A river can split an approach into several distinct ways. The
+      // fingers belong only at the centre and a nameboard at the rim.
+      const starts = dist2(inner, edge.p) < 1;
+      const ends = edge.ps.some((p, i) => segDist2(outer, p, edge.ps.at(i - 1)) < 0.01);
+      return { ...section, tags, shireGuide: { village: part.shire, destination, flip, starts, ends } };
+    };
     const parts = [];
     for (let i = 1; i < f.p.length; i++) {
       const a = f.p[i - 1],
@@ -420,22 +438,23 @@ export function townSpeeds(w, ways, roads, towns) {
           v = ts[j];
         if (v - u < 1e-9) continue;
         const mid = lerp(a, b, (u + v) / 2),
-          limit = zones.some(e => contains(mid, e.ps)) ? urban : f.tags.maxspeed;
-        if (limit !== parts.at(-1)?.limit) parts.push({ limit, p: [u === 0 ? a : lerp(a, b, u)] });
+          zone = zones.find(e => contains(mid, e.ps)),
+          limit = zone ? urban : f.tags.maxspeed;
+        if (limit !== parts.at(-1)?.limit || zone?.shire !== parts.at(-1)?.shire)
+          parts.push({ limit, shire: zone?.shire, p: [u === 0 ? a : lerp(a, b, u)] });
         parts.at(-1).p.push(v === 1 ? b : lerp(a, b, v));
       }
     }
-    if (parts.length < 2) out.push(parts[0]?.limit === urban ? { ...f, tags: { ...f.tags, maxspeed: urban } } : f);
+    if (parts.length < 2) out.push(parts[0]?.limit === urban ? signedSection(f, parts[0]) : f);
     else
-      for (const [i, { p, limit }] of parts.entries())
-        out.push({
+      for (const [i, { p }] of parts.entries())
+        out.push(signedSection({
           ...f,
           id: f.id + '/limit/' + i,
           source: f.source || f.id,
           p,
-          box: bounds(p),
-          tags: { ...f.tags, maxspeed: limit }
-        });
+          box: bounds(p)
+        }, parts[i]));
   }
   return out;
 }
@@ -638,7 +657,10 @@ function approachAnchor(w, town, other) {
   return town.coast && land(w, ...p) < 0.002 ? town.p : p;
 }
 function surfaceRoute(w, x, y, s, tier) {
-  return curveRoad(approachAnchor(w, x, y), approachAnchor(w, y, x), s, tier === 0 ? 0.76 : 1, false);
+  let path = curveRoad(approachAnchor(w, x, y), approachAnchor(w, y, x), s, tier === 0 ? 0.76 : 1, false);
+  if (tier === 2 && isShire(x)) path = shireBend(x, path, s);
+  if (tier === 2 && isShire(y)) path = shireBend(y, path.reverse(), s + 1).reverse();
+  return path;
 }
 
 // Inspect the approaches before motorway ramps ask for the finished
@@ -766,6 +788,9 @@ function routePair(w, { id, x, y, s, ruralLink = false }, t, includeRail) {
     lanes: t === 0 && isFast ? '4' : '2',
     maxspeed: String(t === 0 ? (isFast ? 120 : 100) : t === 1 ? 80 : 60)
   };
+  // The carriageway keeps its width into the countryside. Only the town
+  // section receives the lower speed and the village street treatment.
+  if (t === 2 && (isShire(x) || isShire(y))) tags.width = '5.6';
   if (type !== 'unclassified') tags.ref = ref;
   if (!isFast) tags.name = streetName(x.l, s, true, x.l === y.l ? y.name : '');
   else tags.oneway = 'no';

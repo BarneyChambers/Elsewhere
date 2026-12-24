@@ -1,3 +1,4 @@
+export { isShire, shireKey } from './shires.js';
 export { formationModels, formationSample } from './landforms.js';
 export { structuralBeds, structuralTraces } from './structures.js';
 export { massRoute, runoutClasts } from './mass-movement.js';

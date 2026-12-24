@@ -4,6 +4,7 @@ let workerWorld, awaitingTerrain, sentFrame, previewRaster;
 // Keep Places short, but make every stop and branch on its diagrams
 // addressable. These small records refer to complete, unclipped features.
 function linkedTour(w, cmd, origin) {
+  if (cmd === 'shires') return w.shireDestinations(origin);
   if (cmd === 'isles') return w.islandDestinations();
   if (cmd === 'heritage') return w.heritageDestinations(origin);
   if (cmd === 'infrastructure') return w.infrastructureDestinations(origin);
@@ -101,7 +102,7 @@ self.onmessage = async ({ data: q, ports }) => {
       payload = {patches:streetTiles(workerWorld,q.origin,q.keep)};
     } else if (q.cmd === 'climbs') {
       payload = workerWorld.mountainRoads();
-    } else if (q.cmd === 'landforms' || q.cmd === 'levels' || q.cmd === 'infrastructure' || q.cmd === 'heritage' || q.cmd === 'isles') {
+    } else if (q.cmd === 'landforms' || q.cmd === 'levels' || q.cmd === 'infrastructure' || q.cmd === 'heritage' || q.cmd === 'shires' || q.cmd === 'isles') {
       payload = linkedTour(workerWorld, q.cmd, q.origin);
     } else if (q.cmd === 'wilderness') {
       payload = workerWorld.wildernessDestinations();

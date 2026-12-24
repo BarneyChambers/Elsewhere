@@ -1,4 +1,5 @@
 // Category search is local to a game world. No external places API is used.
+import { nearestShires } from './shire-survey.js';
 import { landmarkKinds } from './landmarks.js';
 import { entranceRadius } from './detail.js';
 import { nearestFacilities } from './facilities.js';
@@ -6,6 +7,7 @@ import { atLocalTime, categorySchedules } from './commerce.js';
 import { centerBox, dist2, centroid } from './math.js';
 
 const searchAliases = {
+  english_village: 'english villages|english countryside|english countryside village|english countryside villages|shire village|shire villages|cotswolds|thatched cottages',
   landmark: 'landmarks|sightseeing|attractions|historic sites|sights',
   palace:
     'palaces|royal palace|royal palaces|castle|castles|palacio|palais|schloss|palácio|palazzo|宮殿|宫殿|महल|প্রাসাদ|قصر|дворец|saray',
@@ -132,6 +134,7 @@ export function categoryOf(query) {
   return categoryIndex.get(value) || categoryIndex.get(value.replace(/s$/, '')) || null;
 }
 const friendlyTypes = {
+  english_village: 'English countryside village',
   landmark: 'Landmark',
   palace: 'Palace',
   residence: 'Official residence',
@@ -191,7 +194,7 @@ const airSearch = {
   disused_aerodrome: a => a.status === 'disused'
 };
 export const regionalCategory = type =>
-  Object.hasOwn(airSearch, type) || type === 'military' || landmarkCategory(type);
+  Object.hasOwn(airSearch, type) || type === 'military' || type === 'english_village' || landmarkCategory(type);
 const foodKinds = new Set(['restaurant', 'fast_food', 'cafe', 'pub', 'bar', 'bakery', 'deli', 'ice_cream']);
 // Expand only until the requested number of neighbours is present in a full
 // circle. A lower-detail map can therefore find businesses in unloaded blocks.
@@ -236,6 +239,7 @@ export function nearby(world, origin, query = '', options = {}) {
   // entire schedule is closed at this hour.
   const hours = open && categorySchedules(category);
   if (hours && !hours.some(opening_hours => open({ opening_hours }))) return [];
+  if (category === 'english_village') return open ? [] : nearestShires(world, origin, radius, limit);
   if (landmarkCategory(category)) {
     for (const s of world.landmarksIn(centerBox(origin, radius + 380))) {
       if ((category !== 'landmark' && s.type !== category) || (open && !open(s.feature.tags))) continue;

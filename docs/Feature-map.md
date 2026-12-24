@@ -46,6 +46,14 @@ Follow [busy street pavements](../src/active-streets.js) through a [side road or
 
 For metropolitan railways, follow the [Underworld contract](../docs/Underworld.md) from [line planning](../src/underworld.js) through the [vertical survey](../src/railway-survey.js) to [playable station geometry](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/underworld-station.js). The [railway checks](../tests/underworld.test.js) and [network audit](../tools/underworld.mjs) cover this system separately from the 100 visits.
 
+## English countryside
+
+Open **Places → English villages** to visit a generated parish. The guide includes the nearest village within 16 km when one is available and a selection from elsewhere in the same world. Search **English villages** in Nearby for a list by distance. Choose a cottage to see an illustration based on its walls, roof and storeys. The village pin shows local roof and building counts.
+
+In **Halcyon**, try **Hencastle** at [−86849, 28005] for the church, the green and The Bell. Follow Church Lane in **Goldley** to the stone bridge at [−2904, −72695]. The [3D postcard walks](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/district-visits.js) use those same generated places.
+
+The [site rules](../src/shires.js) apply to inland hamlets and villages of up to 500 people and 315 m founding radius. They require the Atlantic English naming region and a European settlement profile in temperate grassland or woodland. The local landscape keeps its underlying climate. [Public streets](../src/city.js) and [private fronts](../src/blocks.js) share a plan. Crossing and rail reservations take priority over gardens, shops, a [churchyard](../src/shire-church.js) and [field walls](../src/shire-gardens.js). Compare the [atlas checks](../tests/shires.test.js) with the [street walk](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/shire-village.test.mjs).
+
 ## Geography index
 
 ### Valleys and rock

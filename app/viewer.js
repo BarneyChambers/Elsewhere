@@ -87,7 +87,7 @@ function readLink() {
   const tour = params.get('tour');
   const feature = params.get('feature');
   requestedPlace =
-    ['levels', 'landforms', 'infrastructure', 'heritage', 'isles', 'geomorphology'].includes(tour) && feature && feature.length <= 200
+    ['levels', 'landforms', 'infrastructure', 'heritage', 'shires', 'isles', 'geomorphology'].includes(tour) && feature && feature.length <= 200
       ? { tour, feature }
       : null;
   if (requestedPlace?.tour === 'infrastructure' && ['court', 'sports', 'garden'].includes(params.get('gate')))
@@ -221,16 +221,17 @@ function updateHUD() {
     $('language').textContent = lang.code.toUpperCase();
     $('language').title = lang.name + ' · ' + lang.native;
     $('language').hidden = z < 8 || biome.ocean;
-    const surface = biome.water ? word(biome.water) : biome.name;
+    const village = !biome.water && isShire(towns[0]);
+    const surface = biome.water ? word(biome.water) : village ? 'English village' : biome.name;
     $('biome').querySelector('span').textContent = surface;
-    $('biome').querySelector('i').style.background = biome.water ? '#8acada' : biome.color;
+    $('biome').querySelector('i').style.background = biome.water ? '#8acada' : village ? '#779448' : biome.color;
     // Computing the graded surface can build a whole street plan. Narrow
     // layouts hide this tooltip, so skip that query until it is visible.
     if ($('biome').offsetWidth) $('biome').title = biome.seafloor
       ? surface + ' · ' + (-biome.bedElevation).toFixed(2) + ' m deep · ' + biome.seafloor.join(' · ')
       : biome.ocean
       ? surface
-      : surface +
+      : (village ? 'English countryside · ' + biome.name : surface) +
         ' · ' +
         (z >= 12 && !biome.water ? Math.round(lookupWorld.groundAt(...point)) : biome.elevation) +
         ' m elevation · ' +
@@ -1017,11 +1018,18 @@ function visitRelatedPlace(id) {
   visitTourPlace(site);
   return true;
 }
+function shireTourButton() {
+  const button = el('button', 'small wide', 'English villages');
+  button.id = 'shires-tour';
+  button.insertAdjacentHTML('afterbegin', iconSVG('tree', 16));
+  button.onclick = () => startTour('shires');
+  return button;
+}
 function refreshPlaces() {
   const q = searchText($('search').value),
     list = $('place-list');
   const mountainTour = tourKind === 'climbs',
-    infrastructureTour = tourKind === 'infrastructure' || tourKind === 'heritage' || tourKind === 'isles',
+    infrastructureTour = tourKind === 'infrastructure' || tourKind === 'heritage' || tourKind === 'shires' || tourKind === 'isles',
     landformTour = tourKind === 'landforms',
     levelTour = tourKind === 'levels',
     wildernessTour = tourKind === 'wilderness';
@@ -1144,6 +1152,8 @@ function refreshPlaces() {
       list.append(locate);
     }
     if (!q || 'wilderness'.includes(q)) list.append(wildernessButton());
+    if (!q || 'english countryside village'.includes(q) || categoryOf(q) === 'english_village')
+      list.append(shireTourButton());
     list.append(el('div', 'eyebrow', 'Explore land cover'));
     for (const a of lookupWorld.biomeDestinations()) {
       if (q && !searchText(a.name).includes(q)) continue;
@@ -1162,7 +1172,7 @@ function refreshPlaces() {
         badge.style.color = '#244940';
       }
     }
-    if (!items.size && !list.querySelector('#wilderness-tour'))
+    if (!items.size && !list.querySelector('#wilderness-tour, #shires-tour'))
       list.append(el('p', null, 'No matching landscape.'));
     return;
   }
@@ -1236,7 +1246,7 @@ function refreshPlaces() {
       'small wide',
       loading
         ? infrastructureTour
-          ? tourKind === 'isles' ? 'Charting the Outer Isles…' : tourKind === 'heritage' ? 'Finding historic places…' : 'Finding facilities…'
+          ? tourKind === 'shires' ? 'Finding English villages…' : tourKind === 'isles' ? 'Charting the Outer Isles…' : tourKind === 'heritage' ? 'Finding historic places…' : 'Finding facilities…'
           : landformTour
             ? 'Finding landforms…'
             : levelTour
@@ -1314,7 +1324,7 @@ function refreshPlaces() {
       geo.id='geomorphology-tour';
       geo.insertAdjacentHTML('afterbegin',iconSVG('terrain',16));
       geo.onclick=openGeomorphology;
-      atlas.append(geo,icons, tour, mountains, countries, wildernessButton(), levels, landforms, infrastructure, heritage, isles);
+      atlas.append(geo,icons, tour, mountains, countries, wildernessButton(), levels, landforms, infrastructure, heritage, shireTourButton(), isles);
       list.append(atlas);
     } else list.append(tour);
     if (open) {
@@ -1585,8 +1595,9 @@ function inspectFeature(f, back = null, selection = null) {
       : null;
   const profile = river || (hillside && (hillside.pass || hillside.max - hillside.min >= 15) ? hillside : null);
   const aviation = inspectAirport(f);
+  const village = isShire(f) && (f.tags.place || f.tags.building || f.tags['bridge:material']);
   const illustrated = !!(
-    landmark || split || transit || f.formation || f.fall || f.canyon || f.waterscape || f.karst || f.delta ||
+    village || landmark || split || transit || f.formation || f.fall || f.canyon || f.waterscape || f.karst || f.delta ||
     f.isle || f.port || f.campus || f.hydro || f.polder || f.abbey || f.ghost || f.yard
   );
   $('inspect').classList.toggle('has-facts', illustrated || !!profile || aviation);
@@ -1618,7 +1629,10 @@ function inspectFeature(f, back = null, selection = null) {
               : description + ' · generated feature';
   $('illustration').hidden = !illustrated;
   $('tag-group').open = !landmark && !profile && !aviation && !split && !transit;
-  if (f.formation) {
+  if (village && !split) {
+    $('tag-group').open = false;
+    inspectShire(f, description);
+  } else if (f.formation) {
     $('tag-group').open=false;
     inspectFormation(f,selection);
   } else if (f.isle) {
@@ -1692,6 +1706,10 @@ function inspectFeature(f, back = null, selection = null) {
   const list = $('tags');
   list.replaceChildren();
   for (const [k, v] of Object.entries(f.tags)) {
+    if (k === shireKey && isShire(f)) {
+      list.append(el('dt', null, 'Landscape'), el('dd', null, 'English countryside'));
+      continue;
+    }
     if (k === 'elsewhere:district') {
       const plan = districtFor(f.tags);
       if (plan) {
@@ -2636,6 +2654,11 @@ function showNearby(rows, error) {
     list.append(
       el('div', 'eyebrow', filtered ? 'Open · ' + openingTimeLabel() : 'Closest matches · straight-line distance')
     );
+  if (categoryOf($('search').value) === 'english_village') {
+    const tour = shireTourButton();
+    tour.title = 'Explore a village elsewhere in this world';
+    list.append(tour);
+  }
   for (const [i, a] of rows.entries()) {
     const button = el('button', 'place nearby-entry'),
       badge = el('i', null, String(i + 1)),
@@ -2687,6 +2710,9 @@ function openNearby(a) {
     closePanel();
     setRoute(false);
     focusAirport(a.feature.box, a.type === 'passenger_terminal' ? 17.35 : 17.05);
+  } else if (a.type === 'english_village') {
+    const zoom = 17.5, lift = map.clientWidth <= 710 ? map.clientHeight * 0.24 * metersPerPixel(zoom) : 0;
+    jumpTo(a.p[0], a.p[1] + lift, zoom);
   } else {
     const [left, top, right, bottom] = a.feature.box;
     const width = Math.max(map.clientWidth - (map.clientWidth > 760 ? 422 : 72), 240);

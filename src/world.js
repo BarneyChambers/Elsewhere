@@ -1,3 +1,5 @@
+import { shireDestinations } from './shire-survey.js';
+import { isShire, shireBridges } from './shires.js';
 import { formationFeatures, formationMarker } from './form-survey.js';
 import { formationAt, formationWater, formationsIn, formationById, formationSection, formationExamples, formationRoute, subsurfaceAt } from './landforms.js';
 import { seafloorAt, hydrothermalVentsIn } from './bathymetry.js';
@@ -266,6 +268,11 @@ export class World {
   }
   languageRegions(b, z = 7) {
     return languageRegions(this, b, z);
+  }
+  shireDestinations(origin) {
+    if (origin && (!Array.isArray(origin) || origin.length !== 2 || !origin.every(Number.isFinite)))
+      throw new TypeError('Expected a village search origin in world metres');
+    return shireDestinations(this, origin);
   }
   languageDestinations() {
     if (this._languageDestinations) return this._languageDestinations;
@@ -1194,6 +1201,8 @@ export class World {
       ).filter(f => hits(f.box, reach));
       const motorways = trunks.filter(f => f.tags.highway === 'motorway').flatMap(sections);
       cut = splitBridges(ways, ponds.length ? waters.concat(ponds) : waters, pad(b, 9200), motorways);
+      if (towns.some(isShire))
+        cut = shireBridges(cut, towns, waters, motorways.concat(ways.filter(f => f.tags.railway === 'rail')));
       signed = townSpeeds(this, ways, cut, towns);
       if (z >= 14 && !opts.roadsOnly)
         for (const marker of mainlineTurnouts(signed)) append(marker);
@@ -1282,7 +1291,10 @@ export class World {
       // detailed map, even when the endpoints are in other districts.
       if (z >= 14 || walkAccess)
         corridors.banks = waters.filter(f => f.surface === 'river' && hits(f.box, corridorBox));
-      if (fixtures) fixtures.corridors = corridors;
+      if (fixtures) {
+        fixtures.corridors = corridors;
+        if (z >= 18 && signed) fixtures.shireSections = signed.filter(f => f.shireGuide);
+      }
       if (z >= 14 || walkAccess) {
         const walks = riverWalks(local, corridors, b);
         if (walks.length) {
@@ -1339,6 +1351,11 @@ export class World {
             if (block.kind === 'meadow' && !supportsMeadow(this, ...block.c)) continue;
             // Public paths can shorten the middle of a walk. Generate just
             // the links along the trip, leaving private lots and planting out.
+            if (walkAccess && block.kind === 'grass' && isShire(t) && access.some(box => hits(block.box, box))) {
+              for (const f of develop(block, t, corridors, 16, this))
+                if (f.tags.highway === 'footway') append(f, 17);
+              continue;
+            }
             if (walkAccess && block.kind === 'park') {
               for (const f of develop(block, t, corridors, 13, this)) append(f);
               continue;
