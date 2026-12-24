@@ -1,5 +1,5 @@
 import { isShire } from './shires.js';
-import { shireField, shireHedges } from './shire-gardens.js';
+import { shireField, shireFolds, shireHedges } from './shire-gardens.js';
 import { karstIn } from './karst.js';
 import { waterscapesIn } from './waterscapes.js';
 import { canyonIn } from './canyons.js';
@@ -70,11 +70,22 @@ function fields(w, i, j) {
     if (a < r(31000, 112000) || depth > 5) {
       const m = centroid(p);
       const env = habitatAt(w, ...m);
-      if (land(w, ...m) < 0.001 || env.cultivation <= 0.012) return;
+      if (land(w, ...m) < 0.001) return;
       // Cultivation forms contiguous patches in lowland, warmer terrain.
       const threshold =
         0.44 + 0.3 * noise(w.s + 907, m[0] / 1860, m[1] / 1860) + 0.22 * noise(w.s + 908, m[0] / 547, m[1] / 547);
-      if (env.cultivation < threshold) return;
+      if (env.cultivation <= 0.012 || env.cultivation < threshold) {
+        // Grazing can occupy old grass clearings too poor for arable
+        // crops. Keep these candidates out of the farm/track survey and
+        // consume none of its shared random stream. Leave woods intact.
+        if (k < 5 && env.biome === 'grass' && env.strength < 0.057 && env.height < 870 &&
+            env.heat >= 0.33 && env.heat < 0.69 && env.wet > 0.37 && namingStyle(w, m, k) === 2) {
+          const inward = 1 - Math.min(0.079, 2.53 / Math.sqrt(a));
+          out.push(polygon(id + token + '/lea', p.map(q => lerp(m, q, inward)), { landuse: 'meadow' },
+            { surface: 'common' }));
+        }
+        return;
+      }
       const f = r(),
         profile = profiles[k];
       let use =
@@ -517,7 +528,8 @@ export function countryside(w, b, z, towns, roads, corridors, reserved, mode = '
     eachCell(pad(fieldBox, 1040), 899, (i, j) => {
       const items = w.fields.get(i + '/' + j, () => fields(w, i, j));
       for (const f of items)
-        if ((!f.detail || f.detail <= z) && hits(f.box, f.surface === 'field' ? fieldBox : b) && !occupied(f.box)) {
+        if ((!f.detail || f.detail <= z) && (f.surface !== 'common' || villages.length) &&
+            hits(f.box, f.kind === 'area' ? fieldBox : b) && !occupied(f.box)) {
           const c = centroid(f.p);
           if (towns.some(t => t.t < 2 && dist2(c, t.p) < (t.metro ? 9580 : t.r * 0.47) ** 2)) continue;
           if (
@@ -525,10 +537,14 @@ export function countryside(w, b, z, towns, roads, corridors, reserved, mode = '
             (reserved?.(f.p, f.box) || inTown(c) || !clearOfCorridors(f.p, f.box, corridors))
           )
             continue;
-          const field = villages.length && f.surface === 'field' && namingStyle(w, c, regionAt(w, c).k) === 2
+          const field = villages.length && f.kind === 'area' && namingStyle(w, c, regionAt(w, c).k) === 2
             ? shireField(f, villages, c) : f;
-          if (edges && field !== f) shireFields.add(f.id);
-          if (!edges || f.kind !== 'line' || !shireFields.has(f.id.slice(0, -6))) out.push(field);
+          if (field !== f) {
+            if (edges) shireFields.add(f.id);
+            out.push(...shireFolds(field));
+          } else if (f.surface !== 'common' && (!edges || f.kind !== 'line' || !shireFields.has(f.id.slice(0, -6)))) {
+            out.push(f);
+          }
         }
     });
   // Isolated water bodies have their own island rings. Larger, more frequent

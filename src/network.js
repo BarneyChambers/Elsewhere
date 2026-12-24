@@ -1,4 +1,5 @@
 import { isShire, shireSite, shireKey, shireBend, shireLane } from './shires.js';
+import { villageApproach } from './shire-approaches.js';
 import { depositAt } from './sediment.js';
 import { reclaimedAt } from './lowlands.js';
 import { motorwayNumber, motorwayLayout, motorwayFork, terminalBend, motorwayTerminal } from './express.js';
@@ -923,7 +924,16 @@ export function transport(w, b, maxTier = 2, includeRail = true, connectCities =
   for (let t = 0; t <= maxTier; t++) {
     for (const edge of edgesNear(w, b, t)) {
       const paths = linkGeometry(w, edge, t, includeRail);
-      for (const f of paths) if (hits(f.box, b)) map.set(f.id, f);
+      for (let f of paths) {
+        if (t === 2 && f.tier === 2 && (isShire(edge.x) || isShire(edge.y))) {
+          for (const town of [edge.x, edge.y]) if (isShire(town)) {
+            f = villageApproach(w, town, f, () => edgesNear(w, centerBox(town.p, 2), 2)
+              .filter(e => e.x.id === town.id || e.y.id === town.id)
+              .flatMap(e => linkGeometry(w, e, 2, false)));
+          }
+        }
+        if (hits(f.box, b)) map.set(f.id, f);
+      }
     }
   }
   if (connectCities && maxTier === 0) {

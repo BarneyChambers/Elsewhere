@@ -3,7 +3,7 @@
 // streaming clients inherit it from that site, never from the viewport.
 import { climatePoint } from './relief.js';
 import {
-  add, contains, cross, dist, dist2, hash, hits, intersection, lerp, normal, pick,
+  add, bounds, contains, cross, dist, dist2, hash, hits, intersection, lerp, normal, pick,
   pad, rectangle, roll, segDist2, sub, unit
 } from './math.js';
 
@@ -66,6 +66,40 @@ export function shireBend(town, ps, s) {
   }
   if (length - run > 23) out.push(add(a, u, run));
   return out.concat(ps.slice(1));
+}
+
+// Store only approved crossings. Keep a full block between two new
+// bridges over the same reach. An upstream street should feed the
+// existing crossing when there is no room for another pair of ramps.
+export function reserveShireSpan(ps, water, spans) {
+  for (let i = 1; i < ps.length; i++) {
+    const a = ps[i - 1], b = ps[i];
+    for (const g of water.query(bounds([a, b]))) {
+      const hit = intersection(a, b, g.a, g.b);
+      if (hit) spans.push({ id: g.f.id, p: hit.p });
+    }
+  }
+}
+
+// A side lane may cross the brook, but it needs two dry approaches and
+// room for a turn off the bridge. Reject a shallow cut before reserving
+// either frontage. The next subdivision trial can serve the same lots.
+export function shireWetCut(cut, water, spans) {
+  for (let i = 1; i < cut.length; i++) {
+    const a = cut[i - 1], b = cut[i], u = unit(sub(b, a));
+    if (water.test(pad(bounds([a, b]), 144), g => {
+      const w = (g.f.widths?.[g.i] ?? g.f.width ?? 8) * 0.5;
+      const first = segDist2(a, g.a, g.b), last = segDist2(b, g.a, g.b);
+      if ((i === 1 && first < (w + 14) ** 2) ||
+          (i === cut.length - 1 && last < (w + 14) ** 2)) return true;
+      const hit = intersection(a, b, g.a, g.b);
+      if (hit && spans?.some(z => z.id === g.f.id && dist2(hit.p, z.p) < 74 ** 2)) return true;
+      if (Math.abs(cross(u, unit(sub(g.b, g.a)))) >= 0.55) return false;
+      return !!hit ||
+        Math.min(first, last, segDist2(g.a, a, b), segDist2(g.b, a, b)) < (w + 6) ** 2;
+    })) return true;
+  }
+  return false;
 }
 
 function shireCrossing(f, water) {

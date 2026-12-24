@@ -1,4 +1,4 @@
-import { isShire, shireLane, shireBend, shireBlocks, shireStreet } from './shires.js';
+import { isShire, shireLane, shireBend, shireBlocks, shireStreet, shireWetCut, reserveShireSpan } from './shires.js';
 import { clearHarbourTurns, harbourBlock, harbourSchool } from './harbour-blocks.js';
 import { connectHarbourStreets } from './harbour-access.js';
 import { markOfficeAvenues } from './districts.js';
@@ -531,6 +531,7 @@ function blockedCut(town, trial) {
   if (blocksTerminus(town.buffers, cut)) return true;
   if (town.harbourStreets && !clearHarbourTurns(cut, town.harbourStreets)) return true;
   if (town.harbourCampus && !town.harbourCampus.clear(cut)) return true;
+  if (town.shireWater && shireWetCut(cut, town.shireWater, town.shireSpans)) return true;
   if (!town.tracks) return false;
   for (let i = 1; i < cut.length; i++) {
     let a = cut[i - 1],
@@ -586,6 +587,15 @@ function emitStreet(town, choice, plan, base, type, seedKey, endStreet, latticeK
   let path = cut,
     walk,
     split;
+  // A turning head set back from a legal bank-side junction can itself
+  // end up halfway over the water. Retain a through street in that case.
+  if (endStreet && !blocked && town.shireWater) {
+    const j = headAtStart ? 0 : cut.length - 2;
+    const a = cut[j], b = cut[j + 1];
+    const t = turningFraction(a, b, roll(hash(base, town.s), 770) * 21);
+    const p = headAtStart ? lerp(a, b, t) : lerp(b, a, t);
+    if (shireWetCut([headAtStart ? a : b, p], town.shireWater)) endStreet = false;
+  }
   if (blocked || (endStreet && (fromA || fromB) && dist2(cut[0], cut.at(-1)) > 106 ** 2)) {
     const j = headAtStart ? 0 : cut.length - 2;
     const a = cut[j],
@@ -642,6 +652,7 @@ function emitStreet(town, choice, plan, base, type, seedKey, endStreet, latticeK
     town.parents.set(f, walk && !town.minimumCutArea ? [headAtStart ? b : a, null] : [a, b]);
   }
   plan?.push(f);
+  if (plan && town.shireWater) reserveShireSpan(path, town.shireWater, town.shireSpans);
   for (let i = 0; i < cut.length - 1; i++) {
     left.push(cut.length - 2 - i === split ? walk : f);
     right.push(i === split ? walk : f);
@@ -1170,7 +1181,8 @@ export function sharedAvenue(f, inner) {
 // face tracer cannot assign either side of it to plots. Continue out across
 // the settlement on dry land to give both sides real, connected frontage.
 function villageLane(w, town, shape, roads) {
-  const arms = roads.filter(f => f.tags.highway && (f.from === town.id || f.to === town.id));
+  const arms = roads.filter(f => f.tags.highway && (f.from === town.id || f.to === town.id) &&
+    (!isShire(town) || dist2(town.p, f.from === town.id ? f.p[0] : f.p.at(-1)) < 1));
   if (arms.length !== 1) return;
   const waters = w.riversIn(pad(bounds(shape), 200), 14);
   const road = arms[0],
@@ -1348,6 +1360,8 @@ function layOutTown(w, town, transport, waters, repair) {
   const rim = line(town.id + '/edge', shape.p.concat([shape.p[0]]), {});
   const fs = faces([rim, ...regional, ...ring, ...plan], limit);
   const wet = segments(hydro, 160, limit).grid;
+  const shireSpans = isShire(town) && hydro.length ? [] : null;
+  if (shireSpans) for (const f of regional.concat(plan)) if (f.tags.highway) reserveShireSpan(f.p, wet, shireSpans);
   const lakes = waters.filter(f => f.surface === 'basin' && hits(f.box, limit));
   const candidates = landmarkProgramme(town).length ? [] : null;
   const parents = town.t < 2 ? new Map() : null;
@@ -1386,6 +1400,7 @@ function layOutTown(w, town, transport, waters, repair) {
         }
       : districtPlan(town, center, null, dist(center, town.p) / town.r);
     const zone = { ...town, ...planForm, blockScale: planForm.scale, parents, streetNames, tracks };
+    if (shireSpans) Object.assign(zone, { shireWater: wet, shireSpans });
     if (candidates) candidates.push({ face, id, zone, c: center });
     else parcelate(zone, face, plan, blocks, id);
   }

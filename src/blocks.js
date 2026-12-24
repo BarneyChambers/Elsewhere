@@ -1,6 +1,6 @@
 import { isShire, shireKey, shireHouse, shireTrade, shireFront } from './shires.js';
 import { parishGrounds } from './shire-church.js';
-import { shireGardens, shireGreen } from './shire-gardens.js';
+import { shireGardens, shireMargins, shireGreen } from './shire-gardens.js';
 import { reserveLot, surveyPlots, joinTerraces } from './parcels.js';
 import { regionalHouse, regionalPlans, residentialMaterials } from './architecture.js';
 import { fabricContext, designLot } from './fabric.js';
@@ -157,6 +157,7 @@ export function zone(b, town, corridors) {
   if (isShire(town)) {
     tag[shireKey] = 'english';
     if (kind === 'church' || kind === 'grass') tag.surface = 'grass';
+    if (kind === 'meadow') tag.meadow = 'pasture';
     if (kind === 'grass') tag.name = town.name + ' Green';
   }
   switch (kind) {
@@ -764,6 +765,11 @@ function civic(b, town, corridors, out, detail) {
   if (kind === 'grass' && isShire(town) && detail >= 16)
     shireGreen(b, town, outline(b), sides, ring => clearOfCorridors(ring, bounds(ring), corridors),
       (gate, front) => clearGate(corridors, gate, front), out);
+  if (kind === 'meadow' && isShire(town) && detail >= 16) {
+    const convex = convexBlock(ps);
+    shireMargins(b, [], rightOfWay,
+      (p, box) => contained(p, ps, convex) && clearOfCorridors(p, box, corridors), out);
+  }
   if (kind === 'meadow' || kind === 'grass' || kind === 'allotments') return;
   const church = kind === 'church',
     school = kind === 'school';
@@ -1729,5 +1735,6 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
     surveyPlots(b, town, sites, taken, visible, clearPlot, survey, hillside && world);
     if (shire) shireGardens(sites, visible);
   }
+  if (shire) shireMargins(b, sites || [], rightOfWay, clearPlot, visible);
   return visible;
 }
