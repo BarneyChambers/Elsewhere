@@ -1,3 +1,6 @@
+import { isShire, shireKey, shireHouse, shireTrade, shireFront } from './shires.js';
+import { parishGrounds } from './shire-church.js';
+import { shireGardens, shireMargins, shireGreen } from './shire-gardens.js';
 import { reserveLot, surveyPlots, joinTerraces } from './parcels.js';
 import { regionalHouse, regionalPlans, residentialMaterials } from './architecture.js';
 import { fabricContext, designLot } from './fabric.js';
@@ -58,6 +61,7 @@ const realWidths = {
 export function rightOfWay(f) {
   if (f.tags.railway) return 8.9;
   if (f.tags.waterway) return f.width * 0.5 + 3;
+  if (f.tags.highway === 'unclassified' && f.tags.width === '5.6') return 4.65;
   return realWidths[f.tags.highway] || 2;
 }
 // A two-lane high street has enough reservation for a continuous
@@ -150,11 +154,17 @@ function outline(b) {
 export function zone(b, town, corridors) {
   const { kind, s, id } = b,
     tag = {};
+  if (isShire(town)) {
+    tag[shireKey] = 'english';
+    if (kind === 'church' || kind === 'grass') tag.surface = 'grass';
+    if (kind === 'meadow') tag.meadow = 'pasture';
+    if (kind === 'grass') tag.name = town.name + ' Green';
+  }
   switch (kind) {
     case 'open':
       return null;
     case 'residential':
-      return polygon(id + '/use', b.ps, { landuse: 'residential' }, { surface: 'block' });
+      return polygon(id + '/use', b.ps, { landuse: 'residential', ...tag }, { surface: 'block' });
     case 'park':
       tag.leisure = 'park';
       break;
@@ -752,6 +762,14 @@ function civic(b, town, corridors, out, detail) {
     link(c, 0, { highway: 'service', service: 'parking_aisle', surface: 'asphalt' });
     return;
   }
+  if (kind === 'grass' && isShire(town) && detail >= 16)
+    shireGreen(b, town, outline(b), sides, ring => clearOfCorridors(ring, bounds(ring), corridors),
+      (gate, front) => clearGate(corridors, gate, front), out);
+  if (kind === 'meadow' && isShire(town) && detail >= 16) {
+    const convex = convexBlock(ps);
+    shireMargins(b, [], rightOfWay,
+      (p, box) => contained(p, ps, convex) && clearOfCorridors(p, box, corridors), out, corridors);
+  }
   if (kind === 'meadow' || kind === 'grass' || kind === 'allotments') return;
   const church = kind === 'church',
     school = kind === 'school';
@@ -784,7 +802,7 @@ function civic(b, town, corridors, out, detail) {
       continue;
     }
     const entry = publicCampus && campusEntrance(ps, sides, ps2, corridors, school);
-    const space = A > 4000 && campusYard(c, u, w, h, school, entry, available);
+    const space = !isShire(town) && A > 4000 && campusYard(c, u, w, h, school, entry, available);
     site = { ring: ps2, w, h, entry, space };
     break;
   }
@@ -803,6 +821,7 @@ function civic(b, town, corridors, out, detail) {
         name: b.worshipName || facilityName(town.l, s, 'church', town.name),
         'building:levels': '2'
       };
+      if (isShire(town)) shireHouse(town, b, s, tags, w, h);
     } else tags = { building: school ? 'school' : 'hospital', 'building:levels': school ? '2' : '4' };
     // The front wall, paved approach and tagged entrance share a
     // single point. Preserve the wall vertex even in compact overviews.
@@ -812,6 +831,10 @@ function civic(b, town, corridors, out, detail) {
       out.push(line(id + '/walk0', [entry.gate, entry.door], path));
       out.push(point(id + '/main/door', entry.door, { entrance: 'main' }, { detail: 17 }));
     } else if (!publicCampus && sides.length) link(add(c, normal(u), -h * 0.5), 0, path);
+    if (church && isShire(town)) {
+      parishGrounds(b, { c, u, w, h, entry, fits, grounds: outline(b), detail }, out);
+      return;
+    }
     if (space) {
       const { q, yard } = space;
       if (school) out.push(polygon(id + '/yard', yard, { leisure: 'playground' }));
@@ -1335,7 +1358,8 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
     detail = 19;
     packLot = undefined;
   }
-  const sites = survey || hillside ? [] : null;
+  const shire = isShire(town);
+  const sites = survey || hillside || (shire && detail >= 16) ? [] : null;
   const out = [],
     { id, kind, ps, s, density, A, c } = b;
   if (kind === 'open') return [];
@@ -1357,23 +1381,25 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
     historic = b.layout === 'historic';
   const fronts =
     urban && dense && kind === 'residential' && A >= 13500 && !garden && !b.roadOffset ? ps.map(() => []) : null;
-  const local = kind === 'residential' ? regionalPlans(world, town, b) : null;
+  const local = !shire && kind === 'residential' ? regionalPlans(world, town, b) : null;
   const context = fabricContext(world, town, b);
   const district = districtPlanFor(context, town, b);
+  const frontsPlan = shire ? shireFront(town, b) : district;
+  let tradeIndex = 0, placed = 0;
   const towers = district?.core ? [] : null;
-  const terraced = district?.attached ?? (
+  const terraced = frontsPlan?.attached ?? (
     fringe < 0.47 &&
     !industry &&
     !garden &&
     (rows || historic || town.k === 2 || town.k === 0 || town.k === 3 || dense) &&
     r() < (rows ? 0.933 : dense ? 0.87 : 0.54));
-  const flats = district?.flats ?? (
+  const flats = frontsPlan?.flats ?? (
     fringe < 0.55 &&
     !industry &&
     !rows &&
     (!garden || dense) &&
     ((urban && dense && r() < 0.65) || r() < (town.k === 1 ? 0.39 : 0.19)));
-  const verge = district?.verge ?? (
+  const verge = frontsPlan?.verge ?? (
     (garden
       ? r(5.5, 11)
       : historic
@@ -1398,7 +1424,7 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
       v = normal(u),
       main = ['primary', 'secondary', 'tertiary', 'trunk'].includes(hw);
     const major = industry || office,
-      base = district?.spacing ?? (industry
+      base = frontsPlan?.spacing ?? (industry
         ? r(31, 68)
         : office
           ? r(19, 42)
@@ -1415,10 +1441,11 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
       interval = (l - 9) / n;
     if (interval < 5.9) continue;
     const front = verge + rightOfWay(road) + r(0.1, 1.62),
-      depth = district?.depth ?? (industry ? r(22, 58) : office ? r(17, 33) : flats ? r(14, 22) : dense ? r(12, 19) : r(9, 15.4));
+      depth = frontsPlan?.depth ?? (industry ? r(22, 58) : office ? r(17, 33) : flats ? r(14, 22) : dense ? r(12, 19) : r(9, 15.4));
     for (let i = 0; i < n; i++) {
-      if (r() < (town.t === 2 ? 0.19 : dense ? 0.012 : density > 0.7 ? 0.105 : 0.052) + fringe ** 2 * 0.41)
-        continue;
+      const vacant = shire ? (terraced ? 0.051 : 0.117) : town.t === 2 ? 0.19 :
+        dense ? 0.012 : density > 0.7 ? 0.105 : 0.052;
+      if (r() < vacant + fringe ** 2 * 0.41) continue;
       // On a roadside strip the polygon begins at the verge. Driveways
       // and addresses still start on the actual street centreline.
       const gate = add(a, u, 4.5 + interval * (i + 0.5)),
@@ -1428,7 +1455,8 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
         fringe > 0.45 && !major ? 18 : Infinity,
         interval * (terraced ? 0.991 : major ? r(0.72, 0.94) : flats ? r(0.63, 0.92) : r(0.5, 0.798))
       );
-      const h = depth * r(0.77, 1.19);
+      const h = shire ? Math.min(depth * r(0.85, 1.12), terraced ? Math.max(6.3, w * 0.91) : 9.85) :
+        depth * r(0.77, 1.19);
       candidates.push({
         u,
         v,
@@ -1441,7 +1469,9 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
         main,
         k,
         i,
-        score: r() + Number(main) * 0.68 + Math.min(1, l / 135)
+        score: shire ? (main || road.from || road.id.endsWith('/lane') ? 1.75 : 0) +
+          Math.min(0.48, l / 250) - dist(roadPt, town.p) / 87 + r() * 0.12 :
+          r() + Number(main) * 0.68 + Math.min(1, l / 135)
       });
     }
   }
@@ -1454,11 +1484,12 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
   const clearPlot = (p, box) =>
     contained(p, ps, convex) && (!onLand || p.every(onLand)) && clearOfCorridors(p, box, corridors);
   for (const lot of candidates) {
+    if (shire && placed >= b.shirePlots) break;
     const { u, v, road, main, k, i } = lot,
       suffix = k + '-' + i;
     const seed = hashInt(s ^ Math.imul(37783, k) ^ Math.imul(i, 3779)),
       lr = random(seed);
-    const style = lr() < (rows ? 0.71 : garden ? 0.34 : 0.51) ? 'rect' : lr.pick(['T', 'U', 'L', 'L']);
+    const style = shire || lr() < (rows ? 0.71 : garden ? 0.34 : 0.51) ? 'rect' : lr.pick(['T', 'U', 'L', 'L']);
     let corner = false;
     for (const m of [1, 0.77, 0.53, -1, -2, -3]) {
       if (m < 0 && !corner) break;
@@ -1483,7 +1514,7 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
         !clearOfCorridors(test, box, corridors)
       )
         continue;
-      const site = reserveLot(taken, k, u, origin, vergePoint, test, box, industry ? 2 : undefined);
+      const site = reserveLot(taken, k, u, origin, vergePoint, test, box, industry ? 2 : shire && !terraced ? 1.6 : undefined);
       if (!site) {
         corner = true;
         continue;
@@ -1530,7 +1561,17 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
         holes = [rectangle(add(origin, v, h * 0.5), u, w * 0.38, h * 0.43).reverse()];
       }
       let outline;
-      if (district && !keepStructure(district, seed, tags, w, h, holes)) {
+      // A business must have a public approach across its own frontage.
+      // Resolve the same split grade at map and door zooms.
+      const shopFront = shire && b.shireTrades?.[tradeIndex] && w >= 6.1 && w * h >= 47 &&
+        clearGate(corridors, roadPt, origin);
+      const trade = shopFront && shopFront.tags.foot !== 'no' && !['private', 'no', 'customers'].includes(shopFront.tags.access)
+        ? shireTrade(town, b.shireTrades[tradeIndex++]) : null;
+      if (shire) {
+        placed++;
+        shireHouse(town, b, seed, tags, w, h, trade);
+        outline = test;
+      } else if (district && !keepStructure(district, seed, tags, w, h, holes)) {
         holes ||= districtCourt(district, seed, origin, u, v, w, h, tags);
         outline = districtLot(district, seed, tags, origin, u, v, w, h, test, holes);
       } else {
@@ -1541,7 +1582,8 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
         outline = designLot(context, seed, tags, origin, u, v, w, h, terraced || !!rowEdges, baseline, holes);
         if (district) describeStructure(district, seed, tags, w, h, holes);
       }
-      recordDwelling(context, seed, tags);
+      recordDwelling(shire && context ? { ...context, rural: true, historic: true,
+        year: Math.round(1720 + 173 * roll(b.s, 511)) } : context, seed, tags);
       // A display packet can consume the ordinary lot directly. Keep more
       // complex footprints and any extended tags as regular features.
       inhabited = true;
@@ -1570,16 +1612,17 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
       }
       if (fronts) fronts[k].push({ p: roadPt, origin, w });
       let customer = false;
-      if (!industry && lr() < (shop ? 0.88 : office ? 0.58 : busy * (main ? 1.93 : 0.68))) {
-        const occupant = tenant((market ??= marketPlan(b, town)), seed, lr, main, Math.abs(area(district && !district.inherited ? outline : shape)));
+      if (trade || (!shire && !industry && lr() < (shop ? 0.88 : office ? 0.58 : busy * (main ? 1.93 : 0.68)))) {
+        const occupant = trade || tenant((market ??= marketPlan(b, town)), seed, lr, main, Math.abs(area(district && !district.inherited ? outline : shape)));
         if (occupant) {
           const { key, type, cuisine } = occupant;
           // Work through the whole block in stable lot order, including stores
           // hidden at this zoom. Search, exports and nested views must all agree.
-          const name = venueName(town, seed, occupant, center, venueNames, tags['addr:street']);
+          const name = trade?.name || venueName(town, seed, occupant, center, venueNames, tags['addr:street']);
           venueNames.add(name);
           if (detail < 16 && key === 'shop') break;
           const business = { [key]: type, name, opening_hours: businessHours(type, seed) };
+          if (trade) business[shireKey] = 'english';
           if (occupant.brand) business.brand = occupant.brand;
           for (const address of ['addr:street', 'addr:housenumber', 'addr:city'])
             if (tags[address]) business[address] = tags[address];
@@ -1596,14 +1639,15 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
       // Keep the lot's existing random draws for gardens and private drives.
       lr(); // Keep the historic draw for the optional entrance.
       const door = customer ? { entrance: 'main', access: 'customers' } : { entrance: 'main' };
+      if (shire) door[shireKey] = 'english';
       out.push(point(fid + '/door', origin, door, { detail: customer ? 17 : 18 }));
       const approach = setback > 4.5 && lr() < (terraced ? 0.38 : 0.74);
-      const drive = approach && !terraced && !flats && setback > 6 && lr() < 0.76 && !customer;
+      const drive = approach && !terraced && !flats && setback > 6 && lr() < (shire ? 0.18 : 0.76) && !customer;
       let entry = placeGate(corridors, roadPt, origin, u, w, onLand);
       if (!entry && !industry) entry = pavementGate(corridors, roadPt, origin, onLand);
       const isDrive = industry
         ? loadingDrive(corridors, site, entry, onLand)
-        : drive && entry?.road.tags.footway !== 'sidewalk';
+        : drive && (shire ? loadingDrive(corridors, site, entry, onLand) : entry?.road.tags.footway !== 'sidewalk');
       if (sites) {
         site.id = fid;
         site.interval = lot.interval;
@@ -1621,14 +1665,16 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
                   highway: 'service',
                   service: 'driveway',
                   access: 'private',
+                  ...(shire ? { [shireKey]: 'english', lane_markings: 'no', width: '3.2', surface: 'compacted' } : {}),
                   ...(industry ? { width: String(2 * site.gateHalf), surface: 'paved' } : {})
                 }
-              : { highway: 'footway', surface: 'paving_stones', access: customer ? 'customers' : 'private' },
+              : { highway: 'footway', surface: 'paving_stones', access: customer ? 'customers' : 'private',
+                  ...(shire ? { [shireKey]: 'english', width: '1.4' } : {}) },
             { detail: isDrive ? 16 : 17 }
           )
         );
       }
-      if (!dense && lr() < 0.59) {
+      if (!shire && !dense && lr() < 0.59) {
         const tree = add(origin, v, h + lr(3, 10));
         if (
           contains(tree, ps) &&
@@ -1655,9 +1701,9 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
           }
   }
   const court = fronts && sharedCourt(b, town, fronts, taken, corridors, out, detail, convex, onLand, context);
-  if (!court && kind === 'residential' && A > 2900 && r() < 0.39) {
+  if (!shire && !court && kind === 'residential' && A > 2900 && r() < 0.39) {
     rearGarden(b, taken, corridors, out, detail, convex, onLand);
-  } else if (!court && contains(c, ps) && A > 2900) {
+  } else if (!shire && !court && contains(c, ps) && A > 2900) {
     const u = b.axis,
       w = Math.min(Math.sqrt(A) * 0.31, 39),
       q = rectangle(c, u, w, w * 0.68),
@@ -1685,6 +1731,10 @@ export function develop(b, town, corridors, detail = 19, world, packLot, survey)
     }
     return true;
   });
-  if (sites?.length) surveyPlots(b, town, sites, taken, visible, clearPlot, survey, hillside && world);
+  if (sites?.length) {
+    surveyPlots(b, town, sites, taken, visible, clearPlot, survey, hillside && world);
+    if (shire) shireGardens(sites, visible);
+  }
+  if (shire && sites) shireMargins(b, sites, rightOfWay, clearPlot, visible, corridors);
   return visible;
 }

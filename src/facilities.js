@@ -1,3 +1,5 @@
+import { entranceStation } from './shire-approaches.js';
+
 // Civil aerodromes and restricted land are planned before individual farms.
 // Each host searches a fixed area. Results are independent of tile order, zoom
 // and the current camera. Nothing in this file comes from real-world sites.
@@ -247,7 +249,9 @@ function campusSites(w, t) {
         d = dist(p, t.p);
       if (d < min || d > limit - 1700) continue;
       if (t.head && dist2(p, origin) > 8500 ** 2) continue;
-      const s = hash(f.id + '/' + j, t.s),
+      const station = entranceStation(f.p, j);
+      if (station === null) continue;
+      const s = hash(f.id + '/' + station, t.s),
         dir = unit(sub(a, q));
       for (const side of [-1, 1]) {
         const u = side === 1 ? dir : sub([0, 0], dir);

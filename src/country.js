@@ -1,3 +1,5 @@
+import { isShire } from './shires.js';
+import { shireField, shireFolds, shireHedges } from './shire-gardens.js';
 import { karstIn } from './karst.js';
 import { waterscapesIn } from './waterscapes.js';
 import { canyonIn } from './canyons.js';
@@ -68,11 +70,22 @@ function fields(w, i, j) {
     if (a < r(31000, 112000) || depth > 5) {
       const m = centroid(p);
       const env = habitatAt(w, ...m);
-      if (land(w, ...m) < 0.001 || env.cultivation <= 0.012) return;
+      if (land(w, ...m) < 0.001) return;
       // Cultivation forms contiguous patches in lowland, warmer terrain.
       const threshold =
         0.44 + 0.3 * noise(w.s + 907, m[0] / 1860, m[1] / 1860) + 0.22 * noise(w.s + 908, m[0] / 547, m[1] / 547);
-      if (env.cultivation < threshold) return;
+      if (env.cultivation <= 0.012 || env.cultivation < threshold) {
+        // Grazing can occupy old grass clearings too poor for arable
+        // crops. Keep these candidates out of the farm/track survey and
+        // consume none of its shared random stream. Leave woods intact.
+        if (k < 5 && env.biome === 'grass' && env.strength < 0.057 && env.height < 870 &&
+            env.heat >= 0.33 && env.heat < 0.69 && env.wet > 0.37 && namingStyle(w, m, k) === 2) {
+          const inward = 1 - Math.min(0.079, 2.53 / Math.sqrt(a));
+          out.push(polygon(id + token + '/lea', p.map(q => lerp(m, q, inward)), { landuse: 'meadow' },
+            { surface: 'common' }));
+        }
+        return;
+      }
       const f = r(),
         profile = profiles[k];
       let use =
@@ -458,7 +471,7 @@ export function cultivatedLand(w, features, z, towns, roads, water, sites, yards
     };
     const visit = plan => {
       for (const block of plan.blocks)
-        if (block.kind !== 'meadow' && block.kind !== 'open' && block.kind !== 'grass') addMask(block, block.ps);
+        if (block.kind !== 'meadow' && block.kind !== 'open' && (block.kind !== 'grass' || block.shireGreen)) addMask(block, block.ps);
       for (const f of plan.extra || [])
         if (f.kind === 'area' && (f.surface === 'ward' || f.surface === 'districtGreen')) addMask(f);
     };
@@ -483,6 +496,12 @@ import { formationsIn } from './landforms.js';
 
 export function countryside(w, b, z, towns, roads, corridors, reserved, mode = 'map', yards, fieldBox = b) {
   const tracksOnly = mode !== 'map';
+  const villages = !tracksOnly && z >= 12 ? towns.filter(isShire) : [];
+  const edges = villages.length && z >= 16 ? new Grid(92) : null;
+  const shireFields = edges && new Set();
+  // A boundary is resolved in groups at most 55 m long. Index the
+  // tracks that could cross either end even on a very narrow crop.
+  const farmBox = edges ? pad(b, 62) : b;
   const out = [];
   const limestone = karstIn(w, pad(b, fieldReach + 3300));
   const canyons = canyonIn(w, pad(b, fieldReach + 3300));
@@ -509,7 +528,8 @@ export function countryside(w, b, z, towns, roads, corridors, reserved, mode = '
     eachCell(pad(fieldBox, 1040), 899, (i, j) => {
       const items = w.fields.get(i + '/' + j, () => fields(w, i, j));
       for (const f of items)
-        if ((!f.detail || f.detail <= z) && hits(f.box, f.surface === 'field' ? fieldBox : b) && !occupied(f.box)) {
+        if ((!f.detail || f.detail <= z) && (f.surface !== 'common' || villages.length) &&
+            hits(f.box, f.kind === 'area' ? fieldBox : b) && !occupied(f.box)) {
           const c = centroid(f.p);
           if (towns.some(t => t.t < 2 && dist2(c, t.p) < (t.metro ? 9580 : t.r * 0.47) ** 2)) continue;
           if (
@@ -517,7 +537,14 @@ export function countryside(w, b, z, towns, roads, corridors, reserved, mode = '
             (reserved?.(f.p, f.box) || inTown(c) || !clearOfCorridors(f.p, f.box, corridors))
           )
             continue;
-          out.push(f);
+          const field = villages.length && f.kind === 'area' && namingStyle(w, c, regionAt(w, c).k) === 2
+            ? shireField(f, villages, c) : f;
+          if (field !== f) {
+            if (edges) shireFields.add(f.id);
+            out.push(...shireFolds(field));
+          } else if (f.surface !== 'common' && (!edges || f.kind !== 'line' || !shireFields.has(f.id.slice(0, -6)))) {
+            out.push(f);
+          }
         }
     });
   // Isolated water bodies have their own island rings. Larger, more frequent
@@ -584,7 +611,7 @@ export function countryside(w, b, z, towns, roads, corridors, reserved, mode = '
         const along = clamp((next - d + l) / l, 0.12, 0.88);
         next = d + 800 + roll(s, 577) * 540;
         const p = lerp(a, q, along);
-        if (hits(pad(bounds([p]), fieldReach + 24), b) && !inTown(p) && habitatAt(w, ...p).cultivation > 0.42) {
+        if (hits(pad(bounds([p]), fieldReach + 24), farmBox) && !inTown(p) && habitatAt(w, ...p).cultivation > 0.42) {
           const n = normal(unit(sub(q, a)));
           for (const sign of [1, -1]) {
             const goal = add(p, n, 1180 * sign);
@@ -657,7 +684,7 @@ export function countryside(w, b, z, towns, roads, corridors, reserved, mode = '
     if (plots.test(box, f => f.id < id && f.plot && conflict(farm.plot, f.plot))) continue;
     obstacles.add(box, { id, p: reserve, box });
     if (yards) yards.push({ id, p: farm.plot.yard, box });
-    if (hits(pad(box, extendedHolding(s) ? fieldReach : 410), b)) accepted.push(farm);
+    if (hits(pad(box, extendedHolding(s) ? fieldReach : 410), farmBox)) accepted.push(farm);
   }
   if (mode !== 'plots')
     for (const farm of accepted.concat(gates)) {
@@ -668,9 +695,25 @@ export function countryside(w, b, z, towns, roads, corridors, reserved, mode = '
         if (tracks?.some(f => hits(f.box, b))) out.push(...tracks);
         continue;
       }
-      if (tracks) for (const f of tracks) if (hits(f.box, b)) out.push(f);
+      if (tracks) for (const f of tracks) {
+        if (hits(f.box, b)) out.push(f);
+        if (edges) for (let i = 1; i < f.p.length; i++) {
+          const a = f.p[i - 1], z = f.p[i], ring = rectangle(lerp(a, z, 0.5), unit(sub(z, a)), dist(a, z) + 5, 5.3);
+          edges.add(bounds(ring), ring);
+        }
+      }
       if (!farm.gate && z >= 14 && hits(farm.plot.box, b)) farmBuildings(farm, tracks, z, out);
     }
+  if (shireFields?.size) {
+    const clear = ps => {
+      const [a, z] = ps;
+      const ring = rectangle(lerp(a, z, 0.5), unit(sub(z, a)), dist(a, z) + 1.5, 1.76), box = bounds(ring);
+      return !reserved?.(ring, box) && !edges.test(box, path => ringsIntersect(ring, path)) &&
+        !obstacles.test(box, g => hits(g.box, box) && ringsIntersect(ring, g.p)) &&
+        clearOfCorridors(ring, box, corridors);
+    };
+    out.push(...shireHedges(out, towns, clear, b));
+  }
   // Reserve the entire service apron, including the run through a built-up
   // roadside frontage. Wait until all tracks have tested their own yards.
   if (mode !== 'tracks') {

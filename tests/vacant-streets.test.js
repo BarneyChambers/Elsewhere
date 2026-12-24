@@ -22,7 +22,10 @@ test('Woodcombe drops its four field cuts while keeping the last occupied block 
     link = roads.find(f => f.id === t.id + '/bqmc1nn~aa/s');
   assert.equal(through.tags.name, 'Woodview Way');
   const sections = w.query(centerBox(t.p, 6100), 13, { roadsOnly: true }).filter(f => f.source === source);
-  assert.deepEqual(sections.map(f => f.tags.maxspeed), ['50', '60', '50']);
+  // The far end of Woodview Way enters a small English village.
+  assert.deepEqual(sections.map(f => f.tags.maxspeed), ['50', '60', '30']);
+  assert.deepEqual(sections.map(f => f.tags['elsewhere:village']), [undefined, undefined, 'english']);
+  assert.equal(sections[2].tags.lane_markings, 'no');
   assert.ok(sections.every(f => f.tags.name === through.tags.name));
   assert.ok(sections.reduce((s, f) => s + length(f.p), 0) > 4700);
   for (let i = 1; i < sections.length; i++) assert.deepEqual(sections[i - 1].p.at(-1), sections[i].p[0]);

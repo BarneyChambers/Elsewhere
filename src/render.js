@@ -1,3 +1,4 @@
+import { isShire } from './shires.js';
 import { fallNames } from './falls.js';
 import { karstContours } from './karst.js';
 import { cargoStacks, cargoPalette } from './port.js';
@@ -94,6 +95,8 @@ const palette = {
   commercial: [C.commercial, C['commercial-line']],
   industrial: [C.industrial, C['industrial-line']],
   religious: ['#d0d0d0', '#aaa'],
+  village: ['#e4e8d3', '#bdc7af'],
+  pasture: ['#c4dda2', '#9ebd85'],
   school: [C.societal_amenities, '#c9b875'],
   university: ['#e2eace', '#8d9870'],
   hospital: [C.societal_amenities, '#c9b875'],
@@ -127,12 +130,14 @@ const order = [
   'grassland',
   'farmland',
   'meadow',
+  'pasture',
   'farmyard',
   'orchard',
   'vineyard',
   'wood',
   'forest',
   'residential',
+  'village',
   'retail',
   'commercial',
   'industrial',
@@ -230,6 +235,12 @@ function fillType(f) {
   if (f.site && palette[f.surface]) return f.surface;
   if (f.surface === 'districtGreen' && f.tags.natural === 'wood') return 'districtWood';
   const t = f.tags;
+  if (isShire(f)) {
+    if (t.landuse === 'religious') return 'lawn';
+    if (t.landuse === 'flowerbed') return 'flowers';
+    if (t.landuse === 'residential') return 'village';
+    if (t.meadow === 'pasture') return 'pasture';
+  }
   return t.building
     ? t.building === 'church'
       ? 'landmark'
@@ -247,6 +258,7 @@ const worshipMarkers = new Map([
   ['shinto', 'shintoist']
 ]);
 export function poiSymbol(t) {
+  if (t.man_made === 'water_well' && t.pump === 'manual') return ['water_well', C['amenity-brown']];
   if (t.amenity === 'place_of_worship') {
     return [worshipMarkers.get(t.religion) || 'place_of_worship', C['religious-icon']];
   }
@@ -775,7 +787,7 @@ export function renderMap(ctx, features, camera, opts = {}) {
       }
       if (f.surface === 'sea') sea.push(f);
       else if (t.natural === 'water' || t.building || f.landmark || layers.land !== false) group(areas, cls, f);
-      if (['park', 'hospital', 'school', 'university'].includes(cls) && t.name) labels.push(f);
+      if ((['park', 'hospital', 'school', 'university'].includes(cls) || (cls === 'grass' && isShire(f))) && t.name) labels.push(f);
       if (t.amenity === 'place_of_worship' || (t.amenity === 'parking' && z >= 16)) pois.push(f);
       if (t.water === 'lake' && t.name && z >= 14) labels.push(f);
     } else if (f.kind === 'line') {
@@ -1102,6 +1114,10 @@ export function renderMap(ctx, features, camera, opts = {}) {
     }
     if (cls === 'building' && opts.houses && layers.buildings !== false) paintHomes(opts.houses);
     paint(areas[cls], cls);
+    if (z >= 15.5 && (cls === 'building' || cls === 'landmark') && areas[cls]) {
+      for (const f of areas[cls]) if (isShire(f) && !covered(f.box) && !f.split)
+        drawShireRoofPlan(ctx, f, project, px, z);
+    }
     if (cls === 'helipad') paintLandingPads(ctx, areas[cls], project, px);
   }
   const regionalLabels = [];
@@ -1174,7 +1190,14 @@ export function renderMap(ctx, features, camera, opts = {}) {
   if (karst.length && !historicSites.length) drawKarst(ctx, karst, project, px, z);
   if (reclaimed.length) drawLowlands(ctx, reclaimed, project, px, z);
   if (hydroWorks.length) drawPowerStation(ctx, hydroWorks, project, px, z);
-  if (layers.land !== false) stroke(hedges, '#91b783', Math.max(1.1, px * 1.2));
+  if (layers.land !== false) {
+    stroke(hedges.filter(f => !f.shire && !f.parish), '#91b783', Math.max(1.1, px * 1.2));
+    const clipped = [], wall = [];
+    for (const f of hedges) if (f.shire || f.parish) (f.tags.barrier === 'hedge' ? clipped : wall).push(f);
+    stroke(clipped, '#65864e', Math.max(1.12, px * 0.81));
+    stroke(wall, '#928268', Math.max(1.05, px * 0.51));
+    if (z >= 18) stroke(wall, '#ead9b8', Math.max(0.48, px * 0.23));
+  }
   function tracks(fs) {
     if (!fs?.length || z < 8 || layers.roads === false) return;
     if (z < 12) {
@@ -1260,7 +1283,20 @@ export function renderMap(ctx, features, camera, opts = {}) {
           if (!list || !paint) continue;
           let { edge, color, w, stroke: col } = paint;
           if (casing && !edge) continue;
-          const pass = fs => stroke(fs, casing ? col : color, casing ? w : w - 2 * edge);
+          const pass = fs => {
+            const ink = casing ? col : color;
+            // At foot scale draw the measured lane between its verges.
+            // Keep all lanes of a given width in one stroke for joins.
+            if (z >= 16 && fs.some(f => isShire(f) && +f.tags.width > 0)) {
+              const byWidth = new Map();
+              for (const f of fs) {
+                const size = isShire(f) && +f.tags.width > 0 ? Math.max(3.4, f.tags.width * px + 2 * edge) : w;
+                if (!byWidth.has(size)) byWidth.set(size, []);
+                byWidth.get(size).push(f);
+              }
+              for (const [size, lanes] of byWidth) stroke(lanes, ink, casing ? size : size - 2 * edge);
+            } else stroke(fs, ink, casing ? w : w - 2 * edge);
+          };
           if (type === 'residential' && level === 'g' && turns.length) {
             ctx.beginPath();
             for (const f of turns) {
@@ -3577,6 +3613,57 @@ function drawIslands(ctx, fs, project, px, z, layers) {
     ctx.strokeText(a.text, a.x, a.y);
     ctx.fillStyle = a.role === 'visit' ? '#843924' : a.role === 'station' ? '#383568' : '#374740';
     ctx.fillText(a.text, a.x, a.y);
+  }
+  ctx.restore();
+}
+
+// Preserve the cadastral footprint. The two washes meet on the longer
+// axis of the surveyed rectangle, even if a terrace wall or a tagged
+// church entrance has introduced extra collinear points.
+function drawShireRoofPlan(ctx, f, project, px, z) {
+  const ps = f.p.filter((p, i) => segDist2(p, f.p.at(i - 1), f.p[(i + 1) % f.p.length]) > 0.004 ** 2);
+  if (ps.length !== 4 || f.holes?.length) return;
+  if (dist(ps[0], ps[1]) < dist(ps[0], ps[3])) ps.push(ps.shift());
+  const [a, b, c, d] = ps.map(project);
+  const l = lerp(a, d, 0.5), r = lerp(b, c, 0.5);
+  const tags = f.tags;
+  ctx.save();
+  const fill = (ring, color) => {
+    ctx.beginPath();
+    ctx.moveTo(...ring[0]);
+    for (let i = 1; i < ring.length; i++) ctx.lineTo(...ring[i]);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+  };
+  const lit = (l[0] - a[0]) * 0.56 + l[1] - a[1] > 0;
+  fill([a, b, c, d], tags['roof:colour']);
+  fill([a, b, r, l], lit ? '#fff1d884' : '#f5e1ce45');
+  fill([d, c, r, l], lit ? '#f5e1ce45' : '#fff1d884');
+  ctx.lineWidth = 0.71;
+  ctx.strokeStyle = '#674c37a6';
+  ctx.beginPath();
+  ctx.moveTo(...l);
+  ctx.lineTo(...r);
+  ctx.stroke();
+  if (z >= 18.1) {
+    ctx.translate(...l);
+    ctx.rotate(Math.atan2(r[1] - l[1], r[0] - l[0]));
+    if (tags.building === 'church') {
+      if (ps[1][0] < ps[0][0]) {
+        ctx.translate(dist(l, r), 0);
+        ctx.scale(-1, 1);
+      }
+      const s = Math.min(dist(a, d) * 0.68, px * 6.2);
+      ctx.fillStyle = '#d4c2a8';
+      ctx.fillRect(0.8 * px, -s / 2, s, s);
+      ctx.strokeRect(0.8 * px, -s / 2, s, s);
+      ctx.fillStyle = '#897969';
+      ctx.fillRect(1.1 * px, -s / 2 + 0.3 * px, s - 0.6 * px, s - 0.6 * px);
+    } else if (tags['roof:material'] === 'thatch') {
+      ctx.fillStyle = '#f5d495b8';
+      ctx.fillRect(0, -0.32 * px, dist(l, r), 0.64 * px);
+    }
   }
   ctx.restore();
 }

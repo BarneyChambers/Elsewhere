@@ -28,6 +28,7 @@ import {
   point,
   line
 } from './math.js';
+import { isShire, shireKey } from './shires.js';
 import { activeStreet, clearOfCorridors, corridorIndex, crossesKerb, develop, rightOfWay } from './blocks.js';
 import { land } from './terrain.js';
 import { roadWidth } from './traffic-rules.js';
@@ -829,6 +830,19 @@ function clearCorner(a, b, corridors) {
   });
   return reserved && !blocked;
 }
+// Segment indices are stable when a query spans only one side of the
+// village. Use stations along the complete lane, before cropping it.
+function shireVerge(f, village, verges, box) {
+  let first = 1, last = f.p.length - 1;
+  while (first <= last && dist(f.p[first - 1], f.p[first]) < 27) first++;
+  while (last >= first && dist(f.p[last - 1], f.p[last]) < 27) last--;
+  for (let i = first; i <= last; i++) {
+    const a = f.p[i - 1], q = f.p[i], span = dist(a, q);
+    if (span < 27 || !hits(pad(bounds([a, q]), 12), box)) continue;
+    verges.push({ f, a, q, i, village, begin: i === first, end: i === last, n: Math.max(1, Math.round(span / 56)) });
+  }
+}
+
 const fixtureShifts = [0, -4, 4, -8, 8];
 function pavementDistrict(f, towns) {
   return towns.find(t => hits(f.box, pad([t.p[0], t.p[1], t.p[0], t.p[1]], t.metro ? 28000 : t.r * 1.1)));
@@ -956,12 +970,19 @@ export function streetDetails(
     tips.push({ f, path, p, node });
     corners.set(k, tips);
   }
+  // Main road limits can split a way from its rural section. Only the
+  // mapped village length receives the fingerposts and entrance boards.
+  const villages = towns.filter(isShire);
+  for (const f of fixtures?.shireSections || []) {
+    const t = villages.find(v => v.id === f.shireGuide.village);
+    if (t && !f.tags.tunnel && !f.tags.bridge && hits(pad(f.box, 16), box)) shireVerge(f, t, verges, box);
+  }
   for (let index = 0; index < roads.length; index++) {
     const f = roads[index];
     const h = f.tags.highway;
     if (!rank[h] || !hits(pad(f.box, fixtures ? 30 : 16), box)) continue;
     if (f.tags.bridge) {
-      if (z >= 16) deckPavements(w, f, roads[index - 1], roads[index + 1], towns, out);
+      if (z >= 16 && !isShire(f)) deckPavements(w, f, roads[index - 1], roads[index + 1], towns, out);
       continue;
     }
     const survey = !f.source && f.pass;
@@ -970,7 +991,8 @@ export function streetDetails(
     const town = pavementDistrict(f, towns);
     if (!town) continue;
     const walkable = major && !f.tags.tunnel && f.tags.access !== 'private' && f.tags.foot !== 'no';
-    const sidewalks = walkable && town.t < 2 ? [] : null;
+    const shire = isShire(f);
+    const sidewalks = walkable && !shire && town.t < 2 ? [] : null;
     const continuous = sidewalks && activeStreet(f);
     if (z >= 16 && sidewalks) {
       // Explicit pavements on urban stretches only. Avoid fragments approaching
@@ -1016,12 +1038,20 @@ export function streetDetails(
       }
     }
     if (boarding) busPlatforms(w, f, towns, fixtures?.box ?? box, corridors, g => out.push(g), sidewalks);
+    if (shire) {
+      const village = villages.find(t => f.id.startsWith(t.id + '/'));
+      if (village && fixtures && z >= 18 && !f.tags.tunnel && f.tags.access !== 'private' &&
+          f.tags.foot !== 'no' && Number(f.tags.width) >= 4.9) shireVerge(f, village, verges, box);
+      continue;
+    }
     for (let i = 1; i < f.p.length; i++) {
       const a = f.p[i - 1],
         q = f.p[i],
         b = bounds([a, q]),
         l = dist(a, q);
       if (!hits(b, signalBox) || l < 1) continue;
+      if (villages.length && +f.tags.width === 5.6 &&
+          villages.some(t => segDist2(t.p, a, q) < (t.r * 1.42) ** 2)) continue;
       for (const g of grid.query(b)) {
         if (g.f === f || (!major && rank[g.f.tags.highway] < 2) || !hits(g.b, b)) continue;
         const hit = intersection(a, q, g.a, g.q);
@@ -1095,7 +1125,31 @@ export function streetDetails(
       if (['path', 'steps', 'pedestrian', 'cycleway', 'footway', 'service', 'track'].includes(f.tags.highway))
         fixtures.paths.push(f);
     const paths = vergeClearances(fixtures.paths, fixtures.box);
-    for (const { f, a, q, i, major, n } of verges) {
+    for (const { f, a, q, i, major, n, village, begin, end } of verges) {
+      if (village) {
+        const flip = f.shireGuide?.flip ?? 1;
+        for (let j = 0; j < n; j++) {
+          const mid = (j + 0.5) / n, k = lerp(a, q, mid);
+          const range = dist(k, village.p);
+          const arm = !!f.shireGuide?.destination;
+          const first = begin && j === 0, last = end && j === n - 1;
+          const finger = arm && f.shireGuide.starts && (flip > 0 ? first : last) && range > 12 && range < 58;
+          const plate = arm && f.shireGuide.ends && (flip > 0 ? last : first) && range > village.r * 0.55 && range <= village.r * 1.35;
+          if (!finger && !plate && (range > village.r * 0.74 || roll(hash(f.id, i), j) < 0.43)) continue;
+          const sign = finger || plate, side = flip * (plate || (i + j) % 2 ? -1 : 1);
+          const p = vergePoint(fixtures.corridors, f, a, q, mid, side, sign ? 0.28 : 0.42, fixtureShifts, paths, true);
+          if (!p) continue;
+          const u = unit(sub(q, a)).map(x => x * flip);
+          const kind = finger ? 'fingerpost' : plate ? 'nameboard' : 'lantern';
+          const tags = finger ? { tourism: 'information', information: 'guidepost',
+            destination: f.shireGuide.destination } :
+            plate ? { traffic_sign: 'city_limit', name: village.name } :
+            { highway: 'street_lamp', lamp_type: 'electric', height: '4.2' };
+          out.push(point(f.id + '/verge/' + i + '/' + j, p, { ...tags, [shireKey]: 'english' },
+            { detail: 18, shire: { kind, u, side: side * flip } }));
+        }
+        continue;
+      }
       for (let j = 0; j < n; j++) {
         const t = (j + 0.5) / n,
           s = j % 2 ? -1 : 1;
