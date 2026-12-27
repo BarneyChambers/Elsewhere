@@ -91,8 +91,8 @@ CI partitions the complete Node discovery set across four shards. Each produces 
 
 Use the two existing independent checkouts. Configure their association with `node tools/pair.mjs <game-path> --link` once. The [standing instructions](AGENTS.md) describe how to protect other edits.
 
-1. Update both code maps alongside any new, renamed or removed file. Stage the intended paths, run `node tools/codemap.mjs`, build with `node tools/build.mjs` and test with `node tools/check.cjs`. Keep the previous HTML for saves if the generator changes. Commit the updated [identity](src/revision.js) with the source.
-2. Run `node tools/pair.mjs --stage`. In the game, adapt the consumer code, run `pnpm guide`, `pnpm lint`, `pnpm test` and `pnpm codemap`. Commit the reviewed changes together with the `Elsewhere` gitlink. Run `pnpm atlas:check`.
+1. Update both code maps alongside any new, renamed or removed file. Stage the intended paths, run `node tools/codemap.mjs`, run focused tests with explicit files through `node tools/check.cjs`, and build with `node tools/build.mjs` for generator changes. Keep the previous HTML for saves if the generator changes. Commit the updated [identity](src/revision.js) with the source.
+2. Run `node tools/pair.mjs --stage`. In the game, adapt the consumer code, run focused tests and update `pnpm codemap`. Run `pnpm batch:check` on the frozen game release and require full CI on both PRs. Commit the reviewed changes together with the `Elsewhere` gitlink. Run `pnpm atlas:check`.
 3. In the source checkout, run `node tools/pair.mjs` and `node tools/publish-pair.mjs`. The second command rehearses both pushes. When authorised, `node tools/publish-pair.mjs --push` publishes the source first. Verify with `node tools/pair.mjs --remote`. The two remotes cannot change atomically.
 
 For a topic release, check out the same branch name in both repositories. Add `--topic` to the rehearsal, publish and remote verification commands. Publication in this mode refuses either default branch.
