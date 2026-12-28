@@ -125,6 +125,7 @@ Game rules and checks for A-REG.K02.
 Game rules and checks for A-REG.K01.integrated.
 
 - **Tests** [world depth regions.test](tests/world-depth-regions.test.js)
+- **Tests** [Generated settlements and county boundaries](tests/world-depth-reg-settlements.test.js)
 ### World depth A-REG.K01
 
 Game rules and checks for A-REG.K01.

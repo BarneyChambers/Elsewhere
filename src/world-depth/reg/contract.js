@@ -18,7 +18,9 @@
 //    compact checks zero capacity. failed, retry and rollback cover replay.
 //    Physical traversal and downstream construction remain separate checks.
 import { hash, roll } from '../../math.js';
-import { chunkSize } from '../../world.js';
+import { chunkSize, World } from '../../world.js';
+import { site, pitches } from '../../network.js';
+import { coastalPlaces } from '../../coast.js';
 
 function draw01(seed, domain, role, key) {
   return roll(hash(JSON.stringify([seed, domain, role, key])), 0);
@@ -156,6 +158,25 @@ function containsBox(rings, x, z, w, h) {
     }
   }
   return true;
+}
+
+// Preserve opaque local keys. Native place roots must identify a real
+// settlement in this county, not a distant town or a child feature.
+function localSettlement(world, id, borders) {
+  const grid = /^p([012])\/(-?\d+)\/(-?\d+)$/.exec(id);
+  let town;
+  if (grid) {
+    const t = +grid[1], i = +grid[2], j = +grid[3];
+    // One grid pitch covers both candidate jitter and the coastal shift.
+    if (Math.max(Math.abs(i), Math.abs(j)) > bound / pitches[t] + 1 ||
+        String(i) !== grid[2] || String(j) !== grid[3]) return false;
+    town = site(world, t, i, j);
+  } else if (id === 'bay' || /^cape\/\d+$/.test(id)) {
+    town = coastalPlaces(world).find(item => item.id === id);
+  } else {
+    return !/^(?:p[012]|cape|bay)\//.test(id);
+  }
+  return town?.id === id && containsBox(borders, ...town.p, 0, 0);
 }
 
 function expansionRings(borders) {
@@ -614,6 +635,10 @@ export function compileRegions(state, input, context) {
   if (!usableGround(world, reservation)) return refuse('invalid_sample', 'context.world.groundAt');
   reservation.rejectedObstructions = obstacles.rejected();
   const { cells } = reservation;
+  if (world instanceof World) {
+    const bad = input.settlements.findIndex(id => !localSettlement(world, id, input.borders));
+    if (bad !== -1) return refuse('invalid_settlement', 'input.settlements[' + bad + ']');
+  }
   const settlements = [...input.settlements].sort();
   const allocation = allocate(world, sampler, cells, seed);
   if (invalidSample) return refuse('invalid_sample', 'context.coastalCeiling');
