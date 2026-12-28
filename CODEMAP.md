@@ -112,6 +112,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-REG.K01.integrated
+
+Game rules and checks for A-REG.K01.integrated.
+
+- **Tests** [world depth regions.test](tests/world-depth-regions.test.js)
 ### World depth A-REG.K01
 
 Game rules and checks for A-REG.K01.
