@@ -106,6 +106,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-SEED.04
+
+Game rules and checks for A-SEED.04.
+
+- **Source** [resolve](src/world-depth/resolve.js)
 ### World depth A-ID.A06
 
 Game rules and checks for A-ID.A06.
