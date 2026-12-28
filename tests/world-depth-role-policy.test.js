@@ -6,6 +6,7 @@ import { eligibleResolveRole } from '../src/world-depth/id/owner/eligible.js';
 import { evaluateResolveRole } from '../src/world-depth/id/owner/evaluate.js';
 import { commitResolveRole } from '../src/world-depth/id/owner/commit.js';
 import { refuseResolveRole } from '../src/world-depth/id/owner/refuse.js';
+import { resumeResolveRole } from '../src/world-depth/id/owner/resume.js';
 import { orderResolveRole } from '../src/world-depth/id/owner/order.js';
 import { limitsResolveRole } from '../src/world-depth/id/owner/limits.js';
 
@@ -234,6 +235,54 @@ for (const [index, seed] of ['0', '00'].entries()) {
         assert.deepEqual(bad.events, []);
       }
       assert.deepEqual(check({}), valid);
+    }
+  });
+}
+
+for (const [index, seed] of ['0', '00'].entries()) {
+  test('role checkpoints rebuild the index from saved rows on ' + JSON.stringify(seed), async () => {
+    const world = new World(seed, { cacheScale: 0.08 });
+    for (const role of [alias, terminal]) {
+      const { state, input, context } = requests(index).eligible;
+      input.role = role;
+      const original = copy({ state, input, context });
+      let calls = 0;
+      function lookup(plan, requested) {
+        calls++;
+        assert.equal(requested, role);
+        return { ...plan.bindings.find(b => b.role === terminal), role };
+      }
+      const checkpoint = resumeResolveRole.checkpoint(state, input, { ...context, lookup, world });
+      assert.equal(checkpoint.result.ok, true);
+      assert.equal(checkpoint.snapshot.committedVersion, state.revision);
+      assert.deepEqual({ state, input, context }, original);
+      const saved = await saveWorld(world, { progress: checkpoint.snapshot });
+      const restored = await restoreWorld(saved, { cacheScale: 0.08 });
+      const { progress } = restored;
+      assert.deepEqual(progress, checkpoint.snapshot);
+      const live = {
+        ...progress.context, savedPair: progress.context.pair, pair: copy(context.pair),
+        committedVersion: progress.committedVersion, world: restored.world, lookup
+      };
+      const result = resumeResolveRole(progress.state, progress.input, live);
+      assert.deepEqual(result, checkpoint.result);
+      assert.notEqual(result.receipt.index, checkpoint.result.receipt.index);
+      assert.equal(result.receipt.index[alias], result.receipt.index[terminal]);
+      assert.equal(calls, 2);
+      for (const key of ['game', 'atlas', 'pin', 'generator', 'committedVersion']) {
+        const patch = key === 'committedVersion'
+          ? { committedVersion: state.revision - 1 }
+          : { savedPair: { ...live.savedPair, [key]: 'other' } };
+        const denied = resumeResolveRole.checkpoint(progress.state, progress.input, { ...live, ...patch });
+        assert.equal(denied.snapshot, null);
+        assert.equal(denied.result.next, progress.state);
+        assert.deepEqual(denied.result, {
+          ok: false, next: progress.state, reason: 'version_conflict', events: [],
+          receipt: { field: key === 'committedVersion' ? 'context.committedVersion' : 'context.savedPair' }
+        });
+      }
+      assert.equal(calls, 2);
+      assert.equal(await saveWorld(restored.world, { progress }), saved);
     }
   });
 }
