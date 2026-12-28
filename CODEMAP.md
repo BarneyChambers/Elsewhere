@@ -103,6 +103,12 @@ The interactive map is built in the game checkout by [the paired indexer](https:
 
 Each file has one home below. A link to a folder includes its supporting files. Open the offline code map to search individual paths, definitions and test names.
 
+
+### World depth A-ID.A04
+
+Game rules and checks for A-ID.A04.
+
+- **Source** [evaluate](src/world-depth/id/owner/evaluate.js)
 ### Terra Omnia
 
 Follow the lithosphere through the local terrain, view the surveyed sections and verify evidence for a source term.
