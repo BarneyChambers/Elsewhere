@@ -10,9 +10,29 @@ import { resumeResolveRole } from '../src/world-depth/id/owner/resume.js';
 import { orderResolveRole } from '../src/world-depth/id/owner/order.js';
 import { limitsResolveRole } from '../src/world-depth/id/owner/limits.js';
 
-const { records } = JSON.parse(readFileSync(new URL('../src/world-depth/id/examples.json', import.meta.url)));
+const { records: retained } = JSON.parse(readFileSync(new URL('../src/world-depth/id/examples.json', import.meta.url)));
 const copy = value => JSON.parse(JSON.stringify(value));
 const alias = 'T010-0001', terminal = 'T011-0001';
+
+// Preserve the original v1 exchange. Build independent active requests
+// from its observed placements and every generator-dependent tuple.
+const records = retained.map(source => {
+  const { state, input, context, expected } = copy(source);
+  const { pair, plan } = context;
+  assert.deepEqual(JSON.parse(plan.key), [pair.generator, plan.seed, 'world', 1]);
+  const key = JSON.stringify([GENERATOR_ID, plan.seed, 'world', 1]);
+  const { receipt } = expected;
+  for (const row of plan.bindings) if (!row.aliasOf) {
+    assert.equal(row.id, JSON.stringify([plan.key, 'entity', row.role, row.slot]));
+    row.id = JSON.stringify([key, 'entity', row.role, row.slot]);
+  }
+  pair.generator = GENERATOR_ID;
+  plan.key = state.planKey = input.planKey = receipt.planKey = key;
+  input.entity = receipt.entity = plan.bindings.find(row => row.role === receipt.canonicalRole).id;
+  receipt.progressKey = JSON.stringify([key, 'progress', input.role, input.slot]);
+  expected.canonicalProgress = JSON.stringify([key, 'progress', receipt.canonicalRole, input.slot]);
+  return { state, input, context, expected };
+});
 
 // Start from the published exchange. Eligibility uses tuple IDs and, on the
 // first seed, a competing foreign binding. The refusal case has local IDs.
@@ -132,6 +152,11 @@ for (const [index, seed] of ['0', '00'].entries()) {
   test('role selection and refusal preserve the saved world ' + JSON.stringify(seed), async () => {
     const world = new World(seed, { cacheScale: 0.08 });
     const progress = requests(index);
+    if (retained[index].context.pair.generator !== GENERATOR_ID) {
+      const prior = retained[index];
+      exercise(eligibleResolveRole, world, prior,
+        { ok: false, reason: 'version_conflict', receipt: { field: 'context.pair' } });
+    }
     const saved = await saveWorld(world, { progress });
     const original = resolveBoth(world, progress, index, false);
     checkPolicy(world, progress, index);

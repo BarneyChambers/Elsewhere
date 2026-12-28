@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { fromSeedToken } from '../src/world-depth/seed.js';
 import {
   World, VERSION, GENERATOR_ID, chunkSize, saveWorld, readWorldSave, restoreWorld
 } from '../src/index.js';
@@ -119,4 +120,59 @@ test('lose a calculated chunk before publishing and retry from the same private 
     assert.equal(effects, 1);
     assert.deepEqual((await readWorldSave(backup)).progress, previous);
   }
+});
+
+test('new chunks preserve isolated units, stage and indices across a fresh cache', async () => {
+  const addresses = new Set();
+  for (const seed of [cp15, 'pair-\udc00-A', control, 'pair-\\ud800-A']) {
+    for (const lakeStage of ['low', 'current', 'high']) {
+      const source = new World(seed, { lakeStage, cacheScale: 0.08 });
+      const saved = await saveWorld(source, { progress: { planKey: key(seed) } });
+      const { world, progress } = await restoreWorld(saved, { cacheScale: 0.08 });
+      assert.equal(progress.planKey, key(seed));
+      // Observe address construction before doing expensive geometry work.
+      const calls = [];
+      world.query = (bounds, zoom) => { calls.push({ bounds, zoom }); return []; };
+      assert.throws(() => world.chunk(-2, 3, 16, 'other'), TypeError);
+      assert.throws(() => world.chunk(-2, 3, NaN), TypeError);
+      assert.deepEqual(calls, []);
+      const current = world.chunk(-2, 3, 16);
+      const parts = current.id.split('/');
+      assert.deepEqual(parts, ['ew1', GENERATOR_ID, parts[2], '16', '-2', '3', lakeStage]);
+      assert.deepEqual(units(fromSeedToken(parts[2])), units(seed));
+      assert.equal(addresses.has(current.id), false);
+      addresses.add(current.id);
+      assert.notEqual(world.chunk(-2, 3, 15).id, current.id);
+      assert.notEqual(world.chunk(-2, 4, 16).id, current.id);
+      assert.notEqual(world.chunk(-3, 3, 16).id, current.id);
+      if (seed === cp15 || seed === 'pair-\udc00-A') {
+        assert.throws(() => world.chunk(-2, 3, 16, VERSION), URIError);
+        assert.equal(calls.length, 4);
+      } else {
+        const old = world.chunk(-2, 3, 16, VERSION);
+        const suffix = lakeStage === 'current' ? '' : '/' + lakeStage;
+        assert.equal(old.id, [VERSION, encodeURIComponent(seed), 16, -2, 3].join('/') + suffix);
+        assert.notEqual(old.id, current.id);
+        assert.deepEqual(old.bounds, current.bounds);
+      }
+    }
+  }
+  assert.equal(addresses.size, 12);
+});
+
+test('a real CP15 chunk can be recreated alongside an unchanged legacy cache entry', async () => {
+  const prior = new World(control, { cacheScale: 0.08 }).chunk(0, 0, 16, VERSION);
+  const before = JSON.stringify(prior);
+  const cache = new Map([[prior.id, prior]]);
+  const world = new World(cp15, { cacheScale: 0.08 });
+  const save = await saveWorld(world);
+  const first = world.chunk(0, 0, 16);
+  assert.ok(first.features.length);
+  assert.equal(cache.has(first.id), false);
+  const reopened = await restoreWorld(save, { cacheScale: 0.08 });
+  const retry = reopened.world.chunk(0, 0, 16);
+  assert.deepEqual(retry, first);
+  cache.set(retry.id, retry);
+  assert.equal(cache.size, 2);
+  assert.equal(JSON.stringify(cache.get(prior.id)), before);
 });
