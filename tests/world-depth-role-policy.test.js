@@ -6,6 +6,8 @@ import { eligibleResolveRole } from '../src/world-depth/id/owner/eligible.js';
 import { evaluateResolveRole } from '../src/world-depth/id/owner/evaluate.js';
 import { commitResolveRole } from '../src/world-depth/id/owner/commit.js';
 import { refuseResolveRole } from '../src/world-depth/id/owner/refuse.js';
+import { orderResolveRole } from '../src/world-depth/id/owner/order.js';
+import { limitsResolveRole } from '../src/world-depth/id/owner/limits.js';
 
 const { records } = JSON.parse(readFileSync(new URL('../src/world-depth/id/examples.json', import.meta.url)));
 const copy = value => JSON.parse(JSON.stringify(value));
@@ -185,4 +187,53 @@ function verifyPublication(world, request, expected) {
   assert.equal(lookups, 2);
   assert.deepEqual(publish(), result);
   assert.deepEqual(request, original);
+}
+
+for (const [index, seed] of ['0', '00'].entries()) {
+  test('aliases resolve in stable order at both integer boundaries on ' + JSON.stringify(seed), () => {
+    const world = new World(seed, { cacheScale: 0.08 });
+    const { eligible, refusal } = requests(index);
+    const before = copy(eligible);
+    const resolve = (plan, role) => {
+      const row = plan.bindings.find(b => b.role === role);
+      return { ...plan.bindings.find(b => b.role === (row.aliasOf ?? role)), role };
+    };
+    const trace = [];
+    const lookup = (plan, role) => {
+      trace.push(plan.bindings.map(b => b.role));
+      return resolve(plan, role);
+    };
+    const order = ({ state, input, context }) => orderResolveRole(state, input, { ...context, world, lookup });
+    const first = order(eligible);
+    assert.equal(first.ok, true, first.reason);
+    const reversed = copy(eligible);
+    reversed.context.plan.bindings.reverse();
+    assert.deepEqual(order(reversed), first);
+    assert.deepEqual(trace, [[alias, terminal], [alias, terminal]]);
+    const ranked = copy(reversed);
+    ranked.context.plan.bindings.find(b => b.role === terminal && !b.planKey).priority = 4;
+    assert.deepEqual(order(ranked), first);
+    assert.deepEqual(trace.at(-1), [terminal, alias]);
+    assert.deepEqual(eligible, before);
+    for (const [level, slot] of [[-32768, 0], [32767, 65535]]) {
+      const { state, input, context } = copy(refusal);
+      input.level = context.plan.bindings[1].level = level;
+      input.slot = context.plan.bindings[0].slot = slot;
+      const check = values => limitsResolveRole(state, { ...input, ...values }, { ...context, world, lookup: resolve });
+      const valid = check({});
+      assert.equal(valid.ok, true, valid.reason);
+      assert.equal(valid.receipt.level, level);
+      assert.equal(valid.receipt.slot, slot);
+      assert.equal(valid.next, state);
+      for (const [name, value] of [['level', -32769], ['level', 32768], ['level', 0.5],
+        ['slot', -1], ['slot', 65536], ['slot', '1']]) {
+        const bad = check({ [name]: value });
+        assert.equal(bad.reason, 'invalid_' + name);
+        assert.equal(bad.receipt.field, 'input.' + name);
+        assert.equal(bad.next, state);
+        assert.deepEqual(bad.events, []);
+      }
+      assert.deepEqual(check({}), valid);
+    }
+  });
 }
