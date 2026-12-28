@@ -1,0 +1,237 @@
+{
+  "schema": 1,
+  "requestSchema": "7f59e4daed21500e4b1e2ea5790d37d4f85ecee6e8e94a96f3c369a7be57aced",
+  "scope": "local-focused",
+  "runner": "7d3e3421b1b0da5d0f4f14fbd2c84f030bc094b31abaa4d5cb68762c197c9701",
+  "policy": "Use only the named byte-exact closures and runner. Require a matching pair, frozen tools and environment. A new, removed, opaque or changed input requires independent review before any reuse.",
+  "allowedBuiltins": [
+    "node:assert/strict",
+    "node:test"
+  ],
+  "externalFixtures": [],
+  "inputs": {
+    "atlas/src/revision.js": {
+      "type": "file",
+      "bytes": 173,
+      "sha256": "bcb67d596716fc6da068ef34aef24428380e85b3dfeb042765470b163f3abad8"
+    },
+    "atlas/src/world-contract.js": {
+      "type": "file",
+      "bytes": 738,
+      "sha256": "6da9823a1162ca56cf9ec9e9c9f2a83ffa63256d989cce8252801b78dd413152"
+    },
+    "atlas/tests/world-contract.test.js": {
+      "type": "file",
+      "bytes": 1002,
+      "sha256": "b0d62ffdba54c881bf8eeae1f7d4a87ad9a26916870869cf19b7ae0393182999"
+    },
+    "atlas/src/math.js": {
+      "type": "file",
+      "bytes": 9878,
+      "sha256": "158700cb8119edac2a95cbfe100bd001c7058be39aa26feb319a5f2cdb7e0962"
+    },
+    "game/src/boats/catalogue.js": {
+      "type": "file",
+      "bytes": 9398,
+      "sha256": "bf9c8e173ab61e0598f3ea369d028bf24e9dd678a635d327d74cbd625a10bece"
+    },
+    "game/src/boats/equipment.js": {
+      "type": "file",
+      "bytes": 4081,
+      "sha256": "95c4187ff0c133f2144db7e5adacbfa09f92dfa55026e967768db3751aedfbd4"
+    },
+    "game/src/boats/plan.js": {
+      "type": "file",
+      "bytes": 6460,
+      "sha256": "726ffe153e2905bd36d0ca353ace4f9b9f70763eb811c59ef6c0cde7831c93bb"
+    },
+    "game/src/boats/rig.js": {
+      "type": "file",
+      "bytes": 1110,
+      "sha256": "9493aa198b5c9a49705fe567a2babb913b1f09c5ec5a9ee5af5346558cc9623c"
+    },
+    "game/tests/boat-catalogue.test.mjs": {
+      "type": "file",
+      "bytes": 4293,
+      "sha256": "e53404f7d757ed998863b1cb2afdaecbf371a9ea187f8ff9af4125e7e3189b7d"
+    },
+    "game/tests/endurance.test.mjs": {
+      "type": "file",
+      "bytes": 1843,
+      "sha256": "bd45257e7e04f3ac3bcbcdd9e0fd04650937f62ef3837b135dfa3bbf99381e3f"
+    },
+    "game/tools/endurance.mjs": {
+      "type": "file",
+      "bytes": 2432,
+      "sha256": "7e4b81172e07ddfc283277a61360ebca279dfcc5e8ed1a1b8618b40a51263de6"
+    },
+    "game/tests/lighting-replay.test.mjs": {
+      "type": "file",
+      "bytes": 782,
+      "sha256": "27ced8b585851299c253ae2efc7bb0e46823328b155d9fd971d07c66eca5eec4"
+    },
+    "game/tools/production/light-compare.js": {
+      "type": "file",
+      "bytes": 1054,
+      "sha256": "5182dad9795baae061ea5bb5f557668271c984786a444cc5ac175aa0e01bb442"
+    },
+    "game/src/sector-packet.js": {
+      "type": "file",
+      "bytes": 4609,
+      "sha256": "de662a68a4240c24f0dd2d6866a7f175b5b7a32b8ed27e79805d9daf58e2730a"
+    },
+    "game/tests/sector-packet.test.mjs": {
+      "type": "file",
+      "bytes": 4884,
+      "sha256": "f0b70eb04cbe5fe87da9b8bbe442f4d20f9f8f9aab9702acbcda6663a49f18a3"
+    },
+    "game/tests/visual-metrics.test.mjs": {
+      "type": "file",
+      "bytes": 1650,
+      "sha256": "470311be0f5d3e578a2321625990e42a9e7968163540fb2f3c12fa2cbf8837eb"
+    },
+    "game/tools/visual-metrics.mjs": {
+      "type": "file",
+      "bytes": 2077,
+      "sha256": "a8f4324e3ce4520af4d93471847dac08daf866d0dc55ed325c02793f56f5fb5d"
+    }
+  },
+  "cases": {
+    "atlas/tests/world-contract.test.js": {
+      "chains": {
+        "atlas/tests/world-contract.test.js": [
+          "atlas/tests/world-contract.test.js"
+        ],
+        "atlas/src/revision.js": [
+          "atlas/tests/world-contract.test.js",
+          "atlas/src/revision.js"
+        ],
+        "atlas/src/world-contract.js": [
+          "atlas/tests/world-contract.test.js",
+          "atlas/src/world-contract.js"
+        ]
+      },
+      "expected": [
+        "network worlds use a specific atlas, generation parameters and centred sectors"
+      ],
+      "reviewer": "closure-review-063edbcb1fa520dc",
+      "order": "exact",
+      "split": "indivisible"
+    },
+    "game/tests/boat-catalogue.test.mjs": {
+      "chains": {
+        "game/tests/boat-catalogue.test.mjs": [
+          "game/tests/boat-catalogue.test.mjs"
+        ],
+        "game/src/boats/catalogue.js": [
+          "game/tests/boat-catalogue.test.mjs",
+          "game/src/boats/catalogue.js"
+        ],
+        "game/src/boats/plan.js": [
+          "game/tests/boat-catalogue.test.mjs",
+          "game/src/boats/plan.js"
+        ],
+        "game/src/boats/rig.js": [
+          "game/tests/boat-catalogue.test.mjs",
+          "game/src/boats/rig.js"
+        ],
+        "atlas/src/math.js": [
+          "game/tests/boat-catalogue.test.mjs",
+          "game/src/boats/catalogue.js",
+          "atlas/src/math.js"
+        ],
+        "game/src/boats/equipment.js": [
+          "game/tests/boat-catalogue.test.mjs",
+          "game/src/boats/plan.js",
+          "game/src/boats/equipment.js"
+        ]
+      },
+      "expected": [
+        "saved designs have stable order codes with no truncation or coercion",
+        "boats filter by exact berth dimensions, site, water and rarity",
+        "paint can be changed without moving a passenger, refitting the deck or moving the hull",
+        "every hull has a convex footprint, accessible pilot and seated passengers"
+      ],
+      "reviewer": "closure-review-063edbcb1fa520dc",
+      "order": "exact",
+      "split": "indivisible"
+    },
+    "game/tests/endurance.test.mjs": {
+      "chains": {
+        "game/tests/endurance.test.mjs": [
+          "game/tests/endurance.test.mjs"
+        ],
+        "game/tools/endurance.mjs": [
+          "game/tests/endurance.test.mjs",
+          "game/tools/endurance.mjs"
+        ]
+      },
+      "expected": [
+        "the session clock separates long frames across play, backup and menu phases",
+        "the endurance report separates a rehearsal from an eight-hour trial and retains bad exits"
+      ],
+      "reviewer": "closure-review-063edbcb1fa520dc",
+      "order": "exact",
+      "split": "indivisible"
+    },
+    "game/tests/lighting-replay.test.mjs": {
+      "chains": {
+        "game/tests/lighting-replay.test.mjs": [
+          "game/tests/lighting-replay.test.mjs"
+        ],
+        "game/tools/production/light-compare.js": [
+          "game/tests/lighting-replay.test.mjs",
+          "game/tools/production/light-compare.js"
+        ]
+      },
+      "expected": [
+        "the indoor light check separates camera flicker from a missing shadow caster"
+      ],
+      "reviewer": "closure-review-063edbcb1fa520dc",
+      "order": "exact",
+      "split": "indivisible"
+    },
+    "game/tests/sector-packet.test.mjs": {
+      "chains": {
+        "game/tests/sector-packet.test.mjs": [
+          "game/tests/sector-packet.test.mjs"
+        ],
+        "game/src/sector-packet.js": [
+          "game/tests/sector-packet.test.mjs",
+          "game/src/sector-packet.js"
+        ]
+      },
+      "expected": [
+        "compact sector obstacles retain exact coordinates, side order and shared low-object shapes",
+        "doors and extended, tagged or incomplete walls keep their original object graph",
+        "sparse and unmodified packets need no additional transfer",
+        "truncated, miscounted and partially transferred obstacle groups fail before integration",
+        "anonymous low props pack without turning adjoining walls into obstacles",
+        "worker transfers pane coordinates once, preserving shared floor and collision arrays"
+      ],
+      "reviewer": "closure-review-063edbcb1fa520dc",
+      "order": "exact",
+      "split": "indivisible"
+    },
+    "game/tests/visual-metrics.test.mjs": {
+      "chains": {
+        "game/tests/visual-metrics.test.mjs": [
+          "game/tests/visual-metrics.test.mjs"
+        ],
+        "game/tools/visual-metrics.mjs": [
+          "game/tests/visual-metrics.test.mjs",
+          "game/tools/visual-metrics.mjs"
+        ]
+      },
+      "expected": [
+        "a moved prop and a missing effect both fail within their region despite unchanged surroundings",
+        "a flat patch with fine stippling fails the independent local contrast check",
+        "a missing or malformed sample cannot silently pass"
+      ],
+      "reviewer": "closure-review-063edbcb1fa520dc",
+      "order": "exact",
+      "split": "indivisible"
+    }
+  },
+  "caseCount": 17
+}
