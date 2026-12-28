@@ -104,6 +104,12 @@ The interactive map is built in the game checkout by [the paired indexer](https:
 Each file has one home below. A link to a folder includes its supporting files. Open the offline code map to search individual paths, definitions and test names.
 
 
+
+### World depth A-ID.A06
+
+Game rules and checks for A-ID.A06.
+
+- **Source** [commit](src/world-depth/id/owner/commit.js)
 ### World depth A-ID.A03
 
 Game rules and checks for A-ID.A03.
