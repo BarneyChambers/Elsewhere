@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { World, GENERATOR_ID, saveWorld, restoreWorld } from '../src/index.js';
+import { resolveRole as lookupPlacement } from '../src/world-depth/resolve.js';
+import { resolveRole } from '../src/world-depth/id/contract.js';
 import { eligibleResolveRole } from '../src/world-depth/id/owner/eligible.js';
 import { evaluateResolveRole } from '../src/world-depth/id/owner/evaluate.js';
 import { commitResolveRole } from '../src/world-depth/id/owner/commit.js';
@@ -308,6 +310,67 @@ for (const [index, seed] of ['0', '00'].entries()) {
       }
       assert.equal(calls, 2);
       assert.equal(await saveWorld(restored.world, { progress }), saved);
+    }
+  });
+}
+
+for (const [index, seed] of ['0', '00'].entries()) {
+  test('aliases inherit the canonical source before lookup on ' + JSON.stringify(seed), async () => {
+    const local = requests(index).eligible;
+    const { input, context: { plan } } = local;
+    plan.bindings = plan.bindings.slice(0, 2);
+    const [first, second] = plan.bindings;
+    const source = 'official/' + seed;
+    second.source = input.source = source;
+    first.aliasOf = 'transfer';
+    plan.bindings.push({ role: 'transfer', aliasOf: terminal, slot: 4 });
+    const saved = await saveWorld(new World(seed), { progress: local });
+    const { progress } = await restoreWorld(saved);
+    for (const sample of [local, progress]) {
+      const { state, input, context } = copy(sample);
+      const request = copy(sample);
+      const aliasRow = context.plan.bindings[0];
+      let calls = 0;
+      function lookup(plan, role) {
+        calls++;
+        return lookupPlacement(plan, role);
+      }
+      const select = (query, ctx = context) => resolveRole(state, query, { ...ctx, lookup });
+      const result = select(input);
+      assert.equal(result.ok, true);
+      assert.equal(result.receipt.source, source);
+      const direct = select({ ...input, role: terminal });
+      assert.equal(direct.receipt.source, source);
+      assert.deepEqual(direct.receipt.at, result.receipt.at);
+      assert.notEqual(direct.receipt.progressKey, result.receipt.progressKey);
+      const omitted = copy(input);
+      delete omitted.source;
+      assert.deepEqual(select(omitted), result);
+      assert.equal(calls, 3);
+      const changed = select({ ...input, source: 'other/' + seed });
+      assert.equal(changed.reason, 'binding_conflict');
+      assert.equal(changed.receipt.field, 'input.source');
+      assert.equal(changed.next, state);
+      assert.deepEqual(changed.events, []);
+      for (const position of [0, 2]) {
+        const conflict = copy(context);
+        conflict.plan.bindings[position].source = 'other/' + seed;
+        assert.throws(() => lookupPlacement(conflict.plan, alias), { code: 'duplicate_binding', field: 'source' });
+        const denied = select(input, conflict);
+        assert.equal(denied.reason, 'duplicate_binding');
+        assert.match(denied.receipt.field, /[.]source$/);
+        assert.equal(denied.next, state);
+        assert.deepEqual(denied.events, []);
+      }
+      assert.equal(calls, 3);
+      assert.deepEqual({ state, input, context }, request);
+      const bad = resolveRole(state, input, { ...context, lookup: (plan, role) =>
+        ({ ...lookupPlacement(plan, role), source: 'other/' + seed }) });
+      assert.equal(bad.reason, 'binding_conflict');
+      assert.equal(bad.receipt.field, 'context.lookup');
+      aliasRow.source = source;
+      context.plan.bindings.reverse();
+      assert.deepEqual(select(input), result);
     }
   });
 }

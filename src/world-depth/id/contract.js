@@ -12,7 +12,8 @@
  * pure atlas lookup from resolve.js. Each canonical binding carries its ID,
  * role, siteId, slot, level and at:[x,y,z] in metres with positive y up.
  * A binding with aliasOf inherits its target's placement, but owns its own
- * progress key. Validate the entire manifest before returning any result.
+ * progress key. A supplied source must agree with the canonical row.
+ * An omitted source inherits that row's source, if present. Validate the entire manifest before returning any result.
  * This is an inspection. The caller retains its state and its prior receipt.
  */
 const id = value => typeof value === 'string' && value.length > 0;
@@ -73,7 +74,7 @@ function buildIndex(plan, fail) {
     for (const alias of chain) {
       const row = index[alias];
       const field = 'context.plan.bindings.' + alias;
-      for (const key of ['id', 'siteId', 'level']) {
+      for (const key of ['id', 'siteId', 'level', 'source']) {
         if (own(row, key) && row[key] !== canonical[key]) return fail('duplicate_binding', field + '.' + key);
       }
       if (own(row, 'at') && !samePoint(row.at, canonical.at)) return fail('duplicate_binding', field + '.at');
@@ -120,7 +121,7 @@ export function resolveRole(state, input, context) {
   if (binding.id !== input.entity) return fail('binding_conflict', 'input.entity');
   if (binding.level !== input.level) return fail('binding_conflict', 'input.level');
   if (requested.slot !== input.slot) return fail('binding_conflict', 'input.slot');
-  if (own(requested, 'source') && input.source !== requested.source)
+  if (own(input, 'source') && (!own(binding, 'source') || input.source !== binding.source))
     return fail('binding_conflict', 'input.source');
   // Success always requires the pure atlas lookup. The index only validates
   // the supplied manifest and checks the answer. It cannot stand in for it.
@@ -134,12 +135,14 @@ export function resolveRole(state, input, context) {
   }
   if (!actual) return fail('missing_required_role', 'input.role');
   if (actual.role !== input.role || actual.id !== binding.id || actual.siteId !== binding.siteId ||
-      actual.level !== binding.level || !samePoint(actual.at, binding.at))
+      actual.level !== binding.level || !samePoint(actual.at, binding.at) ||
+      own(actual, 'source') !== own(binding, 'source') ||
+      (own(binding, 'source') && actual.source !== binding.source))
     return fail('binding_conflict', 'context.lookup');
   const receipt = Object.freeze({
     planKey: key, schema: input.schema, role: input.role, canonicalRole: binding.role,
     entity: actual.id, siteId: actual.siteId, at: Object.freeze(actual.at.slice()),
-    level: actual.level, slot: requested.slot, ...(own(input, 'source') ? { source: input.source } : {}),
+    level: actual.level, slot: requested.slot, ...(own(binding, 'source') ? { source: binding.source } : {}),
     progressKey: JSON.stringify([key, 'progress', input.role, input.slot])
   });
   return { ok: true, next: state, events: [], reason: null, receipt };
