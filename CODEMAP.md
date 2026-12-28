@@ -106,6 +106,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-ID.A09
+
+Game rules and checks for A-ID.A09.
+
+- **Source** [resume](src/world-depth/id/owner/resume.js)
 ### World depth A-ID.A06
 
 Game rules and checks for A-ID.A06.
