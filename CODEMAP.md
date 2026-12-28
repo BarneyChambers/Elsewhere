@@ -315,6 +315,14 @@ Start the viewer, send work to its worker and reconstruct partial frames. Render
 - **Tools** [extract-style.py](tools/extract-style.py) · [subset-fonts.py](tools/subset-fonts.py)
 - **Docs** [Performance.md](docs/Performance.md)
 
+### Human appearance
+
+Generate an adult resident by seed, edit their features and reproduce the result on a client or server. Character recipes have a separate version from geography.
+
+- **Source** [appearance codes](characters/appearance.js) · [channel definitions and validation](characters/channels.js) · [MPFB2 control table](characters/modifiers.js) · [population and family resemblance](characters/population.js)
+- **Tests** [appearance codes, malformed input and resident generation](tests/appearance.test.js)
+- **Docs** [appearance contract](docs/Appearance.md)
+
 ### Saves and exports
 
 Check the identity of the generator before restoring a world. Clip a district, project to geographic coordinates and serialise features for map tools.
