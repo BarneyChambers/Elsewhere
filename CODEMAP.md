@@ -131,7 +131,7 @@ Follow a branch back to the river, sample a flood band, or compare a fjord sound
 
 Start with the public exports and World. Query features in east and south metres, intersect rings and bounds, and compare results across scales.
 
-- **Source** [index](src/index.js) · [world](src/world.js) · [math](src/math.js) · [geometry](src/geometry.js) · [named decisions](src/world-depth/random.js)
+- **Source** [index](src/index.js) · [world](src/world.js) · [math](src/math.js) · [geometry](src/geometry.js) · [named decisions and stable ranking](src/world-depth/random.js)
 - **Tests** [world](tests/world.test.js) · [geometry.py](tests/geometry.py) · [atlas-cache](tests/atlas-cache.test.js)
 - **Docs** [Geography feature map](docs/Feature-map.md)
 
