@@ -113,6 +113,13 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-REG.K02
+
+Game rules and checks for A-REG.K02.
+
+- **Source** [examples](src/world-depth/reg/examples.json)
+- **Tests** [world depth reg contract.test](tests/world-depth-reg-contract.test.js)
 ### World depth A-REG.K01.integrated
 
 Game rules and checks for A-REG.K01.integrated.
