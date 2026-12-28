@@ -131,7 +131,7 @@ Follow a branch back to the river, sample a flood band, or compare a fjord sound
 
 Start with the public exports and World. Query features in east and south metres, intersect rings and bounds, and compare results across scales.
 
-- **Source** [index](src/index.js) · [world](src/world.js) · [math](src/math.js) · [geometry](src/geometry.js)
+- **Source** [index](src/index.js) · [world](src/world.js) · [math](src/math.js) · [exact UTF-16 seed token](src/world-depth/seed.js) · [geometry](src/geometry.js)
 - **Tests** [world](tests/world.test.js) · [geometry.py](tests/geometry.py) · [atlas-cache](tests/atlas-cache.test.js)
 - **Docs** [Geography feature map](docs/Feature-map.md)
 
@@ -329,7 +329,7 @@ Check the identity of the generator before restoring a world. Clip a district, p
 
 - **Source** [route profiles](src/routing.js) · [saves](src/saves.js) · [revision](src/revision.js) · [export](src/export.js) · [multiplayer identity and sectors](src/world-contract.js) · [world role contract](src/world-depth/id/contract.js) · [world role examples](src/world-depth/id/examples.json) · [world role schema](src/world-depth/id/owner/schema.js)
 - **Tests** [world role exchange](tests/world-depth-id-contract.test.js)
-- **Tests** [world contract](tests/world-contract.test.js)
+- **Tests** [world contract](tests/world-contract.test.js) · [exact seed address regression](tests/world-depth-seed-token.test.js)
 - **Tests** [exports](tests/exports.test.js) · [district turns](tests/district-streets.test.js) · [saves](tests/saves.test.js) · [view links](tests/view-link.test.js) · [world-files.cjs](tests/world-files.cjs)
 - **Tools** [Acorn parser](tools/acorn.mjs) · [Acorn licence](tools/acorn.LICENSE) · [identity](tools/identity.mjs) · [artifact](tools/artifact.mjs) · [offline notices](tools/notices.mjs) · [export](tools/export.mjs) · [district survey](tools/district-survey.mjs) · [independent reader](tools/district-check.py) · [feature-inventory](tools/feature-inventory.mjs) · [turn-xml.py](tools/turn-xml.py) · [carto/Dockerfile](carto/Dockerfile) · [carto/draw.mjs](carto/draw.mjs) · [carto/mapnik_render.py](carto/mapnik_render.py) · [carto/render.sh](carto/render.sh)
 - **Docs** [carto/README.md](carto/README.md) · [OSM-and-generation.md](docs/OSM-and-generation.md) · [feature-inventory.json](docs/feature-inventory.json) · [carto-layers.csv](docs/carto-layers.csv)
