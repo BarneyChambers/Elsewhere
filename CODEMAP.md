@@ -111,6 +111,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-REG.K01
+
+Game rules and checks for A-REG.K01.
+
+- **Source** [contract](src/world-depth/reg/contract.js)
 ### World depth A-SEED.04
 
 Game rules and checks for A-SEED.04.
