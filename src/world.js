@@ -21,6 +21,7 @@ import { hillsideHomes } from './hillside-home.js';
 import { cityLevels, interchangeTour } from './interchange.js';
 import { undergroundDiagram, undergroundNetwork, undergroundWindow, undergroundEntrance } from './underworld.js';
 import { GENERATOR_ID } from './revision.js';
+import { seedToken } from './world-depth/seed.js';
 import { BuiltGround, elevationProfile, builtFeature } from './grade.js';
 import {hillsideAt} from './countryside.js';
 import {earthworkAt} from './road-verge.js';
@@ -795,14 +796,23 @@ export class World {
       out.push({ name: v.name, region: 'Countryside', p: v.p, k: v.k, z: 14.1, icon: 'tree', type: 'country' });
     return (this._destinations = out);
   }
-  chunk(i, j, zoom = 16) {
+  // Select an old publisher's explicit version to look up its unchanged cache.
+  // New addresses never decode or overwrite the legacy URI namespace.
+  chunk(i, j, zoom = 16, namespace = 'ew1') {
     if (!Number.isSafeInteger(i) || !Number.isSafeInteger(j))
       throw new TypeError('Chunk coordinates must be integers');
+    if (!Number.isFinite(zoom)) throw new TypeError('Invalid chunk zoom');
+    if (namespace !== 'ew1' && namespace !== VERSION) throw new TypeError('Unknown chunk namespace');
+    const stage = this.lakeStage;
+    if (!['current', 'low', 'high'].includes(stage)) throw new TypeError('Invalid lake stage');
+    const id = namespace === 'ew1'
+      ? ['ew1', GENERATOR_ID, seedToken(this.seed), zoom, i, j, stage].join('/')
+      : [VERSION, encodeURIComponent(this.seed), zoom, i, j].join('/') +
+        (stage === 'current' ? '' : '/' + stage);
     const n = chunkSize(zoom),
       bounds = [i * n, j * n, (i + 1) * n, (j + 1) * n];
     return {
-      id: [this.version, encodeURIComponent(this.seed), zoom, i, j].join('/') +
-        (this.lakeStage === 'current' ? '' : '/' + this.lakeStage),
+      id,
       bounds,
       features: this.query(bounds, zoom)
     };

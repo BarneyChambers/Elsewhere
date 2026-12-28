@@ -141,6 +141,7 @@ const coreFiles = [
   'commercial',
   'facilities',
   'wilderness',
+  'world-depth/seed',
   'world',
   'saves',
   'export',
