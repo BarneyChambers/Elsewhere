@@ -339,6 +339,7 @@ Build the offline app. Compare the source checkout with the 3D gitlink and submo
 
 - **Tests** [checks](tests/check.test.js) · [pair](tests/pair.test.js) · [artifact](tests/artifact.test.js) · [codemap](tests/codemap.test.js)
 - **Tools** [build](tools/build.mjs) · [pair](tools/pair.mjs) · [publish-pair](tools/publish-pair.mjs) · [codemap](tools/codemap.mjs) · [shared checks](tools/check.cjs)
+- **Tools** [focused request schema](tools/check-share/protocol/request.schema.json)
 - **Docs** [README.md](README.md) · [AGENTS.md](AGENTS.md) · [CODEMAP.md](CODEMAP.md)
 - **Project** [.gitignore](.gitignore) · [.gitattributes](.gitattributes) · [.mailmap](.mailmap) · [.prettierignore](.prettierignore) · [.prettierrc.json](.prettierrc.json) · [package.json](package.json) · [Published pair](.github/workflows/paired.yml)
 

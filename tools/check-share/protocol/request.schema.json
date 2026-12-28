@@ -1,0 +1,452 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Elsewhere local focused execution identity, version 1",
+  "description": "Closed, local-only identity. Validate lengths, pair equality, exact ordered arguments, eligible tools, witnessed file bytes and complete coverage before reservation. Sort only independently certified sets. No proof of portability is implied.",
+  "$comment": "Keep member, ticket, workspace, device, request time, attempt and delivery outside the identity. Use unsigned UTF-16 ordering for object keys, compact UTF-8 JSON and exact raw file bytes. An unsigned order claim grants no sorting or split permission.",
+  "type": "object",
+  "required": [
+    "schema",
+    "scope",
+    "side",
+    "tests",
+    "policy",
+    "pair",
+    "inputs",
+    "chains",
+    "tools",
+    "environment",
+    "runner",
+    "expected",
+    "report"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "scope": {
+      "const": "local-focused"
+    },
+    "side": {
+      "enum": [
+        "atlas",
+        "game"
+      ]
+    },
+    "tests": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "pattern": "^tests/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\\.test\\.m?js$"
+      },
+      "maxItems": 12,
+      "uniqueItems": true
+    },
+    "policy": {
+      "type": "object",
+      "required": [
+        "revision",
+        "closure",
+        "parser",
+        "order",
+        "certification",
+        "split"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "revision": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "closure": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "parser": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "order": {
+          "enum": [
+            "ordered",
+            "certified-set"
+          ]
+        },
+        "certification": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "split": {
+          "enum": [
+            "indivisible",
+            "independent"
+          ]
+        }
+      }
+    },
+    "pair": {
+      "type": "object",
+      "required": [
+        "game",
+        "pin",
+        "index",
+        "atlas",
+        "embedded",
+        "generator",
+        "generatorInputs",
+        "overlay"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "game": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "pin": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "index": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "atlas": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "embedded": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "generator": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "generatorInputs": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "overlay": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "inputs": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^(atlas|game)/([a-zA-Z0-9_-][a-zA-Z0-9_.-]*/)*[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "type",
+          "sha256",
+          "bytes"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "const": "file"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      }
+    },
+    "chains": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^(atlas|game)/([a-zA-Z0-9_-][a-zA-Z0-9_.-]*/)*[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$"
+      },
+      "additionalProperties": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "type": "string",
+          "pattern": "^(atlas|game)/([a-zA-Z0-9_-][a-zA-Z0-9_.-]*/)*[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$"
+        }
+      }
+    },
+    "tools": {
+      "type": "object",
+      "required": [
+        "node",
+        "runner",
+        "wrapper"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "node": {
+          "type": "object",
+          "required": [
+            "sha256",
+            "version"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "version": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024
+            }
+          }
+        },
+        "runner": {
+          "type": "object",
+          "required": [
+            "sha256",
+            "version"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "version": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024
+            }
+          }
+        },
+        "wrapper": {
+          "type": "object",
+          "required": [
+            "sha256",
+            "version"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "version": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024
+            }
+          }
+        }
+      }
+    },
+    "environment": {
+      "type": "object",
+      "required": [
+        "os",
+        "architecture",
+        "locale",
+        "timeZone",
+        "seed",
+        "clock",
+        "random",
+        "settings",
+        "fixture",
+        "pathSensitivity",
+        "resources",
+        "resolution"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "os": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "architecture": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "locale": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "timeZone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "seed": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "clock": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "random": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "settings": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "fixture": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "pathSensitivity": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "resources": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "resolution": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "runner": {
+      "type": "object",
+      "required": [
+        "mode",
+        "workers",
+        "args",
+        "flags",
+        "bootstrap",
+        "discovery"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "enum": [
+            "atlas-shared",
+            "game-pnpm"
+          ]
+        },
+        "workers": {
+          "const": 2
+        },
+        "args": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          }
+        },
+        "flags": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "bootstrap": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "discovery": {
+          "const": false
+        }
+      }
+    },
+    "expected": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1024
+      }
+    },
+    "report": {
+      "type": "object",
+      "required": [
+        "format",
+        "count",
+        "skipped",
+        "todo",
+        "failed",
+        "cancelled"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "format": {
+          "enum": [
+            "node-tap",
+            "node-spec"
+          ]
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "skipped": {
+          "const": 0
+        },
+        "todo": {
+          "const": 0
+        },
+        "failed": {
+          "const": 0
+        },
+        "cancelled": {
+          "const": 0
+        }
+      }
+    }
+  },
+  "if": {
+    "properties": {
+      "side": {
+        "const": "atlas"
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "runner": {
+        "properties": {
+          "mode": {
+            "const": "atlas-shared"
+          }
+        }
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "runner": {
+        "properties": {
+          "mode": {
+            "const": "game-pnpm"
+          }
+        }
+      }
+    }
+  }
+}
