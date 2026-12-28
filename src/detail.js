@@ -29,7 +29,7 @@ import {
   line
 } from './math.js';
 import { isShire, shireKey } from './shires.js';
-import { activeStreet, clearOfCorridors, corridorIndex, crossesKerb, develop, rightOfWay } from './blocks.js';
+import { activeStreet, blockCacheKey, clearOfCorridors, corridorIndex, crossesKerb, develop, rightOfWay } from './blocks.js';
 import { land } from './terrain.js';
 import { roadWidth } from './traffic-rules.js';
 import { walkConnection } from './topology.js';
@@ -278,7 +278,7 @@ export function stationSite(w, reach, roads, corridors, plans, platform = false)
       if (!hits(plot.box, box)) continue;
       if (!plot.index) {
         const { town, block } = plot;
-        const fs = w.blocks.get(block.id, () => develop(block, town, corridors, 19, w));
+        const fs = w.blocks.get(blockCacheKey(block, town, corridors), () => develop(block, town, corridors, 19, w));
         plot.index = new Grid(32);
         for (const f of fs) stationReservation(plot.index, f, reach, paths);
       }

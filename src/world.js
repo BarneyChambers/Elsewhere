@@ -82,7 +82,7 @@ import { gradedSections, profileRoad, streetFrontage } from './pass-grade.js';
 import { townMargin } from './fringe.js';
 import { circleStreets, reserveCircles, joinCircles } from './circle-streets.js';
 import { planTown } from './city.js';
-import { corridorIndex, reserveCorridors, develop, zone, roadsideZones } from './blocks.js';
+import { blockCacheKey, corridorIndex, reserveCorridors, develop, zone, roadsideZones } from './blocks.js';
 import { countryside, cultivatedLand, mayReachFarm, woodlandClearings } from './country.js';
 import { sections, splitBridges, lakesideStreets, physicalMainlines, mainlineTurnouts } from './topology.js';
 import {
@@ -1252,6 +1252,13 @@ export class World {
       if (access) for (const box of neighbourhoods) constraints.push(...sheets(this, box, 14, 'sea'));
       else if (z >= 14) constraints.push(...detailedSea);
       corridors = corridorIndex(constraints, corridorBox, z < 12 ? 590 : 92, p => land(this, ...p) > 0);
+      // Leave a margin inside the loaded streets for driveway and pavement
+      // searches. Route-only queries can further restrict nearby corridors.
+      corridors.blockWindow = {
+        covered: pad(streetBox, 120),
+        limited: !!access,
+        key: '/crop/' + JSON.stringify([b, streetBox, z, access, !!opts.activeTravel, !!walkAccess, !!opts.poisOnly])
+      };
       reserveCircles(corridors, circles, corridorBox);
       // Reserve the whole former town, including the last edge of its
       // concave boundary. A track must not enter through the open end of
@@ -1378,7 +1385,7 @@ export class World {
               } else {
                 const fs = opts.survey
                   ? develop(block, t, corridors, 19, this, undefined, opts.survey)
-                  : this.blocks.get(block.id, () => develop(block, t, corridors, 19, this));
+                  : this.blocks.get(blockCacheKey(block, t, corridors), () => develop(block, t, corridors, 19, this));
                 for (const f of fs) {
                   if (!access || f.tags.service === 'parking_aisle') append(f);
                   else if (opts.activeTravel && f.kind === 'point' && (f.tags.barrier || f.tags.kerb || f.tags.entrance))

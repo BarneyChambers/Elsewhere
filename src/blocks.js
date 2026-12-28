@@ -97,6 +97,19 @@ export function clearOfCorridors(ps, box, corridors, entrance) {
     return false;
   });
 }
+// A metro ward supplies streets for the viewport and at least a 210 m
+// margin. A long block can extend beyond that survey. Its distant gates
+// may have no street yet. Reuse those lots only in the same crop, including
+// the station and display paths that consult the same block cache.
+export function blockCacheKey(block, town, corridors) {
+  const crop = corridors.blockWindow;
+  if (!crop || !town.metro) return block.id;
+  const [w, s, e, n] = block.box,
+    [left, bottom, right, top] = crop.covered;
+  if (!crop.limited && w >= left && s >= bottom && e <= right && n <= top) return block.id;
+  return block.id + crop.key;
+}
+
 export function corridorIndex(lines, b, step = 66, onLand) {
   return reserveCorridors(new Grid(step), lines, b, onLand);
 }

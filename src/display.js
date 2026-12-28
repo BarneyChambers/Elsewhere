@@ -1,7 +1,7 @@
 import { contains, polygon, LRU, simplify, bounds } from './math.js';
 import { seaMask } from './terrain.js';
 import { terrainRaster } from './relief.js';
-import { develop } from './blocks.js';
+import { blockCacheKey, develop } from './blocks.js';
 
 // At neighbourhood zoom most visible features are ordinary buildings. They
 // all use one paint style, and only a click or a search needs their tags.
@@ -73,8 +73,9 @@ export class DisplayCache extends LRU {
     this.bytes = 0;
   }
   read(block, town, corridors, w) {
-    let value = this.map.get(block.id);
-    if (value) this.map.delete(block.id);
+    const key = blockCacheKey(block, town, corridors);
+    let value = this.map.get(key);
+    if (value) this.map.delete(key);
     else {
       value = compactBlock(block, town, corridors, w);
       this.bytes += value.weight;
@@ -99,7 +100,7 @@ export class DisplayCache extends LRU {
         value.attributes[i] = item.index;
       }
     }
-    this.map.set(block.id, value);
+    this.map.set(key, value);
     return value;
   }
   trim() {
