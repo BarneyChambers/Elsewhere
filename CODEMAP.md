@@ -328,7 +328,7 @@ Generate an adult resident by seed, edit their features and reproduce the result
 Check the identity of the generator before restoring a world. Clip a district, project to geographic coordinates and serialise features for map tools.
 
 - **Source** [route profiles](src/routing.js) · [saves](src/saves.js) · [revision](src/revision.js) · [export](src/export.js) · [multiplayer identity and sectors](src/world-contract.js)
-- **Tests** [world contract](tests/world-contract.test.js)
+- **Tests** [world contract](tests/world-contract.test.js) · [exact seed address regression](tests/world-depth-seed-token.test.js)
 - **Tests** [exports](tests/exports.test.js) · [district turns](tests/district-streets.test.js) · [saves](tests/saves.test.js) · [view links](tests/view-link.test.js) · [world-files.cjs](tests/world-files.cjs)
 - **Tools** [Acorn parser](tools/acorn.mjs) · [Acorn licence](tools/acorn.LICENSE) · [identity](tools/identity.mjs) · [artifact](tools/artifact.mjs) · [offline notices](tools/notices.mjs) · [export](tools/export.mjs) · [district survey](tools/district-survey.mjs) · [independent reader](tools/district-check.py) · [feature-inventory](tools/feature-inventory.mjs) · [turn-xml.py](tools/turn-xml.py) · [carto/Dockerfile](carto/Dockerfile) · [carto/draw.mjs](carto/draw.mjs) · [carto/mapnik_render.py](carto/mapnik_render.py) · [carto/render.sh](carto/render.sh)
 - **Docs** [carto/README.md](carto/README.md) · [OSM-and-generation.md](docs/OSM-and-generation.md) · [feature-inventory.json](docs/feature-inventory.json) · [carto-layers.csv](docs/carto-layers.csv)
