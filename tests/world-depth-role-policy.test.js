@@ -1,0 +1,179 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { World, GENERATOR_ID, saveWorld, restoreWorld } from '../src/index.js';
+import { eligibleResolveRole } from '../src/world-depth/id/owner/eligible.js';
+import { commitResolveRole } from '../src/world-depth/id/owner/commit.js';
+import { refuseResolveRole } from '../src/world-depth/id/owner/refuse.js';
+
+const { records } = JSON.parse(readFileSync(new URL('../src/world-depth/id/examples.json', import.meta.url)));
+const copy = value => JSON.parse(JSON.stringify(value));
+const alias = 'T010-0001', terminal = 'T011-0001';
+
+// Start from the published exchange. Eligibility uses tuple IDs and, on the
+// first seed, a competing foreign binding. The refusal case has local IDs.
+function requests(index) {
+  const { state, input, context } = copy(records[index]);
+  const eligible = { state, input, context };
+  const refusal = copy(eligible);
+  const rows = context.plan.bindings;
+  rows.pop();
+  context.mode = 'explore';
+  context.permissions = { resolveRole: index ? true : [alias, terminal] };
+  if (!index) {
+    rows[0].modes = ['explore'];
+    const other = records[1].context.plan;
+    rows.push({ ...copy(other.bindings[1]), planKey: other.key });
+  }
+  refusal.state.futureEvents = [{ tick: 9, id: 'pending' }];
+  refusal.state.authority = { owner: 'host', revision: 7 };
+  refusal.input.entity = refusal.context.plan.bindings[1].id = 'terminal';
+  refusal.context.plan.bindings[2].id = 'second';
+  return { eligible, refusal };
+}
+
+// Only the one-hop lookup is a fixture. Observe exactly which rows reach
+// selection, including attempts made before an eventual denial.
+function exercise(fn, world, request, expected) {
+  const { state, input, context } = request;
+  const before = copy(request);
+  let calls = 0;
+  function lookup(plan, role) {
+    calls++;
+    assert.equal(plan.key, state.planKey);
+    assert.equal(role, input.role);
+    assert.deepEqual(plan.bindings, context.plan.bindings.filter(b => !b.planKey || b.planKey === plan.key));
+    const row = plan.bindings.find(b => b.role === role);
+    const physical = plan.bindings.find(b => b.role === (row.aliasOf ?? role));
+    return { ...physical, role };
+  }
+  const result = fn(state, input, { ...context, world, lookup });
+  assert.equal(calls, expected.ok ? 1 : 0);
+  assert.equal(result.next, state);
+  assert.deepEqual(result, { next: state, events: [], ...expected });
+  assert(Object.isFrozen(result.receipt));
+  assert.deepEqual(request, before);
+  return result.receipt;
+}
+
+function reject(fn, world, control, change, reason, field, recovery, absent = false) {
+  const request = copy(control);
+  change(request);
+  const receipt = recovery ? { field, absent, recovery } : { field };
+  for (let i = 0; i < 2; i++) exercise(fn, world, request, { ok: false, reason, receipt });
+}
+
+function checkPolicy(world, { eligible, refusal }, index) {
+  const deny = (...args) => reject(eligibleResolveRole, world, eligible, ...args);
+  const refuse = (...args) => reject(refuseResolveRole, world, refusal, ...args);
+  deny(r => { r.input = copy(records[1 - index].input); }, 'version_conflict', 'input.planKey');
+  deny(r => { r.input.schema = 2; }, 'version_conflict', 'input.schema');
+  deny(r => { r.context.plan.version = 2; }, 'version_conflict', 'context.plan.version');
+  deny(r => { r.context.permissions.resolveRole = [terminal]; }, 'permission_denied', 'context.permissions.resolveRole');
+  deny(r => { r.context.plan.bindings[1].version = 2; }, 'version_conflict', 'context.plan.bindings.' + terminal + '.version');
+  if (!index) deny(r => { r.context.mode = 'survival'; }, 'mode_conflict', 'context.plan.bindings.' + alias + '.modes');
+  const unbound = r => { r.context.plan.bindings[0].aliasOf = 'test-absent-target'; };
+  const missing = 'context.plan.bindings.' + alias + '.aliasOf';
+  deny(r => { r.context.plan.bindings[0].aliasOf = 'absent'; }, 'missing_required_role', missing);
+  deny(r => {
+    const rows = r.context.plan.bindings;
+    rows[2] = { ...rows[1], role: 'T012-0001', slot: 1 };
+  }, 'duplicate_binding', 'context.plan.bindings[2].id');
+  refuse(unbound, 'missing_required_role', missing, 'restore_required_role');
+  refuse(r => { r.context.plan.bindings[2].id = 'terminal'; }, 'duplicate_binding', 'context.plan.bindings[2].id', 'repair_manifest');
+  refuse(r => { delete r.input; }, 'invalid_input', 'input', 'supply_input', true);
+  refuse(r => { r.input = null; }, 'invalid_input', 'input', 'correct_input');
+  refuse(r => { delete r.input.role; }, 'missing_field', 'input.role', 'supply_required_field', true);
+  refuse(r => { r.input.role = 'absent-role'; }, 'missing_required_role', 'input.role', 'restore_required_role');
+  refuse(r => { r.input.schema = 2; }, 'version_conflict', 'input.schema', 'reopen_matching_world');
+  refuse(r => { r.input.level = -32769; }, 'invalid_level', 'input.level', 'correct_input');
+  refuse(r => { r.input.slot = 65536; }, 'invalid_slot', 'input.slot', 'correct_input');
+  refuse(r => { r.context.plan.bindings[0].aliasOf = alias; }, 'alias_cycle', missing, 'repair_manifest');
+  refuse(r => { r.context.plan = copy(records[1 - index].context.plan); },
+    'version_conflict', 'context.world.seed', 'reopen_matching_world');
+  refuse(r => { r.input.entity = 'second'; }, 'binding_conflict', 'input.entity', 'reload_role_binding');
+}
+
+function resolveBoth(world, { eligible, refusal }, index, reverse) {
+  const { receipt, canonicalProgress } = records[index].expected;
+  assert.equal(receipt.planKey, JSON.stringify([GENERATOR_ID, world.seed, 'world', 1]));
+  const boxes = [[-64, -64, 64, 64], [64, -64, 192, 64]];
+  const site = (reverse ? boxes.reverse() : boxes).flatMap(box => world.query(box, 18))
+    .find(f => f.id === receipt.siteId);
+  assert(site);
+  assert.deepEqual([site.p[0][0], 0, site.p[0][1]], receipt.at);
+  return [[eligibleResolveRole, eligible], [refuseResolveRole, refusal]].map(([fn, request]) => {
+    const expected = fn === refuseResolveRole ? { ...receipt, entity: 'terminal' } : receipt;
+    const first = exercise(fn, world, request, { ok: true, reason: null, receipt: expected });
+    const direct = copy(request);
+    if (reverse) direct.context.plan.bindings.reverse();
+    direct.input.role = terminal;
+    if (fn === eligibleResolveRole) direct.context.permissions.resolveRole = [terminal];
+    const canonical = exercise(fn, world, direct, { ok: true, reason: null,
+      receipt: { ...expected, role: terminal, progressKey: canonicalProgress } });
+    assert.notEqual(first.progressKey, canonical.progressKey);
+    return first;
+  });
+}
+
+for (const [index, seed] of ['0', '00'].entries()) {
+  test('role selection and refusal preserve the saved world ' + JSON.stringify(seed), async () => {
+    const world = new World(seed, { cacheScale: 0.08 });
+    const progress = requests(index);
+    const saved = await saveWorld(world, { progress });
+    const original = resolveBoth(world, progress, index, false);
+    checkPolicy(world, progress, index);
+    verifyPublication(world, progress.eligible, original[0]);
+    assert.equal(await saveWorld(world, { progress }), saved);
+    const restored = await restoreWorld(saved, { cacheScale: 0.08 });
+    assert.equal(restored.world.seed, seed);
+    assert.deepEqual(restored.progress, progress);
+    checkPolicy(restored.world, restored.progress, index);
+    verifyPublication(restored.world, restored.progress.eligible, original[0]);
+    assert.deepEqual(resolveBoth(restored.world, restored.progress, index, true), original);
+    assert.equal(await saveWorld(restored.world, { progress: restored.progress }), saved);
+  });
+}
+
+function verifyPublication(world, request, expected) {
+  const { state, input, context } = request;
+  const original = copy(request);
+  let lookups = 0;
+  function lookup(plan, role) {
+    lookups++;
+    const row = plan.bindings.find(b => b.role === terminal);
+    assert.equal(plan.bindings.length, 2);
+    return { ...row, role };
+  }
+  const publish = () => commitResolveRole(state, input, { ...context, world, lookup });
+  const result = publish();
+  assert.equal(result.ok, true);
+  const { index, ...receipt } = result.receipt;
+  assert.deepEqual(receipt, expected);
+  assert.equal(Object.getPrototypeOf(index), null);
+  assert.deepEqual(Object.keys(index), [alias, terminal]);
+  assert.equal(index[alias], index[terminal]);
+  assert.deepEqual(index[terminal], {
+    role: terminal, entity: expected.entity, siteId: expected.siteId,
+    level: expected.level, at: expected.at
+  });
+  for (const value of [result, result.events, result.receipt, index, index[alias], index[alias].at]) {
+    assert(Object.isFrozen(value));
+  }
+  assert.throws(() => { index[alias].at[0]++; }, TypeError);
+  assert.equal(result.next, state);
+  assert.deepEqual(result.events, []);
+  assert.deepEqual(publish(), result);
+  assert.equal(lookups, 2);
+  const rejected = copy(context);
+  rejected.plan.bindings[1].version = 2;
+  const denied = commitResolveRole(state, input, { ...rejected, world, lookup });
+  assert.equal(denied.ok, false);
+  assert.equal(denied.reason, 'version_conflict');
+  assert.equal(denied.next, state);
+  assert.deepEqual(denied.events, []);
+  assert(!Object.hasOwn(denied.receipt, 'index'));
+  assert.equal(lookups, 2);
+  assert.deepEqual(publish(), result);
+  assert.deepEqual(request, original);
+}
