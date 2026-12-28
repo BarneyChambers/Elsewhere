@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { World, GENERATOR_ID, saveWorld, restoreWorld } from '../src/index.js';
 import { eligibleResolveRole } from '../src/world-depth/id/owner/eligible.js';
+import { evaluateResolveRole } from '../src/world-depth/id/owner/evaluate.js';
 import { commitResolveRole } from '../src/world-depth/id/owner/commit.js';
 import { refuseResolveRole } from '../src/world-depth/id/owner/refuse.js';
 
@@ -65,6 +66,14 @@ function reject(fn, world, control, change, reason, field, recovery, absent = fa
 
 function checkPolicy(world, { eligible, refusal }, index) {
   const deny = (...args) => reject(eligibleResolveRole, world, eligible, ...args);
+  // The exact mixed manifest accepted by eligibility must remain valid for
+  // evaluation. Conversely a foreign terminal cannot fill an absent local one.
+  reject(evaluateResolveRole, world, eligible, request => {
+    const other = records[1 - index].context.plan;
+    request.context.plan.bindings = [
+      request.context.plan.bindings[0], { ...copy(other.bindings[1]), planKey: other.key }
+    ];
+  }, 'missing_required_role', 'context.plan.bindings.' + alias + '.aliasOf');
   const refuse = (...args) => reject(refuseResolveRole, world, refusal, ...args);
   deny(r => { r.input = copy(records[1 - index].input); }, 'version_conflict', 'input.planKey');
   deny(r => { r.input.schema = 2; }, 'version_conflict', 'input.schema');
@@ -102,13 +111,13 @@ function resolveBoth(world, { eligible, refusal }, index, reverse) {
     .find(f => f.id === receipt.siteId);
   assert(site);
   assert.deepEqual([site.p[0][0], 0, site.p[0][1]], receipt.at);
-  return [[eligibleResolveRole, eligible], [refuseResolveRole, refusal]].map(([fn, request]) => {
+  return [[eligibleResolveRole, eligible], [evaluateResolveRole, eligible], [refuseResolveRole, refusal]].map(([fn, request]) => {
     const expected = fn === refuseResolveRole ? { ...receipt, entity: 'terminal' } : receipt;
     const first = exercise(fn, world, request, { ok: true, reason: null, receipt: expected });
     const direct = copy(request);
     if (reverse) direct.context.plan.bindings.reverse();
     direct.input.role = terminal;
-    if (fn === eligibleResolveRole) direct.context.permissions.resolveRole = [terminal];
+    if (fn !== refuseResolveRole) direct.context.permissions.resolveRole = [terminal];
     const canonical = exercise(fn, world, direct, { ok: true, reason: null,
       receipt: { ...expected, role: terminal, progressKey: canonicalProgress } });
     assert.notEqual(first.progressKey, canonical.progressKey);
