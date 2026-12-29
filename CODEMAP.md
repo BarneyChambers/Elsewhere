@@ -123,6 +123,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-REG.A05
+
+Game rules and checks for A-REG.A05.
+
+- **Source** [refuse](src/world-depth/reg/owner/refuse.js)
 ### World depth A-REG.A02
 
 Game rules and checks for A-REG.A02.
