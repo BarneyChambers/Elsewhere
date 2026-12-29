@@ -88,20 +88,38 @@ function browseGeomorphology(list, query) {
       go = el('button', 'small', 'Compare');
     seed.type = 'text';
     seed.placeholder = 'Second seed';
-    seed.maxLength = 80;
     seed.dir = 'auto';
     seed.translate = false;
     seed.spellcheck = false;
     seed.value = geoComparison;
     seed.setAttribute('aria-label', 'Comparison seed');
-    seed.oninput = () => (geoComparison = seed.value);
+    // Validate the complete identifier before Compare. Native maxlength
+    // and single-line paste can otherwise select a different world.
+    const rejectSeed = message => {
+      seed.setCustomValidity(message);
+      seed.reportValidity();
+      seed.setCustomValidity('');
+    };
+    seed.onpaste = e => {
+      if (!/[\r\n]/.test(e.clipboardData?.getData('text/plain') || '')) return;
+      e.preventDefault();
+      rejectSeed('Use one line for a comparison seed.');
+    };
+    seed.oninput = () => (geoComparison = viewSeed(seed.value));
     seed.onkeydown = e => {
       if (e.key === 'Enter') {
         e.preventDefault();
         go.click();
       }
     };
-    go.onclick = () => formationSearch(model.id);
+    go.onclick = () => {
+      if (seed.value && !viewSeed(seed.value)) {
+        rejectSeed('Use a seed of 1–80 UTF-16 units with no line breaks or outer spaces.');
+        return;
+      }
+      geoComparison = seed.value;
+      formationSearch(model.id);
+    };
     compare.append(seed, go);
     panel.append(compare);
     list.append(panel);
@@ -383,27 +401,18 @@ function inspectFormation(f, selection) {
     ]
       .filter(Boolean)
       .join(' · ');
-    link.href =
-      '../Elsewhere-3D/dist/Elsewhere%203D.html?capture=off#' +
-      new URLSearchParams({
-        seed: state.seed,
-        x: q.p[0].toFixed(3),
-        y: q.p[1].toFixed(3),
-        formation: s.id,
-        ...(follow && {
-          alt: (q.floor + 1.86).toFixed(3),
-          yaw: (
-            (Math.atan2(
-              rows[Math.min(i + 3, rows.length - 1)].p[0] - rows[Math.max(0, i - 1)].p[0],
-              rows[Math.max(0, i - 1)].p[1] - rows[Math.min(i + 3, rows.length - 1)].p[1]
-            ) *
-              180) /
-            Math.PI
-          ).toFixed(2),
-          pitch: 3,
-          level: 1
-        })
-      });
+    const params = viewParams({ seed: state.seed, x: q.p[0], y: q.p[1], z: state.z });
+    params.set('formation', s.id);
+    if (follow) {
+      const before = rows[Math.max(0, i - 1)].p;
+      const after = rows[Math.min(i + 3, rows.length - 1)].p;
+      const yaw = (Math.atan2(after[0] - before[0], before[1] - after[1]) * 180) / Math.PI;
+      params.set('alt', viewNumber(q.floor + 1.86));
+      params.set('yaw', viewNumber(yaw));
+      params.set('pitch', '3');
+      params.set('level', '1');
+    }
+    link.href = '../Elsewhere-3D/dist/Elsewhere%203D.html?capture=off#' + params;
     requestPaint();
   }
   function section() {

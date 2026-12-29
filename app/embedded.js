@@ -10,10 +10,14 @@ function connectAtlas(frame) {
   // exact camera and pending edit synchronously, without submitting a form.
   window.atlasView = () => lookupWorld && ({
     source: 'elsewhere-atlas', generator: GENERATOR_ID, revision,
+    planKey: JSON.stringify([GENERATOR_ID, state.seed, 'world', 1]),
     seed: state.seed, lakeStage: lookupWorld.lakeStage, x: state.x, y: state.y, z: state.z,
     journey: journey?.p || null, plan: usableRoute(journey) ? journey : null, mode: travelMode, pending: edited()
   });
-  const sendView = () => window.parent.postMessage(window.atlasView(), '*');
+  // The srcdoc URL itself is opaque. Use its same-origin owner's location.
+  const owner = frame.ownerDocument?.location;
+  const targetOrigin = owner?.protocol === 'https:' || owner?.protocol === 'http:' ? owner.origin : '*';
+  const sendView = () => window.parent.postMessage(window.atlasView(), targetOrigin);
   if (host) {
     // Leave room for Back and travel at the ends of the native toolbar.
     const bar = host.querySelector('.atlasbar'), where = host.querySelector('#where3d');
@@ -91,8 +95,10 @@ function connectAtlas(frame) {
   seed.addEventListener('input', sync);
   addEventListener('message', e => {
     const q = e.data;
-    if (e.source !== window.parent || q?.source !== 'elsewhere-game' || !lookupWorld ||
-        q.generator !== GENERATOR_ID || q.revision !== revision || q.seed !== state.seed) return;
+    if (e.source !== window.parent || (targetOrigin !== '*' && e.origin !== targetOrigin) ||
+        q?.source !== 'elsewhere-game' || !lookupWorld ||
+        q.generator !== GENERATOR_ID || q.revision !== revision || q.seed !== state.seed ||
+        (q.planKey !== undefined && q.planKey !== JSON.stringify([GENERATOR_ID, state.seed, 'world', 1]))) return;
     if (q.action === 'view') sendView();
     if (q.action === 'applySeed') {
       if (edited()) $('seed-form').requestSubmit();
@@ -122,7 +128,7 @@ function connectAtlas(frame) {
     if (!close || event.repeat) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    window.parent.postMessage({ source: 'elsewhere-close' }, '*');
+    window.parent.postMessage({ source: 'elsewhere-close' }, targetOrigin);
   }, true);
   return {
     sync,

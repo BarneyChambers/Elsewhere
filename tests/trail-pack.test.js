@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { GENERATOR_ID } from '../src/revision.js';
+import { viewSeed } from '../app/view-link.js';
 import { readTrail, checkTrail, trailFormat, trailLimit } from '../app/trail-pack.js';
 
 const pack = { format: trailFormat, generator: GENERATOR_ID, seed: 'Halcyon', title: 'Rush beds',
@@ -104,6 +105,7 @@ test('restoring a seed uses the previous world even after the camera has changed
   for (const previous of ['Coast', 'Halcyon']) {
     let resets = 0;
     runInNewContext(load + '\nloadSeed("Halcyon")', {
+      viewSeed, location: { hash: '' }, pendingRestore: null, worldProgress: null,
       state: { seed: 'Halcyon' }, lookupWorld: { seed: previous }, fileError() {},
       switchTrailEditor(from, to) { assert.equal(from, previous); assert.equal(to, 'Halcyon'); resets++; }
     });

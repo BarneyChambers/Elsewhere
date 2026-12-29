@@ -54,6 +54,13 @@ self.onmessage = async ({ data: q, ports }) => {
       if (awaitingTerrain?.id === q.id) awaitingTerrain.cancel();
       return;
     }
+    // Validate before constructing or replacing the cached world. The second
+    // world in a comparison must meet the same rules as the primary one.
+    seedToken(q.seed);
+    if ((q.generator !== undefined && q.generator !== GENERATOR_ID) ||
+        (q.planKey !== undefined && q.planKey !== JSON.stringify([GENERATOR_ID, q.seed, 'world', 1])))
+      throw new TypeError('Mismatched world request');
+    if (q.cmd === 'formationSearch' && q.compare !== undefined && q.compare !== '') seedToken(q.compare);
     if (!workerWorld || workerWorld.seed !== q.seed || workerWorld.lakeStage !== (q.lakeStage ?? 'current')) {
       workerWorld = new World(q.seed, { cacheScale: 0.82, lakeStage: q.lakeStage });
       sentFrame = previewRaster = null;

@@ -1,3 +1,5 @@
+import { seedToken } from '../src/world-depth/seed.js';
+import { GENERATOR_ID } from '../src/revision.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -15,7 +17,7 @@ test('the Atlas worker returns a road guide the viewer can open and focus', asyn
     start:[9274.013,1759.167],end:[9423.211,1588.173] };
   let reply, focus, revealed;
   const self = { postMessage:m=>{reply=structuredClone(m);} };
-  runInNewContext(source('worker'),{self,World,planRoute,displayTransfer});
+  runInNewContext(source('worker'),{self,World,planRoute,displayTransfer,seedToken,GENERATOR_ID});
   await self.onmessage({data:q});
   assert.ok(reply.payload?.roadbook,reply.error);
   const el = () => ({children:[],hidden:true,

@@ -74,13 +74,22 @@ const defaultLayers = {
 };
 const layers = { ...defaultLayers };
 const recentMaps = new RecentMaps((navigator.deviceMemory <= 4 ? 24 : 80) * 1024 ** 2);
-let worldProgress = null;
+let worldProgress = null, pendingRestore;
 const reduced = window.matchMedia('(prefers-reduced-motion:reduce)').matches;
 const ratio = () => Math.min(window.devicePixelRatio || 1, 2);
 let cameraHash, requestedPlace, tourLink, requestedTraffic;
 function readLink() {
+  const query = location.hash.slice(1) || hostFrame?.dataset.viewport || '';
+  const params = new URLSearchParams(query);
+  let selected;
+  if (Array.from(params.keys()).some(k => /^(?:seed$|ew(?:[0-9]|world))/i.test(k))) {
+    try {
+      selected = readViewSeed(query);
+    } catch {
+      return false;
+    }
+  }
   cameraHash = location.hash;
-  const params = new URLSearchParams(cameraHash.slice(1) || hostFrame?.dataset.viewport || '');
   // Only restore a place that the world worker finds in a known tour.
   // The URL never supplies a worker command or a feature to render.
   requestedTraffic=params.get('traffic')==='1';
@@ -93,7 +102,7 @@ function readLink() {
   if (requestedPlace?.tour === 'infrastructure' && ['court', 'sports', 'garden'].includes(params.get('gate')))
     requestedPlace.gate = params.get('gate');
   tourLink = null;
-  if (params.get('seed')) state.seed = viewSeed(params.get('seed'));
+  if (selected !== undefined) state.seed = selected;
   for (const k of ['x', 'y', 'z']) if (params.has(k) && Number.isFinite(+params.get(k))) state[k] = +params.get(k);
   state.x = clamp(state.x, -(2 ** 39), 2 ** 39);
   state.y = clamp(state.y, -(2 ** 39), 2 ** 39);
@@ -110,7 +119,7 @@ function writeLink() {
     cameraHash = location.hash;
   } catch {}
 }
-readLink();
+const initialLinkValid = readLink() !== false;
 let lookupWorld,
   terrainWorker,
   shot,
@@ -175,6 +184,7 @@ function measure(m) {
   return m >= 1000 ? Number((m / 1000).toFixed(2)).toLocaleString('en-GB') + ' km' : Math.round(m) + ' m';
 }
 function updateHUD() {
+  if (!lookupWorld) return;
   const z = state.z,
     m = metersPerPixel(z),
     v = map.clientWidth < 620 ? 74 : 103;
@@ -570,6 +580,7 @@ function stopMapRequest() {
 }
 function schedule(ms = 56, force = false, immediate = false) {
   clearTimeout(updateTimer);
+  if (!lookupWorld) return;
   // A completed nearby view can be restored without the normal drag debounce.
   const tolerance = metersPerPixel(state.z) * 1e-5;
   if (ms && recentMaps.frames.some(({ frame: { cam } }) => cam.z === state.z &&
@@ -782,7 +793,19 @@ function focusMap(x, y, z) {
 }
 function loadSeed(seed, reset = true, progress, lakeStage) {
   lastUpdate = 0;
-  const next = seed.trim() || 'Halcyon';
+  const next = viewSeed(seed);
+  if (!next) {
+    fileError(new Error('Invalid world seed.'));
+    return;
+  }
+  // A bad fragment can delay the first load of a verified portable save.
+  // Restore it once, only on its own seed and never over an explicit import.
+  if (!lookupWorld && pendingRestore?.seed === next && progress === undefined && lakeStage === undefined) {
+    progress = pendingRestore.progress;
+    lakeStage = pendingRestore.lakeStage;
+  }
+  pendingRestore = undefined;
+  if (reset) cameraHash = location.hash;
   if (progress !== undefined || lookupWorld?.seed !== next) worldProgress = progress ?? null;
   fileError(null);
   // restoreView can already have applied the new camera and seed.
@@ -2269,9 +2292,21 @@ map.addEventListener('dblclick', e => {
   closePanel();
   zoomTo(state.z + 1, local(e));
 });
+// Native maxlength can turn a rejected paste into a valid, different seed.
+$('seed').removeAttribute('maxlength');
+$('seed').onpaste = e => {
+  if (!/[\r\n]/.test(e.clipboardData?.getData('text/plain') || '')) return;
+  e.preventDefault();
+  fileError(new Error('Use one line for a world seed.'));
+};
 $('seed-form').onsubmit = e => {
   e.preventDefault();
-  loadSeed(viewSeed($('seed').value));
+  const seed = viewSeed($('seed').value);
+  if (!seed) {
+    fileError(new Error('Use a seed of 1–80 UTF-16 units with no line breaks or outer spaces.'));
+    return;
+  }
+  loadSeed(seed);
   focusControl(map);
 };
 $('seed').oninput = () => {
@@ -2282,6 +2317,10 @@ $('plus').onclick = () => zoomTo(Math.floor(zTarget + 0.002) + 1);
 $('minus').onclick = () => zoomTo(Math.ceil(zTarget - 0.002) - 1);
 $('home').onclick = $('brand').onclick = resetCamera;
 $('link').onclick = () => {
+  if (!lookupWorld) {
+    $('seed').focus();
+    return;
+  }
   writeLink();
   const source = window.frameElement?.dataset?.link || location.href;
   const url = shareViewLink(source, state, active === 'streets', tourLink);
@@ -2463,8 +2502,7 @@ window.addEventListener('keydown', e => {
 window.addEventListener('resize', resize);
 window.addEventListener('hashchange', () => {
   if (location.hash === cameraHash) return;
-  readLink();
-  loadSeed(state.seed, false);
+  if (readLink() !== false) loadSeed(state.seed, false);
 });
 const streetView=createStreetView();
 // Show arterial roads and rivers on narrow screens while the workers build
@@ -2488,14 +2526,15 @@ function outlineView(world, q) {
 }
 
 async function startViewer() {
-  let failure, lakeStage;
+  let failure, lakeStage, validLink = initialLinkValid;
   const saved = $('world-state').textContent;
   if (saved !== 'null') {
     try {
       const data = await readWorldSave(saved);
       restoreView(data);
-      if (location.hash) readLink();
-      if (data.seed === state.seed.trim()) {
+      if (location.hash) validLink = readLink() !== false;
+      if (!validLink) pendingRestore = data;
+      else if (data.seed === state.seed) {
         worldProgress = data.progress;
         lakeStage = data.lakeStage;
       }
@@ -2504,7 +2543,16 @@ async function startViewer() {
     }
   }
   buildToggles();
-  loadSeed(state.seed, false, worldProgress, lakeStage);
+  if (validLink) loadSeed(state.seed, false, worldProgress, lakeStage);
+  else {
+    // An invalid initial fragment must never silently generate the default
+    // world. A corrected link or an explicit manual seed can still recover.
+    const field = $('seed');
+    if (field.value === field.defaultValue) field.value = '';
+    field.setCustomValidity('Invalid world link. Correct the link or choose a seed.');
+    field.reportValidity();
+    field.setCustomValidity('');
+  }
   if (failure) {
     panel('export');
     fileError(failure);
