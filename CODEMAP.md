@@ -120,6 +120,13 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-FIT.K02
+
+Game rules and checks for A-FIT.K02.
+
+- **Source** [examples](src/world-depth/fit/examples.json)
+- **Tests** [world depth fit contract.test](tests/world-depth-fit-contract.test.js)
 ### World depth A-FIT.K01
 
 Game rules and checks for A-FIT.K01.
