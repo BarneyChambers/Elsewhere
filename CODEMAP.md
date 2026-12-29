@@ -116,6 +116,25 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth Public role lookups and historical examples
+
+Game rules and checks for Public role lookups and historical examples.
+
+- **Source** [index](src/world-depth/id/owner/index.js)
+- **Source** [public](src/world-depth/id/owner/public.js)
+- **Tests** [A01](tests/role-identity/A01.json)
+- **Tests** [A02](tests/role-identity/A02.json)
+- **Tests** [A03](tests/role-identity/A03.json)
+- **Tests** [A04](tests/role-identity/A04.json)
+- **Tests** [A05](tests/role-identity/A05.json)
+- **Tests** [A06](tests/role-identity/A06.json)
+- **Tests** [A07](tests/role-identity/A07.json)
+- **Tests** [A08](tests/role-identity/A08.json)
+- **Tests** [A09](tests/role-identity/A09.json)
+- **Tests** [manifest](tests/role-identity/manifest.json)
+- **Tests** [role public history.test](tests/role-public-history.test.js)
+- **Tests** [world depth id owner.test](tests/world-depth-id-owner.test.js)
 ### World depth World catalogue and return trips
 
 Game rules and checks for World catalogue and return trips.

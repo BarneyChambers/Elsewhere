@@ -1,0 +1,243 @@
+{
+  "ticket": "A-ID.A01",
+  "version": 1,
+  "adapter": "schemaResolveRole(state, input, context)",
+  "source": {
+    "ticket": "A-ID.K02",
+    "contract": {
+      "ticket": "A-ID.K01",
+      "signature": "resolveRole(state, input, context)",
+      "signatureDigest": "b860f58c32e73567ef40f01a8d8ac72921fd5e09f86d93218cf4015dc6d78023",
+      "moduleDigest": "2aa805c811ef28df79dae5e11082acf588301c1ca82653763ef39eee75884acd"
+    },
+    "fixtureDigest": "870e122559eddb4811cd33eecdb6aec51a9cbf17e008d965e2f33721398e9307"
+  },
+  "setup": "Load each exact K02 context and supply the pure atlas role lookup. Remove the first required field from a copy and retain its original state.",
+  "callerChanges": [],
+  "effects": [],
+  "unchanged": [
+    "state",
+    "state.lastReceipt",
+    "input",
+    "context.plan",
+    "context.pair"
+  ],
+  "controls": [
+    {
+      "seed": "0",
+      "input": {
+        "planKey": "[\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\",\"0\",\"world\",1]",
+        "schema": 1,
+        "role": "T010-0001",
+        "entity": "[\"[\\\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\\\",\\\"0\\\",\\\"world\\\",1]\",\"entity\",\"T011-0001\",0]",
+        "level": 0,
+        "slot": 0
+      },
+      "state": {
+        "planKey": "[\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\",\"0\",\"world\",1]",
+        "revision": 7,
+        "lastReceipt": {
+          "role": "prior",
+          "revision": 7
+        }
+      },
+      "expected": {
+        "ok": true,
+        "next": {
+          "planKey": "[\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\",\"0\",\"world\",1]",
+          "revision": 7,
+          "lastReceipt": {
+            "role": "prior",
+            "revision": 7
+          }
+        },
+        "events": [],
+        "reason": null,
+        "receipt": {
+          "planKey": "[\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\",\"0\",\"world\",1]",
+          "schema": 1,
+          "role": "T010-0001",
+          "canonicalRole": "T011-0001",
+          "entity": "[\"[\\\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\\\",\\\"0\\\",\\\"world\\\",1]\",\"entity\",\"T011-0001\",0]",
+          "siteId": "cover/50/-1/-1/wood/2",
+          "at": [
+            -178.06555221916585,
+            0,
+            -1450
+          ],
+          "level": 0,
+          "slot": 0,
+          "progressKey": "[\"[\\\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\\\",\\\"0\\\",\\\"world\\\",1]\",\"progress\",\"T010-0001\",0]"
+        }
+      },
+      "rejection": {
+        "input": {
+          "schema": 1,
+          "role": "T010-0001",
+          "entity": "[\"[\\\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\\\",\\\"0\\\",\\\"world\\\",1]\",\"entity\",\"T011-0001\",0]",
+          "level": 0,
+          "slot": 0
+        },
+        "expected": {
+          "ok": false,
+          "next": {
+            "planKey": "[\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\",\"0\",\"world\",1]",
+            "revision": 7,
+            "lastReceipt": {
+              "role": "prior",
+              "revision": 7
+            }
+          },
+          "events": [],
+          "reason": "missing_field",
+          "receipt": {
+            "field": "input.planKey"
+          }
+        }
+      },
+      "refusals": [
+        {
+          "path": [
+            "context",
+            "plan",
+            "bindings",
+            0,
+            "aliasOf"
+          ],
+          "value": "test-absent-target",
+          "reason": "missing_required_role",
+          "field": "context.plan.bindings.T010-0001.aliasOf"
+        },
+        {
+          "path": [
+            "context",
+            "plan",
+            "bindings",
+            2,
+            "id"
+          ],
+          "value": "[\"[\\\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\\\",\\\"0\\\",\\\"world\\\",1]\",\"entity\",\"T011-0001\",0]",
+          "reason": "duplicate_binding",
+          "field": "context.plan.bindings[2].id"
+        },
+        {
+          "path": [
+            "input",
+            "schema"
+          ],
+          "value": 2,
+          "reason": "version_conflict",
+          "field": "input.schema"
+        }
+      ]
+    },
+    {
+      "seed": "00",
+      "input": {
+        "planKey": "[\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\",\"00\",\"world\",1]",
+        "schema": 1,
+        "role": "T010-0001",
+        "entity": "[\"[\\\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\\\",\\\"00\\\",\\\"world\\\",1]\",\"entity\",\"T011-0001\",0]",
+        "level": 0,
+        "slot": 0
+      },
+      "state": {
+        "planKey": "[\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\",\"00\",\"world\",1]",
+        "revision": 7,
+        "lastReceipt": {
+          "role": "prior",
+          "revision": 7
+        }
+      },
+      "expected": {
+        "ok": true,
+        "next": {
+          "planKey": "[\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\",\"00\",\"world\",1]",
+          "revision": 7,
+          "lastReceipt": {
+            "role": "prior",
+            "revision": 7
+          }
+        },
+        "events": [],
+        "reason": null,
+        "receipt": {
+          "planKey": "[\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\",\"00\",\"world\",1]",
+          "schema": 1,
+          "role": "T010-0001",
+          "canonicalRole": "T011-0001",
+          "entity": "[\"[\\\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\\\",\\\"00\\\",\\\"world\\\",1]\",\"entity\",\"T011-0001\",0]",
+          "siteId": "cover/50/-1/-1/wood/0",
+          "at": [
+            -1600,
+            0,
+            -1600
+          ],
+          "level": 0,
+          "slot": 0,
+          "progressKey": "[\"[\\\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\\\",\\\"00\\\",\\\"world\\\",1]\",\"progress\",\"T010-0001\",0]"
+        }
+      },
+      "rejection": {
+        "input": {
+          "schema": 1,
+          "role": "T010-0001",
+          "entity": "[\"[\\\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\\\",\\\"00\\\",\\\"world\\\",1]\",\"entity\",\"T011-0001\",0]",
+          "level": 0,
+          "slot": 0
+        },
+        "expected": {
+          "ok": false,
+          "next": {
+            "planKey": "[\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\",\"00\",\"world\",1]",
+            "revision": 7,
+            "lastReceipt": {
+              "role": "prior",
+              "revision": 7
+            }
+          },
+          "events": [],
+          "reason": "missing_field",
+          "receipt": {
+            "field": "input.planKey"
+          }
+        }
+      },
+      "refusals": [
+        {
+          "path": [
+            "context",
+            "plan",
+            "bindings",
+            0,
+            "aliasOf"
+          ],
+          "value": "test-absent-target",
+          "reason": "missing_required_role",
+          "field": "context.plan.bindings.T010-0001.aliasOf"
+        },
+        {
+          "path": [
+            "context",
+            "plan",
+            "bindings",
+            2,
+            "id"
+          ],
+          "value": "[\"[\\\"62570a974e6590a7eecf707044fb01e1ef035b21ed2b2c8888e90590851670a1\\\",\\\"00\\\",\\\"world\\\",1]\",\"entity\",\"T011-0001\",0]",
+          "reason": "duplicate_binding",
+          "field": "context.plan.bindings[2].id"
+        },
+        {
+          "path": [
+            "input",
+            "schema"
+          ],
+          "value": 2,
+          "reason": "version_conflict",
+          "field": "input.schema"
+        }
+      ]
+    }
+  ]
+}

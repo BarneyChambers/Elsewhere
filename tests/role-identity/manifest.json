@@ -1,0 +1,115 @@
+{
+  "schema": 1,
+  "purpose": "A-ID.A10 signed sibling fixtures, all original bytes in evidence-path order",
+  "resolverSha256": "f70b9c43bf1c12510149686a027b8cc0d34721afca6c8068f28bf8760737b272",
+  "controls": [
+    {
+      "ticket": "A-ID.A01",
+      "file": "A01.json",
+      "original": "evidence/A/A-ID.A01/vector.json",
+      "submission": 41,
+      "sha256": "d68b8c8d0db1a1f9b4e1e8cc3ea24ed9c53d3cfb91ade6dacb96fa2725e4dd36",
+      "size": 7766,
+      "ownerModuleSha256": "0b69a258e8aa6e32f2456aeeb4b95f669b78dbf6dd054d0418c8b4de3c556040",
+      "accepted": 2,
+      "refused": 8,
+      "restored": 2
+    },
+    {
+      "ticket": "A-ID.A02",
+      "file": "A02.json",
+      "original": "evidence/A/A-ID.A02/vector.json",
+      "submission": 60,
+      "sha256": "b9c3d88cf35593c8a5e2e7efeadd442086e6b2855055863b3de3f124ec7af08b",
+      "size": 12732,
+      "ownerModuleSha256": "affae32d6cbd13c7c116c1b5533cee598fb9ef2abd746c0608443ea5a58c5634",
+      "accepted": 8,
+      "refused": 10,
+      "restored": 8
+    },
+    {
+      "ticket": "A-ID.A03",
+      "file": "A03.json",
+      "original": "evidence/A/A-ID.A03/vector.json",
+      "submission": 64,
+      "sha256": "c71920b9f2861e7b1bd136f2cd0cab3d7e0ce745238953449086486e5abe6757",
+      "size": 7485,
+      "ownerModuleSha256": "fde13569ce498938fbc9b6c70675a0970bf7e7a79fb03ddee3d1fb0b97e44d35",
+      "accepted": 2,
+      "refused": 8,
+      "restored": 2
+    },
+    {
+      "ticket": "A-ID.A04",
+      "file": "A04.json",
+      "original": "evidence/A/A-ID.A04/vector.json",
+      "submission": 71,
+      "sha256": "c4524ecb0c02351c0a5ddbbf95d588bdca7b193e1eaae2cf89a32bf5c5f7b4ad",
+      "size": 11508,
+      "ownerModuleSha256": "9d257978899815c035a1cc2805fd01bbbea826521747c1390156f8028cd1c9a8",
+      "accepted": 4,
+      "refused": 19,
+      "restored": 4
+    },
+    {
+      "ticket": "A-ID.A05",
+      "file": "A05.json",
+      "original": "evidence/A/A-ID.A05/vector.json",
+      "submission": 68,
+      "sha256": "57b24d5d5fa37284b45f6309e95d2f1e204fb1078112d36e6eed1a6a242e0fd5",
+      "size": 6388,
+      "ownerModuleSha256": "b56ce19c4c2cd39b5647c20e4e8f84c87433f9699ab603f8a6f8e2a33dc6e78f",
+      "accepted": 2,
+      "refused": 11,
+      "restored": 2
+    },
+    {
+      "ticket": "A-ID.A06",
+      "file": "A06.json",
+      "original": "evidence/A/A-ID.A06/vector.json",
+      "submission": 70,
+      "sha256": "9d92dd2da663563a647a2db52a0c7bf79cae1d35082b2b84dbbbfe41a77b1f61",
+      "size": 7212,
+      "ownerModuleSha256": "6eb77705140fecde6930eaa25ffae8aebd371332b05fba4b0ec3b579016979e3",
+      "accepted": 2,
+      "refused": 4,
+      "restored": 2
+    },
+    {
+      "ticket": "A-ID.A07",
+      "file": "A07.json",
+      "original": "evidence/A/A-ID.A07/vector.json",
+      "submission": 83,
+      "sha256": "8fe9c9328eff7f2eb08394d6880538b03802df6499ef4cb0024c90f4fe398233",
+      "size": 4852,
+      "ownerModuleSha256": "2006c21c694a69e72ef50e92153b167b18804767ac5a870339ab9080b62d3c4d",
+      "accepted": 8,
+      "refused": 6,
+      "restored": 8
+    },
+    {
+      "ticket": "A-ID.A08",
+      "file": "A08.json",
+      "original": "evidence/A/A-ID.A08/vector.json",
+      "submission": 84,
+      "sha256": "b229d28d157ec869859a185699b396c8e1ee97dff4fc06335b4d8e3f0b65d9fa",
+      "size": 8492,
+      "ownerModuleSha256": "af36598095d6c527fb5f46a77b840db51a08c9b3d2a97a376152e7a5499c6006",
+      "accepted": 7,
+      "refused": 20,
+      "restored": 7
+    },
+    {
+      "ticket": "A-ID.A09",
+      "file": "A09.json",
+      "original": "evidence/A/A-ID.A09/vector.json",
+      "submission": 86,
+      "sha256": "743144d6db4eac6aeb43ea249992ac380d8d809ac6a3d14ca320e366db33c93a",
+      "size": 6350,
+      "ownerModuleSha256": "5d74f099adf79545c66644a071c363d73554cb09948016b32086a6c9bc88ae8f",
+      "accepted": 6,
+      "refused": 4,
+      "restored": 6
+    }
+  ]
+}
