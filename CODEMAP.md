@@ -116,6 +116,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-FIT.K01
+
+Game rules and checks for A-FIT.K01.
+
+- **Source** [contract](src/world-depth/fit/contract.js)
 ### World depth World catalogue and return trips
 
 Game rules and checks for World catalogue and return trips.
