@@ -15,6 +15,7 @@ import A07 from './role-identity/A07.json' with {type:'json'}
 import A08 from './role-identity/A08.json' with {type:'json'}
 import A09 from './role-identity/A09.json' with {type:'json'}
 import manifest from './role-identity/manifest.json' with {type:'json'}
+import observations from './role-identity/observations.json' with {type:'json'}
 
 // The companion verifies each original byte stream before use. Import all
 // nine complete files here. Check the path, submission and expected decisions
@@ -529,4 +530,37 @@ test('A-ID.A10 distinguishes pair.generator from world.generatorId before lookup
       assert.equal(calls,count+1)
     }
   }
+})
+
+// The original generated endpoints logged complete receipts and their own
+// recovery barriers. The matching game test compares the eight fresh reads.
+test('four station endpoints preserve both ordinary world receipts across interruption',()=>{
+  const {log,registration,receipts,observations:rows}=observations
+  assert.equal(log,'e280cfb60cb14573934209d8100f49d287ba599bd582171a1220d511a2d1f296')
+  assert.equal(registration,'183cccfd0d10a263c32b76ce1225c07cfda452a74b13045ce5f420fe6ee8209c')
+  assert.equal(rows.length,8)
+  for(const seed of ['0','00']){
+    const current=rows.filter(row=>row.seed===seed)
+    assert.deepEqual(current.map(row=>row.consumer),['atlas','worker','inspector','host'])
+    const receipt=receipts[seed]
+    assert.deepEqual(JSON.parse(receipt.planKey),[GENERATOR_ID,seed,'world',1])
+    assert.deepEqual(JSON.parse(receipt.progressKey),[receipt.planKey,'progress',receipt.role,receipt.slot])
+    assert.deepEqual(JSON.parse(receipt.entity),[receipt.planKey,'entity',receipt.canonicalRole,receipt.slot])
+    assert.notEqual(receipt.role,receipt.canonicalRole)
+    assert.equal(receipt.siteId,receipt.canonicalRole)
+    assert.equal(receipt.at.length,3)
+    assert(receipt.at.every(Number.isFinite))
+    for(const row of current){
+      assert.equal(row.receipt,current[0].receipt)
+      assert.equal(row.replay,row.receipt)
+      assert.equal(row.saved,row.reopened)
+      assert.equal(row.resumed,row.repeat)
+      assert.deepEqual(row.failures,[
+        ['missing_required_role','context.plan.bindings.'+receipt.role+'.aliasOf',row.receipt],
+        ['duplicate_binding','context.plan.bindings[0].id',row.receipt]
+      ])
+    }
+  }
+  assert.notDeepEqual(receipts['0'].at,receipts['00'].at)
+  assert.notEqual(receipts['0'].progressKey,receipts['00'].progressKey)
 })

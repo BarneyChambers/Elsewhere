@@ -117,6 +117,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth historical endpoint records
+
+Game rules and checks for historical endpoint records.
+
+- **Tests** [observations](tests/role-identity/observations.json)
 ### World depth Public role lookups and historical examples
 
 Game rules and checks for Public role lookups and historical examples.
