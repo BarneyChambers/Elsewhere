@@ -121,6 +121,13 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth check regional walking access and lift landings after a queue diversion
+
+Game rules and checks for check regional walking access and lift landings after a queue diversion.
+
+- **Tests** [world depth fit landings.test](tests/world-depth-fit-landings.test.js)
+- **Tests** [world depth reg schema.test](tests/world-depth-reg-schema.test.js)
 ### World depth A-FIT.K02
 
 Game rules and checks for A-FIT.K02.
