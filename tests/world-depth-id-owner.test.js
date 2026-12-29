@@ -4,286 +4,219 @@ import {resolveRole, publicResolveRole} from '../src/world-depth/id/owner/index.
 import {GENERATOR_ID} from '../src/revision.js'
 import examples from '../src/world-depth/id/examples.json' with {type:'json'}
 
-import {admitSeed} from '../src/world-depth/admit.js'
-// Tests only. Exact A-SEED.04 #96 source, SHA-256 f70b9c43bf1c12510149686a027b8cc0d34721afca6c8068f28bf8760737b272.
-// The original replay pin predates resolve.js. Only the module import/export
-// boundaries change here. Both imports are supplied by this image, and
-// the approved algorithm reads the entire plan, never fixture answers.
-function acceptedLookup(GENERATOR_ID,admitSeed){
-function fail(code, field) {
-  const error = new Error(code);
-  error.code = code;
-  error.field = field;
-  throw error;
-}
+import {resolveRole as lookup} from '../src/world-depth/resolve.js'
+import A01 from './role-identity/A01.json' with {type:'json'}
+import A02 from './role-identity/A02.json' with {type:'json'}
+import A03 from './role-identity/A03.json' with {type:'json'}
+import A04 from './role-identity/A04.json' with {type:'json'}
+import A05 from './role-identity/A05.json' with {type:'json'}
+import A06 from './role-identity/A06.json' with {type:'json'}
+import A07 from './role-identity/A07.json' with {type:'json'}
+import A08 from './role-identity/A08.json' with {type:'json'}
+import A09 from './role-identity/A09.json' with {type:'json'}
+import manifest from './role-identity/manifest.json' with {type:'json'}
 
-function own(record, key) {
-  if (record === null || typeof record !== 'object') return undefined;
-  return Object.getOwnPropertyDescriptor(record, key)?.value;
-}
-
-function identifier(value, field) {
-  if (typeof value !== 'string' || value.length === 0) fail('invalid_identity', field);
-  return value;
-}
-
-function integer(value, field) {
-  const min = field === 'level' ? -32768 : 0;
-  if (!Number.isInteger(value) || value < min || value > min + 65535) fail('invalid_identity', field);
-  return value;
-}
-
-function boundary(state, context) {
-  const seed = own(context, 'seed');
-  try {
-    admitSeed(seed);
-  } catch {
-    fail('invalid_seed', 'seed');
-  }
-  const planKey = JSON.stringify([GENERATOR_ID, seed, 'world', 1]);
-  if (own(state, 'planKey') !== planKey) fail('world_mismatch', 'planKey');
-  return { planKey, schema: integer(own(state, 'schema'), 'schema') };
-}
-
-function binding(row) {
-  const role = identifier(own(row, 'role'), 'role');
-  const entity = identifier(own(row, 'entity'), 'entity');
-  const level = integer(own(row, 'level'), 'level');
-  const slot = integer(own(row, 'slot'), 'slot');
-  const result = { role, entity, level, slot };
-  if (Object.hasOwn(row, 'source')) result.source = identifier(own(row, 'source'), 'source');
-  return result;
-}
-
-function coordinates(row) {
-  const position = own(row, 'position');
-  if (!Array.isArray(position) || (position.length !== 2 && position.length !== 3)) {
-    fail('invalid_identity', 'position');
-  }
-  const result = [];
-  for (let i = 0; i < position.length; i++) {
-    const value = own(position, i);
-    if (!Number.isFinite(value)) fail('invalid_identity', 'position');
-    result.push(value);
-  }
-  return result;
-}
-
-/**
- * Manifest rows carry the canonical binding, position in metres and optional
- * alias names. The enclosing plan owns the full world key and schema.
- * Export in UTF-16 name order so streaming order cannot affect saved bytes.
- */
-function buildRoleIndex(state, context) {
-  const key = boundary(state, context);
-  const manifest = own(state, 'manifest');
-  if (!Array.isArray(manifest)) fail('invalid_manifest', 'manifest');
-  const roles = new Map(), entities = new Set();
-  function bind(name, identity) {
-    identifier(name, 'role');
-    if (roles.has(name)) fail('duplicate_role', 'role');
-    roles.set(name, identity);
-  }
-  for (let i = 0; i < manifest.length; i++) {
-    const row = own(manifest, i);
-    const identity = { ...key, ...binding(row), position: coordinates(row) };
-    for (const field of ['planKey', 'schema']) {
-      if (Object.hasOwn(row, field) && own(row, field) !== key[field]) fail('world_mismatch', field);
-    }
-    if (entities.has(identity.entity)) fail('duplicate_binding', 'entity');
-    entities.add(identity.entity);
-    bind(identity.role, identity);
-    if (!Object.hasOwn(row, 'aliases')) continue;
-    const aliases = own(row, 'aliases');
-    if (!Array.isArray(aliases)) fail('invalid_manifest', 'aliases');
-    for (let j = 0; j < aliases.length; j++) bind(own(aliases, j), identity);
-  }
-  return Object.fromEntries([...roles.keys()].sort().map(name => [name, roles.get(name)]));
-}
-
-function required(index, role) {
-  const identity = own(index, identifier(role, 'role'));
-  if (identity === undefined || identity === null) fail('missing_required_role', 'role');
-  return identity;
-}
-
-// The ID owner supplies the published v1 plan as an array or role-keyed
-// object. Keep the requested role and slot, but take all physical fields
-// from its canonical placement. Validate the whole plan before returning.
-function placedRole(plan, role) {
-  const seed = own(plan, 'seed');
-  admitSeed(seed);
-  const planKey = JSON.stringify([GENERATOR_ID, seed, 'world', 1]);
-  if (own(plan, 'version') !== 1 || own(plan, 'key') !== planKey) fail('version_conflict', 'key');
-  const rows = own(plan, 'bindings');
-  if (!rows || typeof rows !== 'object') fail('invalid_manifest', 'bindings');
-  const list = Array.isArray(rows);
-  if (list && Object.keys(rows).length !== rows.length) fail('invalid_manifest', 'bindings');
-  const names = list ? Array.from({ length: rows.length }, (_, i) => i) : Object.keys(rows).sort();
-  const index = new Map(), resolved = new Map(), entities = new Set();
-  for (const key of names) {
-    const row = own(rows, key);
-    const name = identifier(own(row, 'role'), 'role');
-    if (!list && name !== key) fail('invalid_role', 'role');
-    if (index.has(name)) fail('duplicate_binding', 'role');
-    const slot = integer(own(row, 'slot'), 'slot');
-    const entry = { role: name, slot };
-    if (Object.hasOwn(row, 'source')) entry.source = identifier(own(row, 'source'), 'source');
-    if (Object.hasOwn(row, 'aliasOf')) {
-      entry.aliasOf = identifier(own(row, 'aliasOf'), 'aliasOf');
-      entry.row = row;
-    } else {
-      const id = identifier(own(row, 'id'), 'id');
-      if (entities.has(id)) fail('duplicate_binding', 'id');
-      entities.add(id);
-      const siteId = identifier(own(row, 'siteId'), 'siteId');
-      const level = integer(own(row, 'level'), 'level');
-      const at = coordinates({ position: own(row, 'at') });
-      if (at.length !== 3) fail('invalid_identity', 'at');
-      const placement = { id, siteId, level, at, canonicalRole: name };
-      if (Object.hasOwn(entry, 'source')) placement.source = entry.source;
-      resolved.set(name, placement);
-    }
-    index.set(name, entry);
-  }
-  for (const name of [...index.keys()].sort()) {
-    const path = new Set();
-    let target = name;
-    while (!resolved.has(target)) {
-      if (path.has(target)) fail('alias_cycle', 'aliasOf');
-      if (!index.has(target)) fail('missing_required_role', 'aliasOf');
-      path.add(target);
-      target = index.get(target).aliasOf;
-    }
-    const placement = resolved.get(target);
-    for (const alias of path) {
-      const row = index.get(alias).row;
-      // An alias can repeat the canonical source but cannot supply a new one.
-      for (const key of ['id', 'siteId', 'level', 'source']) {
-        if (Object.hasOwn(row, key) && own(row, key) !== own(placement, key)) fail('duplicate_binding', key);
-      }
-      if (Object.hasOwn(row, 'at')) {
-        const at = own(row, 'at');
-        if (!Array.isArray(at) || at.length !== 3 || placement.at.some((n, i) => own(at, i) !== n)) {
-          fail('duplicate_binding', 'at');
-        }
-      }
-      resolved.set(alias, placement);
-    }
-  }
-  const entry = index.get(identifier(role, 'role'));
-  if (!entry) fail('missing_required_role', 'role');
-  return { planKey, role, slot: entry.slot, ...resolved.get(role) };
-}
-
-/**
- * A direct lookup on a published index returns the canonical identity or
- * throws missing_required_role. The ID operation translates lookup failures
- * to read-only receipts and verifies the caller's complete binding.
- */
-function resolveRole(state, input, context) {
-  if (typeof input === 'string' && context === undefined) {
-    if (typeof own(state, 'key') === 'string' || typeof own(state, 'version') === 'number' ||
-        typeof own(state, 'seed') === 'string' || Array.isArray(own(state, 'bindings'))) {
-      return placedRole(state, input);
-    }
-    return required(state, input);
-  }
-  try {
-    const index = buildRoleIndex(state, context);
-    for (const field of ['planKey', 'schema']) {
-      const value = own(input, field);
-      if (field === 'schema') integer(value, field);
-      if (value !== own(state, field)) fail('world_mismatch', field);
-    }
-    const requested = binding(input);
-    const identity = required(index, requested.role);
-    for (const field of ['entity', 'level', 'slot', 'source']) {
-      if (field === 'source' && !Object.hasOwn(requested, field)) continue;
-      if (own(requested, field) !== own(identity, field)) fail('identity_mismatch', field);
-    }
-    return { ok: true, next: state, events: [], reason: null, receipt: identity };
-  } catch (error) {
-    if (!Object.hasOwn(error, 'code') || !Object.hasOwn(error, 'field')) throw error;
-    return { ok: false, next: state, events: [], reason: error.code, receipt: { field: error.field } };
-  }
-}
-return resolveRole
-}
-const lookup=acceptedLookup(GENERATOR_ID,admitSeed)
-
-// File, SHA-256, successful/reopened reads and refusals in the signed history.
+// The companion verifies each original byte stream before use. Import all
+// nine complete files here. Check the path, submission and expected decisions
+// against their accepted provenance before decoding any of their commands.
 const provenance=[
-  ['A-ID.A01','d68b8c8d0db1a1f9b4e1e8cc3ea24ed9c53d3cfb91ade6dacb96fa2725e4dd36',2,8],
-  ['A-ID.A02','b9c3d88cf35593c8a5e2e7efeadd442086e6b2855055863b3de3f124ec7af08b',8,10],
-  ['A-ID.A03','c71920b9f2861e7b1bd136f2cd0cab3d7e0ce745238953449086486e5abe6757',2,8],
-  ['A-ID.A04','c4524ecb0c02351c0a5ddbbf95d588bdca7b193e1eaae2cf89a32bf5c5f7b4ad',4,19],
-  ['A-ID.A05','57b24d5d5fa37284b45f6309e95d2f1e204fb1078112d36e6eed1a6a242e0fd5',2,11],
-  ['A-ID.A06','9d92dd2da663563a647a2db52a0c7bf79cae1d35082b2b84dbbbfe41a77b1f61',2,4],
-  ['A-ID.A07','8fe9c9328eff7f2eb08394d6880538b03802df6499ef4cb0024c90f4fe398233',8,6],
-  ['A-ID.A08','b229d28d157ec869859a185699b396c8e1ee97dff4fc06335b4d8e3f0b65d9fa',7,20],
-  ['A-ID.A09','743144d6db4eac6aeb43ea249992ac380d8d809ac6a3d14ca320e366db33c93a',6,4],
+  ['A-ID.A01','d68b8c8d0db1a1f9b4e1e8cc3ea24ed9c53d3cfb91ade6dacb96fa2725e4dd36',2,8,41,7766],
+  ['A-ID.A02','b9c3d88cf35593c8a5e2e7efeadd442086e6b2855055863b3de3f124ec7af08b',8,10,60,12732],
+  ['A-ID.A03','c71920b9f2861e7b1bd136f2cd0cab3d7e0ce745238953449086486e5abe6757',2,8,64,7485],
+  ['A-ID.A04','c4524ecb0c02351c0a5ddbbf95d588bdca7b193e1eaae2cf89a32bf5c5f7b4ad',4,19,71,11508],
+  ['A-ID.A05','57b24d5d5fa37284b45f6309e95d2f1e204fb1078112d36e6eed1a6a242e0fd5',2,11,68,6388],
+  ['A-ID.A06','9d92dd2da663563a647a2db52a0c7bf79cae1d35082b2b84dbbbfe41a77b1f61',2,4,70,7212],
+  ['A-ID.A07','8fe9c9328eff7f2eb08394d6880538b03802df6499ef4cb0024c90f4fe398233',8,6,83,4852],
+  ['A-ID.A08','b229d28d157ec869859a185699b396c8e1ee97dff4fc06335b4d8e3f0b65d9fa',7,20,84,8492],
+  ['A-ID.A09','743144d6db4eac6aeb43ea249992ac380d8d809ac6a3d14ca320e366db33c93a',6,4,86,6350],
 ]
 
-// The three example refusals are data. Do not interpret fields as paths.
-function variant(row,test) {
-  const stop=()=>{ throw new TypeError('Unsupported identity fixture') }
-  if(!test||Object.getPrototypeOf(test)!==Object.prototype||!Object.hasOwn(test,'path')||
-     !Array.isArray(test.path)||!Object.hasOwn(test,'value')||Object.hasOwn(test,'remove'))stop()
-  const {path,value}=test
-  if(path.length===2 && path[0]==='input' && path[1]==='schema'){
-    if(!Number.isSafeInteger(value))stop()
-    return {...row,input:{...row.input,schema:value}}
+function readVectors(){
+  const vectors=[A01,A02,A03,A04,A05,A06,A07,A08,A09]
+  assert.equal(manifest.resolverSha256,'f70b9c43bf1c12510149686a027b8cc0d34721afca6c8068f28bf8760737b272')
+  assert.equal(manifest.schema,1)
+  assert.equal(vectors.length,provenance.length)
+  assert.equal(manifest.controls.length,provenance.length)
+  const files=[]
+  for(const [i,record] of manifest.controls.entries()){
+    const [key,digest,accepted,refused,submission,size]=provenance[i]
+    const name='evidence/A/'+key+'/vector.json'
+    assert.equal(record.ticket,key)
+    assert.equal(record.original,name)
+    assert.equal(record.file,key.slice(-3)+'.json')
+    assert.equal(record.sha256,digest)
+    assert.deepEqual([record.accepted,record.refused,record.restored],[accepted,refused,accepted])
+    assert.equal(record.submission,submission)
+    assert.equal(record.size,size)
+    const vector=vectors[i]
+    assert.equal(vector.ticket,key)
+    assert.equal(vector.version,1)
+    files.push([name,vector])
   }
-  if(path.length!==5 || path[0]!=='context' || path[1]!=='plan' ||
-     path[2]!=='bindings' || typeof value!=='string')stop()
-  if(path[3]===0 && path[4]==='aliasOf'){
-    const next=structuredClone(row)
-    next.context.plan.bindings[0].aliasOf=value
-    return next
-  }
-  if(path[3]===2 && path[4]==='id'){
-    const next=structuredClone(row)
-    next.context.plan.bindings[2].id=value
-    return next
-  }
-  stop()
+  return Object.fromEntries(files)
 }
 
-// Literal controls are grouped by their signed file in evidence order.
-// The separate history test imports the entire unmodified source set.
-function compactControls(pair,service) {
-  const copy=v=>JSON.parse(JSON.stringify(v))
-  const active=text=>JSON.parse(JSON.stringify(text).split(examples.records[0].context.pair.generator).join(pair.generator))
-  const [left,right]=active(examples.records).map(({state,input,context:{plan}})=>
-    ({state,input,context:{pair,plan,world:{seed:plan.seed,generatorId:pair.generator}}}))
-  const alias='T010-0001',terminal='T011-0001',panel='T012-0001'
-  const home='context.plan.bindings.T010-0001.'
-  const replaceInput=(row,values)=>({...row,input:{...row.input,...values}})
-  const environment=(row,values)=>({...row,context:{...row.context,...values}})
-  const replan=(row,values)=>environment(row,{plan:{...row.context.plan,...values}})
-  const routes=(row,...bindings)=>replan(row,{bindings})
-  const changeAlias=(row,values)=>{
-    const [first,...rest]=row.context.plan.bindings
-    return routes(row,{...first,...values},...rest)
+// Only the typed variants in the signed files are supported. The labels
+// never select an object property. Build a fresh ordinary value for each call.
+function rejectedInput() { throw new TypeError('Unsupported identity fixture') }
+function variant(row,test) {
+  const plain=x=>x!==null&&typeof x==='object'&&Object.getPrototypeOf(x)===Object.prototype
+  const own=(x,k)=>Object.hasOwn(x,k)
+  if(!plain(test)||!own(test,'path')||!Array.isArray(test.path)||
+     !test.path.every(k=>typeof k==='string'||Number.isInteger(k)))rejectedInput()
+  const label=JSON.stringify(test.path)
+  const remove=own(test,'remove')
+  if(remove?(test.remove!==true||own(test,'value')):!own(test,'value'))rejectedInput()
+  const v=test.value
+  const number=Number.isFinite(v)
+  const text=typeof v==='string'
+  const point=p=>Array.isArray(p)&&p.length===3&&p.every(Number.isFinite)
+  const cloned=()=>structuredClone(row)
+  let r
+  if(remove){
+    if(label==='["input"]'){
+      const {input,...rest}=cloned()
+      return rest
+    }
+    if(label==='["input","role"]'){
+      const result=cloned()
+      const {role,...input}=result.input
+      return {...result,input}
+    }
+    rejectedInput()
   }
-  const third=(row,values)=>{
-    const [a,b,c]=row.context.plan.bindings
-    return routes(row,a,b,{...c,...values})
+  switch(label){
+    case '["input"]':
+      if(v!==null)rejectedInput()
+      return {...cloned(),input:null}
+    case '["input","role"]':
+      if(!text)rejectedInput()
+      r=cloned(); r.input.role=v; return r
+    case '["input","entity"]':
+      if(!text)rejectedInput()
+      r=cloned(); r.input.entity=v; return r
+    case '["input","slot"]':
+      if(!number&&v!=='0')rejectedInput()
+      r=cloned(); r.input.slot=v; return r
+    case '["input","level"]':
+      if(!number)rejectedInput()
+      r=cloned(); r.input.level=v; return r
+    case '["input","schema"]':
+      if(!Number.isSafeInteger(v))rejectedInput()
+      r=cloned(); r.input.schema=v; return r
+    case '["context","mode"]':
+      if(!text)rejectedInput()
+      r=cloned(); r.context.mode=v; return r
+    case '["context","world","seed"]':
+      if(!text)rejectedInput()
+      r=cloned(); r.context.world.seed=v; return r
+    case '["context","pair","pin"]':
+      if(!text)rejectedInput()
+      r=cloned(); r.context.pair.pin=v; return r
+    case '["context","permissions","resolveRole"]':
+      if(!Array.isArray(v)||!v.every(s=>typeof s==='string'))rejectedInput()
+      r=cloned(); r.context.permissions.resolveRole=v.slice(); return r
+    case '["context","plan","version"]':
+      if(!number)rejectedInput()
+      r=cloned(); r.context.plan.version=v; return r
+    case '["context","plan","bindings",0,"aliasOf"]':
+      if(!text)rejectedInput()
+      r=cloned(); r.context.plan.bindings[0].aliasOf=v; return r
+    case '["context","plan","bindings",0,"slot"]':
+      if(!number)rejectedInput()
+      r=cloned(); r.context.plan.bindings[0].slot=v; return r
+    case '["context","plan","bindings",0,"at"]':
+      if(!point(v))rejectedInput()
+      r=cloned(); r.context.plan.bindings[0].at=v.slice(); return r
+    case '["context","plan","bindings",1,"level"]':
+      if(!number)rejectedInput()
+      r=cloned(); r.context.plan.bindings[1].level=v; return r
+    case '["context","plan","bindings",1,"version"]':
+      if(!number)rejectedInput()
+      r=cloned(); r.context.plan.bindings[1].version=v; return r
+    case '["context","plan","bindings",2,"level"]':
+      if(!number)rejectedInput()
+      r=cloned(); r.context.plan.bindings[2].level=v; return r
+    case '["context","plan","bindings",2,"id"]':
+      if(!text)rejectedInput()
+      r=cloned(); r.context.plan.bindings[2].id=v; return r
+    case '["context","plan","bindings",2]':
+      if(!plain(v)||Object.keys(v).length!==6||
+         ![v.role,v.id,v.siteId].every(s=>typeof s==='string')||
+         ![v.slot,v.level].every(Number.isInteger)||!point(v.at))rejectedInput()
+      r=cloned()
+      r.context.plan.bindings[2]={role:v.role,id:v.id,siteId:v.siteId,slot:v.slot,level:v.level,at:v.at.slice()}
+      return r
+    default: rejectedInput()
   }
-  const use=(row,id)=>{
-    const [a,b]=row.context.plan.bindings
-    return routes(replaceInput(row,{entity:id}),a,{...b,id})
+}
+
+function reordered(sequence,rows) {
+  if(!Array.isArray(sequence)||!Array.isArray(rows)||rows.length!==3)rejectedInput()
+  const [a,b,c]=rows
+  switch(JSON.stringify(sequence)){
+    case '[2,1,0]':return [c,b,a]
+    case '[1,0,2]':return [b,a,c]
+    case '[2,0,1]':return [c,a,b]
+    case '[0,2,1]':return [a,c,b]
+    case '[1,2,0]':return [b,c,a]
+    default: rejectedInput()
   }
-  const permit=(row,permitted)=>environment(row,{mode:'explore',permissions:{resolveRole:permitted}})
-  const canonical=row=>replaceInput(row,{role:terminal,slot:0})
-  const seen=[]
-  let count=0
-  function group(steps) {
-    const [key,digest,positive,negative]=provenance[seen.length]
-    assert.match(digest,/^[0-9a-f]{64}$/)
-    const summary={key,accepted:0,refused:0,restored:0,decisions:[]}
-    const clone=copy
+}
+
+function checkTypes(){
+  const untouched={input:{slot:0},context:{plan:{bindings:[]}}}
+  const prior=structuredClone(untouched)
+  for(const test of [
+    {path:['unrecognised'],value:'x'},
+    {path:['input','extra'],value:3},
+    {path:['input','slot'],value:false},
+    {path:['input','slot'],remove:true},
+    {path:['context','plan','bindings',5,'level'],value:1},
+    {path:['context','plan','bindings',0,'at'],value:[0,2]},
+    {path:['context','plan','bindings',2],value:null}
+  ]) assert.throws(()=>variant(untouched,test),/Unsupported identity fixture/)
+  assert.throws(()=>reordered([1,2,3],[1,2,3]),/Unsupported identity fixture/)
+  assert.deepEqual(untouched,prior)
+}
+
+// The signed vectors refer to their historical generator. Rebind only
+// typed world tuples, including the nested keys of entity and progress IDs.
+// Leave the original vectors, role names, placements and decisions intact.
+function forGenerator(value,to,from=examples.records[0].context.pair.generator) {
+  return JSON.parse(JSON.stringify(value,(field,item)=>{
+    if(typeof item!=='string'||!item.includes(from))return item
+    if((field==='generator'||field==='generatorId')&&item===from)return to
+    if(!['key','planKey','entity','id','progressKey','canonicalProgress','value'].includes(field))
+      rejectedInput()
+    const id=JSON.parse(item)
+    const nested=id[0]!==from
+    const world=nested?JSON.parse(id[0]):id
+    assert.deepEqual(world,[from,world[1],'world',1])
+    const key=JSON.stringify([to,world[1],'world',1])
+    if(!nested)return key
+    assert.ok(id[1]==='entity'||id[1]==='progress')
+    return JSON.stringify([key,...id.slice(1)])
+  }))
+}
+
+function replaySiblings(files, examples, pair, service) {
+  const clone = value => JSON.parse(JSON.stringify(value))
+  const active = value => forGenerator(value,pair.generator)
+  const records = active(examples.records)
+  const seen = []
+  let count = 0
+  for (const name of Object.keys(files).sort()) {
+    const key = name.split('/')[2]
+    const current = active(files[name])
+    const summary = {key, accepted:0, refused:0, restored:0, decisions:[]}
+    function control(row) {
+      const example = records.find(sample => sample.context.plan.seed === row.seed)
+      const context = clone(row.context ?? example.context)
+      context.pair = {...pair}
+      context.world ??= {seed:context.plan.seed, generatorId:pair.generator}
+      return clone({state:row.state, input:row.input, context})
+    }
     function invoke(row, expected, failed = false, order, lookupFields) {
       const {state, input, context} = row
       const before = JSON.stringify(row)
@@ -302,9 +235,11 @@ function compactControls(pair,service) {
         const field = bad.receipt?.field ?? bad.field
         assert.equal(answer.reason, bad.reason, key + ' ' + field)
         assert.equal(answer.receipt.field, field, key)
+        const saved = resolveRole.checkpoint(state, input, options)
+        assert.equal(saved.snapshot, null, key)
+        assert.deepEqual(saved.result,answer,key)
         if (['missing_required_role','duplicate_binding','permission_denied','mode_conflict'].includes(bad.reason))
           assert.equal(calls.length, 0, key)
-        assert.equal(resolveRole.checkpoint(state, input, options).snapshot, null, key)
         // Some pre-A05 rows specified only the field. Compare every
         // archived value and require complete recovery even for those rows.
         assert.deepEqual(Object.keys(answer.receipt).sort(), ['absent','field','recovery'])
@@ -312,7 +247,6 @@ function compactControls(pair,service) {
         assert.ok(answer.receipt.recovery && Object.isFrozen(answer.receipt))
         if (bad.receipt?.recovery) assert.deepEqual(answer.receipt,bad.receipt,key)
         if (bad.receipt?.absent!==undefined) assert.equal(answer.receipt.absent,bad.receipt.absent,key)
-        assert.deepEqual(resolveRole.checkpoint(state,input,options).result,answer)
         summary.refused++
         summary.decisions.push([answer.reason, answer.receipt.field,answer.receipt.absent,answer.receipt.recovery])
       } else {
@@ -350,218 +284,104 @@ function compactControls(pair,service) {
       count++
       return answer
     }
-
-    const yes=(row,order)=>{
-      const {state,input}=row
-      const local=row.context.plan.bindings.find(b=>b.role===terminal&&b.id===input.entity)
-      const {planKey,schema,role,entity,level,slot}=input
-      const receipt={planKey,schema,role,canonicalRole:terminal,entity,siteId:local.siteId,at:local.at,
-        level,slot,progressKey:JSON.stringify([planKey,'progress',role,slot])}
-      return invoke(row,{ok:true,next:state,events:[],reason:null,receipt},false,order)
+    function change(row, test) {
+      if (!test || typeof test!=='object' || Array.isArray(test))rejectedInput()
+      if (Object.hasOwn(test,'path')) return invoke(variant(row,test), test, true)
+      const shape=Object.keys(test).sort().join(',')
+      if(!['expected,input','expected,input,state','context,expected,input,state',
+           'context,expected,input','bindings,expected,input'].includes(shape))rejectedInput()
+      if(!test.input || typeof test.input!=='object' || Array.isArray(test.input))rejectedInput()
+      const copy = clone(row)
+      if (test.state) copy.state = clone(test.state)
+      if (test.context) {
+        copy.context = clone(test.context)
+        copy.context.pair = {...pair}
+        copy.context.world ??= clone(row.context.world)
+      }
+      copy.input = clone(test.input)
+      if (test.bindings) {
+        if(!Array.isArray(test.bindings))rejectedInput()
+        copy.context.plan.bindings = clone(test.bindings)
+      }
+      invoke(copy, test, true)
     }
-    const no=(row,reason,field,recovery='correct_input',absent=false,lookupFields)=>
-      invoke(row,{reason,receipt:{field,absent,recovery}},true,null,lookupFields)
-    const manifest=(row,reason,field)=>no(row,reason,field,'repair_manifest')
-    const version=(row,field,changed)=>no(row,'version_conflict',field,'reopen_matching_world',false,changed)
-    const missing=(row,id='test-absent-target')=>no(changeAlias(row,{aliasOf:id}),
-      'missing_required_role',home+'aliasOf','restore_required_role')
-    const duplicate=row=>manifest(third(row,{id:row.input.entity}),'duplicate_binding','context.plan.bindings[2].id')
-    const mixed=(row,at)=>manifest(changeAlias(row,{at}),'duplicate_binding',home+'at')
-    const schema=row=>version(replaceInput(row,{schema:2}),'input.schema')
-    const invalidLevel=(row,level)=>no(replaceInput(row,{level}),'invalid_level','input.level')
-    const invalidSlot=(row,slot)=>no(replaceInput(row,{slot}),'invalid_slot','input.slot')
-    steps({yes,no,version,missing,manifest,duplicate,mixed,schema,invalidLevel,invalidSlot})
-    assert.deepEqual([summary.accepted,summary.refused,summary.restored],[positive,negative,positive],key)
+    const controls = current.state ? [current] : current.controls
+    const list = [...controls, ...(current.archived ?? []), ...(Array.isArray(current.recovery) ? current.recovery : [])]
+    for (const sample of list) {
+      const row = control(sample)
+      const prior = invoke(row, sample.expected, false, sample.order)
+      for (const test of [sample.rejection, sample.invalid, ...(sample.refusals ?? []),
+        ...(sample.cases ?? []), ...(sample === current ? sample.controls ?? [] : [])]) {
+        if (test) change(row, test)
+      }
+      if (current.conflict) change(row, current.conflict)
+      if (current.stale) {
+        invoke({...row, context:{...row.context, committedVersion:current.stale.committedVersion}},
+          current.stale, true)
+      }
+      if (sample.view) {
+        for (const view of [sample.view.before, sample.view.after])
+          invoke({...row, context:{...row.context, view}}, sample.expected)
+      }
+      if (sample.boundaries) {
+        const tests = sample.boundaries
+        const foreign = 'other-world'
+        const wrong = clone(row)
+        wrong.context.plan.bindings[1].planKey = foreign
+        invoke(wrong, tests.foreignBinding, true)
+        invoke(row, tests.foreignLookup, true, null, {planKey:foreign})
+        invoke(row, tests.lookupVersion, true, null, {version:tests.lookupVersion.value})
+        const old = forGenerator(row,tests.generator.value,pair.generator)
+        const {world,...saved}=old.context
+        invoke({...old,context:saved}, tests.generator, true)
+        invoke({...row,state:{...row.state,planKey:foreign}}, tests.state, true)
+      }
+      const laterRoles = sample.following ?? [sample.canonical ?? sample.followup].filter(Boolean)
+      for (const later of laterRoles) {
+        const next = invoke({...row, input:{...row.input, ...later}})
+        assert.equal(next.receipt.entity, prior.receipt.entity)
+        assert.equal(next.receipt.progressKey === prior.receipt.progressKey, later.role === row.input.role)
+      }
+      for (const permutation of sample.permutations ?? []) {
+        const other = clone(row)
+        other.context.plan.bindings = reordered(permutation,row.context.plan.bindings)
+        invoke(other, sample.expected, false, sample.order)
+      }
+      if (sample.priorityChange) {
+        const {index, value, order} = sample.priorityChange
+        if(index!==1||!Number.isSafeInteger(value))rejectedInput()
+        const changed = clone(row)
+        changed.context.plan.bindings[1].priority = value
+        invoke(changed, sample.expected, false, order)
+      }
+      for (const fields of sample.valid ?? []) {
+        const {slot, level} = fields.input
+        if(!Number.isSafeInteger(slot)||!Number.isSafeInteger(level))rejectedInput()
+        const edge=clone(row)
+        edge.context.plan.bindings[0].slot = edge.input.slot = slot
+        edge.context.plan.bindings[1].level = edge.input.level = level
+        const result = invoke(edge)
+        assert.deepEqual({slot:result.receipt.slot, level:result.receipt.level}, fields.receipt)
+      }
+      for (const example of sample.seeds ?? []) {
+        const {seed} = example
+        if(typeof seed!=='string')rejectedInput()
+        const edge = clone(row)
+        const id = JSON.stringify([pair.generator,seed,'world',1])
+        edge.context.plan.seed = edge.context.world.seed = seed
+        edge.context.plan.key = edge.state.planKey = edge.input.planKey = id
+        const result = invoke(edge, example.ok ? null : example, !example.ok)
+        if (example.ok) assert.equal(result.receipt.planKey, id)
+      }
+    }
     seen.push(summary)
   }
-
-  // A01. Decode both original roles, including a truly absent planKey.
-  group(({yes,no,missing,duplicate,schema})=>{
-    for(const r of [left,right]){
-      yes(r)
-      const {planKey,...input}=r.input
-      no({...r,input},'missing_field','input.planKey','supply_required_field',true)
-      missing(r)
-      duplicate(r)
-      schema(r)
-    }
-  })
-
-  function seedIdentity(row,seed) {
-    const key=JSON.stringify([pair.generator,seed,'world',1])
-    return environment(replan(replaceInput({...row,state:{...row.state,planKey:key}},
-      {planKey:key}),{seed,key}),{world:{...row.context.world,seed}})
-  }
-
-  // A02. Different views retain physical identity. The two additional
-  // historical placements are literal measured data from the signed file.
-  group(({yes,version,missing,duplicate,schema})=>{
-    for(const [r,other] of [[left,right],[right,left]]){
-      yes(r)
-      version(environment(r,{world:{...r.context.world,seed:other.context.world.seed}}),'context.world.seed')
-      missing(r)
-      duplicate(r)
-      schema(r)
-      yes(environment(r,{view:{zoom:18,label:'near'}}))
-      yes(environment(r,{view:{zoom:14,label:'remote'}}))
-    }
-    const siteId='p0/0/0/metro/suspended/stop/0'
-    for(const [seed,at] of [
-      ['1',[2434.4898577027993,143.50941336730872,-4891.066280657738]],
-      ['01',[-79.69910418207982,108.63481351604177,-6.932012159105517]]
-    ]){
-      const r=seedIdentity(left,seed)
-      const [a,b,c]=r.context.plan.bindings
-      const entity=JSON.stringify([r.state.planKey,'entity',terminal,0])
-      const second=JSON.stringify([r.state.planKey,'entity','test-second-role',1])
-      const row=routes(replaceInput(r,{entity}),a,{...b,id:entity,at,siteId},{...c,id:second,at,siteId})
-      yes(row)
-      missing(row,'no-terminal')
-    }
-  })
-
-  // A03. A foreign identity may coexist, but cannot satisfy a request.
-  function eligibility({yes,version,missing,manifest,no,schema}) {
-    const [source,target]=left.context.plan.bindings
-    const r=permit(routes(left,{...source,modes:['explore']},target,
-      {...right.context.plan.bindings[1],planKey:right.state.planKey}),[alias,terminal])
-    const z=permit(routes(right,...right.context.plan.bindings.slice(0,2)),true)
-    const [a,b,c]=r.context.plan.bindings
-    yes(r)
-    version({...r,input:right.input},'input.planKey')
-    missing(r,'absent')
-    manifest(routes(r,a,b,{...b,role:panel,slot:1}),'duplicate_binding','context.plan.bindings[2].id')
-    no(permit(r,[terminal]),'permission_denied','context.permissions.resolveRole','restore_context')
-    manifest(environment(r,{mode:'survival'}),'mode_conflict',home+'modes')
-    version(replan(r,{version:2}),'context.plan.version')
-    version(routes(r,a,{...b,version:2},c),'context.plan.bindings.T011-0001.version')
-    yes(z)
-    schema(z)
-  }
-  group(eligibility)
-  const [source,target,other]=left.context.plan.bindings
-  const base=routes(replaceInput(left,{entity:'terminal'}),source,
-    {...target,id:'terminal'},{...other,id:'panel',role:panel})
-
-  // A04. Replay version boundaries including the earlier eligibility set.
-  group(api=>{
-    const {yes,no,missing,duplicate,schema,mixed,invalidSlot,invalidLevel,version}=api
-    const [a,b,c]=base.context.plan.bindings
-    yes(base)
-    missing(base)
-    duplicate(base)
-    schema(base)
-    mixed(base,[1,2,3])
-    invalidSlot(base,65536)
-    invalidLevel(base,-32769)
-    no(routes(base,a,{...b,planKey:'other-world'},c),'missing_required_role',
-      home+'aliasOf','restore_required_role')
-    version(base,'context.lookup.planKey',{planKey:'other-world'})
-    version(base,'context.lookup.version',{version:2})
-    const old=JSON.parse(JSON.stringify(base).split(pair.generator).join('obsolete-generator'))
-    const {world,...context}=old.context
-    version({...old,context},'context.pair')
-    version({...base,state:{...base.state,planKey:'other-world'}},'state.planKey')
-    yes(canonical(base))
-    eligibility(api)
-  })
-
-  // A05. Missing, null and mismatched requests have different receipts.
-  const pending=third({...base,state:{...base.state,futureEvents:[{tick:9,id:'pending'}],
-    authority:{owner:'host',revision:7}}},{role:'test-second-role',id:'second'})
-  group(({yes,no,missing,duplicate,schema,invalidLevel,invalidSlot,manifest})=>{
-    const r=pending
-    yes(r)
-    missing(r)
-    duplicate(r)
-    schema(r)
-    const {role,...input}=r.input
-    no({...r,input},'missing_field','input.role','supply_required_field',true)
-    const {input:omitted,...without}=r
-    no(without,'invalid_input','input','supply_input',true)
-    no({...r,input:null},'invalid_input','input')
-    no(replaceInput(r,{role:'absent-role'}),'missing_required_role','input.role','restore_required_role')
-    invalidLevel(r,-32769)
-    invalidSlot(r,65536)
-    no(replaceInput(r,{entity:'second'}),'binding_conflict','input.entity','reload_role_binding')
-    manifest(changeAlias(r,{aliasOf:alias}),'alias_cycle',home+'aliasOf')
-    yes(canonical(r))
-  })
-
-  // A06 and A09. Distinct entity records, fresh retries and checkpoint fences.
-  const x=permit(use(left,'terminal-a'),[alias,terminal])
-  const y=permit(use(right,'terminal-b'),true)
-  function pairChecks({yes,missing,manifest,version},saved=false){
-    for(const r of [x,y]){
-      yes(r)
-      if(r===x)missing(r,'absent')
-      else manifest(routes(r,...r.context.plan.bindings,{...r.context.plan.bindings[1],
-        role:panel,slot:1}),'duplicate_binding','context.plan.bindings[2].id')
-      if(saved){
-        version(environment(r,{committedVersion:6}),'context.committedVersion')
-        yes(canonical(r))
-        yes(r)
-      }else version(routes({...r,input:{...x.input,schema:2}},...x.context.plan.bindings),'input.schema')
-    }
-  }
-  group(pairChecks)
-
-  // A07. Equal priorities have the same order for all six permutations.
-  group(({yes,missing,duplicate,mixed,schema,invalidSlot,invalidLevel})=>{
-    const [first,second,third]=base.context.plan.bindings
-    const a={...first,priority:1},b={...second,priority:2},c={...third,priority:2}
-    const r=routes(base,a,b,c)
-    const order=[panel,terminal,alias]
-    yes(r,order)
-    missing(r)
-    duplicate(r)
-    mixed(r,[1,2,3])
-    schema(r)
-    invalidSlot(r,65536)
-    invalidLevel(r,-32769)
-    yes(canonical(r))
-    for(const rows of [[c,b,a],[b,a,c],[c,a,b],[a,c,b],[b,c,a]])yes(routes(r,...rows),order)
-    yes(routes(r,a,{...b,priority:3},c),[terminal,panel,alias])
-  })
-
-  // A08. Closed integer and seed-length boundaries.
-  group(({yes,no,manifest,missing,duplicate,mixed,version,invalidLevel,invalidSlot})=>{
-    const r=pending
-    const [a,b,c]=r.context.plan.bindings
-    yes(r)
-    invalidSlot(r,65536)
-    for(const level of [-32769,32768,0.5])invalidLevel(r,level)
-    for(const slot of [-1,'0'])invalidSlot(r,slot)
-    no(replaceInput(r,{schema:-1}),'invalid_schema','input.schema')
-    for(const schema of [0,65535])version(replaceInput(r,{schema}),'input.schema')
-    no(replaceInput(r,{schema:65536}),'invalid_schema','input.schema')
-    manifest(changeAlias(r,{slot:65536}),'invalid_slot','context.plan.bindings[0].slot')
-    manifest(routes(r,a,{...b,level:-32769},c),'invalid_level','context.plan.bindings[1].level')
-    manifest(third(r,{level:32768}),'invalid_level','context.plan.bindings[2].level')
-    missing(r)
-    duplicate(r)
-    mixed(r,[0,0,0])
-    version(replan(r,{version:2}),'context.plan.version')
-    version(environment(r,{pair:{...pair,pin:'mismatched-pin'}}),'context.pair')
-    yes(canonical(r))
-    for(const [level,slot] of [[-32768,0],[32767,65535],[0,1]])
-      yes(routes(replaceInput(r,{level,slot}),{...a,slot},{...b,level},c))
-    const longest='0123456789'.repeat(8)
-    for(const seed of ['', 'a',longest,longest+'0']){
-      const edge=seedIdentity(r,seed)
-      if(seed.length>=1&&seed.length<=80)yes(edge)
-      else no(edge,'invalid_seed','context.plan.seed','reopen_matching_world')
-    }
-  })
-  group(api=>pairChecks(api,true))
-  assert.equal(count,131)
-  assert.equal(seen.length,9)
-  return {count,seen}
+  assert.equal(seen.length, 9)
+  return {count, seen}
 }
 
 function checkPublicExamples(pair, service) {
-  const from = examples.records[0].context.pair.generator
-  const rows = JSON.parse(JSON.stringify(examples.records).split(from).join(pair.generator))
+  const rows = forGenerator(examples.records,pair.generator)
   assert.equal(publicResolveRole, resolveRole)
   assert.ok(Object.isFrozen(resolveRole))
   const keys = []
@@ -652,7 +472,21 @@ function checkPublicExamples(pair, service) {
 
 
 const pair = {game:'identity-control',atlas:'fixture-atlas',pin:'fixture-atlas',generator:GENERATOR_ID}
-
+test('A-ID.A10 signed records reject unsupported variants before use',checkTypes)
+test('A-ID.A10 real role resolution and restart',()=>checkPublicExamples(pair,lookup))
+test('A-ID.A10 checks 131 owner decisions against nine signed source files',()=>{
+  const files=readVectors()
+  const before=JSON.stringify(files)
+  const result=replaySiblings(files,examples,pair,lookup)
+  assert.equal(result.count,131)
+  assert.equal(JSON.stringify(files),before)
+  for(const [i,summary] of result.seen.entries()){
+    const [key,,accepted,refused]=provenance[i]
+    assert.equal(summary.key,key)
+    assert.deepEqual([summary.accepted,summary.refused,summary.restored],[accepted,refused,accepted])
+  }
+  return result
+})
 test('A-ID.A10 Unrecognised example edits fail before reading the fixture',()=>{
   const inert={get context(){assert.fail('unexpected fixture read')}}
   for(const bad of [null,{}, {path:['context','unknown'],value:1},
@@ -663,5 +497,36 @@ test('A-ID.A10 Unrecognised example edits fail before reading the fixture',()=>{
     assert.throws(()=>variant(inert,bad),/Unsupported identity fixture/)
   }
 })
-test('A-ID.A10 Public identity works with the two approved K02 examples',()=>checkPublicExamples(pair,lookup))
-test('A-ID.A10 A01 through A09 preserve lookup, refusal and restore semantics',()=>compactControls(pair,lookup))
+
+test('A-ID.A10 distinguishes pair.generator from world.generatorId before lookup or checkpoint',()=>{
+  for(const {state,input,context:{plan}} of forGenerator(examples.records,GENERATOR_ID)){
+    const world={seed:plan.seed,generatorId:GENERATOR_ID}
+    let calls=0
+    const env={plan,pair,world,lookup(active,role){calls++; return lookup(active,role)}}
+    const wrongPair={...pair,generator:'previous-generator'}
+    const wrongWorld={...world,generatorId:'previous-generator'}
+    for(const [fault,field] of [
+      [{pair:wrongPair},'context.pair.generator'],
+      [{world:wrongWorld},'context.world.generatorId']
+    ]){
+      const options={...env,...fault}
+      const before=JSON.stringify([state,input,options])
+      const count=calls
+      const denied=resolveRole(state,input,options)
+      assert.deepEqual(denied,{ok:false,next:state,events:[],reason:'version_conflict',
+        receipt:{field,absent:false,recovery:'reopen_matching_world'}})
+      assert.equal(denied.next,state)
+      const failed=publicResolveRole.checkpoint(state,input,options)
+      assert.equal(failed.snapshot,null)
+      assert.deepEqual(failed.result,denied)
+      assert.equal(failed.result.next,state)
+      assert.equal(calls,count)
+      assert.equal(JSON.stringify([state,input,options]),before)
+      const resumed=resolveRole(state,input,env)
+      assert.equal(resumed.ok,true)
+      assert.equal(resumed.next,state)
+      assert.equal(resumed.receipt.planKey,plan.key)
+      assert.equal(calls,count+1)
+    }
+  }
+})

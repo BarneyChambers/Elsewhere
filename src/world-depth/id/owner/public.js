@@ -66,8 +66,8 @@ function inspect(state, input, context, capture) {
   const conflict = field => stop(denied(state, 'version_conflict', field))
   if (record(context) && own(context, 'world')) {
     const {world, pair, plan} = context
-    if (world?.generatorId !== GENERATOR_ID || pair?.generator !== GENERATOR_ID)
-      return conflict('context.world.generatorId')
+    if (world?.generatorId !== GENERATOR_ID) return conflict('context.world.generatorId')
+    if (pair?.generator !== GENERATOR_ID) return conflict('context.pair.generator')
     if (typeof world.seed !== 'string' || world.seed !== plan?.seed)
       return conflict('context.world.seed')
     if (own(world, 'worldPlan') && world.worldPlan?.key !== plan.key)
