@@ -118,6 +118,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-REG.A01
+
+Game rules and checks for A-REG.A01.
+
+- **Source** [schema](src/world-depth/reg/owner/schema.js)
 ### World depth historical endpoint records
 
 Game rules and checks for historical endpoint records.
