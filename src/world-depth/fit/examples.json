@@ -1,0 +1,127 @@
+{
+  "identity": "Test-only pavement role and offline box recipe, without live ID or PACK providers",
+  "seedUnits": [48],
+  "worlds": [
+    {"seed":"0","units":[48]},
+    {"seed":"00","units":[48,48]},
+    {"seed":"Marsh🌿","units":[77,97,114,115,104,55356,57151]},
+    {"seed":"Café","units":[67,97,102,101,769]},
+    {"seed":"Café","units":[67,97,102,233]}
+  ],
+  "state": {
+    "planKey":"[\"9164733cd28edb52b03b2e26ed130588cee39e4bc569d763626d146230ade7da\",\"0\",\"world\",1]",
+    "revision":0,
+    "receipts":[{"id":"prior-use","revision":0,"amount":0}]
+  },
+  "savedReceiptCount":1,
+  "input": {
+    "parcel":"test-site",
+    "door":"front",
+    "rooms":["hall","turn","counter","work"],
+    "portals":[
+      {"id":"front","from":"pavement","to":"hall","access":"public","kind":"passage","width":1.5,"height":2.4},
+      {"id":"line","from":"hall","to":"counter","access":"public","kind":"passage","width":1.2,"height":2.4},
+      {"id":"around","from":"hall","to":"turn","access":"public","kind":"passage","width":0.9,"height":2.1},
+      {"id":"approach","from":"turn","to":"counter","access":"public","kind":"passage","width":1.2,"height":2.4},
+      {"id":"rear","from":"yard","to":"work","access":"staff","kind":"passage","width":1.2,"height":2.4}
+    ],
+    "level":0,
+    "sockets":[
+      {"id":"order","room":"counter","at":[8,0,0],"access":"public","fixture":"desk"},
+      {"id":"serve","room":"work","at":[10,0,0],"access":"staff","fixture":"desk"}
+    ],
+    "returnId":"pavement"
+  },
+  "context": {
+    "pair": {
+      "game":"613e82d512710659557f36bfe8bab628f4b53991",
+      "atlas":"0e9b1c9c3d8a494430bb103eb4709e723d539fff",
+      "pin":"0e9b1c9c3d8a494430bb103eb4709e723d539fff",
+      "generator":"9164733cd28edb52b03b2e26ed130588cee39e4bc569d763626d146230ade7da"
+    },
+    "seed":"0",
+    "entrance": {
+      "planKey":"[\"9164733cd28edb52b03b2e26ed130588cee39e4bc569d763626d146230ade7da\",\"0\",\"world\",1]",
+      "schema":1,
+      "role":"test-pavement",
+      "canonicalRole":"test-pavement",
+      "entity":"test-anchor",
+      "siteId":"test-site",
+      "slot":0,
+      "level":0,
+      "at":[0,0,0],
+      "progressKey":"[\"[\\\"9164733cd28edb52b03b2e26ed130588cee39e4bc569d763626d146230ade7da\\\",\\\"0\\\",\\\"world\\\",1]\",\"progress\",\"test-pavement\",0]"
+    },
+    "service":"yard",
+    "points":[
+      {"id":"pavement","at":[0,0,0],"level":0,"access":"public"},
+      {"id":"hall","at":[2,0,0],"level":0,"access":"public"},
+      {"id":"turn","at":[5,0,3],"level":0,"access":"public"},
+      {"id":"counter","at":[8,0,0],"level":0,"access":"public"},
+      {"id":"yard","at":[12,0,0],"level":0,"access":"staff"},
+      {"id":"work","at":[10,0,0],"level":0,"access":"staff"}
+    ],
+    "closed":[],
+    "solids":[
+      {"id":"desk","kind":"fixture","at":[9,0,0],"metres":[0.4,1,2]},
+      {"id":"queue","kind":"occupied","at":[5,0,0],"metres":[0.8,1.8,0.8]},
+      {"id":"planter","kind":"decor","at":[3.5,0,1.5],"metres":[0.4,1,0.4]},
+      {"id":"spare","kind":"decor","at":[3,0,5],"metres":[0.4,1,0.4]},
+      {"id":"pier","kind":"structure","at":[5,0,-2],"metres":[0.5,2.5,0.5]}
+    ],
+    "pack":{"recipe":"test-planter","source":"test-pot","fallback":"test-box","collision":"box","metres":[0.4,1,0.4]}
+  },
+  "compatibility":{"keys":["200,0","500,300","800,0"],"directGap2":0,"bypassGap2":4.5},
+  "expected": {
+    "ok":true,
+    "next":{"planKey":"[\"9164733cd28edb52b03b2e26ed130588cee39e4bc569d763626d146230ade7da\",\"0\",\"world\",1]","revision":0,"receipts":[{"id":"prior-use","revision":0,"amount":0}]},
+    "events":[],
+    "reason":null,
+    "receipt": {
+      "planKey":"[\"9164733cd28edb52b03b2e26ed130588cee39e4bc569d763626d146230ade7da\",\"0\",\"world\",1]",
+      "parcel":"test-site","door":"front","returnId":"pavement","service":"yard","level":0,"recipe":"test-planter",
+      "roomKeys":[["hall",0],["turn",0],["counter",0],["work",0]],
+      "routes":[
+        {"socket":"order","access":"public","fixture":"desk","room":"counter","inbound":["front","around","approach"],"outbound":["approach","around","front"]},
+        {"socket":"serve","access":"staff","fixture":"desk","room":"work","inbound":["rear"],"outbound":["rear"]}
+      ],
+      "blocked":["line"],
+      "suppressed":["planter"]
+    }
+  },
+  "invalid": {
+    "field":"input.portals[2].width",
+    "input": {
+      "parcel":"test-site",
+      "door":"front",
+      "rooms":["hall","turn","counter","work"],
+      "portals":[
+        {"id":"front","from":"pavement","to":"hall","access":"public","kind":"passage","width":1.5,"height":2.4},
+        {"id":"line","from":"hall","to":"counter","access":"public","kind":"passage","width":1.2,"height":2.4},
+        {"id":"around","from":"hall","to":"turn","access":"public","kind":"passage","width":0.89,"height":2.1},
+        {"id":"approach","from":"turn","to":"counter","access":"public","kind":"passage","width":1.2,"height":2.4},
+        {"id":"rear","from":"yard","to":"work","access":"staff","kind":"passage","width":1.2,"height":2.4}
+      ],
+      "level":0,
+      "sockets":[
+        {"id":"order","room":"counter","at":[8,0,0],"access":"public","fixture":"desk"},
+        {"id":"serve","room":"work","at":[10,0,0],"access":"staff","fixture":"desk"}
+      ],
+      "returnId":"pavement"
+    },
+    "expected": {
+      "ok":false,
+      "next":{"planKey":"[\"9164733cd28edb52b03b2e26ed130588cee39e4bc569d763626d146230ade7da\",\"0\",\"world\",1]","revision":0,"receipts":[{"id":"prior-use","revision":0,"amount":0}]},
+      "events":[],"reason":"no_accessible_route","receipt":{"field":"input.sockets[0].room"}
+    }
+  },
+  "afterQueue": {
+    "at":[5,0,-4],
+    "route":{"socket":"order","access":"public","fixture":"desk","room":"counter","inbound":["front","line"],"outbound":["line","front"]},
+    "blocked":[]
+  },
+  "afterHours": {
+    "closed":["rear"],
+    "expected":{"ok":false,"events":[],"reason":"no_staff_route","receipt":{"field":"input.sockets[1].room"}}
+  }
+}
