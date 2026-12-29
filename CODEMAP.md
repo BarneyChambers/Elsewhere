@@ -209,7 +209,7 @@ Game rules and checks for A-REG.K01.integrated.
 - **Tests** [Generated settlements and county boundaries](tests/world-depth-reg-settlements.test.js)
 ### World depth A-REG.K01
 
-Game rules and checks for A-REG.K01.
+Reserve county services from public approaches. A loaded ground survey may reject a route. An atlas-only reservation gives no permission to travel or build. See the [county and access checks](tests/world-depth-reg-settlements.test.js).
 
 - **Source** [contract](src/world-depth/reg/contract.js)
 ### World depth A-SEED.04

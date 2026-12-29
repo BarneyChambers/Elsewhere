@@ -184,10 +184,26 @@ function expansionRings(borders) {
   return [exterior, ...borders.slice(1)];
 }
 
+// Order public civic grounds for a bounded native surface survey. Prefer the
+// open plaza of a monument, then nearer venues. Private estates are excluded.
+// These are search areas only; a surveyed public way must still lead to the plots.
+export function publicRegionSites(world) {
+  const { home } = world;
+  const kinds = ['monument', 'palace', 'museum', 'opera_house', 'observation_tower'];
+  const distance = site => Math.hypot(site.p[0] - home.p[0], site.p[1] - home.p[1]);
+  return world.landmarkSites(home).filter(site => kinds.includes(site.type))
+    .sort((a, b) => Number(b.type === 'monument') - Number(a.type === 'monument') ||
+      distance(a) - distance(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+
 // Read both owners of a seam. Closed building envelopes exclude courtyards.
 const publicWays = ['residential', 'living_street', 'pedestrian', 'footway', 'path',
   'unclassified', 'tertiary', 'secondary', 'primary', 'service', 'cycleway', 'road'];
-function obstacleSurvey(world) {
+function obstacleSurvey(world, access) {
+  // A loaded game survey can only remove ground candidates. Keep the original
+  // building, public-way, hole and service-role checks for every surviving plot.
+  const limits = access?.bounds;
+  let invalidAccess = false;
   const zoom = 17, size = chunkSize(zoom);
   const tiles = Object.create(null);
   let invalid = false, rejected = 0;
@@ -204,7 +220,11 @@ function obstacleSurvey(world) {
           !['private', 'no', 'customers', 'destination'].includes(tags.access) &&
           !['private', 'no'].includes(tags.foot) && tags.service !== 'driveway' &&
           typeof f.id === 'string' && Array.isArray(f.p) && f.p.length >= 2) roads.push(f);
-      if (f.kind !== 'area' || !tags.building || Number(tags.min_height)) continue;
+      // Keep the atlas-only allocation unchanged. Physical access also
+      // excludes restricted parcels even when they have no mapped building.
+      const restricted = access && (['private', 'no', 'customers', 'destination'].includes(tags.access) ||
+        ['private', 'no'].includes(tags.foot));
+      if (f.kind !== 'area' || (!restricted && (!tags.building || Number(tags.min_height)))) continue;
       if (!Array.isArray(f.p) || f.p.length < 3) {
         invalid = true;
         break;
@@ -226,8 +246,9 @@ function obstacleSurvey(world) {
     return tiles[key];
   }
   function clear(x, z, w, h) {
-    if (invalid) return false;
+    if (invalid || invalidAccess) return false;
     const l = x - w, t = z - h, r = x + w, b = z + h;
+    if (limits && (l <= limits[0] || t <= limits[1] || r >= limits[2] || b >= limits[3])) return false;
     for (let i = Math.floor((l - 1) / size); i <= Math.floor((r + 1) / size); i++) {
       for (let j = Math.floor((t - 1) / size); j <= Math.floor((b + 1) / size); j++) {
         const { boxes } = read(i, j);
@@ -238,12 +259,27 @@ function obstacleSurvey(world) {
         }
       }
     }
+    if (access) {
+      let allowed;
+      try { allowed = access.clear(x, z, w, h); }
+      catch { invalidAccess = true; return false; }
+      if (allowed !== true) {
+        if (allowed !== false) invalidAccess = true;
+        rejected++;
+        return false;
+      }
+    }
     return true;
   }
   function entrances(origin, radius) {
     const [x, z] = origin, points = Object.create(null);
-    for (let i = Math.floor((x - radius) / size); i <= Math.floor((x + radius) / size); i++) {
-      for (let j = Math.floor((z - radius) / size); j <= Math.floor((z + radius) / size); j++) {
+    // Keep one neighbouring tile for public ways spanning a window edge.
+    const left = Math.max(x - radius, limits ? limits[0] - size : -Infinity);
+    const right = Math.min(x + radius, limits ? limits[2] + size : Infinity);
+    const top = Math.max(z - radius, limits ? limits[1] - size : -Infinity);
+    const bottom = Math.min(z + radius, limits ? limits[3] + size : Infinity);
+    for (let i = Math.floor(left / size); i <= Math.floor(right / size); i++) {
+      for (let j = Math.floor(top / size); j <= Math.floor(bottom / size); j++) {
         for (const road of read(i, j).roads) {
           for (let k = 1; k < road.p.length; k++) {
             const a = road.p[k - 1], b = road.p[k];
@@ -257,6 +293,8 @@ function obstacleSurvey(world) {
               const p = [Math.round(a[0] + dx * u) || 0, Math.round(a[1] + dz * u) || 0];
               const distance = Math.hypot(p[0] - x, p[1] - z);
               if (distance > radius || p.some(n => Math.abs(n) + 3 >= bound)) continue;
+              if (limits && (p[0] <= limits[0] || p[0] >= limits[2] ||
+                  p[1] <= limits[1] || p[1] >= limits[3])) continue;
               const key = p.join(',');
               if (!points[key] || road.id < points[key].road) points[key] = { p, distance, road: road.id, radius };
             }
@@ -267,7 +305,8 @@ function obstacleSurvey(world) {
     return Object.values(points).sort((a, b) => a.distance - b.distance ||
       a.p[0] - b.p[0] || a.p[1] - b.p[1] || (a.road < b.road ? -1 : a.road > b.road ? 1 : 0));
   }
-  return { clear, entrances, failed: () => invalid, rejected: () => rejected };
+  return { clear, entrances, invalidAccess: () => invalidAccess,
+    failed: () => invalid || invalidAccess, rejected: () => rejected };
 }
 
 function survey(sample, x, z, radius) {
@@ -548,31 +587,9 @@ function usableGround(world, reservation) {
   return true;
 }
 
-/**
- * Read-only compilation. All seven fields are required and non-null.
- * county is an ASCII Id (1..96). functions is the unique countyFunctions set.
- * terrain permits ground, terrace and deck. All require native surveys.
- * language is the native code at the rounded home datum.
- * settlements contains 1..28 unique local Ids. borders has 1..8 simple closed
- * rings of 4..129 integer [x,z] metre points within +/-2^24. The exterior
- * contains the datum and may be smaller than a plot. Holes stay excluded.
- * coverage is the exact DS01 through DS28 set. extensions rows reserve
- * [role,cell,missing] for the builder to realise before tenant placement.
- * State carries planKey and optional nonnegative safe integer revision.
- * Saved data and prior transaction receipts remain opaque and unchanged.
- * Context supplies seed, pair, resolveRole, one native world from createWorld
- * and coastalCeiling. Saved survey data alone cannot grant clearance.
- * origin is the datum. access.path links it or a public road point to the
- * return plot. access.road is null for the datum. access.radius is in metres.
- * access.surfaces has one surface per bidirectional connector segment.
- * Cells are [x,z,parent,surface] with 20 m square plots, 6 m bidirectional
- * edges, root parent -1 and default pitch 32 m. Repacked receipts include
- * pitch and expansion. originalCapacity counts initial connected plots,
- * including the return if available. annex lists plots beyond the exterior.
- * addresses rows hold [role,function,cell,settlement]. Bindings use slot 0,
- * level 0 and [x,y,z] metres with positive y up.
- */
-export function compileRegions(state, input, context) {
+// Validate before loading a physical scene. In particular, do not allocate
+// or resolve any role until an actual candidate has passed the survey.
+export function checkRegionRequest(state, input, context) {
   const refuse = (reason, field) => ({ ok: false, next: state, events: [], reason, receipt: { field } });
   if (!record(state)) return refuse('invalid_state', 'state');
   if (!record(context)) return refuse('invalid_context', 'context');
@@ -616,20 +633,77 @@ export function compileRegions(state, input, context) {
   if (!local || local.code !== input.language) return refuse('unknown_code', 'input.language');
   const language = local.code, region = world.region(...origin);
   if (typeof region !== 'string' || !region.length) return refuse('invalid_world', 'context.world.region');
+  return { ok: true, planKey, origin, language, region };
+}
+
+/**
+ * Read-only compilation. All seven fields are required and non-null.
+ * county is an ASCII Id (1..96). functions is the unique countyFunctions set.
+ * terrain permits ground, terrace and deck. All require native surveys.
+ * language is the native code at the rounded home datum.
+ * settlements contains 1..28 unique local Ids. borders has 1..8 simple closed
+ * rings of 4..129 integer [x,z] metre points within +/-2^24. The exterior
+ * contains the datum and may be smaller than a plot. Holes stay excluded.
+ * coverage is the exact DS01 through DS28 set. extensions rows reserve
+ * [role,cell,missing] for the builder to realise before tenant placement.
+ * State carries planKey and optional nonnegative safe integer revision.
+ * Saved data and prior transaction receipts remain opaque and unchanged.
+ * Context supplies seed, pair, resolveRole, one native world from createWorld
+ * and coastalCeiling. Saved survey data alone cannot grant clearance.
+ * An optional accessSurvey supplies the same world, loaded [left,top,right,bottom]
+ * bounds and clear(x,z,halfWidth,halfDepth). False rejects a candidate; missing
+ * measurements refuse the request. This service cannot override atlas rejection.
+ * origin is the datum. access.path links it or a public road point to the
+ * return plot. access.road is null for the datum. access.radius is in metres.
+ * access.surfaces has one surface per bidirectional connector segment.
+ * Cells are [x,z,parent,surface] with 20 m square plots, 6 m bidirectional
+ * edges, root parent -1 and default pitch 32 m. Repacked receipts include
+ * pitch and expansion. originalCapacity counts initial connected plots,
+ * including the return if available. annex lists plots beyond the exterior.
+ * addresses rows hold [role,function,cell,settlement]. Bindings use slot 0,
+ * level 0 and [x,y,z] metres with positive y up.
+ */
+export function compileRegions(state, input, context) {
+  const checked = checkRegionRequest(state, input, context);
+  if (!checked.ok) return checked;
+  const { planKey, origin, language, region } = checked;
+  const { seed, pair, world, coastalCeiling, resolveRole } = context;
+  const refuse = (reason, field) => ({ ok: false, next: state, events: [], reason, receipt: { field } });
   const samples = Object.create(null);
   let invalidSample = false;
   function sampler(x, z) {
+    if (invalidSample) return 0;
     const key = x + ',' + z;
     if (!Object.hasOwn(samples, key)) {
-      const value = coastalCeiling(world, x, z);
+      let value;
+      try { value = coastalCeiling(world, x, z); }
+      catch { invalidSample = true; return 0; }
       if (!Number.isFinite(value)) invalidSample = true;
       samples[key] = Number.isFinite(value) ? value : 0;
     }
     return samples[key];
   }
-  const obstacles = obstacleSurvey(world);
-  const reservation = reserve(sampler, input, origin, seed, obstacles);
+  // Optional game-owned surface veto. Do not reinterpret missing scene data
+  // as consent or change the allocation rules for existing atlas-only callers.
+  let access;
+  if (Object.hasOwn(context, 'accessSurvey')) {
+    const bad = () => refuse('invalid_sampler', 'context.accessSurvey');
+    try {
+      const supplied = context.accessSurvey, box = supplied?.bounds;
+      if (!record(supplied) || supplied.world !== world || typeof supplied.clear !== 'function' ||
+          !Array.isArray(box) || box.length !== 4 || ![...box].every(Number.isSafeInteger) ||
+          box[0] >= box[2] || box[1] >= box[3]) return bad();
+      access = { bounds: [...box], clear: supplied.clear.bind(supplied) };
+    } catch { return bad(); }
+  }
+  const obstacles = obstacleSurvey(world, access);
+  // A loaded ground scene cannot certify a terrace or a future deck.
+  // Constrain the search itself so a rejected surface cannot leak IDs.
+  if (access && !input.terrain.includes('ground')) return refuse('insufficient_space', 'input.terrain');
+  const demand = access ? { ...input, terrain: ['ground'] } : input;
+  const reservation = reserve(sampler, demand, origin, seed, obstacles);
   if (invalidSample) return refuse('invalid_sample', 'context.coastalCeiling');
+  if (obstacles.invalidAccess()) return refuse('invalid_sample', 'context.accessSurvey');
   if (obstacles.failed()) return refuse('invalid_sample', 'context.world.chunk');
   if (!reservation) return refuse('insufficient_space', 'input.borders');
   if (!usableGround(world, reservation)) return refuse('invalid_sample', 'context.world.groundAt');
@@ -646,21 +720,36 @@ export function compileRegions(state, input, context) {
   const { order, extensions } = allocation;
   const bindings = order.map(([role, , index, y]) => {
     const [x, z] = cells[index];
-    return { role, id: JSON.stringify([planKey, 'entity', role, 0]), slot: 0,
-      siteId: input.county + '/' + x + '/' + z, at: [x, y, z], level: 0 };
+    return Object.freeze({ role, id: JSON.stringify([planKey, 'entity', role, 0]), slot: 0,
+      siteId: input.county + '/' + x + '/' + z, at: Object.freeze([x, y, z]), level: 0 });
   });
-  const plan = { key: planKey, version: 1, seed, bindings };
+  // The resolver must not be able to move the surveyed reference it is checked against.
+  const plan = Object.freeze({ key: planKey, version: 1, seed, bindings: Object.freeze(bindings) });
   const addresses = [];
   for (let i = 0; i < bindings.length; i++) {
     const row = bindings[i];
-    const result = resolveRole(state, { planKey, schema: 1, role: row.role, entity: row.id,
-      level: row.level, slot: row.slot }, { pair, plan, lookup });
+    let result;
+    try {
+      result = resolveRole(state, { planKey, schema: 1, role: row.role, entity: row.id,
+        level: row.level, slot: row.slot }, { pair, plan, lookup });
+    } catch (error) {
+      // Atlas callers signal interruptions by throwing. A loaded ground
+      // survey must instead drop its provisional route before another attempt.
+      if (!access) throw error;
+      return refuse('invalid_resolver', 'context.resolveRole');
+    }
+    if (typeof result?.ok !== 'boolean' || !record(result.receipt) ||
+        (!result.ok && (typeof result.reason !== 'string' || typeof result.receipt.field !== 'string')))
+      return refuse('invalid_resolver', 'context.resolveRole');
     if (!result.ok) return refuse(result.reason, result.receipt.field);
     const destination = result.receipt;
     if (destination.planKey !== planKey || destination.role !== row.role || destination.entity !== row.id ||
+        destination.schema !== 1 || destination.canonicalRole !== row.role ||
+        destination.progressKey !== JSON.stringify([planKey, 'progress', row.role, 0]) ||
         destination.siteId !== row.siteId || destination.level !== 0 || destination.slot !== 0 ||
         !Array.isArray(destination.at) || destination.at.length !== 3 ||
-        destination.at.some((n, k) => n !== row.at[k])) return refuse('binding_conflict', 'input.coverage');
+        row.at.some((n, k) => !Object.hasOwn(destination.at, k) || !Number.isFinite(n) || destination.at[k] !== n))
+      return refuse('binding_conflict', 'input.coverage');
     addresses.push([destination.role, order[i][1], order[i][2], settlements[i % settlements.length]]);
   }
   const receipt = { planKey, county: input.county, region, language,

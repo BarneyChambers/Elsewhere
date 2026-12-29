@@ -48,6 +48,28 @@ test('a loaded county cannot redirect its addresses to an out-of-bounds native t
   return {remote:remote.id, refusal:denied.reason, field:denied.receipt.field};
 });
 
+test('a public approach cannot borrow another world or publish a missing measurement', () => {
+  const world = createWorld('0', options);
+  const row = request(world.home.id);
+  const bounds = [-16777216, -16777216, 16777216, 16777216];
+  let resolved = 0;
+  function measure(accessSurvey) {
+    return call(world, row, { accessSurvey, resolveRole() { resolved++; } });
+  }
+  const stale = measure({ world:createWorld('00', options), bounds, clear:() => true });
+  assert.equal(stale.reason, 'invalid_sampler');
+  const absent = measure({ world, bounds, clear:() => undefined });
+  assert.equal(absent.reason, 'invalid_sample');
+  assert.equal(absent.receipt.field, 'context.accessSurvey');
+  assert.equal(resolved, 0);
+  const missing = call(world, row, { resolveRole(state, input, context) {
+    const result = resolveRole(state, input, context);
+    return { ...result, receipt:{ ...result.receipt, at:new Array(3) } };
+  } });
+  assert.equal(missing.reason, 'binding_conflict');
+  assert.equal(missing.receipt.field, 'input.coverage');
+});
+
 test('place references reject alternate spellings, malformed cells, absent towns and child IDs', () => {
   const world = createWorld('0', options);
   assert.ok(!site(world, 2, 0, 0));
