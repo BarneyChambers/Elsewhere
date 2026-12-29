@@ -122,6 +122,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth A-REG.A03
+
+Game rules and checks for A-REG.A03.
+
+- **Source** [eligible](src/world-depth/reg/owner/eligible.js)
 ### World depth check regional walking access and lift landings after a queue diversion
 
 Game rules and checks for check regional walking access and lift landings after a queue diversion.
