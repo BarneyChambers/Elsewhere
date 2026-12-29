@@ -115,6 +115,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+
+### World depth World catalogue and return trips
+
+Game rules and checks for World catalogue and return trips.
+
+- **Tests** [world depth plan.test](tests/world-depth-plan.test.js)
 ### World depth A-SEED.05
 
 Game rules and checks for A-SEED.05.
