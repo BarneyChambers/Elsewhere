@@ -125,6 +125,12 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+### World depth A-COAST.K01
+
+Inspect a loaded craft's route through a surveyed channel to a public shore path. Test both stages, check the full swept width and find another eligible berth without committing a change.
+
+- **Source** [landing classification](src/world-depth/coast/contract.js)
+
 ### World depth A-REG.A08
 
 Game rules and checks for A-REG.A08.
