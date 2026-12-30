@@ -125,6 +125,13 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+### Tidal river mouths
+
+Resolve the depth across a river polygon's closing edge from the connected reach. The 3D shore survey consumes the same metre cells as the landing checks.
+
+- **Source** [inlet soundings](src/world-depth/coast/inlet.js)
+- **Tests** [river and estuary joins](tests/world-depth-coast-inlet.test.js)
+
 ### World depth A-COAST.K02
 
 Check the exact draft limit at a generated gate, close one sounding and read the preserved shore route after a reload.
