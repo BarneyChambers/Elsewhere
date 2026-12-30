@@ -56,6 +56,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Find a street address | [names](src/names.js) → [addresses](src/addresses.js) → [commerce](src/commerce.js) → [search](src/search.js) | [street-names](tests/street-names.test.js) · [addresses](tests/addresses.test.js) · [commerce](tests/commerce.test.js) |
 | Place a junction beside a bridge | [bank profiles](src/drainage.js) → [ward layout](src/metro.js) → [bridge spans](src/topology.js) → [export](src/export.js) | [survey](docs/Bridge-approaches.md) · [river junctions](tests/river-junctions.test.js) · [3D road tiles](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/signals.test.mjs) |
 | Coordinate street traffic | [traffic rules](src/traffic-rules.js) → [detail](src/detail.js) → [path](src/path.js) | [traffic](tests/traffic.test.js) · [road repairs](tests/road-repairs.test.js) · [river junctions](tests/river-junctions.test.js) |
+| Check a directed detour or terminal approach | [junctions](src/topology.js) → [road graph](src/path.js) → [route access](src/world-depth/link/contract.js) | [clearance, closure and turn examples](tests/world-depth-link-contract.test.js) |
 | Read a drive route in each direction | [access and lanes](src/traffic-rules.js) → [route](src/path.js) → [road guide](src/roadbook.js) → [3D · guidance](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/navigation.js) | [rules and export](tests/drive-rules.test.js) · [passes, slips and town limits](tests/roadbook.test.js) |
 | Follow live streets | [street network](src/traffic-network.js) → [street life](src/street-life.js) → [clearance](src/street-clearance.js) → [street panel](app/street-panel.js) | [network](tests/traffic-network.test.js) · [movement](tests/street-life.test.js) |
 | Check a mountain pass | [alignment](src/alignment.js) → [pass grades](src/pass-grade.js) → [elevations](src/grade.js) → [profile chart](app/river.js) | [pass grades](tests/pass-grade.test.js) · [hillside roads](tests/hillside-roads.test.js) |
@@ -164,6 +165,14 @@ Game rules and checks for check regional walking access and lift landings after 
 
 - **Tests** [world depth fit landings.test](tests/world-depth-fit-landings.test.js)
 - **Tests** [world depth reg schema.test](tests/world-depth-reg-schema.test.js)
+
+### Street, crossing and waterway access
+
+Inspect an accepted directional survey and its legal turns. Keep heights, service access and the approach to each platform separate. The exchange examples exercise the contract in isolation.
+
+- **Source** [route access](src/world-depth/link/contract.js) · [saved examples](src/world-depth/link/examples.json)
+- **Tests** [directed paths, clearances and closures](tests/world-depth-link-contract.test.js)
+
 ### World depth A-FIT.K02
 
 Game rules and checks for A-FIT.K02.
