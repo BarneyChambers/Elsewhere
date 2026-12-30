@@ -152,6 +152,12 @@ Game rules and checks for A-REG.A08.
 
 - **Source** [limits](src/world-depth/reg/owner/limits.js)
 
+### World depth A-REG.A07
+
+Resolve equal-priority district requests by stable ID before checking placement and obstructions.
+
+- **Source** [order](src/world-depth/reg/owner/order.js)
+
 ### World depth A-REG.A06
 
 Game rules and checks for A-REG.A06.
