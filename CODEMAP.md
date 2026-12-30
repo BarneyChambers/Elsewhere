@@ -125,6 +125,13 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+### Reopen a regional survey
+
+Rebuild permitted addresses against a live world and release shared record copies after the last reader closes.
+
+- **Source** [versioned requests](src/world-depth/reg/owner/resume.js) · [reader lifetimes](src/world-depth/reg/owner/allocation.js)
+- **Tests** [reversed tile visits, lost replies and reader cleanup](tests/world-depth-reg-resume.test.js)
+
 ### World depth A-REG.A08
 
 Game rules and checks for A-REG.A08.
