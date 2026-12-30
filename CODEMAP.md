@@ -125,6 +125,13 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 
 
+### World depth A-COAST.K02
+
+Check the exact draft limit at a generated gate, close one sounding and read the preserved shore route after a reload.
+
+- **Source** [two gate examples](src/world-depth/coast/examples.json)
+- **Tests** [landing limits, reserve selection and recovery](tests/world-depth-coast-contract.test.js)
+
 ### World depth A-COAST.K01
 
 Inspect a loaded craft's route through a surveyed channel to a public shore path. Test both stages, check the full swept width and find another eligible berth without committing a change.
