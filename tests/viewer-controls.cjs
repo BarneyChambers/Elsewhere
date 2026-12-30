@@ -34,7 +34,7 @@ const { launchReview } = require('../tools/check.cjs');
         return draw.call(this, text, x, y, ...rest);
       };
     });
-    await page.goto(file);
+    await page.goto(file + '?capture=off');
     await ready();
     await key('p');
     await click('Nearby');
@@ -149,6 +149,34 @@ const { launchReview } = require('../tools/check.cjs');
       assert.equal(await loc('#flow-clock').textContent(), '17:30');
       assert.equal(await loc('#flow-presets [aria-pressed=true]').textContent(), 'Rush hour');
     }
+    // A single XY point can be on either the one-way U1 or the street
+    // below. The road name and grade must fit even with the guide open.
+    const { World,metersPerPixel } = await import('../src/world.js');
+    const { along,length } = await import('../src/math.js');
+    const city = new World('00'), deck = city.cityLevels().find(f => f.transit.kind === 'viaduct');
+    const half = length(deck.p)/2, a = along(deck.p,half), b = along(deck.p,half-32);
+    const x = a[0]+4*(a[0]-b[0]), y = a[1]+4*(a[1]-b[1]), z = 16.75;
+    await page.setViewportSize({ width:420, height:870 });
+    await page.goto(file + '?capture=off#seed=00&x=' + x + '&y=' + y + '&z=' + z);
+    await ready();
+    await key('d');
+    const canvas = await loc('#map').boundingBox();
+    const pick = ([u,v]) => page.mouse.click(canvas.x+canvas.width/2+(u-x)/metersPerPixel(z),
+      canvas.y+canvas.height/2+(v-y)/metersPerPixel(z));
+    await pick(a);
+    await loc('#upper-from').check();
+    await pick(b);
+    await routed();
+    assert.match(await status.innerText(), /752 m by road/);
+    await loc('#journey-toggle').click();
+    const legs = loc('#journey-legs button');
+    assert.equal(await legs.count(),2);
+    assert.match(await legs.first().innerText(), /U1.*Upper/);
+    assert(await legs.evaluateAll(items => items.every(el => el.offsetHeight < 135 && el.scrollWidth <= el.clientWidth)));
+    await loc('#upper-from').uncheck();
+    await status.filter({ hasText:/^32 m by road/ }).waitFor();
+    await loc('[data-travel="walk"]').click();
+    assert(await loc('#upper-from').isHidden());
     assert.deepEqual(errors, []);
     console.log('Offline viewer controls verified.');
   } finally {

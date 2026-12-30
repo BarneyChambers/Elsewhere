@@ -991,10 +991,11 @@ dd {
 #journey-legs button:not(.service) {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 1px 8px;
 }
 #journey-legs button:not(.service) small {
-  flex: none;
+  max-width: 100%;
 }
 #journey-legs .service {
   color: #134e83;

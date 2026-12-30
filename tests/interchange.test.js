@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { planRoute } from '../src/routing.js';
 import {
   World,
   route,
@@ -92,6 +93,41 @@ test('ramp tips join the existing street, the elevated lane crosses without crea
   assert.equal(pathfind(g, mid, crossing.p[0], { maxSnap: 0.01, startLevel: 1 }), null);
   assert.equal(pathfind(g, deck.p[8], deck.p[3], { startLevel: 1, endLevel: 1, maxSnap: 0.01 }), null);
   for (const p of deck.p.slice(12, -12)) assert.ok(structureAt(deck.structure, p) - w.groundAt(...p) > 5.9);
+});
+
+test('a drive from the upper street leaves by the ramp and can return to the same lane', () => {
+  const k = Math.floor(deck.p.length / 2);
+  const a = deck.p[k], b = deck.p[k - 4];
+  const ground = planRoute(w, a, b, { mode:'drive' }, 'field');
+  const options = { mode:'drive', upperRoads:{ from:deck.id } };
+  const outward = planRoute(w, a, b, options, 'field');
+  assert.equal(outward.ways[0], deck.id, 'started on the street under U1');
+  assert.ok(!ground.ways.includes(deck.id));
+  assert.ok(outward.metres > ground.metres + 100);
+  assert.ok(outward.p.some(p => dist(p, deck.p.at(-1)) < .01));
+  assert.equal(outward.roadbook.steps[0].way, deck.id);
+  assert.deepEqual(outward.upperRoads, options.upperRoads);
+  assert.notEqual(outward.upperRoads, options.upperRoads);
+  const back = planRoute(w, b, a, { mode:'drive', upperRoads:{ to:deck.id } }, 'field');
+  assert.equal(back.ways.at(-1), deck.id);
+  assert.ok(back.p.some(p => dist(p, deck.p[0]) < .01));
+  assert.ok(back.metres > ground.metres + 100);
+  const between = planRoute(w, b, a, { mode:'drive', upperRoads:{ from:deck.id, to:deck.id } }, 'field');
+  assert.deepEqual(between.ways, [deck.id]);
+  assert.ok(between.metres < 45);
+  assert.deepEqual(ground, planRoute(w, a, b, { mode:'drive' }, 'field'));
+});
+
+test('a drive cannot silently substitute the street for a missing or distant upper lane', () => {
+  const k = Math.floor(deck.p.length / 2);
+  const a = deck.p[k], b = deck.p[k - 4];
+  const query = (upperRoads, mode='drive', start=a) => planRoute(w, start, b, { mode,upperRoads }, 'field');
+  assert.equal(query({ from:deck.id + '-removed' }), null);
+  assert.equal(query({ to:deck.id + '-removed' }), null);
+  assert.equal(query({ from:deck.id }, 'drive', add(a,normal(deck.transit.u),12)), null);
+  for (const mode of ['walk','cycle','wheelchair','transit']) assert.equal(query({ from:deck.id },mode), null);
+  for (const invalid of [null, {}, [], { from:'' }, { to:1 }, { from:deck.id, level:1 },
+    { get from() { throw Error('accessor'); } }]) assert.equal(query(invalid), null);
 });
 
 test('a cropped OSM extract does not fuse the two storeys of the lift or shorten a ramp to grade', () => {
