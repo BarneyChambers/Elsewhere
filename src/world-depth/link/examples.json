@@ -1,0 +1,506 @@
+{
+  "schema": 1,
+  "signature": "routeAccess(state, input, context)",
+  "identity": "Test only. Directed ramp and berth records for the LINK exchange. No live role provider or playable placements.",
+  "pair": {
+    "atlas": "76bfa309823d1c7adcf6bc5ab83a71129c6a8b06",
+    "game": "200be70ac06f046f73dad8b82172c732252704cc",
+    "generator": "9164733cd28edb52b03b2e26ed130588cee39e4bc569d763626d146230ade7da",
+    "pin": "76bfa309823d1c7adcf6bc5ab83a71129c6a8b06"
+  },
+  "cases": [
+    {
+      "seedUnits": [
+        48
+      ],
+      "state": {
+        "planKey": "[\"9164733cd28edb52b03b2e26ed130588cee39e4bc569d763626d146230ade7da\",\"0\",\"world\",1]",
+        "revision": 0
+      },
+      "accepted": {
+        "ok": true,
+        "next": {
+          "planKey": "[\"9164733cd28edb52b03b2e26ed130588cee39e4bc569d763626d146230ade7da\",\"0\",\"world\",1]",
+          "revision": 0
+        },
+        "events": [],
+        "reason": null,
+        "receipt": {
+          "schema": 1,
+          "planKey": "[\"9164733cd28edb52b03b2e26ed130588cee39e4bc569d763626d146230ade7da\",\"0\",\"world\",1]",
+          "revision": 0,
+          "access": "public",
+          "mode": "bus",
+          "pair": {
+            "atlas": "76bfa309823d1c7adcf6bc5ab83a71129c6a8b06",
+            "game": "200be70ac06f046f73dad8b82172c732252704cc",
+            "generator": "9164733cd28edb52b03b2e26ed130588cee39e4bc569d763626d146230ade7da",
+            "pin": "76bfa309823d1c7adcf6bc5ab83a71129c6a8b06"
+          },
+          "query": {
+            "to": "station",
+            "level": 0,
+            "mode": "bus",
+            "heightMm": 3100,
+            "marginMm": 0,
+            "draftMm": 0,
+            "maxGradePpm": 75000,
+            "platform": "Platform 0"
+          },
+          "inspected": "ramp/E",
+          "excluded": null,
+          "from": "cross",
+          "level": 1,
+          "to": "station",
+          "endLevel": 0,
+          "edges": [
+            "ramp/E",
+            "low/E"
+          ],
+          "metres": 92,
+          "seconds": 10
+        }
+      },
+      "refused": {
+        "ok": false,
+        "next": {
+          "planKey": "[\"9164733cd28edb52b03b2e26ed130588cee39e4bc569d763626d146230ade7da\",\"0\",\"world\",1]",
+          "revision": 0
+        },
+        "events": [],
+        "reason": "clearance",
+        "receipt": {
+          "schema": 1,
+          "planKey": "[\"9164733cd28edb52b03b2e26ed130588cee39e4bc569d763626d146230ade7da\",\"0\",\"world\",1]",
+          "revision": 0,
+          "access": "public",
+          "mode": "bus",
+          "pair": {
+            "atlas": "76bfa309823d1c7adcf6bc5ab83a71129c6a8b06",
+            "game": "200be70ac06f046f73dad8b82172c732252704cc",
+            "generator": "9164733cd28edb52b03b2e26ed130588cee39e4bc569d763626d146230ade7da",
+            "pin": "76bfa309823d1c7adcf6bc5ab83a71129c6a8b06"
+          },
+          "query": {
+            "to": "station",
+            "level": 0,
+            "mode": "bus",
+            "heightMm": 3101,
+            "marginMm": 0,
+            "draftMm": 0,
+            "maxGradePpm": 75000,
+            "platform": "Platform 0"
+          },
+          "inspected": "ramp/E",
+          "excluded": "clearance",
+          "from": "cross",
+          "level": 1,
+          "to": "station",
+          "endLevel": 0,
+          "reason": "clearance",
+          "field": "input.clearanceMm"
+        }
+      }
+    },
+    {
+      "seedUnits": [
+        48,
+        48
+      ],
+      "state": {
+        "planKey": "[\"9164733cd28edb52b03b2e26ed130588cee39e4bc569d763626d146230ade7da\",\"00\",\"world\",1]",
+        "revision": 0
+      },
+      "accepted": {
+        "ok": true,
+        "next": {
+          "planKey": "[\"9164733cd28edb52b03b2e26ed130588cee39e4bc569d763626d146230ade7da\",\"00\",\"world\",1]",
+          "revision": 0
+        },
+        "events": [],
+        "reason": null,
+        "receipt": {
+          "schema": 1,
+          "planKey": "[\"9164733cd28edb52b03b2e26ed130588cee39e4bc569d763626d146230ade7da\",\"00\",\"world\",1]",
+          "revision": 0,
+          "access": "public",
+          "mode": "bus",
+          "pair": {
+            "atlas": "76bfa309823d1c7adcf6bc5ab83a71129c6a8b06",
+            "game": "200be70ac06f046f73dad8b82172c732252704cc",
+            "generator": "9164733cd28edb52b03b2e26ed130588cee39e4bc569d763626d146230ade7da",
+            "pin": "76bfa309823d1c7adcf6bc5ab83a71129c6a8b06"
+          },
+          "query": {
+            "to": "station",
+            "level": 0,
+            "mode": "bus",
+            "heightMm": 3100,
+            "marginMm": 0,
+            "draftMm": 0,
+            "maxGradePpm": 75000,
+            "platform": "Platform 0"
+          },
+          "inspected": "ramp/E",
+          "excluded": null,
+          "from": "cross",
+          "level": 1,
+          "to": "station",
+          "endLevel": 0,
+          "edges": [
+            "ramp/E",
+            "low/E"
+          ],
+          "metres": 92,
+          "seconds": 10
+        }
+      },
+      "refused": {
+        "ok": false,
+        "next": {
+          "planKey": "[\"9164733cd28edb52b03b2e26ed130588cee39e4bc569d763626d146230ade7da\",\"00\",\"world\",1]",
+          "revision": 0
+        },
+        "events": [],
+        "reason": "clearance",
+        "receipt": {
+          "schema": 1,
+          "planKey": "[\"9164733cd28edb52b03b2e26ed130588cee39e4bc569d763626d146230ade7da\",\"00\",\"world\",1]",
+          "revision": 0,
+          "access": "public",
+          "mode": "bus",
+          "pair": {
+            "atlas": "76bfa309823d1c7adcf6bc5ab83a71129c6a8b06",
+            "game": "200be70ac06f046f73dad8b82172c732252704cc",
+            "generator": "9164733cd28edb52b03b2e26ed130588cee39e4bc569d763626d146230ade7da",
+            "pin": "76bfa309823d1c7adcf6bc5ab83a71129c6a8b06"
+          },
+          "query": {
+            "to": "station",
+            "level": 0,
+            "mode": "bus",
+            "heightMm": 3101,
+            "marginMm": 0,
+            "draftMm": 0,
+            "maxGradePpm": 75000,
+            "platform": "Platform 0"
+          },
+          "inspected": "ramp/E",
+          "excluded": "clearance",
+          "from": "cross",
+          "level": 1,
+          "to": "station",
+          "endLevel": 0,
+          "reason": "clearance",
+          "field": "input.clearanceMm"
+        }
+      }
+    }
+  ],
+  "access": "public",
+  "input": {
+    "edge": "ramp/E",
+    "from": "cross",
+    "to": "toe",
+    "modes": [
+      "bus",
+      "drive"
+    ],
+    "level": 1,
+    "metres": 40,
+    "seconds": 4,
+    "clearanceMm": 3100,
+    "closures": [
+      "gate/E"
+    ]
+  },
+  "query": {
+    "to": "station",
+    "level": 0,
+    "mode": "bus",
+    "heightMm": 3100,
+    "marginMm": 0,
+    "draftMm": 0,
+    "maxGradePpm": 75000,
+    "platform": "Platform 0"
+  },
+  "active": [],
+  "links": [
+    {
+      "reading": {
+        "edge": "ramp/E",
+        "from": "cross",
+        "to": "toe",
+        "modes": [
+          "bus",
+          "drive"
+        ],
+        "level": 1,
+        "metres": 40,
+        "seconds": 4,
+        "clearanceMm": 3100,
+        "closures": [
+          "gate/E"
+        ]
+      },
+      "endLevel": 0,
+      "gradePpm": -75000,
+      "access": [
+        "public"
+      ],
+      "turns": [
+        "low/E"
+      ]
+    },
+    {
+      "reading": {
+        "edge": "low/E",
+        "from": "toe",
+        "to": "station",
+        "modes": [
+          "bus",
+          "drive"
+        ],
+        "level": 0,
+        "metres": 52,
+        "seconds": 6,
+        "clearanceMm": 3100,
+        "closures": []
+      },
+      "endLevel": 0,
+      "gradePpm": 0,
+      "access": [
+        "public"
+      ],
+      "turns": [],
+      "platform": "Platform 0"
+    },
+    {
+      "reading": {
+        "edge": "ramp/W",
+        "from": "cross",
+        "to": "toe",
+        "modes": [
+          "bus",
+          "drive"
+        ],
+        "level": 1,
+        "metres": 51,
+        "seconds": 7,
+        "clearanceMm": 3100,
+        "closures": [
+          "gate/W"
+        ]
+      },
+      "endLevel": 0,
+      "gradePpm": -71000,
+      "access": [
+        "public"
+      ],
+      "turns": [
+        "low/W"
+      ]
+    },
+    {
+      "reading": {
+        "edge": "low/W",
+        "from": "toe",
+        "to": "station",
+        "modes": [
+          "bus",
+          "drive"
+        ],
+        "level": 0,
+        "metres": 70,
+        "seconds": 7,
+        "clearanceMm": 3100,
+        "closures": []
+      },
+      "endLevel": 0,
+      "gradePpm": 0,
+      "access": [
+        "public"
+      ],
+      "turns": [],
+      "platform": "Platform 0"
+    },
+    {
+      "reading": {
+        "edge": "forbidden",
+        "from": "toe",
+        "to": "station",
+        "modes": [
+          "bus",
+          "drive"
+        ],
+        "level": 0,
+        "metres": 1,
+        "seconds": 1,
+        "clearanceMm": 3100,
+        "closures": []
+      },
+      "endLevel": 0,
+      "gradePpm": 0,
+      "access": [
+        "public"
+      ],
+      "turns": [],
+      "platform": "Platform 0"
+    },
+    {
+      "reading": {
+        "edge": "street",
+        "from": "cross",
+        "to": "station",
+        "modes": [
+          "bus",
+          "drive"
+        ],
+        "level": 0,
+        "metres": 7,
+        "seconds": 1,
+        "clearanceMm": 3100,
+        "closures": []
+      },
+      "endLevel": 0,
+      "gradePpm": 0,
+      "access": [
+        "public"
+      ],
+      "turns": [],
+      "platform": "Platform 0"
+    },
+    {
+      "reading": {
+        "edge": "return/P",
+        "from": "station",
+        "to": "cross",
+        "modes": [
+          "bus",
+          "drive"
+        ],
+        "level": 0,
+        "metres": 105,
+        "seconds": 15,
+        "clearanceMm": 3100,
+        "closures": []
+      },
+      "endLevel": 1,
+      "gradePpm": 75000,
+      "access": [
+        "public"
+      ],
+      "turns": []
+    },
+    {
+      "reading": {
+        "edge": "service",
+        "from": "station",
+        "to": "cross",
+        "modes": [
+          "wheelchair"
+        ],
+        "level": 0,
+        "metres": 47,
+        "seconds": 8,
+        "clearanceMm": 3100,
+        "closures": []
+      },
+      "endLevel": 1,
+      "gradePpm": 40000,
+      "access": [
+        "assist"
+      ],
+      "turns": []
+    },
+    {
+      "reading": {
+        "edge": "pier/bay",
+        "from": "dock",
+        "to": "bay",
+        "modes": [
+          "boat"
+        ],
+        "level": 0,
+        "metres": 130,
+        "seconds": 30,
+        "clearanceMm": 2900,
+        "closures": [
+          "tide"
+        ]
+      },
+      "endLevel": 0,
+      "gradePpm": 0,
+      "access": [
+        "public"
+      ],
+      "turns": [],
+      "depthMm": 1300
+    }
+  ],
+  "expected": {
+    "ok": true,
+    "edges": [
+      "ramp/E",
+      "low/E"
+    ],
+    "seconds": 10,
+    "metres": 92,
+    "nextDifference": [],
+    "events": [],
+    "reason": null,
+    "receiptCount": 1,
+    "committedReceipts": 0
+  },
+  "mutation": {
+    "field": "context.query.heightMm",
+    "before": 3100,
+    "after": 3101,
+    "ok": false,
+    "reason": "clearance",
+    "diagnostic": "input.clearanceMm",
+    "nextDifference": [],
+    "events": [],
+    "committedReceipts": 0
+  },
+  "duplicate": {
+    "reads": 2,
+    "distinctReceipts": 1,
+    "committedReceipts": 0
+  },
+  "closed": {
+    "one": [
+      "gate/E"
+    ],
+    "detour": [
+      "ramp/W",
+      "low/W"
+    ],
+    "both": [
+      "gate/W",
+      "gate/E"
+    ],
+    "reason": "temporarily_unavailable"
+  },
+  "reverse": {
+    "public": [
+      "return/P"
+    ],
+    "assist": [
+      "service"
+    ]
+  },
+  "extraSeedUnits": [
+    [
+      55296,
+      65,
+      769,
+      57342
+    ],
+    [
+      48,
+      0,
+      48
+    ]
+  ]
+}
