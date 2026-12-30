@@ -141,6 +141,7 @@ let lookupWorld,
   travelMode = 'drive',
   routeSnap = 80,
   waypoints = [],
+  upperLanes = [],
   journey,
   routeId = 0;
 let tourRows = null,
@@ -1874,6 +1875,8 @@ function setRoute(on) {
   routeMode = on;
   airportTrip = null;
   waypoints = [];
+  upperLanes = [];
+  $('upper-from').checked = $('upper-to').checked = false;
   journey = null;
   $('route').classList.toggle('on', on);
   $('route').setAttribute('aria-pressed', String(on));
@@ -1895,6 +1898,22 @@ function floorSelection() {
   const startLevel = Number($('floor-start').value), endLevel = Number($('floor-end').value);
   if (startLevel || endLevel) return { startLevel,endLevel };
 }
+// Remember the actual visible lane while the user picks each point. The
+// second point can be in a different viewport. The worker rechecks both.
+function upperLaneAt(p) {
+  for (const f of shot?.fs || []) {
+    if (f.transit?.kind !== 'viaduct' || !enabledOnMap(f,layers)) continue;
+    for (let i = 1; i < f.p.length; i++)
+      if (segDist2(p,f.p[i-1],f.p[i]) <= 1.95 ** 2) return f.id;
+  }
+}
+function selectedUpperRoads() {
+  if (travelMode !== 'drive') return;
+  const roads = {};
+  if (upperLanes[0] && $('upper-from').checked) roads.from = upperLanes[0];
+  if (upperLanes[1] && $('upper-to').checked) roads.to = upperLanes[1];
+  if (roads.from || roads.to) return roads;
+}
 function updateRoute() {
   updateTarget();
   journey = null;
@@ -1905,7 +1924,11 @@ function updateRoute() {
   toggle.hidden = travelMode !== 'walk' && travelMode !== 'wheelchair';
   toggle.textContent = floors ? [floors.startLevel,floors.endLevel].map(l=>l===0?'G':l>0?'+1':'−1').join('→') : 'Floors ↕';
   $('floor-options').hidden = toggle.hidden || toggle.getAttribute('aria-expanded') !== 'true';
-  $('journey-options').hidden = !floors && travelMode !== 'transit' && travelMode !== 'cycle';
+  const driving = travelMode === 'drive';
+  $('upper-from').parentElement.hidden = !driving || !upperLanes[0];
+  $('upper-to').parentElement.hidden = !driving || !upperLanes[1];
+  $('journey-options').hidden = !floors && travelMode !== 'transit' && travelMode !== 'cycle' &&
+    !(driving && upperLanes.some(Boolean));
   $('journey-level').parentElement.hidden = travelMode !== 'transit';
   $('journey-bike').parentElement.hidden = travelMode !== 'transit';
   $('journey-park').parentElement.hidden = travelMode !== 'cycle';
@@ -1937,6 +1960,7 @@ function updateRoute() {
       end: waypoints[1],
       mode: travelMode,
       floors,
+      upperRoads: selectedUpperRoads(),
       parking: parkingSelected(),
       parkBike: travelMode === 'transit' && $('journey-bike').checked,
       access: $('journey-level').checked ? 'wheelchair' : 'walk',
@@ -1954,7 +1978,8 @@ function pickRoute(p) {
   if (waypoints.length > 1) setRoute(true);
   const floors = floorSelection();
   // The very same coordinates can represent two different storeys.
-  if (waypoints.length && dist2(waypoints[0], p) < 0.01 ** 2 && (!floors || floors.startLevel === floors.endLevel)) {
+  if (waypoints.length && dist2(waypoints[0], p) < 0.01 ** 2 && !selectedUpperRoads()?.from &&
+      (!floors || floors.startLevel === floors.endLevel)) {
     $('route-status').textContent = 'Choose a different destination. Move the map or pick another point.';
     return;
   }
@@ -1964,6 +1989,7 @@ function pickRoute(p) {
     return;
   }
   if (!waypoints.length) routeSnap = clamp(metersPerPixel(state.z) * 24, 30, 160);
+  upperLanes.push(upperLaneAt(p));
   waypoints.push(p);
   $('reset-route').hidden = false;
   updateRoute();
@@ -1971,6 +1997,7 @@ function pickRoute(p) {
 function setJourneyDetails(open) {
   $('journey-toggle').setAttribute('aria-expanded', String(open));
   $('journey-legs').hidden = !open;
+  if (open && journey?.upperRoads) revealRoute(journey.p);
 }
 function showJourneyDetails(path) {
   const notes = path.roadbook ? roadInstructions(path.roadbook,measure) : journeyInstructions(path,measure);
@@ -2019,6 +2046,8 @@ function showRoute(path) {
     msg.textContent = measure(path.metres) + ' ' + label + ' · ~' + duration;
     if (path.legs || path.roadbook?.steps.length) showJourneyDetails(path);
     if (!airportTrip) revealRoute(path.p);
+  } else if (selectedUpperRoads()) {
+    msg.textContent = 'No route on U1 here. Choose a point on the upper lane or use the street.';
   } else if (floorSelection()) {
     msg.textContent = 'No public route on these floors. Pick points within 4 m of a passage.';
   } else {
@@ -2348,6 +2377,7 @@ $('route').onclick = () => chooseRoute(!routeMode);
 $('journey-toggle').onclick = () => setJourneyDetails($('journey-legs').hidden);
 $('journey-level').onchange = updateRoute;
 $('journey-park').onchange = updateRoute;
+$('upper-from').onchange = $('upper-to').onchange = updateRoute;
 $('floor-start').onchange = $('floor-end').onchange = updateRoute;
 $('floor-toggle').onclick = () => {
   const open = $('floor-options').hidden;
