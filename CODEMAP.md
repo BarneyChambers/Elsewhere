@@ -43,6 +43,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 
 | Change | Follow the code | Check it |
 | --- | --- | --- |
+| Choose art by role and slot | [admit a seed](src/world-depth/admit.js) → [named draws](src/world-depth/random.js) → [index or ordered deck](src/world-depth/direction/pick.js) | [64 samples and save return](tests/world-depth-direction.test.js) |
 | Estimate local harvests | [landscape](src/landscape.js) → [field survey](app/field-survey.js) → [ground survey](app/survey.js) → [3D · sectors](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/tiles.js) → [3D · inspection](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/inspection.js) | [field survey](tests/field-survey.test.js) · [3D · fieldwork](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/fieldwork.test.mjs) |
 | Survey an island crossing | [isles](src/isles.js) → [survey](src/isle-survey.js) → [grade](src/grade.js) → [island sections](app/isle-panel.js) → [3D islands](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/src/isles.js) | [surveys](tests/isles.test.js) · [playable levels](https://github.com/BarneyChambers/Elsewhere-3D/blob/main/tests/isles.test.mjs) |
 | Follow a signed road or a mainline turnout | [corridors](src/network.js) → [motorway numbers](src/express.js) → [shared rail and turnout geometry](src/topology.js) → [XML](src/export.js) | [regional roads](tests/metro-routes.test.js) · [ramps](tests/motorway-forks.test.js) · [shared tracks](tests/shared-mainlines.test.js) |
@@ -332,8 +333,8 @@ Follow a branch back to the river, sample a flood band, or compare a fjord sound
 
 Start with the public exports and World. Query features in east and south metres, intersect rings and bounds, and compare results across scales.
 
-- **Source** [index](src/index.js) · [world](src/world.js) · [math](src/math.js) · [exact UTF-16 seed token](src/world-depth/seed.js) · [geometry](src/geometry.js) · [named decisions and stable ranking](src/world-depth/random.js)
-- **Tests** [world](tests/world.test.js) · [geometry.py](tests/geometry.py) · [atlas-cache](tests/atlas-cache.test.js) · [block access across crops](tests/access-cache.test.js)
+- **Source** [index](src/index.js) · [world](src/world.js) · [math](src/math.js) · [exact UTF-16 seed token](src/world-depth/seed.js) · [geometry](src/geometry.js) · [named decisions and stable ranking](src/world-depth/random.js) · [stable art slots](src/world-depth/direction/pick.js)
+- **Tests** [world](tests/world.test.js) · [geometry.py](tests/geometry.py) · [atlas-cache](tests/atlas-cache.test.js) · [block access across crops](tests/access-cache.test.js) · [art slots and restored deck order](tests/world-depth-direction.test.js)
 - **Docs** [Geography feature map](docs/Feature-map.md)
 
 ### Terrain and climate
