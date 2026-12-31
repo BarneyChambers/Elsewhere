@@ -102,3 +102,27 @@ test('a fresh atlas save can reconstruct the same district art and chapter order
     assert.deepEqual(choices(reopened.world.seed, families.slice().reverse()), progress);
   }
 });
+
+test('failed choices identify the exact field while preserving Atlas error types', () => {
+  const role = 'cast.10';
+  for (const seed of ['0', '00']) {
+    const before = deck(seed, role, ['__proto__', 'constructor', 'toString']);
+    assert.throws(() => slotDraw(seed, role, 'look', 2 ** 32),
+      { name: 'RangeError', code: 'invalid_draw', field: 'draw' });
+    for (const keys of [['__proto__', 'a', '__proto__'], ['a', 'b', 'b', '']])
+      assert.throws(() => deck(seed, role, keys),
+        { name: 'TypeError', code: 'duplicate_candidate', field: 'keys[2]' });
+    const missing = ['valid', 'absent', 'alsoValid'];
+    delete missing[1];
+    assert.throws(() => deck(seed, role, missing),
+      { code: 'invalid_candidate_id', field: 'keys[1]' });
+    const accessor = Object.defineProperty(['x'], 0, { get() { assert.fail('unexpected read'); } });
+    assert.throws(() => deck(seed, role, accessor),
+      { code: 'invalid_candidate_id', field: 'keys[0]' });
+    assert.deepEqual(deck(seed, role, ['constructor', 'toString', '__proto__']), before);
+  }
+  for (const invalid of [' ', 'a'.repeat(81), null, 1]) {
+    for (const call of [() => slotDraw(invalid, role, 'x'), () => deck(invalid, role, ['valid'])])
+      assert.throws(call, { name: 'TypeError', code: 'invalid_seed', field: 'seed' });
+  }
+});
