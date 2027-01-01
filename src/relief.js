@@ -324,7 +324,8 @@ function reliefBlock(w, i, j, step) {
         left = last;
       let h = ceiling ? taper(raw, ceiling(x, y), a.height) : raw;
       if(countryside)h+=countryside(x,y,h);
-      if (hills) h += w.grade.hillStrength(h) * hills(x + 1, y + 1);
+      if (hills) h += w.grade.hillStrength(h) * hills(x + 1, y + 1) +
+        (step <= 16 ? w.grade.hills.weather(wx, wy, h, a.wet, a.heat) : 0);
       for (const site of sites) h = karstHeight(site, wx, wy, h);
       for (const site of canyons) h = canyonHeight(site, wx, wy, h);
       for (const site of wetlands) h = sampleWaterscape(site, wx, wy, h)?.height ?? h;

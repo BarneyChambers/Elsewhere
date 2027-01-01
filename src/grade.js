@@ -165,7 +165,8 @@ export class BuiltGround {
     // to build a block while that same block is collecting its constraints.
     if (!rolling || t.island || t.ocean || (t.water && !t.lakeStage) || t.polder || !this.w.grade) return h;
     const gain = this.hillStrength(h);
-    return gain ? h + gain * this.hills.at(x, z) : h;
+    return gain ? h + gain * this.hills.at(x, z) +
+      this.hills.weather(x, z, h, t.moisture, t.temperature) : h;
   }
   hillStrength(h) {
     return gradeEase((h - 6) / 48) * (1 - gradeEase((h - 1250) / 250));

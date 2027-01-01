@@ -88,6 +88,7 @@ const coreFiles = [
   'shire-paths',
   'network',
   'countryside',
+  'weathering',
   'foothills',
   'grade',
   'pass-grade',

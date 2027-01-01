@@ -2,6 +2,14 @@
 
 Open **Places → Wilderness** to find a quiet mountain region on your seed. Select a summit to look down either side of the ridge. **Biomes → Survey map centre** gives the elevation, soil, slope, water and terrain access. Mountain isolation appears where it affects settlement.
 
+## West of Tirta Harapan
+
+Use **Sorrel-1UOCYIS** at **5,191,907.1 m east, −9,859,210.7 m south**, looking northwest. In 3D the reference camera is at 218.3 m, heading 325°, pitch −7°. The atlas uses east and south coordinates, with negative south pointing north. In the survey, sector (40562, −77025) contains the camera. The seven columns from 40558 to 40564 and six rows from −77030 to −77025 cover **[5191360, −9859904, 5192256, −9859136]**. The first four columns end at x = 5191872, immediately west of the camera sector.
+
+On [the earlier 3D build](https://github.com/BarneyChambers/Elsewhere-3D/tree/c3e4f754d19d0a7e2d707854d6bfd46f869363ff), all 24 western centres had desert climate and mapped sand. The full survival sector packets had no rooms, and 21 had no loot containers. Shifting this window two sectors south gives 23 empty sectors instead. The distinction matters because the north edge intersects the last streets of Wana Utara.
+
+The [weathering field](../src/weathering.js) supplies four continuous weights. Bare rock breaks through on resistant benches. Troughs follow meandering drainage lines, with smaller gullies that taper at their heads. Dune trains follow the prevailing wind and die away at channels and exposed rock. These are local terrain profiles. A dry wash adds no waterway to the river graph. Rainfall, temperature, elevation, settlement and transport reservations control the resulting height. The map samples the same field for local hillshade. Walkers and vehicles use the finished 16 m control grid in both clients. Check [the survey](../tests/weathering.test.js) after changing these fields.
+
 ## Where the forest continues over the pass
 
 [![A belt of rock cutting across the forest, with several small lakes and a river junction](images/remote-forest.webp)](images/remote-forest.webp)

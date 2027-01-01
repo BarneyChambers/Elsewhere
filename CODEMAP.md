@@ -350,6 +350,9 @@ Start with the public exports and World. Query features in east and south metres
 
 Place continents and coastlines, compute relief and climate, select soils and habitats, then draw terrain and protected areas.
 
+- **Source** [wind and erosion fields](src/weathering.js)
+- **Tests** [walking-scale desert relief and protected grades](tests/weathering.test.js)
+
 - **Source** [geography](src/geography.js) · [relief](src/relief.js) · [foothills](src/foothills.js) · [terrain](src/terrain.js) · [material](src/material.js) · [habitat](src/habitat.js) · [landscape](src/landscape.js) · [wilderness](src/wilderness.js)
 - **Tests** [geography](tests/geography.test.js) · [landscape](tests/landscape.test.js) · [protected-areas](tests/protected-areas.test.js) · [regional-seas](tests/regional-seas.test.js) · [regional-peaks](tests/regional-peaks.test.js) · [scalar-fields](tests/scalar-fields.test.js) · [wilderness](tests/wilderness.test.js) · [dry-meadows](tests/dry-meadows.test.js)
 - **Tests** [treeline](tests/treeline.test.js) · [field-access](tests/field-access.test.js) · [sea-transects](tests/sea-transects.test.js) · [overview-parks](tests/overview-parks.test.js) · [park-clearance](tests/park-clearance.test.js)

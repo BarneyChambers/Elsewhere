@@ -14,8 +14,10 @@ import { waterscapesIn } from './waterscapes.js';
 import { damsIn } from './hydropower.js';
 import { ghostTownsIn } from './ghost.js';
 import { utilitiesIn } from './utilities.js';
+import { weathering } from './weathering.js';
 
 const hillPitch = 128, hillSide = 32, hillWidth = hillPitch * hillSide;
+const wearPitch = 32, wearSide = hillWidth / wearPitch;
 const hillPeak = 176, hillFallRate = 0.156;
 function hillFade(x) {
   const t = clamp(x);
@@ -50,7 +52,27 @@ function hillShape(field, x, y, climate) {
 // threads between knots. An extra halo captures features across the edge.
 function hillCorridors(w, box, x0, y0) {
   const limits = new Float32Array(hillSide ** 2).fill(1);
+  // One byte per 32 m node. The extra row and column make a sample
+  // independent of which of the two adjoining blocks is resident.
+  const wear = new Uint8Array((wearSide + 1) ** 2).fill(255);
+  function reserve(p, q, radius) {
+    const reach = radius + 112;
+    const left = Math.max(0, Math.ceil((Math.min(p[0], q[0]) - x0 - reach) / wearPitch));
+    const right = Math.min(wearSide, Math.floor((Math.max(p[0], q[0]) - x0 + reach) / wearPitch));
+    const top = Math.max(0, Math.ceil((Math.min(p[1], q[1]) - y0 - reach) / wearPitch));
+    const bottom = Math.min(wearSide, Math.floor((Math.max(p[1], q[1]) - y0 + reach) / wearPitch));
+    for (let j = top; j <= bottom; j++) for (let i = left; i <= right; i++) {
+      const k = j * (wearSide + 1) + i;
+      if (!wear[k]) continue;
+      const d = segDist2([x0 + i * wearPitch, y0 + j * wearPitch], p, q);
+      if (d < reach * reach)
+        wear[k] = Math.min(wear[k], Math.round(255 * hillFade((Math.sqrt(d) - radius) / 112)));
+    }
+  }
   function edge(p, q, width, road = 0) {
+    // The interpolated mask and the 16 m cubic together can reach
+    // just over 90 m from the centreline, even on a diagonal.
+    reserve(p, q, width + (road ? 98 : 120));
     const r = road ? 740 : width + 410;
     const left = Math.max(0, Math.ceil((Math.min(p[0], q[0]) - x0 - r) / hillPitch));
     const right = Math.min(hillSide - 1, Math.floor((Math.max(p[0], q[0]) - x0 + r) / hillPitch));
@@ -85,7 +107,7 @@ function hillCorridors(w, box, x0, y0) {
     const gain = f.tags.railway ? 0.09 : f.tier === 0 ? 0.15 : f.tier === 1 ? 0.31 : 0.42;
     for (let k = 1; k < f.p.length; k++) edge(f.p[k - 1], f.p[k], 0, gain);
   }
-  return limits;
+  return { corridors: limits, wear };
 }
 
 function hillBlock(w, i, j) {
@@ -96,7 +118,7 @@ function hillBlock(w, i, j) {
     ...damsIn(w, box), ...ghostTownsIn(w, box), ...utilitiesIn(w, box),
     ...facilitiesIn(w, box).filter(site => site.aviation)].map(site => site.box);
   return {
-    i, j, fixed, towns: w.grade.towns(...centre), corridors: hillCorridors(w, box, x, y),
+    i, j, fixed, towns: w.grade.towns(...centre), ...hillCorridors(w, box, x, y),
     raw: new Float32Array(hillSide ** 2).fill(NaN),
     heights: new Float32Array(hillSide ** 2).fill(NaN)
   };
@@ -190,6 +212,40 @@ export class Foothills {
   }
   at(x, y) {
     return this.spline(this.control, x, y, hillPitch);
+  }
+  // Final street-scale relief, downstream of all route and site choices.
+  // Evaluate at the same 16 m knots as the terrain under the player's
+  // feet. The atlas hillshade also samples this field at local zooms.
+  weather(x, y, h, wet, heat) {
+    let gain = hillFade((h - 16) / 54) * hillFade((1500 - h) / 250);
+    if (!gain) return 0;
+    const block = this.block(Math.floor(x / hillPitch), Math.floor(y / hillPitch));
+    const a = (x - block.i * hillWidth) / wearPitch, b = (y - block.j * hillWidth) / wearPitch;
+    const i = Math.floor(a), j = Math.floor(b), k = i + j * (wearSide + 1);
+    const u = a - i, v = b - j, m = block.wear;
+    gain *= ((m[k] * (1 - u) + m[k + 1] * u) * (1 - v) +
+      (m[k + wearSide + 1] * (1 - u) + m[k + wearSide + 2] * u) * v) / 255;
+    if (!gain) return 0;
+    for (const [l, t, r, d] of block.fixed)
+      gain = Math.min(gain, hillFade((Math.max(l - x, x - r, t - y, y - d) - 64) / 144));
+    let open = 1;
+    for (const town of block.towns) {
+      const r = town.r, distance = Math.hypot(x - town.p[0], y - town.p[1]);
+      const core = town.port ? r + (r < 600 ? 720 : 1300) : r * (r < 1300 ? 1 : 0.41);
+      const ramp = town.port ? 350 : clamp(r * 0.42, 360, 3300);
+      gain = Math.min(gain, hillFade((distance - core) / ramp));
+      open = Math.min(open, hillFade((distance - r) / 480));
+    }
+    if (!gain) return 0;
+    const dry = hillFade((0.33 - wet) / 0.12) * hillFade((heat - 0.16) / 0.25);
+    const exposed = Math.max(dry, hillFade((0.29 - heat) / 0.18), hillFade((h - 540) / 630));
+    // Cultivated belts have already been graded and carry the long
+    // lowland folds. Outside them the mantle can break into scarps.
+    gain *= 0.18 + 0.82 * Math.max(open, dry);
+    const f = weathering(this.w.s, x, y, this.wearSample ??= {});
+    const relief = (2.1 + 5.2 * exposed) * f.bench + (0.65 + 0.84 * exposed) * f.stone -
+      (1.8 + 2.4 * exposed) * f.wash + 5.7 * dry * f.dune;
+    return gain * relief;
   }
   // Atlas hillshade has a one-pixel border for its gradient. Evaluate
   // horizontal rows only once, including the four controls of each cubic.
