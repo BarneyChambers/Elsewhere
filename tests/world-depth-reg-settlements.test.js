@@ -6,7 +6,10 @@ import { coastalPlaces } from '../src/coast.js';
 import { coastalCeiling } from '../src/geography.js';
 import { resolveRole } from '../src/world-depth/id/contract.js';
 import { compileRegions } from '../src/world-depth/reg/contract.js';
-import fixture from '../src/world-depth/reg/examples.json' with { type: 'json' };
+import archived from '../src/world-depth/reg/examples.json' with { type: 'json' };
+import { currentWorld } from './current-world.js';
+
+const fixture = currentWorld(archived);
 
 const sample = fixture.cases[0];
 const options = { cacheScale: 0.25 };

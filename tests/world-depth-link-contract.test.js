@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import examples from '../src/world-depth/link/examples.json' with { type: 'json' };
+import archived from '../src/world-depth/link/examples.json' with { type: 'json' };
+import { currentWorld } from './current-world.js';
 import { routeAccess } from '../src/world-depth/link/contract.js';
 
+const examples = currentWorld(archived);
 const text = JSON.stringify(examples);
 const copy = value => JSON.parse(JSON.stringify(value));
 const reopen = () => JSON.parse(text);

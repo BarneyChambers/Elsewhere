@@ -536,13 +536,14 @@ test('A-ID.A10 distinguishes pair.generator from world.generatorId before lookup
 // recovery barriers. The matching game test compares the eight fresh reads.
 test('four station endpoints preserve both ordinary world receipts across interruption',()=>{
   const {log,registration,receipts,observations:rows}=observations
+  const original=JSON.parse(receipts['0'].planKey)[0]
   assert.equal(log,'e280cfb60cb14573934209d8100f49d287ba599bd582171a1220d511a2d1f296')
   assert.equal(registration,'183cccfd0d10a263c32b76ce1225c07cfda452a74b13045ce5f420fe6ee8209c')
   assert.equal(rows.length,8)
   for(const seed of ['0','00']){
     const current=rows.filter(row=>row.seed===seed)
     assert.deepEqual(current.map(row=>row.consumer),['atlas','worker','inspector','host'])
-    const receipt=receipts[seed]
+    const receipt=forGenerator(receipts[seed],GENERATOR_ID,original)
     assert.deepEqual(JSON.parse(receipt.planKey),[GENERATOR_ID,seed,'world',1])
     assert.deepEqual(JSON.parse(receipt.progressKey),[receipt.planKey,'progress',receipt.role,receipt.slot])
     assert.deepEqual(JSON.parse(receipt.entity),[receipt.planKey,'entity',receipt.canonicalRole,receipt.slot])

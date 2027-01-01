@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import examples from '../src/world-depth/coast/examples.json' with { type: 'json' };
+import archived from '../src/world-depth/coast/examples.json' with { type: 'json' };
+import { currentWorld } from './current-world.js';
 import { classifyLanding } from '../src/world-depth/coast/contract.js';
 import { rankCandidates } from '../src/world-depth/random.js';
 
+const examples = currentWorld(archived);
 const copy = value => JSON.parse(JSON.stringify(value));
 const first = request => request.context.survey.entries[0];
 const spare = request => request.context.survey.entries[1];

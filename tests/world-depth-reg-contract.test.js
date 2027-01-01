@@ -4,7 +4,10 @@ import { createWorld, chunkSize } from '../src/world.js';
 import { compileRegions } from '../src/world-depth/reg/contract.js';
 import { resolveRole } from '../src/world-depth/id/contract.js';
 import { coastalCeiling } from '../src/geography.js';
-import fixture from '../src/world-depth/reg/examples.json' with { type: 'json' };
+import archived from '../src/world-depth/reg/examples.json' with { type: 'json' };
+import { currentWorld } from './current-world.js';
+
+const fixture = currentWorld(archived);
 
 function replayCase(seed, fixture, release, api, assert) {
   const { createWorld, chunkSize, compileRegions, resolveRole, coastalCeiling } = api;

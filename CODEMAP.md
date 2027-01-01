@@ -262,6 +262,7 @@ Game rules and checks for A-SEED.05.
 Game rules and checks for A-REG.K02.
 
 - **Source** [examples](src/world-depth/reg/examples.json)
+- **Tests** [Replay historical world keys on the active generator](tests/current-world.js)
 - **Tests** [world depth reg contract.test](tests/world-depth-reg-contract.test.js)
 ### World depth A-REG.K01.integrated
 

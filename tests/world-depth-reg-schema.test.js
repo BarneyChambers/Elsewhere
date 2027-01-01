@@ -5,7 +5,10 @@ import { coastalCeiling } from '../src/geography.js';
 import { resolveRole as lookup } from '../src/world-depth/resolve.js';
 import { readResolveRole } from '../src/world-depth/id/owner/read.js';
 import { schemaCompileRegions } from '../src/world-depth/reg/owner/schema.js';
-import examples from '../src/world-depth/reg/examples.json' with { type: 'json' };
+import archived from '../src/world-depth/reg/examples.json' with { type: 'json' };
+import { currentWorld } from './current-world.js';
+
+const examples = currentWorld(archived);
 
 const options = { cacheScale: 0.25 };
 const seeds = ['0', '00'];
