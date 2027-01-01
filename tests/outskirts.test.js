@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { World, extract, route } from '../src/index.js';
 import { displayQuery } from '../src/display.js';
 import { settlementPressure } from '../src/outskirts.js';
-import { centerBox, contains, dist, hits, inside, pad, ringsIntersect, segDist2 } from '../src/math.js';
+import { centerBox, contains, dist, hits, inside, intersection, lerp, pad, ringsIntersect, segDist2 } from '../src/math.js';
 
 const sorrel = 'Sorrel-1UOCYIS';
 const west = [5191360, -9859904, 5191872, -9859136];
@@ -81,6 +81,10 @@ test('village, town and metropolitan outskirts fit around public corridors and o
       const parts = all.filter(f => f.fringe?.id === yard.id);
       for (const f of all) {
         if (f.fringe?.id === yard.id || f.kind === 'point' || !hits(yard.box, f.box)) continue;
+        if (f.fringe?.part === 'trail' && f.fringe.to === yard.id) {
+          assert.deepEqual(f.p.at(-1), yard.focus);
+          continue;
+        }
         const t = f.tags;
         if (t.building || t.highway || t.waterway || t.railway || t.natural === 'water' ||
             t.barrier || t.aeroway || t.amenity === 'parking' || f.fringe || f.surface === 'field')
@@ -97,4 +101,52 @@ test('village, town and metropolitan outskirts fit around public corridors and o
     }
   }
   assert.ok(kinds.size >= 11);
+});
+
+test('foot trails join neighbouring sites and the tower driveway joins a live road', () => {
+  const world = new World(sorrel);
+  const features = world.query(pad(west, 310), 19);
+  const trails = features.filter(f => f.fringe?.part === 'trail' && hits(west, f.box));
+  const byId = new Map(features.map(f => [f.id, f]));
+  assert.ok(trails.length >= 6);
+  assert.ok(trails.some(f => f.fringe.to && f.fringe.kind === 'cottage'));
+  let drive, walk;
+  for (const f of trails) {
+    const { id, to, road } = f.fringe;
+    assert.deepEqual(f.p[0], byId.get(id).focus);
+    if (to) assert.deepEqual(f.p.at(-1), byId.get(to).focus);
+    if (road) {
+      const street = byId.get(road);
+      assert.ok(street.p.some((a, i) => i && segDist2(f.p.at(-1), street.p[i - 1], a) < 0.001));
+      if (f.tags.highway === 'path') walk = f;
+      if (f.tags.service === 'driveway') drive = f;
+    }
+    for (const obstacle of features) {
+      if (!hits(f.box, obstacle.box)) continue;
+      const t = obstacle.tags;
+      if (t.building || t.natural === 'water' || obstacle.surface === 'field')
+        assert.ok(!crosses(obstacle, f), f.id + ' vs ' + obstacle.id);
+      if (obstacle.kind === 'line' && (t.waterway || t.barrier || t.railway))
+        assert.ok(!f.p.some((p, i) => i && obstacle.p.some((q, j) => j &&
+          intersection(f.p[i - 1], p, obstacle.p[j - 1], q))));
+    }
+    for (let i = 1; i < f.p.length; i++) {
+      const a = f.p[i - 1], b = f.p[i], n = Math.ceil(dist(a, b) / 8);
+      let y = world.groundAt(...a);
+      for (let j = 1; j <= n; j++) {
+        const p = lerp(a, b, j / n), z = world.groundAt(...p);
+        assert.ok(z > 2.99 && Math.abs(z - y) / (dist(a, b) / n) <= (f.tags.service ? 0.127 : 0.191));
+        y = z;
+      }
+    }
+    const middle = f.p[Math.floor(f.p.length / 2)];
+    assert.deepEqual(world.query(centerBox(middle, 0.2), 14).find(x => x.id === f.id), f);
+  }
+  assert.ok(drive && walk);
+  for (const [trail, mode] of [[drive, 'drive'], [walk, 'walk']]) {
+    const road = byId.get(trail.fringe.road);
+    const p = road.p.find(p => dist(p, trail.p.at(-1)) > 20 && dist(p, trail.p.at(-1)) < 500);
+    const trip = route(world, trail.p[0], p, { mode, maxSnap: 0.15, buffer: 360 });
+    assert.ok(trip?.ways.includes(trail.id));
+  }
 });

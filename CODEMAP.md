@@ -392,7 +392,7 @@ Place river impoundments, intake walks, turbine halls, pumps and raised dykes. B
 
 Turn viable sites into roads, districts, small settlements, farms and tracks. Lay out the large city plan and trim streets beyond demand.
 
-- **Source** [roadside frontages and isolated holdings](src/outskirts.js)
+- **Source** [roadside frontages and isolated holdings](src/outskirts.js) · [tracks and walking links](src/holding-trails.js)
 - **Tests** [site density, clearances, public access and crops](tests/outskirts.test.js)
 
 - **Source** [growth](src/growth.js) · [network](src/network.js) · [metro](src/metro.js) · [city](src/city.js) · [fringe](src/fringe.js) · [country](src/country.js)

@@ -16,6 +16,8 @@ At zoom 14 and above the [outer settlement survey](../src/outskirts.js) measures
 
 Use **Nearby** to find **scrapyards** from [5191697, −9859447]. Walking and driving routes end inside the open entrance. In the dunes near [5191374, −9847948], look for a **petrol station** near Sawah Mulya. The forecourt, shop and access lane are separate features of one holding. A result's `fringe.id` identifies its parent parcel, `fringe.part` distinguishes the yard, rooms, utility feed and approach, and `fringe.road` identifies the original road before any bridge cuts. See the [crop, access and density checks](../tests/outskirts.test.js).
 
+At [5191749, −9859492], follow the compacted drive west to the water tower, then the footpath to a cottage. Isolated plots can join a local street or a neighbour within 238 m. A third holding closer to both ends takes precedence over a diagonal shortcut. The survey checks each strip for crossings and samples the climb at intervals of at most 8 m. A steep slope, field, rail line, water or intervening yard can leave a place accessible only across open country. Paired footpaths carry both the starting parcel's `fringe.id` and the destination's `fringe.to`.
+
 ## Where the forest continues over the pass
 
 [![A belt of rock cutting across the forest, with several small lakes and a river junction](images/remote-forest.webp)](images/remote-forest.webp)

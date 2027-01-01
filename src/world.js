@@ -84,7 +84,7 @@ import { circleStreets, reserveCircles, joinCircles } from './circle-streets.js'
 import { planTown } from './city.js';
 import { blockCacheKey, corridorIndex, reserveCorridors, develop, zone, roadsideZones } from './blocks.js';
 import { countryside, cultivatedLand, mayReachFarm, woodlandClearings } from './country.js';
-import { holdingSurvey, outlyingHoldings } from './outskirts.js';
+import { holdingSurvey, isolatedSurvey, outlyingHoldings } from './outskirts.js';
 import { sections, splitBridges, lakesideStreets, physicalMainlines, mainlineTurnouts } from './topology.js';
 import {
   streetDetails,
@@ -1045,7 +1045,8 @@ export class World {
     // Populate the actual stops as well as the crop. Wards already add a
     // 210 m halo. Include the remainder around each centre, even when the
     // request touches just the opposite end of a long surface link.
-    const streetBox = b.slice();
+    const isolated = z >= 14 && !opts.roadsOnly ? isolatedSurvey(this, b, towns) : null;
+    const streetBox = (isolated?.extent || b).slice();
     function includeStop(centre, reach) {
       const r = centerBox(centre, reach + 16 - 210);
       for (let i = 0; i < 2; i++) {
@@ -1128,9 +1129,10 @@ export class World {
         populateMetro(this, t, streetBox, z, streets, plans, append, opts);
         continue;
       }
-      if (!inside(t.p, pad(b, 1.6 * t.r + townMargin))) continue;
+      const districtBox = isolated?.extent || b;
+      if (!inside(t.p, pad(districtBox, 1.6 * t.r + townMargin))) continue;
       const fp = footprint(this, t, z < 12);
-      const detailed = z >= 12 && hits(pad(fp.box, t.t < 2 ? townMargin : 250), b);
+      const detailed = z >= 12 && hits(pad(fp.box, t.t < 2 ? townMargin : 250), districtBox);
       const shore = t.coast && z >= 11 && (detailed || waterfront(this, t).some(f => hits(f.box, b)));
       const town = detailed || shore ? this.townPlan(t, trunks, waters) : null;
       if (shore && !detailed) streets.push(...town.preview);
@@ -1302,7 +1304,7 @@ export class World {
         }
       }
       const mapView = !opts.poisOnly && !opts.roadsOnly;
-      const fringe = z >= 14 && !opts.roadsOnly && holdingSurvey(this, b, towns, corridors);
+      const fringe = isolated && holdingSurvey(this, b, towns, corridors, isolated);
       const yards = [];
       let rural;
       if (mapView || fringe) {
@@ -1346,14 +1348,14 @@ export class World {
           }
       }
       // A frontage drive is a destination, never a through shortcut.
-      // Recover it near either trip end from the detailed plot survey,
-      // including farm tracks, banks and the actual grade of the lot.
+      // Recover it and any walking links at either trip end from the
+      // detailed survey, including farm tracks, banks and actual grades.
       if (access?.length) {
         const seen = new Set();
         for (const end of access) {
-          if (!holdingSurvey(this, end, towns, corridors)?.sites.some(s => s.gate)) continue;
+          if (!holdingSurvey(this, end, towns, corridors)) continue;
           for (const f of this.query(end, 14)) {
-            if (f.fringe?.part !== 'lane' || seen.has(f.id)) continue;
+            if (!(f.fringe?.part === 'lane' || f.fringe?.part === 'trail') || seen.has(f.id)) continue;
             seen.add(f.id);
             append(f, 19);
           }

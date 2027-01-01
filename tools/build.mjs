@@ -124,6 +124,7 @@ const coreFiles = [
   'blocks',
   'display',
   'country',
+  'holding-trails',
   'outskirts',
   'university',
   'port',

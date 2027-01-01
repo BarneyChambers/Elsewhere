@@ -12,6 +12,7 @@ import { namingStyle } from './languages.js';
 import { placeName } from './names.js';
 import { land } from './terrain.js';
 import { weathering } from './weathering.js';
+import { holdingTrails, trailScope } from './holding-trails.js';
 
 const holdingPitch = 172;
 const approachWays = new Set(['unclassified', 'residential', 'living_street', 'tertiary', 'secondary', 'primary']);
@@ -87,33 +88,46 @@ function clearMotorway(corridors, p) {
   });
 }
 
-export function holdingSurvey(w, b, towns, corridors) {
-  const sites = [], fronts = gateSurvey(w, b, towns, corridors);
-  const district = p => noise(w.s + 9864, p[0] / 470, p[1] / 620);
-  const nearby = pad(b, 65);
+const industryBand = (w, p) => noise(w.s + 9864, p[0] / 470, p[1] / 620);
+
+// Discover possible trail ends before loading the nearby streets. Inland
+// centres, open water and empty cells do not need any extra city plans.
+export function isolatedSurvey(w, b, towns) {
+  const plots = [], window = pad(b, trailScope);
+  // Between roads use one sheltered plot per jittered cell at most.
+  // A sparse remote tail leaves long stretches without human activity.
+  eachCell(window, holdingPitch, (i, j) => {
+    const s = gridHash(w.s + 9863, i, j);
+    const p = [(i + 0.19 + 0.62 * roll(s, 1)) * holdingPitch,
+      (j + 0.19 + 0.62 * roll(s, 2)) * holdingPitch];
+    if (!inside(p, window)) return;
+    const near = settlementPressure(towns, p);
+    if (!near) return;
+    const band = industryBand(w, p);
+    if (roll(s, 3) > 0.024 + near.pressure * (0.68 + 0.17 * band) || land(w, ...p) < 0.009) return;
+    const box = [i * holdingPitch, j * holdingPitch, (i + 1) * holdingPitch, (j + 1) * holdingPitch];
+    plots.push({ id: 'fringe/' + i + '/' + j, s, p, box, ...near, district: band });
+  });
+  return { plots, extent: plots.length ? window : b };
+}
+
+export function holdingSurvey(w, b, towns, corridors, isolated = isolatedSurvey(w, b, towns)) {
+  const { plots, extent } = isolated;
+  const sites = [], fronts = gateSurvey(w, extent, towns, corridors);
+  const nearby = pad(extent, 65);
   for (const site of fronts.query(nearby)) {
     const { id, s, p } = site;
     if (!inside(p, nearby) || !clearMotorway(corridors, p)) continue;
     if (fronts.test(centerBox(p, 130), other =>
       (other.s < s || other.s === s && other.id < id) && dist2(p, other.p) < 130 ** 2)) continue;
-    sites.push({ ...site, district: district(p) });
+    sites.push({ ...site, district: industryBand(w, p) });
   }
-  // Between roads use one sheltered plot per jittered cell at most.
-  // A sparse remote tail leaves long stretches without human activity.
-  eachCell(b, holdingPitch, (i, j) => {
-    const s = gridHash(w.s + 9863, i, j);
-    const p = [(i + 0.19 + 0.62 * roll(s, 1)) * holdingPitch,
-      (j + 0.19 + 0.62 * roll(s, 2)) * holdingPitch];
-    if (!inside(p, pad(b, 38))) return;
-    const near = settlementPressure(towns, p);
-    if (!near) return;
-    const band = district(p);
-    if (roll(s, 3) > 0.024 + near.pressure * (0.68 + 0.17 * band) || land(w, ...p) < 0.009) return;
-    if (fronts.test(centerBox(p, 103), f => dist2(p, f.p) < 103 ** 2) || !clearMotorway(corridors, p)) return;
-    const box = [i * holdingPitch, j * holdingPitch, (i + 1) * holdingPitch, (j + 1) * holdingPitch];
-    sites.push({ id: 'fringe/' + i + '/' + j, s, p, box, ...near, district: band });
-  });
-  return sites.length ? { sites, scope: pad(b, holdingPitch) } : null;
+  for (const site of plots) {
+    const { p } = site;
+    if (fronts.test(centerBox(p, 103), f => dist2(p, f.p) < 103 ** 2) || !clearMotorway(corridors, p)) continue;
+    sites.push(site);
+  }
+  return sites.length ? { sites, scope: pad(extent, holdingPitch), crop: b } : null;
 }
 
 function holdingUse(site, env, soil) {
@@ -199,7 +213,7 @@ export function outlyingHoldings(w, survey, plans, corridors, reserved, rural) {
       !obstacles.test(box, f => hits(f.box, box) && ringsIntersect(ring, f.p)) &&
       ring.every(p => land(w, ...p) > 0.004);
   }
-  const result = [];
+  const result = [], accepted = [], visible = pad(survey.crop, 24);
   for (const site of survey.sites) {
     const env = habitatAt(w, ...site.p);
     if (env.water || env.height < 3 || env.height > 3040 || env.biome === 'ice' ||
@@ -210,10 +224,15 @@ export function outlyingHoldings(w, survey, plans, corridors, reserved, rural) {
       if (!plan || !free(plan.claim) || plan.lane && !free(plan.lane, plan.gate)) continue;
       const t = w.terrainAt(...plan.p);
       if (t.water || t.ocean || t.biome === 'pond' || !gradeHolding(w, plan)) continue;
-      emitHolding(w, plan, result);
+      // Out-of-view sites can still stop a trail. Do not resolve names
+      // and construct buildings for the rest of the surrounding survey.
+      if (hits(visible, bounds(plan.claim)) || plan.lane && hits(visible, bounds(plan.lane)))
+        emitHolding(w, plan, result);
+      accepted.push(plan);
       break;
     }
   }
+  holdingTrails(w, accepted, corridors, survey.crop, free, approachWays, result);
   return result;
 }
 
