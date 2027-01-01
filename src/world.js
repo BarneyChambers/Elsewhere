@@ -84,6 +84,7 @@ import { circleStreets, reserveCircles, joinCircles } from './circle-streets.js'
 import { planTown } from './city.js';
 import { blockCacheKey, corridorIndex, reserveCorridors, develop, zone, roadsideZones } from './blocks.js';
 import { countryside, cultivatedLand, mayReachFarm, woodlandClearings } from './country.js';
+import { holdingSurvey, outlyingHoldings } from './outskirts.js';
 import { sections, splitBridges, lakesideStreets, physicalMainlines, mainlineTurnouts } from './topology.js';
 import {
   streetDetails,
@@ -882,6 +883,7 @@ export class World {
         !(
           f.landmark ||
           f.formation?.part === 'site' ||
+          f.fringe?.part === 'yard' ||
           f.yard?.type === 'lot' ||
           (f.ghost && ['town', 'pit', 'works'].includes(f.ghost.kind)) ||
           (f.polder && ['polder', 'quarter', 'pump', 'mill', 'waterbus', 'beacon'].includes(f.polder.kind)) ||
@@ -1299,21 +1301,24 @@ export class World {
           for (const walk of walks) append(walk, walkAccess ? 16 : z);
         }
       }
-      if (!opts.poisOnly && !opts.roadsOnly) {
-        woodlands = woodlandClearings(out, b, z, fixtures?.box);
-        const yards = [],
-          rural = countryside(
-            this,
-            fixtures?.box || b,
-            z,
-            towns,
-            local,
-            corridors,
-            facilityReservations(sites),
-            'map',
-            yards,
-            woodlands?.extent
-          );
+      const mapView = !opts.poisOnly && !opts.roadsOnly;
+      const fringe = z >= 14 && !opts.roadsOnly && holdingSurvey(this, b, towns, corridors);
+      const yards = [];
+      let rural;
+      if (mapView || fringe) {
+        const scope = fringe ? fringe.scope : fixtures?.box || b;
+        if (mapView) woodlands = woodlandClearings(out, b, z, scope);
+        rural = countryside(this, scope, z, towns, local, corridors, facilityReservations(sites),
+          'map', yards, woodlands?.extent, fringe);
+        if (fringe) {
+          for (const f of outlyingHoldings(this, fringe, plans, corridors, fringe.reserved, rural)) {
+            if (fixtures && f.kind === 'line' && f.tags.highway) fixtures.paths.push(f);
+            append(f);
+          }
+          rural = rural.filter(f => hits(f.box, f.surface === 'field' && woodlands ? woodlands.extent : fixtures?.box || b));
+        }
+      }
+      if (mapView) {
         for (const s of schemes) yards.push(s.pool, s.works);
         if (polder) yards.push(polder.claim);
         for (const a of abbeys) yards.push(a.claim);
@@ -1340,7 +1345,21 @@ export class World {
             append(f);
           }
       }
-      let plotsReady = !opts.poisOnly && !opts.roadsOnly;
+      // A frontage drive is a destination, never a through shortcut.
+      // Recover it near either trip end from the detailed plot survey,
+      // including farm tracks, banks and the actual grade of the lot.
+      if (access?.length) {
+        const seen = new Set();
+        for (const end of access) {
+          if (!holdingSurvey(this, end, towns, corridors)?.sites.some(s => s.gate)) continue;
+          for (const f of this.query(end, 14)) {
+            if (f.fringe?.part !== 'lane' || seen.has(f.id)) continue;
+            seen.add(f.id);
+            append(f, 19);
+          }
+        }
+      }
+      let plotsReady = mapView || !!fringe;
       for (const [t, town] of plans) {
         for (const block of town.blocks)
           if (block.kind !== 'landmark' && hits(block.box, fixtures?.box || b)) {

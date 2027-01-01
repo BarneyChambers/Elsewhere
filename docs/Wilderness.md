@@ -10,6 +10,12 @@ On [the earlier 3D build](https://github.com/BarneyChambers/Elsewhere-3D/tree/c3
 
 The [weathering field](../src/weathering.js) supplies four continuous weights. Bare rock breaks through on resistant benches. Troughs follow meandering drainage lines, with smaller gullies that taper at their heads. Dune trains follow the prevailing wind and die away at channels and exposed rock. These are local terrain profiles. A dry wash adds no waterway to the river graph. Rainfall, temperature, elevation, settlement and transport reservations control the resulting height. The map samples the same field for local hillshade. Walkers and vehicles use the finished 16 m control grid in both clients. Check [the survey](../tests/weathering.test.js) after changing these fields.
 
+### From a street to open country
+
+At zoom 14 and above the [outer settlement survey](../src/outskirts.js) measures frontage along each whole street before looking for land on either side. A settlement supplies demand according to its size and distance. Nearby sites share an industrial or residential tendency. The road can lead to a group of houses, a depot, a petrol station, a builder's yard or a lay-by. Outside the road corridors, climate, cultivation and exposed rock help determine where to look for smallholdings, camps, ruins, wells and quarries. Sparse country retains long gaps. Existing blocks, fields, surveyed works, water and access to earlier farms take priority.
+
+Use **Nearby** to find **scrapyards** from [5191697, −9859447]. Walking and driving routes end inside the open entrance. In the dunes near [5191374, −9847948], look for a **petrol station** near Sawah Mulya. The forecourt, shop and access lane are separate features of one holding. A result's `fringe.id` identifies its parent parcel, `fringe.part` distinguishes the yard, rooms, utility feed and approach, and `fringe.road` identifies the original road before any bridge cuts. See the [crop, access and density checks](../tests/outskirts.test.js).
+
 ## Where the forest continues over the pass
 
 [![A belt of rock cutting across the forest, with several small lakes and a river junction](images/remote-forest.webp)](images/remote-forest.webp)

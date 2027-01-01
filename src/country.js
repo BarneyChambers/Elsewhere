@@ -494,7 +494,7 @@ export function cultivatedLand(w, features, z, towns, roads, water, sites, yards
 
 import { formationsIn } from './landforms.js';
 
-export function countryside(w, b, z, towns, roads, corridors, reserved, mode = 'map', yards, fieldBox = b) {
+export function countryside(w, b, z, towns, roads, corridors, reserved, mode = 'map', yards, fieldBox = b, survey) {
   const tracksOnly = mode !== 'map';
   const villages = !tracksOnly && z >= 12 ? towns.filter(isShire) : [];
   const edges = villages.length && z >= 16 ? new Grid(92) : null;
@@ -520,6 +520,7 @@ export function countryside(w, b, z, towns, roads, corridors, reserved, mode = '
     const built = reserved;
     reserved = (ps, box) => occupied(box) || built?.(ps, box);
   }
+  if (survey) survey.reserved = reserved;
   const reach = z >= 13 ? pad(b, fieldReach + 240) : b,
     obstacles = new Grid(170);
   const inTown = (p, margin = 170) =>

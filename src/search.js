@@ -7,6 +7,17 @@ import { atLocalTime, categorySchedules } from './commerce.js';
 import { centerBox, dist2, centroid } from './math.js';
 
 const searchAliases = {
+  fuel: 'petrol|petrol station|petrol stations|gas station|gas stations|fuel station|filling station',
+  camp_site: 'camp|camps|campsite|campsites|campground',
+  water_tower: 'water towers|water tank|water tanks',
+  water_well: 'well|wells|water wells',
+  ruins: 'ruin|abandoned building|ruined buildings',
+  scrap_yard: 'scrap yard|scrapyard|scrapyards|breaker yard',
+  farmyard: 'farm|farms|farmhouse|farmhouses',
+  warehouse: 'warehouse|warehouses|freight depot',
+  checkpoint: 'checkpoint|road block|roadblock',
+  construction_site: 'building site|construction|construction sites',
+  rest_area: 'layby|lay by|laybys|rest areas',
   english_village: 'english villages|english countryside|english countryside village|english countryside villages|shire village|shire villages|cotswolds|thatched cottages',
   landmark: 'landmarks|sightseeing|attractions|historic sites|sights',
   palace:
@@ -298,6 +309,11 @@ export function nearby(world, origin, query = '', options = {}) {
     return matches.sort(closer);
   }
   const seen = new Set();
+  const holdingTypes = {
+    water: 'water_tower', well: 'water_well', camp: 'camp_site', fuel: 'fuel', salvage: 'scrap_yard',
+    relay: 'radio_station', ruin: 'ruins', quarry: 'old_quarry', farm: 'farmyard', works: 'construction_site',
+    depot: 'warehouse', checkpoint: 'checkpoint', substation: 'substation', layby: 'rest_area'
+  };
   // Search from the public endpoint, including an off-screen building,
   // station or platform. Keep ordinary shop searches at the smaller halo.
   const halo = !category || category === 'all' ? 380 : category === 'station' ? entranceRadius : 24;
@@ -307,6 +323,7 @@ export function nearby(world, origin, query = '', options = {}) {
       if (f.site && !f.landmark && !f.campus) continue;
       const type =
         f.landmark ||
+        (f.fringe?.part === 'yard' && holdingTypes[f.fringe.kind]) ||
         (f.polder &&
           {
             polder: 'polder',

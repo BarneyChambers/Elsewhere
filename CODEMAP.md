@@ -392,6 +392,9 @@ Place river impoundments, intake walks, turbine halls, pumps and raised dykes. B
 
 Turn viable sites into roads, districts, small settlements, farms and tracks. Lay out the large city plan and trim streets beyond demand.
 
+- **Source** [roadside frontages and isolated holdings](src/outskirts.js)
+- **Tests** [site density, clearances, public access and crops](tests/outskirts.test.js)
+
 - **Source** [growth](src/growth.js) · [network](src/network.js) · [metro](src/metro.js) · [city](src/city.js) · [fringe](src/fringe.js) · [country](src/country.js)
 - **Source** [dry harbour blocks](src/harbour-blocks.js) · [coastal service access](src/harbour-access.js)
 - **Tests** [harbour streets and frontages](tests/harbour-blocks.test.js) · [driveways and quays](tests/harbour-lanes.test.js)
