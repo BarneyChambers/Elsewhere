@@ -66,3 +66,34 @@ test('settlement centres, channel beds and road alignments retain their establis
   assert.ok(w.watercourseAt(...crossing));
   assert.equal(wear(crossing), 0);
 });
+
+test('a moving 3 km grade survey reuses the overlap, checks wrapping coordinates and clears on reload', () => {
+  const w = new World('Windward basins');
+  const g = w.grade;
+  let calls = 0;
+  const height = (x, z) => x * .37 - z * .19;
+  g.sample = (x, z) => {
+    calls++;
+    return height(x, z);
+  };
+  const left = 324410, north = -616285;
+  function sweep(offset) {
+    for (let j = 0; j < 128; j++) for (let i = 0; i < 192; i++) {
+      const x = left + i + offset, z = north + j;
+      assert.equal(g.fine(x, z), height(x * 16, z * 16));
+    }
+  }
+  sweep(0);
+  sweep(16);
+  sweep(0);
+  // Only the 256 m strip beyond the leading edge needs to be sampled.
+  assert.equal(calls, 208 * 128);
+  for (const [x, z] of [[0, 0], [256, 0], [0, -256], [0, 0],
+    [left + 256, north], [left, north + 256], [left, north], [-1, -1], [255, 255], [-1, -1]]) {
+    assert.equal(g.fine(x, z), height(x * 16, z * 16));
+  }
+  g.clear();
+  g.sample = () => -7;
+  assert.equal(g.fine(left, north), -7);
+  assert.equal(g.fine(-1, -1), -7);
+});

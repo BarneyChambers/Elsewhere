@@ -30,7 +30,8 @@ function gradeBlend(a, b, c, d, t) {
   return (a * s * s * s + b * (4 + t * t * (3 * t - 6)) + c * (4 + s * s * (3 * s - 6)) + d * t * t * t) / 6;
 }
 function gradeCache(map, key, limit, fn) {
-  if (map.has(key)) return map.get(key);
+  const prior = map.get(key);
+  if (prior !== undefined) return prior;
   if (map.size >= limit) map.delete(map.keys().next().value);
   const r = fn();
   map.set(key, r);
@@ -97,7 +98,7 @@ export class BuiltGround {
     this.hills = w.grade?.hills ?? new Foothills(w, gradeSpline, gradeBlend);
     this.sites = new Map();
     this.broad = new Map();
-    this.samples = new Map();
+    this.samples = [];
     this.shelf = new Map();
     this.coast = (x, z) =>
       gradeCache(this.shelf, x + ':' + z, 2048, () =>
@@ -130,8 +131,20 @@ export class BuiltGround {
         const slope = Math.hypot(dx, dz) / (contourStep * 2);
         return dry * (ridge + fold) * (1 - 0.8 * gradeEase((slope - 0.056) / 0.113));
       });
-    this.fine = (x, z) =>
-      gradeCache(this.samples, x + ':' + z, 16384, () => this.sample(x * gradeStep, z * gradeStep));
+    // A shift of the 3 km survey used to evict its own overlapping rows.
+    // Keep a rolling 4096 m square of knots. Mask only the address and
+    // compare both full signed coordinates, also when the camera teleports.
+    // Rows allocate on demand, up to 1.5 MiB per active grade survey.
+    this.fine = (x, z) => {
+      const row = this.samples[z & 255] ??= new Float64Array(256 * 3).fill(NaN);
+      const k = (x & 255) * 3;
+      if (row[k] === x && row[k + 1] === z) return row[k + 2];
+      const height = this.sample(x * gradeStep, z * gradeStep);
+      row[k] = x;
+      row[k + 1] = z;
+      row[k + 2] = height;
+      return height;
+    };
   }
   towns(x, z) {
     const i = Math.floor(x / gradeRegion),
@@ -241,7 +254,7 @@ export class BuiltGround {
     this.sites.clear();
     this.broad.clear();
     this.contours.clear();
-    this.samples.clear();
+    this.samples.length = 0;
     this.shelf.clear();
   }
   height(x, z) {
